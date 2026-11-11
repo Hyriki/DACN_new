@@ -1,0 +1,13 @@
+import { defineConfig } from 'vitest/config';
+
+// `pnpm test`      : code-only tests, never calls an LLM.
+// `pnpm test:live` : only *.live.test.ts, calls the real LLM for one step each.
+const live = process.env.LIVE_LLM === '1';
+
+export default defineConfig({
+  test: {
+    include: live ? ['src/**/*.live.test.ts'] : ['src/**/*.test.ts'],
+    exclude: live ? ['node_modules/**'] : ['node_modules/**', 'src/**/*.live.test.ts'],
+    passWithNoTests: true,
+  },
+});

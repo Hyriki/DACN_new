@@ -1,0 +1,108 @@
+# DACN
+
+Từ structured BA requirements (JSON) đến initial component diagram (SVG).
+Quy tắc làm việc nằm trong `CLAUDE.md`. File này là bản đồ: code nằm đâu, lỗi thì sửa ở đâu.
+
+## Bản đồ thư mục
+
+```text
+src/
+  contracts/            Kiểu dữ liệu dùng chung (Zod): input, operation, component,
+                        relationship, mapping, finding, patch. Không có logic.
+  core/                 Code thuần, không gọi LLM: cấp ID, kiểm reference, áp patch,
+                        gom finding, revision, đọc/ghi thư mục run.
+  llm/                  Mọi thứ chạm tới provider: client, structured call
+                        (gọi → normalize → validate → repair), log, cache.
+  steps/                Mỗi bước một thư mục, cùng một bộ file (xem bên dưới).
+    0-input/            Validate input bằng code (report 4.2, programmatic checks)
+    1-clarify/          Tìm ambiguity, phân loại, câu hỏi cho BA (report 4.2)
+    2-workflows/        Actors, actions, workflows, operation–data–rules
+    3-components/       Initial components
+    4-mapping/          Requirement / acceptance criterion → component
+    5-interactions/     Responsibilities, dependencies, scenario walkthrough
+    6-characteristics/  Architectural characteristics ở mức action
+    7-restructure/      Patch operations lên component model
+    8-render/           Model → PlantUML → SVG (không LLM)
+    9-review/           Accept / reject theo revision
+  pipeline/             Nơi duy nhất biết thứ tự các bước. CLI.
+cases/<case>/           input.json, answers.json, gold/<bước>.json (viết tay)
+runs/<case>/<run>/      Kết quả mỗi lần chạy (không commit)
+eval/                   Script đo
+docs/adr/               Quyết định kiến trúc, mỗi ADR tối đa một trang
+tools/                  plantuml.jar (không commit)
+```
+
+Số bước 1–9 khớp với Figure 4.3 trong report. Bước 0 là phần validate input của 4.2.
+
+## Một bước gồm những file nào
+
+| File | Trách nhiệm duy nhất |
+|---|---|
+| `contract.ts` | Schema LLM phải trả (nhỏ, phẳng) và schema output sau khi code thêm ID |
+| `prompt.ts` | Dựng message từ input. Chỉ có chữ, không có logic kiểm tra |
+| `normalize.ts` | Sửa khoan dung trước khi validate: hoa/thường, khoảng trắng, default |
+| `rules.ts` | Kiểm tra tham chiếu và ngữ nghĩa, sinh finding. Mỗi rule có ID `STEP<n>-...` |
+| `step.ts` | Hàm thuần `(input) → { output, findings }`, nối các file trên |
+| `step.test.ts` | Test không gọi LLM, chạy trên `cases/*/gold` |
+| `step.live.test.ts` | Gọi LLM thật cho riêng bước này, input lấy từ gold của bước trước |
+
+Bước không dùng LLM (0, 8, 9) không có `prompt.ts` và `normalize.ts`.
+
+## Một lần chạy để lại gì
+
+```text
+runs/clinic/<run>/
+  run.json                 model, hash của prompt, thời gian, token
+  2-workflows/
+    input.json             bước này nhận gì
+    request.json           prompt và schema đã gửi
+    raw.json               LLM trả gì, nguyên văn
+    normalized.json        sau normalize
+    output.json            record đã có ID
+    findings.json          vi phạm theo rule ID
+  model.json               component model hiện tại
+  diagram.puml
+  diagram.svg
+```
+
+Đọc các file của một bước theo đúng thứ tự trên. **File đầu tiên sai chỉ ra chỗ sửa.**
+
+## Lỗi ở đâu, sửa ở đó
+
+| Bạn thấy | File sai đầu tiên | Sửa ở |
+|---|---|---|
+| Input hợp lệ bị từ chối, hoặc ngược lại | (chưa có run) | `steps/0-input/rules.ts` |
+| LLM trả thiếu hoặc sai nội dung | `raw.json` | `steps/<n>/prompt.ts`. Lặp lại nhiều lần thì bớt field trong `contract.ts` |
+| LLM trả đúng ý nhưng record bị loại | `normalized.json` | `steps/<n>/normalize.ts` |
+| Finding sai hoặc thiếu | `findings.json` | `steps/<n>/rules.ts`, tìm theo rule ID |
+| ID trùng, reference trỏ sai | `output.json` | `core/` |
+| Patch áp sai lên model | `model.json` | `core/` |
+| Model đúng, diagram sai | `diagram.puml` | `steps/8-render/` |
+| Sai thứ tự bước, chạy lại sai phần | `run.json` | `pipeline/` |
+| Timeout, retry, lỗi provider | `request.json` | `llm/` |
+
+Rule ID bắt đầu bằng `STEP<n>-`, nên một finding luôn dẫn về đúng một file `rules.ts`.
+
+## Quy tắc import
+
+- `contracts/` chỉ import `zod`.
+- `core/` chỉ import `contracts/`.
+- `llm/` chỉ import `contracts/` và `core/`.
+- `steps/<n>/` import `contracts/`, `core/`, `llm/`. **Các bước không import lẫn nhau.**
+- Chỉ `pipeline/` import `steps/`.
+
+Hai bước chỉ nói chuyện với nhau qua file JSON, nên thay một bước không làm hỏng bước khác.
+
+## Lệnh
+
+```bash
+pnpm add zod
+pnpm add -D typescript tsx vitest @types/node
+
+pnpm test         # test code, không gọi LLM
+pnpm test:live    # chỉ chạy *.live.test.ts, gọi LLM thật (cần .env)
+pnpm typecheck
+```
+
+Copy `.env.example` thành `.env` và điền endpoint, key, model.
+PlantUML: đặt `plantuml.jar` vào `tools/`, cần có Java.
