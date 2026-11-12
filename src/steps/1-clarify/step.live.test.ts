@@ -5,8 +5,8 @@ import type { ClarificationRecord } from '../../contracts/clarification.js';
 import { SystemInput } from '../../contracts/input.js';
 import { clarify, type ClarifyResult } from './step.js';
 
-// Step 1 against the real provider: 5 calls (clinic × 3, clinic with answers × 1,
-// mama-crm × 1). Run with `LIVE_LLM=1 pnpm vitest run src/steps/1-clarify`.
+// Step 1 against the real provider: 7 calls (clinic × 3, clinic with answers × 1,
+// mama-crm × 3). Run with `LIVE_LLM=1 pnpm vitest run src/steps/1-clarify`.
 // Artefacts go to runs/_live/1-clarify/<timestamp>/<run name>/.
 
 const ROOT = new URL('../../../', import.meta.url);
@@ -57,8 +57,8 @@ afterAll(() => {
       kind: count(result.issues, (i) => i.kind),
       neededBy: count(result.issues, (i) => i.neededBy),
       findings: count(result.findings, (f) => f.ruleId),
-      G1: name === 'C' ? '-' : hits(result, G1).length,
-      N1: name === 'C' ? '-' : hits(result, N1).length,
+      G1: name.startsWith('C') ? '-' : hits(result, G1).length,
+      N1: name.startsWith('C') ? '-' : hits(result, N1).length,
       prompt: result.usage.promptTokens,
       completion: result.usage.completionTokens,
       reasoning: result.usage.reasoningTokens,
@@ -66,7 +66,7 @@ afterAll(() => {
     })),
   );
   for (const { name, result } of runs) {
-    if (name === 'A-0' || name === 'C') console.log(`Issues of ${name}:\n${JSON.stringify(result.issues, null, 2)}`);
+    if (name === 'A-0' || name === 'C-0') console.log(`Issues of ${name}:\n${JSON.stringify(result.issues, null, 2)}`);
     if (result.findings.length > 0) console.log(`Findings of ${name}:\n${JSON.stringify(result.findings, null, 2)}`);
   }
 });
@@ -100,9 +100,14 @@ describe('1-clarify (live)', { timeout: 15 * 60_000 }, () => {
     expect(again).toEqual([]);
   });
 
-  it('C. mama-crm: the call succeeds', async () => {
-    const result = await clarify(mamaCrm, { artefactDir: artefactDir('C') });
-    runs.push({ name: 'C', result });
-    expect(result.ok).toBe(true);
+  it('C. mama-crm × 3: every call succeeds', async () => {
+    // No gold for this case: content is not checked, only that the step runs. Empty results show as STEP1-EMPTY-RESULT in the table.
+    const results: ClarifyResult[] = [];
+    for (let sample = 0; sample < 3; sample += 1) {
+      const result = await clarify(mamaCrm, { artefactDir: artefactDir(`C-${sample}`), sample });
+      runs.push({ name: `C-${sample}`, result });
+      results.push(result);
+    }
+    for (const result of results) expect(result.ok).toBe(true);
   });
 });

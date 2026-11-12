@@ -15,13 +15,17 @@ Each issue has exactly one kind:
 
 Rules:
 - Before raising an issue, check the whole input: the context, the actors, every requirement with its acceptance criteria, the constraints, the metric priorities, the operating conditions and the questions already answered by the BA. If the information is already there, do not ask for it again.
+- For every requirement, check three things: who may perform the action (which actor, with which permission), under which conditions it is allowed, and which limits apply. When one of them is missing and a decision depends on it, raise it.
 - Never ask again about something covered by the already answered questions. Treat those answers as part of the input.
 - \`requirementIds\`: the requirements the issue is about. Leave it empty only when the issue concerns the system as a whole.
 - \`summary\`: one sentence saying what is unclear.
 - \`question\`: for business_gap and conflict, one question the BA can answer directly; null for design_alternative.
-- \`neededBy\`: "component_modelling" when the information is needed to identify components, their responsibilities or their relationships; "later" when it is only needed for deployment or runtime decisions.
+- \`neededBy\` is one of:
+  - "component_modelling": the answer changes which components exist, what each is responsible for, or how they depend on each other.
+  - "later": the answer only matters for deployment or runtime decisions (sizing, capacity, infrastructure, operations).
 - Merge related questions into one issue. Do not ask about optional details.
 - Do not present a proposed answer as if it were a fact. Do not invent requirements.
+- In \`summary\` and \`affects\`, name only concepts that appear in the input. Do not bring in features, policies or technologies the input does not mention.
 - Write \`summary\`, \`affects\` and \`question\` in the language of the requirements.
 - An empty list is a valid answer when there is nothing to raise.
 
