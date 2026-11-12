@@ -321,6 +321,12 @@ describe('1-clarify fixtures', () => {
       expect(() => new RegExp(entry.questionPattern, 'iu')).not.toThrow();
     }
     expect(gold.thresholds).toMatchObject({ samples: expect.any(Number), mustRaiseMinHits: expect.any(Number), alreadyInInputMaxHits: expect.any(Number) });
+    // N1 (gold v2): asking whether the 50 users are concurrent is redundant; asking for the operational peak is not.
+    const n1 = new RegExp(gold.alreadyInInput[0].questionPattern, 'iu');
+    expect(n1.test('50 người dùng trong R3 là đồng thời hay tổng số?')).toBe(true);
+    expect(n1.test('Có phải cùng lúc 50 người dùng không?')).toBe(true);
+    expect(n1.test('Tải đỉnh dự kiến trong vận hành thực tế là bao nhiêu người dùng đồng thời?')).toBe(false);
+    expect(n1.test('R3 đo với 50 người dùng trên phần cứng nào?')).toBe(false);
     // The answered question is the one G1 expects, so run B can check it is not asked again.
     expect(new RegExp(gold.mustRaise[0].questionPattern, 'iu').test(answers.answers[0].question)).toBe(true);
   });
