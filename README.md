@@ -25,7 +25,12 @@ src/
     8-render/           Model → PlantUML → SVG (không LLM)
     9-review/           Accept / reject theo revision
   pipeline/             Nơi duy nhất biết thứ tự các bước. CLI.
-cases/<case>/           input.json, answers.json, gold/<bước>.json (viết tay)
+cases/<case>/           input.json, answers.json, gold/<bước>.json (viết tay),
+                        source.json (nguồn gốc và quy tắc chuyển đổi, nếu case lấy từ ngoài)
+  gold/model.json       Component model viết tay (contracts/model.ts): output mong muốn
+                        của bước 3–7 và input của 8-render
+  reference/            Fixture chuyển từ nguồn ngoài (vd. reference architecture của KB),
+                        cùng contract với gold. Chỉ để so sánh và test render, không phải đáp án
 runs/<case>/<run>/      Kết quả mỗi lần chạy (không commit)
 eval/                   Script đo
 docs/adr/               Quyết định kiến trúc, mỗi ADR tối đa một trang
@@ -47,6 +52,15 @@ Số bước 1–9 khớp với Figure 4.3 trong report. Bước 0 là phần va
 | `step.live.test.ts` | Gọi LLM thật cho riêng bước này, input lấy từ gold của bước trước |
 
 Bước không dùng LLM (0, 8, 9) không có `prompt.ts` và `normalize.ts`.
+
+Bước `8-render` không có `contract.ts` (dùng `contracts/model.ts`) và có thêm hai file:
+
+| File | Trách nhiệm duy nhất |
+|---|---|
+| `generate.ts` | Hàm thuần: model → PlantUML source + danh sách id thực sự được vẽ (`displayed`) |
+| `render.ts` | File duy nhất gọi ra ngoài: puml → svg qua `tools/plantuml.jar` |
+
+Model đúng mà diagram sai: xem `diagram.puml`. Puml sai thì sửa `generate.ts`; puml đúng mà SVG sai thì sửa `render.ts`.
 
 ## Một lần chạy để lại gì
 
@@ -102,7 +116,15 @@ pnpm add -D typescript tsx vitest @types/node
 pnpm test         # test code, không gọi LLM
 pnpm test:live    # chỉ chạy *.live.test.ts, gọi LLM thật (cần .env)
 pnpm typecheck
+pnpm render <case> [gold|reference]   # chỉ chạy 8-render trên cases/<case>/<gold|reference>/model.json,
+                                      # ghi runs/<case>/render-only/diagram.puml, diagram.svg, findings.json
 ```
 
 Copy `.env.example` thành `.env` và điền endpoint, key, model.
-PlantUML: đặt `plantuml.jar` vào `tools/`, cần có Java.
+PlantUML: cần có Java. Tải bản 1.2026.10 vào `tools/plantuml.jar`:
+
+```bash
+curl -fsSL -o tools/plantuml.jar https://repo1.maven.org/maven2/net/sourceforge/plantuml/plantuml/1.2026.10/plantuml-1.2026.10.jar
+```
+
+Kiểm tra `STEP8-RENDER-MISMATCH` đếm phần tử trong SVG theo cấu trúc của đúng bản này.

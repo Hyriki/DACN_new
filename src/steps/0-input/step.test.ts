@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { validateInput } from './step.js';
 
@@ -317,6 +317,22 @@ describe('0-input validateInput', () => {
     for (const f of validateInput(raw).findings) {
       expect(f.message).toMatch(/^[A-Z].*\.$/);
       expect(f.message).toContain(f.path);
+    }
+  });
+});
+
+describe('cases directory', () => {
+  it('16. every cases/*/input.json passes validateInput with no findings', () => {
+    const casesDir = new URL('../../../cases/', import.meta.url);
+    const names = readdirSync(casesDir, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory())
+      .map((entry) => entry.name);
+    expect(names).toEqual(expect.arrayContaining(['clinic', 'mama-crm']));
+    for (const name of names) {
+      const raw = JSON.parse(readFileSync(new URL(`${name}/input.json`, casesDir), 'utf8'));
+      const result = validateInput(raw);
+      expect(result.findings, name).toEqual([]);
+      expect(result.ok, name).toBe(true);
     }
   });
 });

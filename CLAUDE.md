@@ -8,7 +8,9 @@ Thiết kế gốc nằm trong report, Chương 3 (input, PFR/PQR) và Chương 
 Implement đoạn đầu pipeline: từ **structured BA requirements (JSON)** đến **initial component diagram** (model JSON → PlantUML → SVG) đã qua user review. Tương ứng report 4.2 (S01) và 4.3 (S02).
 
 - Người làm: một mình. Hạn: khoảng 11/12/2026 (1 tháng tính từ 11/11/2026).
-- Case chính: clinic appointment system.
+- Case `clinic`: nhỏ (5 requirement, tiếng Việt). Dùng cho test code, gold fixture đầy đủ và smoke test.
+- Case `mama-crm`: 51 requirement, tiếng Anh, lấy từ dev case-000003 của Architecture KB. Dùng để chạy LLM thật ngay từ bước LLM đầu tiên: đo kích thước output, tỉ lệ record giữ được, chi phí. Nguồn gốc và quy tắc chuyển đổi nằm trong `cases/mama-crm/source.json`.
+- Không sửa tay `input.json` của case. Architecture KB (`~/Documents/Architecture-KB-Results`) chỉ đọc; reference architecture trong KB là để so sánh, không phải đáp án.
 - **Ngoài phạm vi lúc này:** knowledge retrieval (4.4), quantum (4.5), style, integration, deployment diagram. Không viết code cho các phần này.
 
 Xong khi:
@@ -100,7 +102,7 @@ Bản đồ đầy đủ và bảng "lỗi ở đâu, sửa ở đó" nằm tron
 - [ ] `5-interactions` — Roles, responsibilities, interactions, scenario walkthrough
 - [ ] `6-characteristics` — Architectural characteristics ở mức action (không có source thì không đề xuất split)
 - [ ] `7-restructure` — Patch ops, tối đa 2 vòng 7 → 5–6
-- [ ] `8-render` — Validate model → PlantUML → SVG (code cố định, không LLM)
+- [x] `8-render` — Validate model → PlantUML → SVG (code cố định, không LLM)
 - [ ] `9-review` — User review, accept/reject theo revision
 
 Thứ tự build: `8-render` và `0-input` trước (deterministic), sau đó 1–6 chạy một lượt bằng CLI, rồi mới đến vòng lặp, revision và UI.

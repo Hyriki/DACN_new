@@ -1,0 +1,114 @@
+{
+  "components": [
+    {
+      "id": "C1",
+      "name": "Quản lý lịch hẹn",
+      "kind": "component",
+      "purpose": "Điều phối vòng đời lịch hẹn và trạng thái slot khi đặt và hủy lịch.",
+      "responsibilities": [
+        {
+          "id": "C1.R1",
+          "text": "Xác nhận đặt lịch sao cho mỗi slot có tối đa một lịch được xác nhận.",
+          "sourceRequirementIds": ["R1"],
+          "basis": "explicit"
+        },
+        {
+          "id": "C1.R2",
+          "text": "Trả phản hồi xung đột chỉ rõ slot khi slot đã có lịch được xác nhận.",
+          "sourceRequirementIds": ["R1"],
+          "basis": "explicit"
+        },
+        {
+          "id": "C1.R3",
+          "text": "Hủy lịch và ghi lại lý do, người thực hiện và thời gian hủy.",
+          "sourceRequirementIds": ["R2"],
+          "basis": "explicit"
+        },
+        {
+          "id": "C1.R4",
+          "text": "Giải phóng slot khi hủy lịch và giữ trạng thái lịch và slot nhất quán.",
+          "sourceRequirementIds": ["R2"],
+          "basis": "explicit"
+        }
+      ],
+      "boundaryRationale": "Đặt lịch và hủy lịch cùng thay đổi vòng đời lịch hẹn và trạng thái slot, nên gom vào một component để việc điều phối giữa chúng tường minh."
+    },
+    {
+      "id": "C2",
+      "name": "Kiểm soát truy cập",
+      "kind": "component",
+      "purpose": "Quyết định một người có được xem một dữ liệu hay không theo chủ sở hữu và phòng khám.",
+      "responsibilities": [
+        {
+          "id": "C2.R1",
+          "text": "Chặn bệnh nhân xem hồ sơ không phải của mình.",
+          "sourceRequirementIds": ["R4"],
+          "basis": "explicit"
+        },
+        {
+          "id": "C2.R2",
+          "text": "Chặn nhân viên xem dữ liệu của phòng khám khác.",
+          "sourceRequirementIds": ["R4"],
+          "basis": "explicit"
+        },
+        {
+          "id": "C2.R3",
+          "text": "Xác định người yêu cầu là ai, có vai trò gì và thuộc phòng khám nào.",
+          "sourceRequirementIds": ["R4"],
+          "basis": "inferred"
+        }
+      ],
+      "boundaryRationale": "Quy tắc quyền áp dụng cho mọi thao tác xem dữ liệu, nên tách riêng để không lặp lại trong từng component nghiệp vụ."
+    },
+    {
+      "id": "C3",
+      "name": "Tra cứu dữ liệu",
+      "kind": "component",
+      "purpose": "Cho bệnh nhân và nhân viên xem dữ liệu trong phạm vi quyền của họ.",
+      "responsibilities": [
+        {
+          "id": "C3.R1",
+          "text": "Cho bệnh nhân xem hồ sơ của chính mình.",
+          "sourceRequirementIds": ["R4"],
+          "basis": "explicit"
+        },
+        {
+          "id": "C3.R2",
+          "text": "Cho nhân viên xem dữ liệu của phòng khám mình.",
+          "sourceRequirementIds": ["R4"],
+          "basis": "explicit"
+        }
+      ],
+      "boundaryRationale": "Thao tác xem không thay đổi trạng thái lịch hẹn hay slot, nên tách khỏi Quản lý lịch hẹn."
+    }
+  ],
+  "relationships": [
+    {
+      "id": "REL1",
+      "from": "C3",
+      "to": "C2",
+      "capability": "kiểm tra quyền xem dữ liệu",
+      "sourceRequirementIds": ["R4"],
+      "basis": "inferred",
+      "rationale": "R4 yêu cầu chặn truy cập sai chủ sở hữu và chéo phòng khám; việc để Tra cứu dữ liệu gọi một component quyền riêng là lựa chọn thiết kế."
+    },
+    {
+      "id": "REL2",
+      "from": "C1",
+      "to": "C2",
+      "capability": "xác định người thực hiện thao tác",
+      "sourceRequirementIds": ["R2"],
+      "basis": "inferred",
+      "rationale": "R2 yêu cầu ghi người thực hiện khi hủy lịch, nên Quản lý lịch hẹn cần biết danh tính người yêu cầu."
+    },
+    {
+      "id": "REL3",
+      "from": "C3",
+      "to": "C1",
+      "capability": "đọc lịch hẹn để hiển thị",
+      "sourceRequirementIds": [],
+      "basis": "unknown",
+      "rationale": "Input không nói dữ liệu được xem có bao gồm lịch hẹn hay không; cần BA làm rõ."
+    }
+  ]
+}

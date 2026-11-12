@@ -1,0 +1,494 @@
+{
+  "case": "mama-crm",
+  "origin": {
+    "dataset": "Architecture KB",
+    "dataset_version": "2.11.0",
+    "split": "dev",
+    "kb_case_id": "case-000003",
+    "file": "cases/dev/case-000003/requirements.json",
+    "sha256": "89ed1ae421e4b6430f9c4c0a7992b17a5afc53db4cae026ddac7b14994660870",
+    "language": "en",
+    "upstream": {
+      "repository_url": "https://github.com/arc42/examples.arc42.org-site",
+      "pinned_url": "https://github.com/arc42/examples.arc42.org-site/tree/e21d41c0d366d2489fa9e9ec9af3f4df052bd0cc/_systems/mama",
+      "license": "CC-BY-SA-4.0",
+      "attribution": "Gernot Starke; reproduced by arc42 Examples"
+    }
+  },
+  "converted_on": "2026-11-12",
+  "rules": {
+    "R1": "KB item of type FR or NFR -> same list, id and text copied byte-for-byte, priority = details.priority, acceptance_criteria = [] (the source has none).",
+    "R2": "KB constraint with details.mandatory = true -> constraints, priority \"must\".",
+    "R3": "KB constraint with details.mandatory = false -> non_functional_requirements with priority \"should\", because the input contract only allows mandatory constraints. The id is kept.",
+    "R4": "title = case.json title; context = requirements.json context; actors = actor names in source order."
+  },
+  "assumptions": [
+    {
+      "field": "design_preferences.metric_priorities",
+      "value": [
+        "sustainable_throughput",
+        "response_time_p95",
+        "scaling_gain",
+        "cpu_utilisation"
+      ],
+      "reason": "Not in the source. Order chosen for this project because the performance requirements of the case are batch-processing targets. Confirmed by the project owner on 2026-11-12."
+    },
+    {
+      "field": "operating_conditions",
+      "value": "all null",
+      "reason": "Not in the source; nothing was derived from the NFR texts."
+    }
+  ],
+  "not_carried_over": [
+    "requirements.json system_summary (describes the realised system rather than the problem).",
+    "Actor descriptions, domain_terms, architecture_mentions, source_refs, evidence ids.",
+    "Per-item details: quality_attribute, target, constraint_type, leakage classification, retrieval eligibility."
+  ],
+  "limits": [
+    "The upstream system is a public arc42 example; an LLM may have seen its reference architecture during training.",
+    "The KB marks these requirements as a source reference, not confirmed by a system owner.",
+    "The KB reference architecture (architecture.json, component.puml) is a comparison reference, not ground truth.",
+    "KB item CON-008 is marked not retrieval-eligible in the KB (a development-process preference); it is kept here as input."
+  ],
+  "items": [
+    {
+      "id": "FR-001",
+      "kb_type": "FR",
+      "target": "functional_requirements",
+      "priority": "must",
+      "rule": "R1"
+    },
+    {
+      "id": "FR-002",
+      "kb_type": "FR",
+      "target": "functional_requirements",
+      "priority": "must",
+      "rule": "R1"
+    },
+    {
+      "id": "FR-003",
+      "kb_type": "FR",
+      "target": "functional_requirements",
+      "priority": "must",
+      "rule": "R1"
+    },
+    {
+      "id": "FR-004",
+      "kb_type": "FR",
+      "target": "functional_requirements",
+      "priority": "must",
+      "rule": "R1"
+    },
+    {
+      "id": "FR-005",
+      "kb_type": "FR",
+      "target": "functional_requirements",
+      "priority": "must",
+      "rule": "R1"
+    },
+    {
+      "id": "FR-006",
+      "kb_type": "FR",
+      "target": "functional_requirements",
+      "priority": "must",
+      "rule": "R1"
+    },
+    {
+      "id": "FR-007",
+      "kb_type": "FR",
+      "target": "functional_requirements",
+      "priority": "must",
+      "rule": "R1"
+    },
+    {
+      "id": "FR-008",
+      "kb_type": "FR",
+      "target": "functional_requirements",
+      "priority": "must",
+      "rule": "R1"
+    },
+    {
+      "id": "FR-009",
+      "kb_type": "FR",
+      "target": "functional_requirements",
+      "priority": "must",
+      "rule": "R1"
+    },
+    {
+      "id": "FR-010",
+      "kb_type": "FR",
+      "target": "functional_requirements",
+      "priority": "must",
+      "rule": "R1"
+    },
+    {
+      "id": "FR-011",
+      "kb_type": "FR",
+      "target": "functional_requirements",
+      "priority": "must",
+      "rule": "R1"
+    },
+    {
+      "id": "FR-012",
+      "kb_type": "FR",
+      "target": "functional_requirements",
+      "priority": "must",
+      "rule": "R1"
+    },
+    {
+      "id": "FR-013",
+      "kb_type": "FR",
+      "target": "functional_requirements",
+      "priority": "must",
+      "rule": "R1"
+    },
+    {
+      "id": "FR-014",
+      "kb_type": "FR",
+      "target": "functional_requirements",
+      "priority": "must",
+      "rule": "R1"
+    },
+    {
+      "id": "FR-015",
+      "kb_type": "FR",
+      "target": "functional_requirements",
+      "priority": "must",
+      "rule": "R1"
+    },
+    {
+      "id": "FR-016",
+      "kb_type": "FR",
+      "target": "functional_requirements",
+      "priority": "must",
+      "rule": "R1"
+    },
+    {
+      "id": "FR-017",
+      "kb_type": "FR",
+      "target": "functional_requirements",
+      "priority": "must",
+      "rule": "R1"
+    },
+    {
+      "id": "FR-018",
+      "kb_type": "FR",
+      "target": "functional_requirements",
+      "priority": "must",
+      "rule": "R1"
+    },
+    {
+      "id": "FR-019",
+      "kb_type": "FR",
+      "target": "functional_requirements",
+      "priority": "must",
+      "rule": "R1"
+    },
+    {
+      "id": "NFR-MOD-001",
+      "kb_type": "NFR",
+      "target": "non_functional_requirements",
+      "priority": "must",
+      "rule": "R1"
+    },
+    {
+      "id": "NFR-MOD-002",
+      "kb_type": "NFR",
+      "target": "non_functional_requirements",
+      "priority": "must",
+      "rule": "R1"
+    },
+    {
+      "id": "NFR-MOD-003",
+      "kb_type": "NFR",
+      "target": "non_functional_requirements",
+      "priority": "must",
+      "rule": "R1"
+    },
+    {
+      "id": "NFR-MOD-004",
+      "kb_type": "NFR",
+      "target": "non_functional_requirements",
+      "priority": "must",
+      "rule": "R1"
+    },
+    {
+      "id": "NFR-MOD-005",
+      "kb_type": "NFR",
+      "target": "non_functional_requirements",
+      "priority": "must",
+      "rule": "R1"
+    },
+    {
+      "id": "NFR-MOD-006",
+      "kb_type": "NFR",
+      "target": "non_functional_requirements",
+      "priority": "must",
+      "rule": "R1"
+    },
+    {
+      "id": "NFR-MOD-007",
+      "kb_type": "NFR",
+      "target": "non_functional_requirements",
+      "priority": "must",
+      "rule": "R1"
+    },
+    {
+      "id": "NFR-MOD-008",
+      "kb_type": "NFR",
+      "target": "non_functional_requirements",
+      "priority": "must",
+      "rule": "R1"
+    },
+    {
+      "id": "NFR-PERF-001",
+      "kb_type": "NFR",
+      "target": "non_functional_requirements",
+      "priority": "must",
+      "rule": "R1"
+    },
+    {
+      "id": "NFR-PERF-002",
+      "kb_type": "NFR",
+      "target": "non_functional_requirements",
+      "priority": "must",
+      "rule": "R1"
+    },
+    {
+      "id": "NFR-SEC-001",
+      "kb_type": "NFR",
+      "target": "non_functional_requirements",
+      "priority": "must",
+      "rule": "R1"
+    },
+    {
+      "id": "NFR-SEC-002",
+      "kb_type": "NFR",
+      "target": "non_functional_requirements",
+      "priority": "must",
+      "rule": "R1"
+    },
+    {
+      "id": "NFR-SEC-003",
+      "kb_type": "NFR",
+      "target": "non_functional_requirements",
+      "priority": "must",
+      "rule": "R1"
+    },
+    {
+      "id": "NFR-SEC-004",
+      "kb_type": "NFR",
+      "target": "non_functional_requirements",
+      "priority": "must",
+      "rule": "R1"
+    },
+    {
+      "id": "NFR-MNT-001",
+      "kb_type": "NFR",
+      "target": "non_functional_requirements",
+      "priority": "must",
+      "rule": "R1"
+    },
+    {
+      "id": "NFR-REL-001",
+      "kb_type": "NFR",
+      "target": "non_functional_requirements",
+      "priority": "must",
+      "rule": "R1"
+    },
+    {
+      "id": "CON-001",
+      "kb_type": "constraint",
+      "target": "constraints",
+      "priority": "must",
+      "rule": "R2"
+    },
+    {
+      "id": "CON-002",
+      "kb_type": "constraint",
+      "target": "constraints",
+      "priority": "must",
+      "rule": "R2"
+    },
+    {
+      "id": "CON-003",
+      "kb_type": "constraint",
+      "target": "constraints",
+      "priority": "must",
+      "rule": "R2"
+    },
+    {
+      "id": "CON-004",
+      "kb_type": "constraint",
+      "target": "constraints",
+      "priority": "must",
+      "rule": "R2"
+    },
+    {
+      "id": "CON-005",
+      "kb_type": "constraint",
+      "target": "constraints",
+      "priority": "must",
+      "rule": "R2"
+    },
+    {
+      "id": "CON-006",
+      "kb_type": "constraint",
+      "target": "non_functional_requirements",
+      "priority": "should",
+      "rule": "R3"
+    },
+    {
+      "id": "CON-007",
+      "kb_type": "constraint",
+      "target": "non_functional_requirements",
+      "priority": "should",
+      "rule": "R3"
+    },
+    {
+      "id": "CON-008",
+      "kb_type": "constraint",
+      "target": "non_functional_requirements",
+      "priority": "should",
+      "rule": "R3"
+    },
+    {
+      "id": "CON-009",
+      "kb_type": "constraint",
+      "target": "constraints",
+      "priority": "must",
+      "rule": "R2"
+    },
+    {
+      "id": "CON-010",
+      "kb_type": "constraint",
+      "target": "constraints",
+      "priority": "must",
+      "rule": "R2"
+    },
+    {
+      "id": "CON-011",
+      "kb_type": "constraint",
+      "target": "constraints",
+      "priority": "must",
+      "rule": "R2"
+    },
+    {
+      "id": "CON-012",
+      "kb_type": "constraint",
+      "target": "constraints",
+      "priority": "must",
+      "rule": "R2"
+    },
+    {
+      "id": "CON-013",
+      "kb_type": "constraint",
+      "target": "constraints",
+      "priority": "must",
+      "rule": "R2"
+    },
+    {
+      "id": "CON-014",
+      "kb_type": "constraint",
+      "target": "constraints",
+      "priority": "must",
+      "rule": "R2"
+    },
+    {
+      "id": "CON-015",
+      "kb_type": "constraint",
+      "target": "constraints",
+      "priority": "must",
+      "rule": "R2"
+    },
+    {
+      "id": "CON-016",
+      "kb_type": "constraint",
+      "target": "constraints",
+      "priority": "must",
+      "rule": "R2"
+    }
+  ],
+  "reference_model": {
+    "file": "reference/model.json",
+    "purpose": "Fixture for 8-render (layout at realistic size) and, later, a comparison reference. It is NOT a gold model: it does not assert what a correct component model for this input is.",
+    "from": {
+      "architecture.json": "92dadd0106600a48741198550299cf1c79c6aff57e54efb0d8347281ec2c2e93",
+      "traceability.json": "a430090b3d2aceb56dbf4218832afcd187d5a43fef111a366345af64bbcbdc90"
+    },
+    "rules": {
+      "M1": "KB elements of kind component, monitoring, client_application -> kind \"component\"; external_system -> kind \"external_system\". KB ids and titles are kept.",
+      "M2": "Excluded: actors, the software_system boundary, the deployable_unit container, data_store and file_store elements (not logical components in this project).",
+      "M3": "Relations are kept only when both ends are included; capability = the KB relation name; basis \"inferred\" because the KB does not link relations to requirements.",
+      "M4": "Each KB traceability link from a requirement to an included element becomes one responsibility citing that requirement; basis \"explicit\" for direct links, \"inferred\" for derived ones. The text only names the link, because the KB has no responsibility statements."
+    },
+    "counts": {
+      "components": 11,
+      "relationships": 18,
+      "responsibilities": 32
+    },
+    "excluded_elements": [
+      {
+        "id": "act_campaign_administrator",
+        "kind": "actor"
+      },
+      {
+        "id": "act_auditor",
+        "kind": "actor"
+      },
+      {
+        "id": "sys_mama",
+        "kind": "software_system"
+      },
+      {
+        "id": "cmp_campaign_runtime",
+        "kind": "deployable_unit"
+      },
+      {
+        "id": "dat_campaign_oracle",
+        "kind": "data_store"
+      },
+      {
+        "id": "sto_campaign_files",
+        "kind": "file_store"
+      },
+      {
+        "id": "sto_audit_archive",
+        "kind": "file_store"
+      },
+      {
+        "id": "dat_common_metadata_store",
+        "kind": "data_store"
+      }
+    ],
+    "excluded_relations": [
+      "rel_admin_uses_configuration_ui",
+      "rel_auditor_uses_archive",
+      "rel_campaign_data_sql_oracle",
+      "rel_campaign_data_uses_file_storage",
+      "rel_import_uses_audit_archive",
+      "rel_campaign_data_uses_common_metadata"
+    ],
+    "requirement_links_not_carried": [
+      "CON-002 -> cmp_campaign_runtime",
+      "CON-003 -> dat_campaign_oracle",
+      "CON-004 -> node_campaign_vm",
+      "CON-005 -> sys_mama",
+      "CON-009 -> sys_mama",
+      "CON-010 -> node_campaign_vm",
+      "CON-011 -> cmp_campaign_runtime",
+      "CON-013 -> env_production",
+      "CON-014 -> sys_mama",
+      "CON-015 -> sys_mama",
+      "FR-001 -> sys_mama",
+      "FR-015 -> rel_net_mandator_import",
+      "FR-017 -> sto_audit_archive",
+      "NFR-MNT-001 -> sys_mama",
+      "NFR-PERF-001 -> sto_campaign_files",
+      "NFR-SEC-001 -> node_campaign_vm",
+      "NFR-SEC-002 -> sto_audit_archive",
+      "NFR-SEC-003 -> sys_mama"
+    ],
+    "kb_status": "KB marks this architecture as a historical canonical diagram that was not re-audited."
+  }
+}

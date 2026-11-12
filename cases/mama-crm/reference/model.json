@@ -1,0 +1,520 @@
+{
+  "components": [
+    {
+      "id": "ext_mandator",
+      "name": "Mandator",
+      "kind": "external_system",
+      "purpose": "KB reference element of kind \"external_system\"; the KB records no description for it.",
+      "responsibilities": [],
+      "boundaryRationale": null
+    },
+    {
+      "id": "ext_partner",
+      "name": "Campaign Partner",
+      "kind": "external_system",
+      "purpose": "KB reference element of kind \"external_system\"; the KB records no description for it.",
+      "responsibilities": [],
+      "boundaryRationale": null
+    },
+    {
+      "id": "cmp_import_handler",
+      "name": "Import Handler",
+      "kind": "component",
+      "purpose": "KB reference element of kind \"component\"; the KB records no description for it.",
+      "responsibilities": [
+        {
+          "id": "cmp_import_handler.R1",
+          "text": "Realises FR-002 (KB traceability TR-0002).",
+          "sourceRequirementIds": [
+            "FR-002"
+          ],
+          "basis": "explicit"
+        },
+        {
+          "id": "cmp_import_handler.R2",
+          "text": "Realises FR-004 (KB traceability TR-0004).",
+          "sourceRequirementIds": [
+            "FR-004"
+          ],
+          "basis": "explicit"
+        },
+        {
+          "id": "cmp_import_handler.R3",
+          "text": "Realises FR-014 (KB traceability TR-0014).",
+          "sourceRequirementIds": [
+            "FR-014"
+          ],
+          "basis": "explicit"
+        },
+        {
+          "id": "cmp_import_handler.R4",
+          "text": "Motivated by NFR-MOD-003 (KB traceability TR-0022).",
+          "sourceRequirementIds": [
+            "NFR-MOD-003"
+          ],
+          "basis": "explicit"
+        },
+        {
+          "id": "cmp_import_handler.R5",
+          "text": "Motivated by NFR-MOD-004 (KB traceability TR-0023).",
+          "sourceRequirementIds": [
+            "NFR-MOD-004"
+          ],
+          "basis": "explicit"
+        },
+        {
+          "id": "cmp_import_handler.R6",
+          "text": "Motivated by NFR-MOD-005 (KB traceability TR-0024).",
+          "sourceRequirementIds": [
+            "NFR-MOD-005"
+          ],
+          "basis": "explicit"
+        },
+        {
+          "id": "cmp_import_handler.R7",
+          "text": "Motivated by NFR-PERF-002 (KB traceability TR-0029).",
+          "sourceRequirementIds": [
+            "NFR-PERF-002"
+          ],
+          "basis": "explicit"
+        }
+      ],
+      "boundaryRationale": null
+    },
+    {
+      "id": "cmp_export_handler",
+      "name": "Export Handler",
+      "kind": "component",
+      "purpose": "KB reference element of kind \"component\"; the KB records no description for it.",
+      "responsibilities": [
+        {
+          "id": "cmp_export_handler.R1",
+          "text": "Realises FR-003 (KB traceability TR-0003).",
+          "sourceRequirementIds": [
+            "FR-003"
+          ],
+          "basis": "explicit"
+        },
+        {
+          "id": "cmp_export_handler.R2",
+          "text": "Realises FR-006 (KB traceability TR-0006).",
+          "sourceRequirementIds": [
+            "FR-006"
+          ],
+          "basis": "explicit"
+        },
+        {
+          "id": "cmp_export_handler.R3",
+          "text": "Realises FR-007 (KB traceability TR-0007).",
+          "sourceRequirementIds": [
+            "FR-007"
+          ],
+          "basis": "explicit"
+        },
+        {
+          "id": "cmp_export_handler.R4",
+          "text": "Motivated by NFR-MOD-006 (KB traceability TR-0025).",
+          "sourceRequirementIds": [
+            "NFR-MOD-006"
+          ],
+          "basis": "explicit"
+        },
+        {
+          "id": "cmp_export_handler.R5",
+          "text": "Motivated by NFR-MOD-007 (KB traceability TR-0026).",
+          "sourceRequirementIds": [
+            "NFR-MOD-007"
+          ],
+          "basis": "explicit"
+        },
+        {
+          "id": "cmp_export_handler.R6",
+          "text": "Motivated by NFR-MOD-008 (KB traceability TR-0027).",
+          "sourceRequirementIds": [
+            "NFR-MOD-008"
+          ],
+          "basis": "explicit"
+        },
+        {
+          "id": "cmp_export_handler.R7",
+          "text": "Constrained by NFR-SEC-004 (KB traceability TR-0033).",
+          "sourceRequirementIds": [
+            "NFR-SEC-004"
+          ],
+          "basis": "inferred"
+        }
+      ],
+      "boundaryRationale": null
+    },
+    {
+      "id": "cmp_configuration",
+      "name": "Configuration",
+      "kind": "component",
+      "purpose": "KB reference element of kind \"component\"; the KB records no description for it.",
+      "responsibilities": [
+        {
+          "id": "cmp_configuration.R1",
+          "text": "Realises FR-010 (KB traceability TR-0010).",
+          "sourceRequirementIds": [
+            "FR-010"
+          ],
+          "basis": "explicit"
+        },
+        {
+          "id": "cmp_configuration.R2",
+          "text": "Realises FR-011 (KB traceability TR-0011).",
+          "sourceRequirementIds": [
+            "FR-011"
+          ],
+          "basis": "explicit"
+        },
+        {
+          "id": "cmp_configuration.R3",
+          "text": "Realises FR-012 (KB traceability TR-0012).",
+          "sourceRequirementIds": [
+            "FR-012"
+          ],
+          "basis": "explicit"
+        },
+        {
+          "id": "cmp_configuration.R4",
+          "text": "Realises FR-016 (KB traceability TR-0016).",
+          "sourceRequirementIds": [
+            "FR-016"
+          ],
+          "basis": "explicit"
+        },
+        {
+          "id": "cmp_configuration.R5",
+          "text": "Motivated by NFR-MOD-001 (KB traceability TR-0020).",
+          "sourceRequirementIds": [
+            "NFR-MOD-001"
+          ],
+          "basis": "explicit"
+        },
+        {
+          "id": "cmp_configuration.R6",
+          "text": "Motivated by NFR-MOD-002 (KB traceability TR-0021).",
+          "sourceRequirementIds": [
+            "NFR-MOD-002"
+          ],
+          "basis": "explicit"
+        },
+        {
+          "id": "cmp_configuration.R7",
+          "text": "Constrained by CON-001 (KB traceability TR-0036).",
+          "sourceRequirementIds": [
+            "CON-001"
+          ],
+          "basis": "explicit"
+        }
+      ],
+      "boundaryRationale": null
+    },
+    {
+      "id": "cmp_reporting",
+      "name": "Reporting",
+      "kind": "component",
+      "purpose": "KB reference element of kind \"component\"; the KB records no description for it.",
+      "responsibilities": [
+        {
+          "id": "cmp_reporting.R1",
+          "text": "Realises FR-008 (KB traceability TR-0008).",
+          "sourceRequirementIds": [
+            "FR-008"
+          ],
+          "basis": "explicit"
+        },
+        {
+          "id": "cmp_reporting.R2",
+          "text": "Motivated by NFR-REL-001 (KB traceability TR-0035).",
+          "sourceRequirementIds": [
+            "NFR-REL-001"
+          ],
+          "basis": "explicit"
+        }
+      ],
+      "boundaryRationale": null
+    },
+    {
+      "id": "cmp_process_control",
+      "name": "Process Control",
+      "kind": "component",
+      "purpose": "KB reference element of kind \"component\"; the KB records no description for it.",
+      "responsibilities": [
+        {
+          "id": "cmp_process_control.R1",
+          "text": "Realises FR-005 (KB traceability TR-0005).",
+          "sourceRequirementIds": [
+            "FR-005"
+          ],
+          "basis": "explicit"
+        },
+        {
+          "id": "cmp_process_control.R2",
+          "text": "Realises FR-013 (KB traceability TR-0013).",
+          "sourceRequirementIds": [
+            "FR-013"
+          ],
+          "basis": "explicit"
+        },
+        {
+          "id": "cmp_process_control.R3",
+          "text": "Realises FR-018 (KB traceability TR-0018).",
+          "sourceRequirementIds": [
+            "FR-018"
+          ],
+          "basis": "inferred"
+        }
+      ],
+      "boundaryRationale": null
+    },
+    {
+      "id": "cmp_campaign_data_management",
+      "name": "Campaign Data Management",
+      "kind": "component",
+      "purpose": "KB reference element of kind \"component\"; the KB records no description for it.",
+      "responsibilities": [
+        {
+          "id": "cmp_campaign_data_management.R1",
+          "text": "Constrained by CON-016 (KB traceability TR-0050).",
+          "sourceRequirementIds": [
+            "CON-016"
+          ],
+          "basis": "inferred"
+        }
+      ],
+      "boundaryRationale": null
+    },
+    {
+      "id": "obs_operations_monitoring",
+      "name": "Operations Monitoring",
+      "kind": "component",
+      "purpose": "KB reference element of kind \"monitoring\"; the KB records no description for it.",
+      "responsibilities": [],
+      "boundaryRationale": null
+    },
+    {
+      "id": "cmp_campaign_configuration_ui",
+      "name": "Campaign Configuration UI",
+      "kind": "component",
+      "purpose": "KB reference element of kind \"client_application\"; the KB records no description for it.",
+      "responsibilities": [
+        {
+          "id": "cmp_campaign_configuration_ui.R1",
+          "text": "Realises FR-019 (KB traceability TR-0019).",
+          "sourceRequirementIds": [
+            "FR-019"
+          ],
+          "basis": "explicit"
+        },
+        {
+          "id": "cmp_campaign_configuration_ui.R2",
+          "text": "Constrained by CON-012 (KB traceability TR-0046).",
+          "sourceRequirementIds": [
+            "CON-012"
+          ],
+          "basis": "explicit"
+        }
+      ],
+      "boundaryRationale": null
+    },
+    {
+      "id": "cmp_code_generator",
+      "name": "Code Generator",
+      "kind": "component",
+      "purpose": "KB reference element of kind \"component\"; the KB records no description for it.",
+      "responsibilities": [
+        {
+          "id": "cmp_code_generator.R1",
+          "text": "Realises FR-009 (KB traceability TR-0009).",
+          "sourceRequirementIds": [
+            "FR-009"
+          ],
+          "basis": "explicit"
+        },
+        {
+          "id": "cmp_code_generator.R2",
+          "text": "Motivated by CON-006 (KB traceability TR-0041).",
+          "sourceRequirementIds": [
+            "CON-006"
+          ],
+          "basis": "explicit"
+        },
+        {
+          "id": "cmp_code_generator.R3",
+          "text": "Motivated by CON-007 (KB traceability TR-0042).",
+          "sourceRequirementIds": [
+            "CON-007"
+          ],
+          "basis": "explicit"
+        }
+      ],
+      "boundaryRationale": null
+    }
+  ],
+  "relationships": [
+    {
+      "id": "rel_mandator_uses_import",
+      "from": "ext_mandator",
+      "to": "cmp_import_handler",
+      "capability": "uses",
+      "sourceRequirementIds": [],
+      "basis": "inferred",
+      "rationale": null
+    },
+    {
+      "id": "rel_partner_uses_import",
+      "from": "ext_partner",
+      "to": "cmp_import_handler",
+      "capability": "uses",
+      "sourceRequirementIds": [],
+      "basis": "inferred",
+      "rationale": null
+    },
+    {
+      "id": "rel_export_uses_mandator",
+      "from": "cmp_export_handler",
+      "to": "ext_mandator",
+      "capability": "uses",
+      "sourceRequirementIds": [],
+      "basis": "inferred",
+      "rationale": null
+    },
+    {
+      "id": "rel_export_uses_partner",
+      "from": "cmp_export_handler",
+      "to": "ext_partner",
+      "capability": "uses",
+      "sourceRequirementIds": [],
+      "basis": "inferred",
+      "rationale": null
+    },
+    {
+      "id": "rel_reporting_uses_mandator",
+      "from": "cmp_reporting",
+      "to": "ext_mandator",
+      "capability": "uses",
+      "sourceRequirementIds": [],
+      "basis": "inferred",
+      "rationale": null
+    },
+    {
+      "id": "rel_reporting_uses_partner",
+      "from": "cmp_reporting",
+      "to": "ext_partner",
+      "capability": "uses",
+      "sourceRequirementIds": [],
+      "basis": "inferred",
+      "rationale": null
+    },
+    {
+      "id": "rel_configuration_ui_uses_configuration",
+      "from": "cmp_campaign_configuration_ui",
+      "to": "cmp_configuration",
+      "capability": "uses",
+      "sourceRequirementIds": [],
+      "basis": "inferred",
+      "rationale": null
+    },
+    {
+      "id": "rel_configuration_uses_import",
+      "from": "cmp_import_handler",
+      "to": "cmp_configuration",
+      "capability": "uses",
+      "sourceRequirementIds": [],
+      "basis": "inferred",
+      "rationale": null
+    },
+    {
+      "id": "rel_configuration_uses_export",
+      "from": "cmp_export_handler",
+      "to": "cmp_configuration",
+      "capability": "uses",
+      "sourceRequirementIds": [],
+      "basis": "inferred",
+      "rationale": null
+    },
+    {
+      "id": "rel_configuration_uses_process_control",
+      "from": "cmp_process_control",
+      "to": "cmp_configuration",
+      "capability": "uses",
+      "sourceRequirementIds": [],
+      "basis": "inferred",
+      "rationale": null
+    },
+    {
+      "id": "rel_process_control_uses_import",
+      "from": "cmp_process_control",
+      "to": "cmp_import_handler",
+      "capability": "uses",
+      "sourceRequirementIds": [],
+      "basis": "inferred",
+      "rationale": null
+    },
+    {
+      "id": "rel_process_control_uses_export",
+      "from": "cmp_process_control",
+      "to": "cmp_export_handler",
+      "capability": "uses",
+      "sourceRequirementIds": [],
+      "basis": "inferred",
+      "rationale": null
+    },
+    {
+      "id": "rel_import_uses_campaign_data",
+      "from": "cmp_import_handler",
+      "to": "cmp_campaign_data_management",
+      "capability": "uses",
+      "sourceRequirementIds": [],
+      "basis": "inferred",
+      "rationale": null
+    },
+    {
+      "id": "rel_export_uses_campaign_data",
+      "from": "cmp_export_handler",
+      "to": "cmp_campaign_data_management",
+      "capability": "uses",
+      "sourceRequirementIds": [],
+      "basis": "inferred",
+      "rationale": null
+    },
+    {
+      "id": "rel_reporting_uses_campaign_data",
+      "from": "cmp_reporting",
+      "to": "cmp_campaign_data_management",
+      "capability": "uses",
+      "sourceRequirementIds": [],
+      "basis": "inferred",
+      "rationale": null
+    },
+    {
+      "id": "rel_monitoring_uses_process_control",
+      "from": "obs_operations_monitoring",
+      "to": "cmp_process_control",
+      "capability": "uses",
+      "sourceRequirementIds": [],
+      "basis": "inferred",
+      "rationale": null
+    },
+    {
+      "id": "rel_monitoring_uses_campaign_data",
+      "from": "obs_operations_monitoring",
+      "to": "cmp_campaign_data_management",
+      "capability": "uses",
+      "sourceRequirementIds": [],
+      "basis": "inferred",
+      "rationale": null
+    },
+    {
+      "id": "rel_generator_uses_campaign_data",
+      "from": "cmp_code_generator",
+      "to": "cmp_campaign_data_management",
+      "capability": "uses",
+      "sourceRequirementIds": [],
+      "basis": "inferred",
+      "rationale": null
+    }
+  ]
+}

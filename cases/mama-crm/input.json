@@ -1,0 +1,339 @@
+{
+  "schema_version": "1.0.0",
+  "title": "MaMa-CRM",
+  "context": "A data-center operator needs a configurable platform that can coordinate high-volume customer-contact campaigns for different client organizations and service partners while adapting campaign data, exchange formats, transport channels and business rules without campaign-specific source-code changes.",
+  "actors": [
+    "Mandator",
+    "Partner",
+    "Campaign Administrator",
+    "Auditor or Regulatory Authority"
+  ],
+  "functional_requirements": [
+    {
+      "id": "FR-001",
+      "text": "The platform shall support configurable mass-market campaigns including contract or tariff changes, billing-information processing, identity-image handling and meter-reading collection.",
+      "priority": "must",
+      "acceptance_criteria": []
+    },
+    {
+      "id": "FR-002",
+      "text": "The system shall import client and campaign master data supplied by the mandator.",
+      "priority": "must",
+      "acceptance_criteria": []
+    },
+    {
+      "id": "FR-003",
+      "text": "The system shall send each partner only the client data required for that partner's assigned campaign activity.",
+      "priority": "must",
+      "acceptance_criteria": []
+    },
+    {
+      "id": "FR-004",
+      "text": "The system shall import preliminary results, process logs and partner status reports and evaluate them before marking campaign results final.",
+      "priority": "must",
+      "acceptance_criteria": []
+    },
+    {
+      "id": "FR-005",
+      "text": "The system shall evaluate campaign-specific rules to determine the next activities, their order, triggers, reminders, required data, retention actions and exception contacts.",
+      "priority": "must",
+      "acceptance_criteria": []
+    },
+    {
+      "id": "FR-006",
+      "text": "The system shall return the final campaign results needed by the mandator to update its own master data and complete follow-up actions.",
+      "priority": "must",
+      "acceptance_criteria": []
+    },
+    {
+      "id": "FR-007",
+      "text": "When client data is invalid, outdated or incomplete, the system shall send a clarification request to the mandator and accept corrected data or client revocation.",
+      "priority": "must",
+      "acceptance_criteria": []
+    },
+    {
+      "id": "FR-008",
+      "text": "The system shall provide campaign status reports and reliable reports of activities that have financial consequences for mandators and partners.",
+      "priority": "must",
+      "acceptance_criteria": []
+    },
+    {
+      "id": "FR-009",
+      "text": "Administrators shall be able to define campaign-specific client attributes and related business entity types before campaign execution.",
+      "priority": "must",
+      "acceptance_criteria": []
+    },
+    {
+      "id": "FR-010",
+      "text": "Administrators shall be able to configure campaign communication channels, credentials and operational contact information.",
+      "priority": "must",
+      "acceptance_criteria": []
+    },
+    {
+      "id": "FR-011",
+      "text": "Administrators shall be able to define campaign metadata including start and end dates, activity target dates, reply addresses and contact channels.",
+      "priority": "must",
+      "acceptance_criteria": []
+    },
+    {
+      "id": "FR-012",
+      "text": "Administrators shall be able to configure inbound, outbound and internal campaign activities, including scheduled data-maintenance activities.",
+      "priority": "must",
+      "acceptance_criteria": []
+    },
+    {
+      "id": "FR-013",
+      "text": "Administrators shall be able to configure campaign activity flows, conditions and plausibility checks.",
+      "priority": "must",
+      "acceptance_criteria": []
+    },
+    {
+      "id": "FR-014",
+      "text": "The system shall import and export configurable CSV, fixed-record-length and XML data formats, including variations in field order, delimiters and validation rules.",
+      "priority": "must",
+      "acceptance_criteria": []
+    },
+    {
+      "id": "FR-015",
+      "text": "The system shall exchange campaign data over FTP, SFTP, HTTP and HTTPS while acting as either client or server as required by a campaign.",
+      "priority": "must",
+      "acceptance_criteria": []
+    },
+    {
+      "id": "FR-016",
+      "text": "For each campaign activity, administrators shall be able to configure lossless compression, encryption, credentials, checksums and transmission metadata.",
+      "priority": "must",
+      "acceptance_criteria": []
+    },
+    {
+      "id": "FR-017",
+      "text": "The system shall archive every incoming file for the campaign's required audit period before campaign-specific processing changes its contents.",
+      "priority": "must",
+      "acceptance_criteria": []
+    },
+    {
+      "id": "FR-018",
+      "text": "The system shall execute configured deletion activities for client and campaign data after the applicable completion or termination period, including associated backups, configuration and metadata when the campaign is closed.",
+      "priority": "must",
+      "acceptance_criteria": []
+    },
+    {
+      "id": "FR-019",
+      "text": "Authorized administrators shall be able to initialize, configure and operate each campaign instance through an administrative interface.",
+      "priority": "must",
+      "acceptance_criteria": []
+    }
+  ],
+  "non_functional_requirements": [
+    {
+      "id": "NFR-MOD-001",
+      "text": "A new mandator or campaign with new data structures and file formats shall be supported without modifying campaign-specific source code.",
+      "priority": "must",
+      "acceptance_criteria": []
+    },
+    {
+      "id": "NFR-MOD-002",
+      "text": "InDAC administrators shall be able to configure all campaign-specific data exchange and rule aspects within one workday.",
+      "priority": "must",
+      "acceptance_criteria": []
+    },
+    {
+      "id": "NFR-MOD-003",
+      "text": "Given format documentation and at least 10 test records, a new CSV import format shall be configurable during campaign configuration within two hours.",
+      "priority": "must",
+      "acceptance_criteria": []
+    },
+    {
+      "id": "NFR-MOD-004",
+      "text": "Given format documentation and at least 10 test records, a new fixed-field import format shall be configurable during campaign configuration within two hours.",
+      "priority": "must",
+      "acceptance_criteria": []
+    },
+    {
+      "id": "NFR-MOD-005",
+      "text": "Given format documentation and at least 10 test records, a new XML import format shall be configurable during campaign configuration within two hours.",
+      "priority": "must",
+      "acceptance_criteria": []
+    },
+    {
+      "id": "NFR-MOD-006",
+      "text": "Given format documentation and at least 10 test records, a new CSV export format shall be configurable during campaign configuration within two hours.",
+      "priority": "must",
+      "acceptance_criteria": []
+    },
+    {
+      "id": "NFR-MOD-007",
+      "text": "Given format documentation and at least 10 test records, a new fixed-field export format shall be configurable during campaign configuration within two hours.",
+      "priority": "must",
+      "acceptance_criteria": []
+    },
+    {
+      "id": "NFR-MOD-008",
+      "text": "Given format documentation and at least 10 test records, a new XML export format shall be configurable during campaign configuration within two hours.",
+      "priority": "must",
+      "acceptance_criteria": []
+    },
+    {
+      "id": "NFR-PERF-001",
+      "text": "The system shall import and fully process 250,000 scanned documents, including associated image files, within 24 hours.",
+      "priority": "must",
+      "acceptance_criteria": []
+    },
+    {
+      "id": "NFR-PERF-002",
+      "text": "The system shall import and fully process 100,000 records from a CSV file within 30 minutes.",
+      "priority": "must",
+      "acceptance_criteria": []
+    },
+    {
+      "id": "NFR-SEC-001",
+      "text": "Client and campaign data belonging to one mandator shall never be accessible to another mandator.",
+      "priority": "must",
+      "acceptance_criteria": []
+    },
+    {
+      "id": "NFR-SEC-002",
+      "text": "Incoming campaign evidence retained for its applicable period, normally 90 to 180 days after campaign end, shall be made completely accessible to an authorized auditor within at most 90 minutes.",
+      "priority": "must",
+      "acceptance_criteria": []
+    },
+    {
+      "id": "NFR-SEC-003",
+      "text": "Campaigns involving clients' financial data shall process and manage that data in compliance with PCI DSS requirements.",
+      "priority": "must",
+      "acceptance_criteria": []
+    },
+    {
+      "id": "NFR-SEC-004",
+      "text": "Outbound partner interfaces shall enforce data minimality so that each partner receives only the client attributes needed for its campaign task.",
+      "priority": "must",
+      "acceptance_criteria": []
+    },
+    {
+      "id": "NFR-MNT-001",
+      "text": "The system shall have maintainable, understandable and expressive technical documentation suitable for long-lived and cost-effective operation.",
+      "priority": "must",
+      "acceptance_criteria": []
+    },
+    {
+      "id": "NFR-REL-001",
+      "text": "Reports of campaign activities that cause charges shall be reliable and trustworthy for both mandators and partners.",
+      "priority": "must",
+      "acceptance_criteria": []
+    },
+    {
+      "id": "CON-006",
+      "text": "Code generation or model-driven software development is preferred during development.",
+      "priority": "should",
+      "acceptance_criteria": []
+    },
+    {
+      "id": "CON-007",
+      "text": "Use of a UML modeling tool is recommended during development.",
+      "priority": "should",
+      "acceptance_criteria": []
+    },
+    {
+      "id": "CON-008",
+      "text": "InDAC prefers an iterative development process but does not mandate it.",
+      "priority": "should",
+      "acceptance_criteria": []
+    }
+  ],
+  "constraints": [
+    {
+      "id": "CON-001",
+      "text": "A campaign shall be set up through configuration without requiring programming.",
+      "priority": "must",
+      "acceptance_criteria": []
+    },
+    {
+      "id": "CON-002",
+      "text": "MaMa-CRM shall run on a Java runtime newer than version 1.6.",
+      "priority": "must",
+      "acceptance_criteria": []
+    },
+    {
+      "id": "CON-003",
+      "text": "Oracle Database shall be used for campaign data storage because of the operator's licensing agreement.",
+      "priority": "must",
+      "acceptance_criteria": []
+    },
+    {
+      "id": "CON-004",
+      "text": "The system shall run on Linux, preferably a hardened Red Hat Enterprise Linux edition.",
+      "priority": "must",
+      "acceptance_criteria": []
+    },
+    {
+      "id": "CON-005",
+      "text": "Open-source frameworks may be used only with licenses acceptable to InDAC; GNU and FSF licenses are prohibited.",
+      "priority": "must",
+      "acceptance_criteria": []
+    },
+    {
+      "id": "CON-009",
+      "text": "Technical documentation is a required part of the long-lived system delivery.",
+      "priority": "must",
+      "acceptance_criteria": []
+    },
+    {
+      "id": "CON-010",
+      "text": "Every MaMa-CRM campaign instance shall be operable in its own virtual machine.",
+      "priority": "must",
+      "acceptance_criteria": []
+    },
+    {
+      "id": "CON-011",
+      "text": "The campaign runtime shall operate in batch or background mode to minimize operational overhead.",
+      "priority": "must",
+      "acceptance_criteria": []
+    },
+    {
+      "id": "CON-012",
+      "text": "Complete campaign configuration shall be possible through a custom Eclipse plugin or, alternatively, a browser interface.",
+      "priority": "must",
+      "acceptance_criteria": []
+    },
+    {
+      "id": "CON-013",
+      "text": "MaMa-CRM shall be operated exclusively by InDAC and shall not become a marketable product.",
+      "priority": "must",
+      "acceptance_criteria": []
+    },
+    {
+      "id": "CON-014",
+      "text": "MaMa-CRM shall not replace a conventional general-purpose CRM system.",
+      "priority": "must",
+      "acceptance_criteria": []
+    },
+    {
+      "id": "CON-015",
+      "text": "The system shall not perform billing or payment for charges generated by campaign activities.",
+      "priority": "must",
+      "acceptance_criteria": []
+    },
+    {
+      "id": "CON-016",
+      "text": "Mandators remain the owners of campaign-related client data, and all campaign data, backups, configuration and metadata shall be purgeable when the campaign lifecycle requires deletion.",
+      "priority": "must",
+      "acceptance_criteria": []
+    }
+  ],
+  "design_preferences": {
+    "metric_priorities": [
+      "sustainable_throughput",
+      "response_time_p95",
+      "scaling_gain",
+      "cpu_utilisation"
+    ]
+  },
+  "operating_conditions": {
+    "critical_scenarios": null,
+    "expected_load": null,
+    "peak_load": null,
+    "data_volume": null,
+    "growth": null,
+    "resource_budget": null
+  }
+}
