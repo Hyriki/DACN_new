@@ -7,7 +7,7 @@ import { callStructured, type Usage } from '../../llm/structured.js';
 import { buildLlmSchema } from './contract.js';
 import { normalizeIssues } from './normalize.js';
 import { buildMessages } from './prompt.js';
-import { checkIssues, type IssueFinding, notAList } from './rules.js';
+import { checkIssues, emptyResult, type IssueFinding, notAList } from './rules.js';
 
 const STEP = '1-clarify';
 
@@ -27,7 +27,7 @@ export interface ClarifyDeps {
 }
 
 export interface ClarifyResult {
-  /** False only when the LLM wrapper reported a blocking finding. */
+  /** False when the LLM wrapper reported a blocking finding or the response has no issue list. */
   ok: boolean;
   issues: ClarificationRecord[];
   findings: Finding[];
@@ -62,6 +62,7 @@ export async function clarify(input: SystemInput, options: ClarifyOptions, deps:
   if (response.ok) {
     normalized = normalizeIssues(response.data);
     const checked = normalized === null ? { kept: [], findings: [notAList()] } : checkIssues(normalized, requirementIds);
+    if (normalized !== null && checked.kept.length === 0 && requirementIds.length > 0) checked.findings.push(emptyResult(requirementIds.length));
     issues = checked.kept.map(({ issue }, position) => ({ id: `I${position + 1}`, ...issue, raisedBy: STEP, status: 'open', answer: null }));
     const idByIndex = new Map(checked.kept.map(({ index }, position) => [index, issues[position]!.id]));
     const stepFindings = checked.findings.map(({ index, ...finding }: IssueFinding): Finding => {
@@ -74,5 +75,6 @@ export async function clarify(input: SystemInput, options: ClarifyOptions, deps:
   writeArtefact(artefactDir, 'normalized.json', { issues: normalized });
   writeArtefact(artefactDir, 'output.json', { issues });
   writeArtefact(artefactDir, 'findings.json', findings);
-  return { ok: response.ok, issues, findings, usage: response.usage, latencyMs: response.latencyMs };
+  const ok = response.ok && !findings.some((f) => f.severity === 'blocking');
+  return { ok, issues, findings, usage: response.usage, latencyMs: response.latencyMs };
 }

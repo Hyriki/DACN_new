@@ -162,10 +162,10 @@ describe('1-clarify rules', () => {
     expect(findings[0]!.message).toContain('kind');
   });
 
-  it('5a2. STEP1-SCHEMA: issues that is not an array yields no record', async () => {
+  it('5a2. STEP1-SCHEMA: issues that is not an array is blocking → ok false, no record', async () => {
     const result = await run('nothing');
-    expect(result).toMatchObject({ ok: true, issues: [] });
-    expect(result.findings).toEqual([expect.objectContaining({ ruleId: 'STEP1-SCHEMA', severity: 'warning', path: '/issues' })]);
+    expect(result).toMatchObject({ ok: false, issues: [] });
+    expect(result.findings).toEqual([expect.objectContaining({ ruleId: 'STEP1-SCHEMA', severity: 'blocking', path: '/issues' })]);
   });
 
   it('5b. STEP1-UNKNOWN-REQ: the unknown id is removed, the record stays', async () => {
@@ -218,7 +218,16 @@ describe('1-clarify rules', () => {
     expect(findings[0]!.recordId).toBeUndefined();
   });
 
-  it('5g. no rule of this step is blocking', async () => {
+  it('5i. STEP1-EMPTY-RESULT: no issue left for an input with requirements is a warning', async () => {
+    for (const issues of [[], [issue({ summary: '' })]]) {
+      const result = await run(issues);
+      expect(result).toMatchObject({ ok: true, issues: [] });
+      expect(rule(result.findings, 'STEP1-EMPTY-RESULT')).toEqual([expect.objectContaining({ severity: 'warning', path: '/issues' })]);
+    }
+    expect(rule((await run([issue()])).findings, 'STEP1-EMPTY-RESULT')).toEqual([]);
+  });
+
+  it('5g. no per-record rule of this step is blocking', async () => {
     const result = await run([issue({ kind: 'x' }), issue({ requirementIds: ['R99'], question: null }), issue({ kind: 'design_alternative' }), issue(), issue()]);
     expect(result.ok).toBe(true);
     expect(result.findings.length).toBeGreaterThanOrEqual(5);
@@ -273,9 +282,10 @@ describe('1-clarify step', () => {
     expect(result.findings.map((f) => f.ruleId)).toEqual(['LLM-FENCED-JSON', 'STEP1-NO-SOURCE']);
   });
 
-  it('9. an empty issue list is a valid result', async () => {
+  it('9. an empty issue list is a valid result, flagged with a warning', async () => {
     const result = await run([]);
-    expect(result).toMatchObject({ ok: true, issues: [], findings: [] });
+    expect(result).toMatchObject({ ok: true, issues: [] });
+    expect(result.findings.map((f) => f.ruleId)).toEqual(['STEP1-EMPTY-RESULT']);
   });
 
   it('10. writes input.json, normalized.json, output.json and findings.json', async () => {

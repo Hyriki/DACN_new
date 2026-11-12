@@ -1,11 +1,12 @@
 import type { Finding, Severity } from '../../contracts/finding.js';
 import { LlmIssue } from './contract.js';
 
-// Per-record rules of step 1. None is blocking: a bad record is dropped or
-// fixed and the rest goes on.
+// Rules of step 1. Per-record rules never block: a bad record is dropped or
+// fixed and the rest goes on. The only blocking case is a response without an
+// issue list at all (notAList).
 
 export const RULES = {
-  /** The record does not fit LlmIssue. The record is dropped. */
+  /** The record does not fit LlmIssue: the record is dropped. Or `issues` is not an array: blocking. */
   SCHEMA: 'STEP1-SCHEMA',
   /** A requirement id that is not in the input. The id is removed, the record stays. */
   UNKNOWN_REQ: 'STEP1-UNKNOWN-REQ',
@@ -17,6 +18,8 @@ export const RULES = {
   NO_SOURCE: 'STEP1-NO-SOURCE',
   /** Same kind, same set of requirement ids and same question as an earlier record. The later one is dropped. */
   DUPLICATE_ISSUE: 'STEP1-DUPLICATE-ISSUE',
+  /** The input has requirements but no issue is left. Not an error by itself, but worth a look at raw.json. */
+  EMPTY_RESULT: 'STEP1-EMPTY-RESULT',
 } as const;
 
 const SEVERITY: Record<(typeof RULES)[keyof typeof RULES], Severity> = {
@@ -26,6 +29,7 @@ const SEVERITY: Record<(typeof RULES)[keyof typeof RULES], Severity> = {
   [RULES.QUESTION_ON_DESIGN]: 'info',
   [RULES.NO_SOURCE]: 'info',
   [RULES.DUPLICATE_ISSUE]: 'info',
+  [RULES.EMPTY_RESULT]: 'warning',
 };
 
 /** A finding of this step; `index` is the position of the record in the normalized list. */
@@ -44,7 +48,11 @@ function finding(ruleId: (typeof RULES)[keyof typeof RULES], index: number | nul
 }
 
 export function notAList(): IssueFinding {
-  return finding(RULES.SCHEMA, null, '', "Field '/issues' must be an array of issues, so no issue was read.");
+  return { ...finding(RULES.SCHEMA, null, '', "Field '/issues' must be an array of issues, so no issue was read."), severity: 'blocking' };
+}
+
+export function emptyResult(requirementCount: number): IssueFinding {
+  return finding(RULES.EMPTY_RESULT, null, '', `Field '/issues' holds no usable issue although the input has ${requirementCount} requirements.`);
 }
 
 /**
