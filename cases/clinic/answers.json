@@ -1,0 +1,10 @@
+{
+  "note": "Câu trả lời minh hoạ theo report mục 4.2.5. Đây không phải chính sách thật của một phòng khám.",
+  "answers": [
+    {
+      "question": "Ai được phép hủy lịch hẹn, và quyền hủy có phụ thuộc vào việc lịch đó là của ai không?",
+      "requirementIds": ["R2"],
+      "answer": "Bệnh nhân chỉ được hủy lịch hẹn của chính mình."
+    }
+  ]
+}

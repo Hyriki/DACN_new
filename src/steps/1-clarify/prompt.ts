@@ -1,0 +1,78 @@
+import type { AnsweredClarification } from '../../contracts/clarification.js';
+import type { Constraint, Requirement, SystemInput } from '../../contracts/input.js';
+import type { ChatMessage } from '../../llm/structured.js';
+
+// Text only: no checks, no decisions.
+
+const SYSTEM = `You analyse structured business-analyst (BA) requirements before any software component is designed. In this step you only find what is unclear, missing or contradictory in the input. You do not design anything: no components, no technologies, no solutions.
+
+Return a list of issues. Raise an issue only when a later analysis or design decision depends on it, and state that decision in \`affects\`.
+
+Each issue has exactly one kind:
+- business_gap: a business fact, a permission, a scope boundary or a quality target is missing, and only the BA can supply it.
+- conflict: two parts of the input contradict each other.
+- design_alternative: a choice about structure or technology that the designers will make later. Record it, set \`question\` to null, and do not ask the BA.
+
+Rules:
+- Before raising an issue, check the whole input: the context, the actors, every requirement with its acceptance criteria, the constraints, the metric priorities, the operating conditions and the questions already answered by the BA. If the information is already there, do not ask for it again.
+- Never ask again about something covered by the already answered questions. Treat those answers as part of the input.
+- \`requirementIds\`: the requirements the issue is about. Leave it empty only when the issue concerns the system as a whole.
+- \`summary\`: one sentence saying what is unclear.
+- \`question\`: for business_gap and conflict, one question the BA can answer directly; null for design_alternative.
+- \`neededBy\`: "component_modelling" when the information is needed to identify components, their responsibilities or their relationships; "later" when it is only needed for deployment or runtime decisions.
+- Merge related questions into one issue. Do not ask about optional details.
+- Do not present a proposed answer as if it were a fact. Do not invent requirements.
+- Write \`summary\`, \`affects\` and \`question\` in the language of the requirements.
+- An empty list is a valid answer when there is nothing to raise.
+
+Answer with JSON only, following the given schema.`;
+
+const NOT_PROVIDED = '(not provided)';
+
+function optionalLines(fields: Record<string, string | null | undefined>, indent: string): string[] {
+  return Object.entries(fields)
+    .filter(([, value]) => value !== null && value !== undefined)
+    .map(([key, value]) => `${indent}${key}: ${value}`);
+}
+
+function requirementBlock(r: Requirement | Constraint): string {
+  return [
+    `[${r.id}]${r.title ? ` ${r.title}` : ''}`,
+    `  text: ${r.text}`,
+    `  priority: ${r.priority ?? NOT_PROVIDED}`,
+    ...optionalLines({ group: r.group, ...(r.details ?? {}) }, '  '),
+    r.acceptance_criteria.length === 0 ? `  acceptance criteria: ${NOT_PROVIDED}` : '  acceptance criteria:',
+    ...r.acceptance_criteria.map((criterion, index) => `    ${index + 1}. ${criterion}`),
+  ].join('\n');
+}
+
+function section(title: string, body: string[]): string {
+  return `## ${title}\n${body.length === 0 ? '(none)' : body.join('\n')}`;
+}
+
+export function buildMessages(input: SystemInput, answered: readonly AnsweredClarification[]): ChatMessage[] {
+  const sections = [
+    `# ${input.title}`,
+    section('Context', [input.context]),
+    section('Actors', input.actors.map((actor) => `- ${actor}`)),
+    section('Functional requirements', input.functional_requirements.map(requirementBlock)),
+    section('Non-functional requirements', input.non_functional_requirements.map(requirementBlock)),
+    section('Constraints', input.constraints.map(requirementBlock)),
+    section('Metric priorities (highest first)', input.design_preferences.metric_priorities.map((metric, index) => `${index + 1}. ${metric}`)),
+    section('Operating conditions', Object.entries(input.operating_conditions).map(([key, value]) => `- ${key}: ${value ?? NOT_PROVIDED}`)),
+  ];
+  const details = optionalLines(input.project_details ?? {}, '- ');
+  if (details.length > 0) sections.push(section('Project details', details));
+  if (answered.length > 0) {
+    sections.push(
+      section(
+        'Questions already answered by the BA',
+        answered.map((a, index) => `${index + 1}. [${a.requirementIds.join(', ')}] Question: ${a.question}\n   Answer: ${a.answer}`),
+      ),
+    );
+  }
+  return [
+    { role: 'system', content: SYSTEM },
+    { role: 'user', content: sections.join('\n\n') },
+  ];
+}

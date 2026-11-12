@@ -1,0 +1,44 @@
+import { z } from 'zod';
+
+// Clarification issues: what a step found unclear in the BA input, and what
+// the BA has already answered. Shape only; ids are assigned by code.
+
+/** Non-empty and not whitespace-only. */
+const Text = z.string().regex(/\S/, { error: 'must not be empty or whitespace-only' });
+
+export const ClarificationKind = z.enum(['business_gap', 'conflict', 'design_alternative']);
+export type ClarificationKind = z.infer<typeof ClarificationKind>;
+
+export const NeededBy = z.enum(['component_modelling', 'later']);
+export type NeededBy = z.infer<typeof NeededBy>;
+
+export const ClarificationStatus = z.enum(['open', 'answered']);
+export type ClarificationStatus = z.infer<typeof ClarificationStatus>;
+
+export const ClarificationRecord = z.strictObject({
+  /** Assigned by code: I1, I2, ... in order. */
+  id: Text,
+  kind: ClarificationKind,
+  /** May be empty when the issue is about the system as a whole. */
+  requirementIds: z.array(z.string()),
+  /** What is unclear, one sentence. */
+  summary: Text,
+  /** The analysis or design decision that depends on it. */
+  affects: Text,
+  /** null for design_alternative: recorded, not asked. */
+  question: Text.nullable(),
+  neededBy: NeededBy,
+  /** Step directory name, e.g. '1-clarify'. */
+  raisedBy: Text,
+  status: ClarificationStatus,
+  answer: Text.nullable(),
+});
+export type ClarificationRecord = z.infer<typeof ClarificationRecord>;
+
+/** One entry of cases/<case>/answers.json: a question the BA has already answered. */
+export const AnsweredClarification = z.strictObject({
+  question: Text,
+  requirementIds: z.array(z.string()),
+  answer: Text,
+});
+export type AnsweredClarification = z.infer<typeof AnsweredClarification>;

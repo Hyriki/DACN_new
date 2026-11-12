@@ -1,0 +1,327 @@
+import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { AnsweredClarification, ClarificationRecord } from '../../contracts/clarification.js';
+import type { Finding } from '../../contracts/finding.js';
+import { SystemInput } from '../../contracts/input.js';
+import { toProviderSchema } from '../../llm/schema.js';
+import type { StructuredCall, StructuredResult } from '../../llm/structured.js';
+import { buildLlmSchema } from './contract.js';
+import { normalizeIssue } from './normalize.js';
+import { buildMessages } from './prompt.js';
+import { clarify } from './step.js';
+
+const readJson = (path: string): any => JSON.parse(readFileSync(new URL(`../../../cases/${path}`, import.meta.url), 'utf8'));
+const clinic = SystemInput.parse(readJson('clinic/input.json'));
+const mamaCrm = SystemInput.parse(readJson('mama-crm/input.json'));
+const answers = readJson('clinic/answers.json');
+const gold = readJson('clinic/gold/1-clarify.json');
+
+const requirementsOf = (input: SystemInput) => [...input.functional_requirements, ...input.non_functional_requirements, ...input.constraints];
+const idsOf = (input: SystemInput) => requirementsOf(input).map((r) => r.id);
+
+const USAGE = { promptTokens: 100, completionTokens: 40, totalTokens: 140, reasoningTokens: 25, cachedTokens: null };
+
+function issue(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    kind: 'business_gap',
+    requirementIds: ['R2'],
+    summary: 'R2 không nói ai được hủy lịch.',
+    affects: 'Trách nhiệm kiểm tra quyền hủy lịch.',
+    question: 'Ai được phép hủy lịch hẹn?',
+    neededBy: 'component_modelling',
+    ...overrides,
+  };
+}
+
+/** Fake callStructured answering with `issues`; records the calls it received. */
+function fakeLlm(issues: unknown, extra: Partial<StructuredResult> = {}) {
+  const calls: StructuredCall[] = [];
+  const callStructured = async (call: StructuredCall): Promise<StructuredResult> => {
+    calls.push(call);
+    return { ok: true, data: { issues }, findings: [], usage: USAGE, latencyMs: 5, attempts: 1, cached: false, ...extra };
+  };
+  return { calls, deps: { callStructured } };
+}
+
+function deepFreeze<T>(value: T): T {
+  if (value && typeof value === 'object') {
+    for (const v of Object.values(value)) deepFreeze(v);
+    Object.freeze(value);
+  }
+  return value;
+}
+
+let artefactDir: string;
+beforeEach(() => {
+  artefactDir = mkdtempSync(join(tmpdir(), 'clarify-'));
+});
+
+async function run(issues: unknown) {
+  const llm = fakeLlm(issues);
+  const result = await clarify(clinic, { artefactDir }, llm.deps);
+  return { ...result, calls: llm.calls };
+}
+
+const rule = (findings: Finding[], ruleId: string) => findings.filter((f) => f.ruleId === ruleId);
+
+describe('1-clarify prompt', () => {
+  it('1. contains every id, text and acceptance criterion, and the operating conditions', () => {
+    for (const input of [clinic, mamaCrm]) {
+      const messages = buildMessages(input, []);
+      expect(messages.map((m) => m.role)).toEqual(['system', 'user']);
+      const user = messages[1]!.content;
+      for (const text of [input.title, input.context, ...input.actors, ...input.design_preferences.metric_priorities]) {
+        expect(user).toContain(text);
+      }
+      for (const r of requirementsOf(input)) {
+        expect(user).toContain(r.id);
+        expect(user).toContain(r.text);
+        for (const criterion of r.acceptance_criteria) expect(user).toContain(criterion);
+      }
+      for (const [key, value] of Object.entries(input.operating_conditions)) {
+        expect(user).toContain(key);
+        if (value !== null) expect(user).toContain(value);
+      }
+    }
+  });
+
+  it('1b. the system message names the kinds, affects and neededBy values', () => {
+    const system = buildMessages(clinic, [])[0]!.content;
+    for (const word of ['business_gap', 'conflict', 'design_alternative', 'affects', 'component_modelling', 'later', 'null']) {
+      expect(system).toContain(word);
+    }
+  });
+
+  it('2. with answered clarifications, contains each question and answer', () => {
+    const without = buildMessages(clinic, [])[1]!.content;
+    const withAnswers = buildMessages(clinic, answers.answers)[1]!.content;
+    for (const a of answers.answers) {
+      expect(without).not.toContain(a.answer);
+      expect(withAnswers).toContain(a.question);
+      expect(withAnswers).toContain(a.answer);
+    }
+  });
+
+  it('2b. clarify passes answered through to the prompt', async () => {
+    const llm = fakeLlm([]);
+    await clarify(clinic, { artefactDir, answered: answers.answers }, llm.deps);
+    expect(llm.calls[0]!.messages[1]!.content).toContain(answers.answers[0].answer);
+  });
+});
+
+describe('1-clarify contract', () => {
+  it('3. requirementIds only accepts ids of the input; fits the provider subset', () => {
+    for (const input of [clinic, mamaCrm]) {
+      const ids = idsOf(input);
+      const schema = buildLlmSchema(ids);
+      const provider: any = toProviderSchema(schema);
+      expect(provider.properties.issues.items.properties.requirementIds.items.enum).toEqual(ids);
+      expect(schema.safeParse({ issues: [issue({ requirementIds: [ids[0]] })] }).success).toBe(true);
+      expect(schema.safeParse({ issues: [issue({ requirementIds: ['NOPE'] })] }).success).toBe(false);
+      expect(schema.safeParse({ issues: [issue({ requirementIds: [ids[0]], question: null })] }).success).toBe(true);
+      expect(schema.safeParse({ issues: [] }).success).toBe(true);
+    }
+  });
+
+  it('3b. every field of an issue is required', () => {
+    const provider: any = toProviderSchema(buildLlmSchema(idsOf(clinic)));
+    expect([...provider.properties.issues.items.required].sort()).toEqual(['affects', 'kind', 'neededBy', 'question', 'requirementIds', 'summary']);
+  });
+});
+
+describe('1-clarify normalize', () => {
+  it('4. trims strings, removes repeated ids, turns an empty question into null', () => {
+    expect(
+      normalizeIssue(issue({ kind: ' business_gap ', requirementIds: [' R2', 'R2', 'R1 ', 'R1'], summary: '  s  ', affects: '\ta\n', question: '   ', neededBy: 'later ' })),
+    ).toEqual({ kind: 'business_gap', requirementIds: ['R2', 'R1'], summary: 's', affects: 'a', question: null, neededBy: 'later' });
+    expect(normalizeIssue(issue({ question: '  Ai?  ' }))).toMatchObject({ question: 'Ai?' });
+  });
+
+  it('4b. leaves values it does not understand alone and does not mutate its argument', () => {
+    expect(normalizeIssue('x')).toBe('x');
+    expect(normalizeIssue(null)).toBe(null);
+    const raw = deepFreeze(issue({ requirementIds: 'R2', question: 7 }));
+    expect(normalizeIssue(raw)).toMatchObject({ requirementIds: 'R2', question: 7 });
+  });
+});
+
+describe('1-clarify rules', () => {
+  it('5a. STEP1-SCHEMA: a record that breaks the contract is dropped with a warning', async () => {
+    const result = await run([issue({ kind: 'question' }), issue({ summary: '' }), 'text', { kind: 'conflict' }]);
+    expect(result.ok).toBe(true);
+    expect(result.issues).toEqual([]);
+    const findings = rule(result.findings, 'STEP1-SCHEMA');
+    expect(findings.map((f) => [f.severity, f.path])).toEqual([
+      ['warning', '/issues/0'],
+      ['warning', '/issues/1'],
+      ['warning', '/issues/2'],
+      ['warning', '/issues/3'],
+    ]);
+    expect(findings[0]!.message).toContain('kind');
+  });
+
+  it('5a2. STEP1-SCHEMA: issues that is not an array yields no record', async () => {
+    const result = await run('nothing');
+    expect(result).toMatchObject({ ok: true, issues: [] });
+    expect(result.findings).toEqual([expect.objectContaining({ ruleId: 'STEP1-SCHEMA', severity: 'warning', path: '/issues' })]);
+  });
+
+  it('5b. STEP1-UNKNOWN-REQ: the unknown id is removed, the record stays', async () => {
+    const result = await run([issue({ requirementIds: ['R2', 'R99'] })]);
+    expect(result.issues).toHaveLength(1);
+    expect(result.issues[0]!.requirementIds).toEqual(['R2']);
+    expect(result.findings).toEqual([
+      expect.objectContaining({ ruleId: 'STEP1-UNKNOWN-REQ', severity: 'warning', path: '/issues/0/requirementIds/1', recordId: 'I1' }),
+    ]);
+    expect(result.findings[0]!.message).toContain('R99');
+  });
+
+  it('5c. STEP1-NO-QUESTION: business_gap or conflict without a question is kept with a warning', async () => {
+    const result = await run([issue({ question: null }), issue({ kind: 'conflict', question: '  ' }), issue()]);
+    expect(result.issues.map((i) => i.question)).toEqual([null, null, 'Ai được phép hủy lịch hẹn?']);
+    expect(rule(result.findings, 'STEP1-NO-QUESTION').map((f) => [f.severity, f.recordId])).toEqual([
+      ['warning', 'I1'],
+      ['warning', 'I2'],
+    ]);
+  });
+
+  it('5d. STEP1-QUESTION-ON-DESIGN: the question of a design_alternative is set to null', async () => {
+    const result = await run([issue({ kind: 'design_alternative', question: 'Dùng lock hay queue?' })]);
+    expect(result.issues[0]).toMatchObject({ kind: 'design_alternative', question: null });
+    expect(result.findings).toEqual([
+      expect.objectContaining({ ruleId: 'STEP1-QUESTION-ON-DESIGN', severity: 'info', path: '/issues/0/question', recordId: 'I1' }),
+    ]);
+  });
+
+  it('5e. STEP1-NO-SOURCE: an issue without requirement ids is kept with an info finding', async () => {
+    const result = await run([issue({ requirementIds: [] }), issue({ requirementIds: ['R77'], question: 'Khác?' })]);
+    expect(result.issues.map((i) => i.requirementIds)).toEqual([[], []]);
+    expect(rule(result.findings, 'STEP1-NO-SOURCE').map((f) => [f.severity, f.recordId])).toEqual([
+      ['info', 'I1'],
+      ['info', 'I2'],
+    ]);
+  });
+
+  it('5f. STEP1-DUPLICATE-ISSUE: same kind, id set and question → the later one is dropped', async () => {
+    const result = await run([
+      issue({ requirementIds: ['R1', 'R2'] }),
+      issue({ requirementIds: ['R2', 'R1', 'R2'], question: ' Ai được phép hủy lịch hẹn? ', summary: 'Nói cách khác.' }),
+      issue({ requirementIds: ['R1', 'R2'], kind: 'conflict' }),
+      issue({ requirementIds: ['R1'] }),
+    ]);
+    expect(result.issues.map((i) => i.id)).toEqual(['I1', 'I2', 'I3']);
+    expect(result.issues.map((i) => i.kind)).toEqual(['business_gap', 'conflict', 'business_gap']);
+    const findings = rule(result.findings, 'STEP1-DUPLICATE-ISSUE');
+    expect(findings).toEqual([expect.objectContaining({ severity: 'info', path: '/issues/1' })]);
+    expect(findings[0]!.recordId).toBeUndefined();
+  });
+
+  it('5g. no rule of this step is blocking', async () => {
+    const result = await run([issue({ kind: 'x' }), issue({ requirementIds: ['R99'], question: null }), issue({ kind: 'design_alternative' }), issue(), issue()]);
+    expect(result.ok).toBe(true);
+    expect(result.findings.length).toBeGreaterThanOrEqual(5);
+    expect(result.findings.filter((f) => f.severity === 'blocking')).toEqual([]);
+    for (const f of result.findings) expect(f.ruleId).toMatch(/^STEP1-/);
+  });
+});
+
+describe('1-clarify step', () => {
+  it('6. a broken record is dropped, the others stay', async () => {
+    const result = await run([issue(), { kind: 'business_gap' }, issue({ requirementIds: ['R4'], question: 'Khác?' })]);
+    expect(result.ok).toBe(true);
+    expect(result.issues.map((i) => i.requirementIds)).toEqual([['R2'], ['R4']]);
+    expect(result.findings.map((f) => f.ruleId)).toEqual(['STEP1-SCHEMA']);
+  });
+
+  it('7. assigns I1, I2, ... in order; raisedBy, status and answer are set by code', async () => {
+    const result = await run([issue(), issue({ kind: 'bad' }), issue({ kind: 'design_alternative', question: null, requirementIds: ['R5'], neededBy: 'later' })]);
+    expect(result.findings.map((f) => f.ruleId)).toEqual(['STEP1-SCHEMA']);
+    expect(result.issues).toEqual([
+      { id: 'I1', ...issue(), raisedBy: '1-clarify', status: 'open', answer: null },
+      { id: 'I2', ...issue({ kind: 'design_alternative', question: null, requirementIds: ['R5'], neededBy: 'later' }), raisedBy: '1-clarify', status: 'open', answer: null },
+    ]);
+    for (const record of result.issues) expect(ClarificationRecord.safeParse(record).success).toBe(true);
+    expect(result.usage).toEqual(USAGE);
+    expect(result.latencyMs).toBe(5);
+  });
+
+  it('7b. calls the wrapper once with the step name, schema, sample and reasoning effort', async () => {
+    const llm = fakeLlm([]);
+    await clarify(clinic, { artefactDir, sample: 2, reasoningEffort: 'high' }, llm.deps);
+    expect(llm.calls).toHaveLength(1);
+    expect(llm.calls[0]).toMatchObject({ step: '1-clarify', artefactDir, sample: 2, reasoningEffort: 'high' });
+    expect(toProviderSchema(llm.calls[0]!.schema)).toEqual(toProviderSchema(buildLlmSchema(idsOf(clinic))));
+  });
+
+  it('8. a blocking finding of the wrapper → ok false, no issues, finding kept as is', async () => {
+    const blocking: Finding = { ruleId: 'LLM-TIMEOUT', severity: 'blocking', path: '', message: 'No complete response within 2000 ms (attempt 3).' };
+    const llm = fakeLlm([issue()], { ok: false, data: undefined, findings: [blocking] });
+    const result = await clarify(clinic, { artefactDir }, llm.deps);
+    expect(result.ok).toBe(false);
+    expect(result.issues).toEqual([]);
+    expect(result.findings).toEqual([blocking]);
+    expect(JSON.parse(readFileSync(join(artefactDir, 'findings.json'), 'utf8'))).toEqual([blocking]);
+  });
+
+  it('8b. a non-blocking finding of the wrapper is kept next to the step findings', async () => {
+    const fenced: Finding = { ruleId: 'LLM-FENCED-JSON', severity: 'info', path: '', message: 'Content was fenced.' };
+    const llm = fakeLlm([issue({ requirementIds: [] })], { findings: [fenced] });
+    const result = await clarify(clinic, { artefactDir }, llm.deps);
+    expect(result.ok).toBe(true);
+    expect(result.findings.map((f) => f.ruleId)).toEqual(['LLM-FENCED-JSON', 'STEP1-NO-SOURCE']);
+  });
+
+  it('9. an empty issue list is a valid result', async () => {
+    const result = await run([]);
+    expect(result).toMatchObject({ ok: true, issues: [], findings: [] });
+  });
+
+  it('10. writes input.json, normalized.json, output.json and findings.json', async () => {
+    const llm = fakeLlm([issue({ summary: '  có khoảng trắng ', requirementIds: ['R2', 'R2', 'R99'] })]);
+    const result = await clarify(clinic, { artefactDir, answered: answers.answers }, llm.deps);
+    const read = (name: string) => JSON.parse(readFileSync(join(artefactDir, name), 'utf8'));
+    for (const name of ['input.json', 'normalized.json', 'output.json', 'findings.json']) expect(existsSync(join(artefactDir, name)), name).toBe(true);
+    expect(read('input.json')).toEqual({ input: clinic, answered: answers.answers });
+    expect(read('normalized.json')).toEqual({ issues: [issue({ summary: 'có khoảng trắng', requirementIds: ['R2', 'R99'] })] });
+    expect(read('output.json')).toEqual({ issues: result.issues });
+    expect(read('findings.json')).toEqual(result.findings);
+    expect(result.issues[0]!.requirementIds).toEqual(['R2']);
+  });
+
+  it('10b. creates the artefact directory when it does not exist', async () => {
+    const nested = join(artefactDir, 'a', 'b');
+    await clarify(clinic, { artefactDir: nested }, fakeLlm([]).deps);
+    expect(existsSync(join(nested, 'output.json'))).toBe(true);
+  });
+
+  it('11. does not mutate the input or the answered list', async () => {
+    const input = deepFreeze(structuredClone(clinic));
+    const answered = deepFreeze(structuredClone(answers.answers));
+    const result = await clarify(input, { artefactDir, answered }, fakeLlm([issue()]).deps);
+    expect(result.ok).toBe(true);
+    expect(input).toEqual(clinic);
+    expect(answered).toEqual(answers.answers);
+  });
+});
+
+describe('1-clarify fixtures', () => {
+  it('12. clinic gold and answers are readable; every questionPattern compiles with flags iu', () => {
+    expect(answers.answers.length).toBeGreaterThan(0);
+    const ids = idsOf(clinic);
+    for (const a of answers.answers) {
+      expect(AnsweredClarification.safeParse(a).success).toBe(true);
+      for (const id of a.requirementIds) expect(ids).toContain(id);
+    }
+    const entries = [...gold.mustRaise, ...gold.alreadyInInput];
+    expect(entries.length).toBeGreaterThan(0);
+    for (const entry of entries) {
+      expect(ids).toContain(entry.requirementId);
+      expect(() => new RegExp(entry.questionPattern, 'iu')).not.toThrow();
+    }
+    expect(gold.thresholds).toMatchObject({ samples: expect.any(Number), mustRaiseMinHits: expect.any(Number), alreadyInInputMaxHits: expect.any(Number) });
+    // The answered question is the one G1 expects, so run B can check it is not asked again.
+    expect(new RegExp(gold.mustRaise[0].questionPattern, 'iu').test(answers.answers[0].question)).toBe(true);
+  });
+});

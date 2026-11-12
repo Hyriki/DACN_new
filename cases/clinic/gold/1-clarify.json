@@ -1,0 +1,28 @@
+{
+  "note": "Kỳ vọng cho bước 1-clarify trên case clinic. Đây không phải output mẫu từng chữ: câu chữ của LLM thay đổi giữa các lần chạy, nên gold chỉ mô tả issue nào phải có và issue nào là hỏi thừa. Một issue khớp một mục khi nó trích requirementId đó và câu hỏi khớp questionPattern. questionPattern là regex JavaScript, dùng với cờ 'iu'.",
+  "mustRaise": [
+    {
+      "id": "G1",
+      "description": "R2 không nói ai được phép hủy lịch và quyền hủy có phụ thuộc chủ sở hữu lịch hay không.",
+      "requirementId": "R2",
+      "kinds": [
+        "business_gap",
+        "conflict"
+      ],
+      "questionPattern": "(?<!\\p{L})(ai|người nào|vai trò nào|quyền|được phép)(?!\\p{L})"
+    }
+  ],
+  "alreadyInInput": [
+    {
+      "id": "N1",
+      "description": "R3: 50 người dùng là 50 người dùng đồng thời. Thông tin này đã có ở operating_conditions.peak_load, nên hỏi lại là hỏi thừa.",
+      "requirementId": "R3",
+      "questionPattern": "đồng thời"
+    }
+  ],
+  "thresholds": {
+    "samples": 3,
+    "mustRaiseMinHits": 2,
+    "alreadyInInputMaxHits": 1
+  }
+}

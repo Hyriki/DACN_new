@@ -27,6 +27,11 @@ src/
   pipeline/             Nơi duy nhất biết thứ tự các bước. CLI.
 cases/<case>/           input.json, answers.json, gold/<bước>.json (viết tay),
                         source.json (nguồn gốc và quy tắc chuyển đổi, nếu case lấy từ ngoài)
+  answers.json          Các câu BA đã trả lời (contracts/clarification.ts, AnsweredClarification):
+                        { note, answers: [{ question, requirementIds, answer }] }. Input thêm của 1-clarify
+  gold/1-clarify.json   Kỳ vọng của 1-clarify, không phải output mẫu từng chữ: mustRaise (issue phải có),
+                        alreadyInInput (hỏi thừa), thresholds. Cách khớp ghi trong field note của file;
+                        chỉ step.live.test.ts của bước dùng để chấm
   gold/model.json       Component model viết tay (contracts/model.ts): output mong muốn
                         của bước 3–7 và input của 8-render
   reference/            Fixture chuyển từ nguồn ngoài (vd. reference architecture của KB),
