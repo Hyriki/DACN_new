@@ -22,6 +22,8 @@ export const RULES = {
   DUPLICATE_ISSUE: 'STEP1-DUPLICATE-ISSUE',
   /** The input has requirements but no issue is left. Not an error by itself, but worth a look at raw.json. */
   EMPTY_RESULT: 'STEP1-EMPTY-RESULT',
+  /** The first response left no issue, so the call was made once more. */
+  RETRIED: 'STEP1-RETRIED',
 } as const;
 
 const SEVERITY: Record<(typeof RULES)[keyof typeof RULES], Severity> = {
@@ -33,6 +35,7 @@ const SEVERITY: Record<(typeof RULES)[keyof typeof RULES], Severity> = {
   [RULES.NO_SOURCE]: 'info',
   [RULES.DUPLICATE_ISSUE]: 'info',
   [RULES.EMPTY_RESULT]: 'warning',
+  [RULES.RETRIED]: 'info',
 };
 
 /** A finding of this step; `index` is the position of the record in the normalized list. */
@@ -52,6 +55,10 @@ function finding(ruleId: (typeof RULES)[keyof typeof RULES], index: number | nul
 
 export function notAList(): IssueFinding {
   return { ...finding(RULES.SCHEMA, null, '', "Field '/issues' must be an array of issues, so no issue was read."), severity: 'blocking' };
+}
+
+export function retried(keptIn: string): IssueFinding {
+  return finding(RULES.RETRIED, null, '', `Field '/issues' held no usable issue in the first response, so the call was repeated once; the first request and response are kept in ${keptIn}/.`);
 }
 
 export function emptyResult(requirementCount: number): IssueFinding {

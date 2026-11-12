@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -41,6 +41,20 @@ function fakeLlm(issues: unknown, extra: Partial<StructuredResult> = {}) {
   const callStructured = async (call: StructuredCall): Promise<StructuredResult> => {
     calls.push(call);
     return { ok: true, data: { issues }, findings: [], usage: USAGE, latencyMs: 5, attempts: 1, cached: false, ...extra };
+  };
+  return { calls, deps: { callStructured } };
+}
+
+/** Fake callStructured answering call n with `answers[n]` (the last one repeats); writes raw.json like the wrapper does. */
+function fakeLlmSequence(...answers: unknown[]) {
+  const calls: StructuredCall[] = [];
+  const callStructured = async (call: StructuredCall): Promise<StructuredResult> => {
+    const issues = answers[Math.min(calls.length, answers.length - 1)];
+    calls.push(call);
+    mkdirSync(call.artefactDir, { recursive: true });
+    writeFileSync(join(call.artefactDir, 'raw.json'), JSON.stringify({ issues }));
+    writeFileSync(join(call.artefactDir, 'request.json'), JSON.stringify({ sample: call.sample ?? 0 }));
+    return { ok: true, data: { issues }, findings: [], usage: USAGE, latencyMs: 5, attempts: 1, cached: false };
   };
   return { calls, deps: { callStructured } };
 }
@@ -274,7 +288,7 @@ describe('1-clarify step', () => {
   });
 
   it('7b. calls the wrapper once with the step name, schema, sample and reasoning effort', async () => {
-    const llm = fakeLlm([]);
+    const llm = fakeLlm([issue()]);
     await clarify(clinic, { artefactDir, sample: 2, reasoningEffort: 'high' }, llm.deps);
     expect(llm.calls).toHaveLength(1);
     expect(llm.calls[0]).toMatchObject({ step: '1-clarify', artefactDir, sample: 2, reasoningEffort: 'high' });
@@ -302,7 +316,7 @@ describe('1-clarify step', () => {
   it('9. an empty issue list is a valid result, flagged with a warning', async () => {
     const result = await run([]);
     expect(result).toMatchObject({ ok: true, issues: [] });
-    expect(result.findings.map((f) => f.ruleId)).toEqual(['STEP1-EMPTY-RESULT']);
+    expect(result.findings.map((f) => f.ruleId)).toEqual(['STEP1-RETRIED', 'STEP1-EMPTY-RESULT']);
   });
 
   it('10. writes input.json, normalized.json, output.json and findings.json', async () => {
@@ -312,7 +326,7 @@ describe('1-clarify step', () => {
     for (const name of ['input.json', 'normalized.json', 'output.json', 'findings.json']) expect(existsSync(join(artefactDir, name)), name).toBe(true);
     expect(read('input.json')).toEqual({ input: clinic, answered: answers.answers });
     expect(read('normalized.json')).toEqual({ issues: [issue({ summary: 'có khoảng trắng', requirementIds: ['R2', 'R99'] })] });
-    expect(read('output.json')).toEqual({ issues: result.issues });
+    expect(read('output.json')).toEqual({ issues: result.issues, attempts: 1 });
     expect(read('findings.json')).toEqual(result.findings);
     expect(result.issues[0]!.requirementIds).toEqual(['R2']);
   });
@@ -330,6 +344,76 @@ describe('1-clarify step', () => {
     expect(result.ok).toBe(true);
     expect(input).toEqual(clinic);
     expect(answered).toEqual(answers.answers);
+  });
+});
+
+describe('1-clarify retry on an empty result', () => {
+  const read = (...path: string[]) => JSON.parse(readFileSync(join(artefactDir, ...path), 'utf8'));
+
+  it('13a. a non-empty first response is not retried', async () => {
+    const llm = fakeLlmSequence([issue()], [issue({ question: 'Khác?' })]);
+    const result = await clarify(clinic, { artefactDir }, llm.deps);
+    expect(llm.calls).toHaveLength(1);
+    expect(result).toMatchObject({ ok: true, attempts: 1, findings: [], usage: USAGE, latencyMs: 5 });
+    expect(existsSync(join(artefactDir, 'empty-attempt-1'))).toBe(false);
+  });
+
+  it('13b. an empty first response is retried once with another sample; usage and time are summed', async () => {
+    const llm = fakeLlmSequence([], [issue()]);
+    const result = await clarify(clinic, { artefactDir, sample: 2 }, llm.deps);
+    expect(llm.calls.map((c) => c.sample)).toEqual([2, 1002]);
+    expect(llm.calls[1]!.messages).toEqual(llm.calls[0]!.messages);
+    expect(result).toMatchObject({ ok: true, attempts: 2, latencyMs: 10 });
+    expect(result.issues.map((i) => i.id)).toEqual(['I1']);
+    expect(result.findings).toEqual([expect.objectContaining({ ruleId: 'STEP1-RETRIED', severity: 'info', path: '/issues' })]);
+    expect(result.usage).toEqual({ promptTokens: 200, completionTokens: 80, totalTokens: 280, reasoningTokens: 50, cachedTokens: null });
+    expect(read('output.json')).toEqual({ issues: result.issues, attempts: 2 });
+  });
+
+  it('13c. the raw response of both attempts is kept', async () => {
+    const llm = fakeLlmSequence([], [issue()]);
+    const result = await clarify(clinic, { artefactDir }, llm.deps);
+    expect(read('empty-attempt-1', 'raw.json')).toEqual({ issues: [] });
+    expect(read('empty-attempt-1', 'request.json')).toEqual({ sample: 0 });
+    expect(read('empty-attempt-1', 'findings.json').map((f: Finding) => f.ruleId)).toEqual(['STEP1-EMPTY-RESULT']);
+    expect(read('raw.json')).toEqual({ issues: [issue()] });
+    expect(read('request.json')).toEqual({ sample: 1000 });
+    expect(read('findings.json')).toEqual(result.findings);
+    expect(existsSync(join(artefactDir, 'input.json'))).toBe(true);
+  });
+
+  it('13d. at most one retry: a second empty response stays an empty result with a warning', async () => {
+    const llm = fakeLlmSequence([], [issue({ summary: '' })], [issue()]);
+    const result = await clarify(clinic, { artefactDir }, llm.deps);
+    expect(llm.calls).toHaveLength(2);
+    expect(result).toMatchObject({ ok: true, issues: [], attempts: 2 });
+    expect(result.findings.map((f) => [f.ruleId, f.severity])).toEqual([
+      ['STEP1-RETRIED', 'info'],
+      ['STEP1-SCHEMA', 'warning'],
+      ['STEP1-EMPTY-RESULT', 'warning'],
+    ]);
+  });
+
+  it('13e. no retry when the wrapper blocks or the response has no issue list', async () => {
+    const blocked = fakeLlm([], { ok: false, data: undefined, findings: [{ ruleId: 'LLM-TIMEOUT', severity: 'blocking', path: '', message: 'Timed out.' }] });
+    expect(await clarify(clinic, { artefactDir }, blocked.deps)).toMatchObject({ ok: false, attempts: 1 });
+    expect(blocked.calls).toHaveLength(1);
+    const notAList = fakeLlmSequence('nothing', [issue()]);
+    expect(await clarify(clinic, { artefactDir }, notAList.deps)).toMatchObject({ ok: false, attempts: 1 });
+    expect(notAList.calls).toHaveLength(1);
+  });
+
+  it('13f. a retry that the wrapper blocks ends with ok false and keeps both findings', async () => {
+    const calls: StructuredCall[] = [];
+    const timeout: Finding = { ruleId: 'LLM-TIMEOUT', severity: 'blocking', path: '', message: 'Timed out.' };
+    const callStructured = async (call: StructuredCall): Promise<StructuredResult> => {
+      calls.push(call);
+      const base = { usage: USAGE, latencyMs: 5, attempts: 1, cached: false };
+      return calls.length === 1 ? { ok: true, data: { issues: [] }, findings: [], ...base } : { ok: false, findings: [timeout], ...base };
+    };
+    const result = await clarify(clinic, { artefactDir }, { callStructured });
+    expect(result).toMatchObject({ ok: false, issues: [], attempts: 2 });
+    expect(result.findings.map((f) => f.ruleId)).toEqual(['STEP1-RETRIED', 'LLM-TIMEOUT']);
   });
 });
 
