@@ -1,6 +1,6 @@
 {
-  "version": 2,
-  "changes": "v2 (12/11/2026): siết questionPattern của N1 từ 'đồng thời' thành cần cả '50' và (đồng thời|cùng lúc|concurrent). Pattern cũ bắt nhầm câu hỏi hợp lệ về tải đỉnh khi vận hành (input ghi rõ là chưa biết), vốn không phải hỏi lại điều đã có.",
+  "version": 3,
+  "changes": "v2 (12/11/2026): siết questionPattern của N1 từ 'đồng thời' thành cần cả '50' và (đồng thời|cùng lúc|concurrent). Pattern cũ bắt nhầm câu hỏi hợp lệ về tải đỉnh khi vận hành (input ghi rõ là chưa biết), vốn không phải hỏi lại điều đã có. v3 (13/11/2026): câu trả lời G1 trong answers.json được viết lại để trả lời đủ cả bệnh nhân lẫn nhân viên. Câu trả lời cũ chỉ nói về bệnh nhân, nên LLM hỏi tiếp về quyền hủy của nhân viên; đó là câu hỏi hợp lệ nhưng khớp pattern G1 và làm lần chạy B fail. Không thêm pattern riêng cho B.",
   "note": "Kỳ vọng cho bước 1-clarify trên case clinic. Đây không phải output mẫu từng chữ: câu chữ của LLM thay đổi giữa các lần chạy, nên gold chỉ mô tả issue nào phải có và issue nào là hỏi thừa. Một issue khớp một mục khi nó trích requirementId đó và câu hỏi khớp questionPattern. questionPattern là regex JavaScript, dùng với cờ 'iu'.",
   "mustRaise": [
     {

@@ -4,7 +4,7 @@
     {
       "question": "Ai được phép hủy lịch hẹn, và quyền hủy có phụ thuộc vào việc lịch đó là của ai không?",
       "requirementIds": ["R2"],
-      "answer": "Bệnh nhân chỉ được hủy lịch hẹn của chính mình."
+      "answer": "Chỉ bệnh nhân được hủy lịch hẹn của chính mình; nhân viên phòng khám không được hủy lịch."
     }
   ]
 }
