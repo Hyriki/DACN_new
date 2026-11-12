@@ -58,6 +58,7 @@ Giữ lại từ DACN_old: LLM đề xuất, code cấp ID và kiểm tham chi�
 - Validate theo **record**, không theo document.
 - LLM chỉ đưa **phán đoán** (mô tả, nhóm, chọn trong danh sách). Code suy ra: ID, chiều ngược của quan hệ, revision, danh sách unmapped, coverage.
 - **Normalize trước khi validate** (hoa/thường, khoảng trắng, chuỗi đơn → mảng, default cho field tuỳ chọn). Mọi enum có `unknown`.
+  Ngoại lệ ở `1-clarify` (`kind`, `neededBy`): `unknown` có trong contract nhưng không nằm trong schema và prompt gửi LLM. Normalize đổi giá trị lạ thành `unknown`, giữ record và sinh warning `STEP1-UNKNOWN-VALUE`.
 - Mỗi lần chạy lại, đưa model hiện tại vào context và yêu cầu **patch operations** (add / split / merge / move / update). Không sinh lại từ đầu.
 - Chỉ dừng pipeline khi không thể đi tiếp (ví dụ không có component nào). Hết giới hạn repair thì để lại open issue, không coi là hoàn thành.
 

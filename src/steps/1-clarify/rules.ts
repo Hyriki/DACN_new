@@ -8,6 +8,8 @@ import { LlmIssue } from './contract.js';
 export const RULES = {
   /** The record does not fit LlmIssue: the record is dropped. Or `issues` is not an array: blocking. */
   SCHEMA: 'STEP1-SCHEMA',
+  /** kind or neededBy held a value outside the list; normalize turned it into 'unknown'. The record stays. */
+  UNKNOWN_VALUE: 'STEP1-UNKNOWN-VALUE',
   /** A requirement id that is not in the input. The id is removed, the record stays. */
   UNKNOWN_REQ: 'STEP1-UNKNOWN-REQ',
   /** business_gap or conflict with question = null. The record stays. */
@@ -24,6 +26,7 @@ export const RULES = {
 
 const SEVERITY: Record<(typeof RULES)[keyof typeof RULES], Severity> = {
   [RULES.SCHEMA]: 'warning',
+  [RULES.UNKNOWN_VALUE]: 'warning',
   [RULES.UNKNOWN_REQ]: 'warning',
   [RULES.NO_QUESTION]: 'warning',
   [RULES.QUESTION_ON_DESIGN]: 'info',
@@ -80,11 +83,16 @@ export function checkIssues(records: readonly unknown[], requirementIds: readonl
       return false;
     });
 
+    for (const field of ['kind', 'neededBy'] as const) {
+      if (issue[field] === 'unknown') {
+        findings.push(finding(RULES.UNKNOWN_VALUE, index, `/${field}`, `Field '${field}' held a value outside its list and was set to "unknown"; the original value is in raw.json.`));
+      }
+    }
     if (issue.kind === 'design_alternative' && issue.question !== null) {
       issue.question = null;
       findings.push(finding(RULES.QUESTION_ON_DESIGN, index, '/question', "Field 'question' was set to null because a design_alternative is recorded, not asked to the BA."));
     }
-    if (issue.kind !== 'design_alternative' && issue.question === null) {
+    if ((issue.kind === 'business_gap' || issue.kind === 'conflict') && issue.question === null) {
       findings.push(finding(RULES.NO_QUESTION, index, '/question', `Field 'question' is null on a ${issue.kind}, so there is nothing to ask the BA.`));
     }
     if (issue.requirementIds.length === 0) {

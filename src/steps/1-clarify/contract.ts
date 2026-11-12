@@ -4,6 +4,10 @@ import { ClarificationKind, NeededBy } from '../../contracts/clarification.js';
 /** Non-empty and not whitespace-only. */
 const Text = z.string().regex(/\S/, { error: 'must not be empty or whitespace-only' });
 
+/** What the LLM may choose from. `unknown` is not offered; normalize maps any other value to it. */
+export const LlmKind = ClarificationKind.exclude(['unknown']);
+export const LlmNeededBy = NeededBy.exclude(['unknown']);
+
 /**
  * One issue as the LLM proposes it, checked per record after normalize.
  * requirementIds are plain strings here: an id outside the input is handled by
@@ -27,12 +31,12 @@ export function buildLlmSchema(requirementIds: readonly string[]) {
   return z.strictObject({
     issues: z.array(
       z.strictObject({
-        kind: ClarificationKind,
+        kind: LlmKind,
         requirementIds: z.array(z.enum(requirementIds as [string, ...string[]])),
         summary: z.string(),
         affects: z.string(),
         question: z.string().nullable(),
-        neededBy: NeededBy,
+        neededBy: LlmNeededBy,
       }),
     ),
   });

@@ -122,6 +122,9 @@ describe('1-clarify contract', () => {
       expect(schema.safeParse({ issues: [issue({ requirementIds: ['NOPE'] })] }).success).toBe(false);
       expect(schema.safeParse({ issues: [issue({ requirementIds: [ids[0]], question: null })] }).success).toBe(true);
       expect(schema.safeParse({ issues: [] }).success).toBe(true);
+      // `unknown` is never offered to the LLM.
+      expect(schema.safeParse({ issues: [issue({ requirementIds: [ids[0]], kind: 'unknown' })] }).success).toBe(false);
+      expect(schema.safeParse({ issues: [issue({ requirementIds: [ids[0]], neededBy: 'unknown' })] }).success).toBe(false);
     }
   });
 
@@ -149,7 +152,7 @@ describe('1-clarify normalize', () => {
 
 describe('1-clarify rules', () => {
   it('5a. STEP1-SCHEMA: a record that breaks the contract is dropped with a warning', async () => {
-    const result = await run([issue({ kind: 'question' }), issue({ summary: '' }), 'text', { kind: 'conflict' }]);
+    const result = await run([issue({ kind: 7 }), issue({ summary: '' }), 'text', { kind: 'conflict' }]);
     expect(result.ok).toBe(true);
     expect(result.issues).toEqual([]);
     const findings = rule(result.findings, 'STEP1-SCHEMA');
@@ -218,6 +221,20 @@ describe('1-clarify rules', () => {
     expect(findings[0]!.recordId).toBeUndefined();
   });
 
+  it('5h. STEP1-UNKNOWN-VALUE: a kind or neededBy outside the list becomes unknown, the record stays', async () => {
+    const result = await run([issue({ kind: 'question', neededBy: 'soon' }), issue({ kind: 'Business-Gap', neededBy: ' LATER ', question: 'Khác?' })]);
+    expect(result.ok).toBe(true);
+    expect(result.issues.map((i) => [i.kind, i.neededBy])).toEqual([
+      ['unknown', 'unknown'],
+      ['business_gap', 'later'],
+    ]);
+    expect(result.findings.map((f) => [f.ruleId, f.severity, f.path, f.recordId])).toEqual([
+      ['STEP1-UNKNOWN-VALUE', 'warning', '/issues/0/kind', 'I1'],
+      ['STEP1-UNKNOWN-VALUE', 'warning', '/issues/0/neededBy', 'I1'],
+    ]);
+    for (const record of result.issues) expect(ClarificationRecord.safeParse(record).success).toBe(true);
+  });
+
   it('5i. STEP1-EMPTY-RESULT: no issue left for an input with requirements is a warning', async () => {
     for (const issues of [[], [issue({ summary: '' })]]) {
       const result = await run(issues);
@@ -245,7 +262,7 @@ describe('1-clarify step', () => {
   });
 
   it('7. assigns I1, I2, ... in order; raisedBy, status and answer are set by code', async () => {
-    const result = await run([issue(), issue({ kind: 'bad' }), issue({ kind: 'design_alternative', question: null, requirementIds: ['R5'], neededBy: 'later' })]);
+    const result = await run([issue(), issue({ summary: '' }), issue({ kind: 'design_alternative', question: null, requirementIds: ['R5'], neededBy: 'later' })]);
     expect(result.findings.map((f) => f.ruleId)).toEqual(['STEP1-SCHEMA']);
     expect(result.issues).toEqual([
       { id: 'I1', ...issue(), raisedBy: '1-clarify', status: 'open', answer: null },

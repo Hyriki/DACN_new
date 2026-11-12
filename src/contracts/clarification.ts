@@ -6,10 +6,11 @@ import { z } from 'zod';
 /** Non-empty and not whitespace-only. */
 const Text = z.string().regex(/\S/, { error: 'must not be empty or whitespace-only' });
 
-export const ClarificationKind = z.enum(['business_gap', 'conflict', 'design_alternative']);
+/** `unknown` is never offered to the LLM; normalize uses it for a value outside the list. */
+export const ClarificationKind = z.enum(['business_gap', 'conflict', 'design_alternative', 'unknown']);
 export type ClarificationKind = z.infer<typeof ClarificationKind>;
 
-export const NeededBy = z.enum(['component_modelling', 'later']);
+export const NeededBy = z.enum(['component_modelling', 'later', 'unknown']);
 export type NeededBy = z.infer<typeof NeededBy>;
 
 export const ClarificationStatus = z.enum(['open', 'answered']);
