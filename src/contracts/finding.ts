@@ -4,7 +4,7 @@ export const Severity = z.enum(['blocking', 'warning', 'info']);
 export type Severity = z.infer<typeof Severity>;
 
 export const Finding = z.strictObject({
-  /** `STEP<n>-<NAME>`, defined only in that step's rules.ts. */
+  /** `STEP<n>-<NAME>`, defined only in that step's rules.ts; `LLM-<NAME>` from src/llm/rules.ts. */
   ruleId: z.string(),
   severity: Severity,
   /** JSON pointer (RFC 6901) into the record set the step checked; '' is the root. */

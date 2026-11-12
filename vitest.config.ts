@@ -9,5 +9,7 @@ export default defineConfig({
     include: live ? ['src/**/*.live.test.ts'] : ['src/**/*.test.ts'],
     exclude: live ? ['node_modules/**'] : ['node_modules/**', 'src/**/*.live.test.ts'],
     passWithNoTests: true,
+    // Live tests print their measurements; show console output even when they pass.
+    ...(live ? { silent: false } : {}),
   },
 });

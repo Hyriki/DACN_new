@@ -1,0 +1,58 @@
+import { existsSync } from 'node:fs';
+
+export const REASONING_EFFORTS = ['low', 'high', 'max'] as const;
+export type ReasoningEffort = (typeof REASONING_EFFORTS)[number];
+
+export interface LlmConfig {
+  /** Without a trailing slash; the client appends /chat/completions. */
+  baseUrl: string;
+  /** Only ever placed in the Authorization header. */
+  apiKey: string;
+  model: string;
+  timeoutMs: number;
+  maxRetries: number;
+  /** null: not sent, the provider default applies (Kimi K3: max). */
+  reasoningEffort: ReasoningEffort | null;
+  /** HTTP calls allowed per process, retries included. */
+  maxCalls: number;
+}
+
+type Env = Record<string, string | undefined>;
+
+function integer(env: Env, name: string, fallback: number, min: number): number {
+  const raw = env[name]?.trim();
+  if (raw === undefined || raw === '') return fallback;
+  const value = Number(raw);
+  if (!Number.isInteger(value) || value < min) {
+    throw new Error(`Environment variable ${name} must be an integer >= ${min}.`);
+  }
+  return value;
+}
+
+/** Pure. Error messages name variables and never include their values. */
+export function loadConfig(env: Env): LlmConfig {
+  const required = ['LLM_BASE_URL', 'LLM_API_KEY', 'LLM_MODEL'] as const;
+  const missing = required.filter((name) => !env[name]?.trim());
+  if (missing.length > 0) {
+    throw new Error(`Missing required environment variable(s): ${missing.join(', ')}. Copy .env.example to .env and fill them in.`);
+  }
+  const effort = env.LLM_REASONING_EFFORT?.trim() || null;
+  if (effort !== null && !(REASONING_EFFORTS as readonly string[]).includes(effort)) {
+    throw new Error(`Environment variable LLM_REASONING_EFFORT must be one of ${REASONING_EFFORTS.join(', ')}.`);
+  }
+  return {
+    baseUrl: env.LLM_BASE_URL!.trim().replace(/\/+$/, ''),
+    apiKey: env.LLM_API_KEY!.trim(),
+    model: env.LLM_MODEL!.trim(),
+    timeoutMs: integer(env, 'LLM_TIMEOUT_MS', 180_000, 1),
+    maxRetries: integer(env, 'LLM_MAX_RETRIES', 2, 0),
+    reasoningEffort: effort as ReasoningEffort | null,
+    maxCalls: integer(env, 'LLM_MAX_CALLS', 20, 1),
+  };
+}
+
+/** Loads `.env` from the working directory (variables already set win), then reads process.env. */
+export function loadConfigFromProcess(): LlmConfig {
+  if (existsSync('.env')) process.loadEnvFile('.env');
+  return loadConfig(process.env);
+}

@@ -70,7 +70,9 @@ runs/clinic/<run>/
   2-workflows/
     input.json             bước này nhận gì
     request.json           prompt và schema đã gửi
-    raw.json               LLM trả gì, nguyên văn
+    raw.json               LLM trả gì, nguyên văn (status, body, thời gian). Lần thử trước
+                           được giữ lại thành raw.attempt-<n>.json
+    attempts.jsonl         mỗi lần gọi HTTP một dòng: status, ms, token, lỗi (rule ID LLM-...)
     normalized.json        sau normalize
     output.json            record đã có ID
     findings.json          vi phạm theo rule ID
@@ -96,6 +98,13 @@ runs/clinic/<run>/
 | Timeout, retry, lỗi provider | `request.json` | `llm/` |
 
 Rule ID bắt đầu bằng `STEP<n>-`, nên một finding luôn dẫn về đúng một file `rules.ts`.
+Rule ID bắt đầu bằng `LLM-` đến từ wrapper, định nghĩa trong `src/llm/rules.ts`: lỗi mạng, HTTP,
+timeout, ngân sách call, và vỏ JSON của response (không parse được, root không phải object,
+bị cắt, key lặp, bọc trong ```). Wrapper không kiểm nội dung theo contract của bước.
+
+`request.json`, `raw.json`, `attempts.jsonl` do `llm/` ghi; các bước chỉ gọi `callStructured`
+trong `src/llm/structured.ts`. Response thành công được cache ở `.cache/llm/` (không commit)
+theo hash của model, messages, schema, tham số và `sample`.
 
 ## Quy tắc import
 
