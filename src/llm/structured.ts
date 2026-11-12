@@ -4,7 +4,7 @@ import type { z } from 'zod';
 import type { Finding } from '../contracts/finding.js';
 import { cacheKey, DEFAULT_CACHE_DIR, readCache, writeCache } from './cache.js';
 import { type ChatMessage, chatUrl, postChat } from './client.js';
-import { type LlmConfig, loadConfigFromProcess } from './config.js';
+import { type LlmConfig, loadConfigFromProcess, REASONING_EFFORTS, type ReasoningEffort } from './config.js';
 import { parseContent } from './json.js';
 import { llmFinding, RULES } from './rules.js';
 import { toProviderSchema } from './schema.js';
@@ -25,6 +25,10 @@ export interface StructuredCall {
   sample?: number;
   /** Default true. */
   useCache?: boolean;
+  /** Overrides LLM_REASONING_EFFORT for this call. */
+  reasoningEffort?: ReasoningEffort;
+  /** Overrides LLM_MAX_OUTPUT_TOKENS for this call; sent as max_completion_tokens. */
+  maxOutputTokens?: number;
 }
 
 export interface Usage {
@@ -150,6 +154,13 @@ export async function callStructured(call: StructuredCall, deps: Partial<Structu
   const sample = call.sample ?? 0;
   const redact = (text: string) => text.split(config.apiKey).join('[REDACTED]');
 
+  const reasoningEffort = call.reasoningEffort ?? config.reasoningEffort;
+  const maxOutputTokens = call.maxOutputTokens ?? config.maxOutputTokens;
+  if (reasoningEffort !== null && !REASONING_EFFORTS.includes(reasoningEffort)) {
+    throw new Error(`reasoningEffort must be one of ${REASONING_EFFORTS.join(', ')}.`);
+  }
+  if (!Number.isInteger(maxOutputTokens) || maxOutputTokens < 1) throw new Error('maxOutputTokens must be a positive integer.');
+
   const schema = toProviderSchema(call.schema);
   const body = {
     model: config.model,
@@ -158,13 +169,14 @@ export async function callStructured(call: StructuredCall, deps: Partial<Structu
       type: 'json_schema',
       json_schema: { name: `${call.step}_${call.name}`.replace(/[^a-zA-Z0-9_-]/g, '_'), strict: true, schema },
     },
-    ...(config.reasoningEffort === null ? {} : { reasoning_effort: config.reasoningEffort }),
+    max_completion_tokens: maxOutputTokens,
+    ...(reasoningEffort === null ? {} : { reasoning_effort: reasoningEffort }),
   };
   const key = cacheKey({
     model: config.model,
     messages: call.messages,
     schema,
-    params: { reasoningEffort: config.reasoningEffort },
+    params: { reasoningEffort, maxOutputTokens },
     sample,
   });
   const request = { step: call.step, name: call.name, sample, cacheKey: key, method: 'POST', url: chatUrl(config.baseUrl), body };
@@ -194,7 +206,7 @@ export async function callStructured(call: StructuredCall, deps: Partial<Structu
 
   let usage = ZERO_USAGE;
   let attempts = 0;
-  let failure: Finding = llmFinding(RULES.HTTP_ERROR, 'No attempt was made.');
+  let failure: Finding = llmFinding(RULES.NETWORK_ERROR, 'No attempt was made.');
   const rawPath = join(call.artefactDir, 'raw.json');
 
   for (let attempt = 1; attempt <= config.maxRetries + 1; attempt += 1) {
@@ -223,7 +235,7 @@ export async function callStructured(call: StructuredCall, deps: Partial<Structu
     if (outcome.kind === 'timeout') {
       failure = llmFinding(RULES.TIMEOUT, `No complete response within ${config.timeoutMs} ms (attempt ${attempt}).`);
     } else if (outcome.kind === 'network') {
-      failure = llmFinding(RULES.HTTP_ERROR, `Network error calling the LLM provider: ${redact(outcome.message)}.`);
+      failure = llmFinding(RULES.NETWORK_ERROR, `Network error calling the LLM provider: ${redact(outcome.message)}.`);
     } else if (outcome.status < 200 || outcome.status >= 300) {
       failure = llmFinding(RULES.HTTP_ERROR, `LLM provider returned HTTP ${outcome.status}: ${redact(providerMessage(outcome.body))}.`);
       retry = outcome.status === 429 || outcome.status >= 500;
@@ -231,7 +243,7 @@ export async function callStructured(call: StructuredCall, deps: Partial<Structu
     } else {
       envelope = readEnvelope(outcome.body);
       if (envelope === null) {
-        failure = llmFinding(RULES.HTTP_ERROR, `LLM provider returned HTTP ${outcome.status} but the body is not a chat completion: ${redact(providerMessage(outcome.body))}.`);
+        failure = llmFinding(RULES.BAD_RESPONSE, `LLM provider returned HTTP ${outcome.status} but the body is not a chat completion: ${redact(providerMessage(outcome.body))}.`);
       } else {
         usage = addUsage(usage, envelope.usage);
         if (envelope.finishReason === 'length') {

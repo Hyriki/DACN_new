@@ -17,7 +17,7 @@ let config: LlmConfig;
 beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), 'llm-art-'));
   cacheDir = mkdtempSync(join(tmpdir(), 'llm-cache-'));
-  config = { baseUrl: 'https://example.test/v1', apiKey: KEY, model: 'kimi-k3', timeoutMs: 2000, maxRetries: 2, reasoningEffort: null, maxCalls: 20 };
+  config = { baseUrl: 'https://example.test/v1', apiKey: KEY, model: 'kimi-k3', timeoutMs: 2000, maxRetries: 2, reasoningEffort: null, maxOutputTokens: 32768, maxCalls: 20 };
 });
 
 function completion(content: unknown, extra: { finish_reason?: string; usage?: unknown } = {}): Response {
@@ -101,7 +101,8 @@ describe('llm callStructured (fake fetch)', () => {
     expect(init!.method).toBe('POST');
     expect((init!.headers as Record<string, string>).Authorization).toBe(`Bearer ${KEY}`);
     const sent = JSON.parse(init!.body as string);
-    expect(Object.keys(sent).sort()).toEqual(['messages', 'model', 'response_format']);
+    expect(Object.keys(sent).sort()).toEqual(['max_completion_tokens', 'messages', 'model', 'response_format']);
+    expect(sent.max_completion_tokens).toBe(32768);
     expect(sent.response_format).toMatchObject({ type: 'json_schema', json_schema: { name: '1-clarify_classify', strict: true } });
     expect(sent.response_format.json_schema.schema.properties.items.items.properties.id.enum).toEqual(['a', 'b']);
 
@@ -123,6 +124,32 @@ describe('llm callStructured (fake fetch)', () => {
     const fetchFn = fakeFetch(() => completion(GOOD));
     await call(fetchFn);
     expect(JSON.parse(fetchFn.mock.calls[0]![1]!.body as string).reasoning_effort).toBe('low');
+  });
+
+  it('1c. per-call reasoningEffort and maxOutputTokens override the config and reach request.json', async () => {
+    config.reasoningEffort = 'low';
+    const fetchFn = fakeFetch(() => completion(GOOD));
+    await call(fetchFn, { reasoningEffort: 'high', maxOutputTokens: 4096 });
+    const sent = JSON.parse(fetchFn.mock.calls[0]![1]!.body as string);
+    expect(sent.reasoning_effort).toBe('high');
+    expect(sent.max_completion_tokens).toBe(4096);
+    expect(readJson('request.json').body).toMatchObject({ reasoning_effort: 'high', max_completion_tokens: 4096 });
+  });
+
+  it('13b. reasoningEffort and maxOutputTokens are part of the cache key', async () => {
+    const fetchFn = fakeFetch(() => completion(GOOD));
+    await call(fetchFn);
+    expect((await call(fetchFn, { reasoningEffort: 'low' })).cached).toBe(false);
+    expect((await call(fetchFn, { reasoningEffort: 'max' })).cached).toBe(false);
+    expect((await call(fetchFn, { maxOutputTokens: 1000 })).cached).toBe(false);
+    expect(fetchFn).toHaveBeenCalledTimes(4);
+    expect((await call(fetchFn, { reasoningEffort: 'low' })).cached).toBe(true);
+    expect((await call(fetchFn, { maxOutputTokens: 1000 })).cached).toBe(true);
+    // The config default and the same value passed per call are the same request.
+    expect((await call(fetchFn, { maxOutputTokens: 32768 })).cached).toBe(true);
+    config.reasoningEffort = 'low';
+    expect((await call(fetchFn)).cached).toBe(true);
+    expect(fetchFn).toHaveBeenCalledTimes(4);
   });
 
   it('2. request.json is written before fetch is called', async () => {
@@ -154,6 +181,7 @@ describe('llm callStructured (fake fetch)', () => {
     const netDir = mkdtempSync(join(tmpdir(), 'llm-art-'));
     const net = await call(fakeFetch(() => { throw new TypeError(`fetch failed for Bearer ${KEY}`); }), { artefactDir: netDir, sample: 2 });
     expect(net.ok).toBe(false);
+    expect(ruleIds(net)).toEqual(['LLM-NETWORK-ERROR']);
 
     for (const text of [scan(dir), scan(failDir), scan(netDir), scan(cacheDir), JSON.stringify([ok, failed, net])]) {
       expect(text).not.toContain(KEY);
@@ -239,7 +267,7 @@ describe('llm callStructured (fake fetch)', () => {
     const result = await call(fetchFn);
     expect(fetchFn).toHaveBeenCalledTimes(3);
     expect(result.ok).toBe(false);
-    expect(result.findings[0]).toMatchObject({ ruleId: 'LLM-HTTP-ERROR', severity: 'blocking' });
+    expect(result.findings).toEqual([expect.objectContaining({ ruleId: 'LLM-NETWORK-ERROR', severity: 'blocking' })]);
     expect(result.findings[0]!.message).toContain('fetch failed');
   });
 
@@ -316,11 +344,13 @@ describe('llm callStructured (fake fetch)', () => {
     expect(ruleIds(result)).toEqual(['LLM-HTTP-ERROR', 'LLM-BUDGET']);
   });
 
-  it('a 200 whose body is not a chat completion is retried, then LLM-HTTP-ERROR', async () => {
+  it('a 200 whose body is not a chat completion is retried, then LLM-BAD-RESPONSE', async () => {
     const fetchFn = fakeFetch(() => new Response('<html>gateway</html>', { status: 200 }));
     const result = await call(fetchFn);
     expect(fetchFn).toHaveBeenCalledTimes(3);
-    expect(ruleIds(result)).toEqual(['LLM-HTTP-ERROR']);
+    expect(result.findings).toEqual([expect.objectContaining({ ruleId: 'LLM-BAD-RESPONSE', severity: 'blocking' })]);
+    const noChoices = await call(fakeFetch(() => new Response(JSON.stringify({ id: 'x', choices: [] }), { status: 200 })), { sample: 1 });
+    expect(ruleIds(noChoices)).toEqual(['LLM-BAD-RESPONSE']);
   });
 
   it('a schema outside the provider subset throws before any network call', async () => {

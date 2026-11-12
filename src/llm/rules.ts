@@ -6,8 +6,12 @@ import type { Finding, Severity } from '../contracts/finding.js';
 export const RULES = {
   /** More HTTP calls than LLM_MAX_CALLS in this process. No network call is made. */
   BUDGET: 'LLM-BUDGET',
-  /** HTTP 4xx/5xx, a network failure, or a 2xx body that is not a chat completion, after retries. */
+  /** HTTP status 4xx/5xx, after retries where the status is retryable. */
   HTTP_ERROR: 'LLM-HTTP-ERROR',
+  /** No HTTP response at all (DNS, connection, TLS, reset), after retries. */
+  NETWORK_ERROR: 'LLM-NETWORK-ERROR',
+  /** HTTP 2xx, but the body is not a chat completion, after retries. */
+  BAD_RESPONSE: 'LLM-BAD-RESPONSE',
   /** No complete response within LLM_TIMEOUT_MS, after retries. */
   TIMEOUT: 'LLM-TIMEOUT',
   /** Content is not parseable JSON, after retries. Never repaired. */
@@ -25,6 +29,8 @@ export const RULES = {
 const SEVERITY: Record<(typeof RULES)[keyof typeof RULES], Severity> = {
   [RULES.BUDGET]: 'blocking',
   [RULES.HTTP_ERROR]: 'blocking',
+  [RULES.NETWORK_ERROR]: 'blocking',
+  [RULES.BAD_RESPONSE]: 'blocking',
   [RULES.TIMEOUT]: 'blocking',
   [RULES.NOT_JSON]: 'blocking',
   [RULES.NOT_OBJECT]: 'blocking',

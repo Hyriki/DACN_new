@@ -98,9 +98,19 @@ runs/clinic/<run>/
 | Timeout, retry, lỗi provider | `request.json` | `llm/` |
 
 Rule ID bắt đầu bằng `STEP<n>-`, nên một finding luôn dẫn về đúng một file `rules.ts`.
-Rule ID bắt đầu bằng `LLM-` đến từ wrapper, định nghĩa trong `src/llm/rules.ts`: lỗi mạng, HTTP,
-timeout, ngân sách call, và vỏ JSON của response (không parse được, root không phải object,
-bị cắt, key lặp, bọc trong ```). Wrapper không kiểm nội dung theo contract của bước.
+Rule ID bắt đầu bằng `LLM-` đến từ wrapper, định nghĩa trong `src/llm/rules.ts`.
+Wrapper không kiểm nội dung theo contract của bước.
+
+| Rule ID | Khi nào |
+|---|---|
+| `LLM-BUDGET` | Vượt `LLM_MAX_CALLS` HTTP call trong một process |
+| `LLM-HTTP-ERROR` | Provider trả status 4xx/5xx (429 và 5xx được retry trước) |
+| `LLM-NETWORK-ERROR` | Không nhận được response nào (DNS, kết nối), sau khi hết retry |
+| `LLM-BAD-RESPONSE` | HTTP 200 nhưng body không phải chat completion, sau khi hết retry |
+| `LLM-TIMEOUT` | Quá `LLM_TIMEOUT_MS`, sau khi hết retry |
+| `LLM-NOT-JSON`, `LLM-NOT-OBJECT` | Content không parse được, hoặc root không phải object |
+| `LLM-TRUNCATED` | Output bị cắt ở `LLM_MAX_OUTPUT_TOKENS` (`finish_reason: length`), không retry |
+| `LLM-DUPLICATE-KEY`, `LLM-FENCED-JSON` | Key lặp trong một object; content bọc trong ``` (không chặn) |
 
 `request.json`, `raw.json`, `attempts.jsonl` do `llm/` ghi; các bước chỉ gọi `callStructured`
 trong `src/llm/structured.ts`. Response thành công được cache ở `.cache/llm/` (không commit)

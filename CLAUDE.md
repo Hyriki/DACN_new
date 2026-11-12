@@ -21,7 +21,7 @@ Xong khi:
 4. Review accept/reject được ghi theo revision; revision cũ không bị ghi đè.
 5. Có bảng số liệu trên 5–8 case (xem "Đo").
 
-**Mốc đang làm: Tuần 1 — contract + khung xương.** Cập nhật dòng này khi chuyển mốc.
+**Mốc đang làm: Tuần 1 — bước LLM đầu tiên (`1-clarify`).** Đã xong: `0-input`, `8-render`, `src/llm/`. Cập nhật dòng này khi chuyển mốc.
 
 ## Bài học từ DACN_old
 
@@ -78,6 +78,10 @@ Log mọi LLM call: prompt hash, model, input hash, output, thời gian, token, 
 TypeScript end-to-end, một package. Zod 4 là nguồn duy nhất cho type, validator và JSON Schema gửi LLM (`z.toJSONSchema`). Vitest. Chạy script bằng `tsx`. LLM gọi qua wrapper tự viết trong `src/llm/` tới endpoint OpenAI-compatible; không dùng LangChain hay agent framework. PlantUML jar gọi qua child process. Lưu bằng file JSON.
 
 LLM: **Kimi K3** (`kimi-k3`) qua endpoint OpenAI-compatible của Moonshot, `response_format` kiểu `json_schema` với `strict: true`. Root của mọi schema là object; danh sách luôn bọc trong một field. Key chỉ nằm trong `.env`, không commit, không ghi vào log hay artefact.
+
+Mọi call đi qua `callStructured` trong `src/llm/structured.ts`. Mức reasoning mặc định khi phát triển là `low` (`LLM_REASONING_EFFORT`); mỗi bước được ghi đè qua tham số `reasoningEffort`, nhưng chỉ khi có so sánh với gold fixture cho thấy cần. Trần output mặc định 32768 token.
+
+Số đo nền ngày 12/11/2026 (phân loại 51 requirement của `mama-crm`, 6 lần chạy): lần nào cũng đủ 51 record, không id thiếu, lặp hay ngoài enum. JSON thật chỉ khoảng 577 token; reasoning chiếm phần lớn token và thời gian (`low` khoảng 19 giây, `max` 42–54 giây). Giữa hai lần chạy bất kỳ có 88–96% nhãn trùng nhau; 44/51 id ổn định qua mọi lần, 7 id còn lại đều là requirement nằm giữa hai nhãn. Hệ quả: cấu trúc output không phải rủi ro, còn phán đoán trên mục mơ hồ thì dao động, nên kết quả đánh giá phải báo kèm độ ổn định.
 
 Không thêm: NestJS, Next.js, ORM, database, queue, monorepo nhiều package.
 

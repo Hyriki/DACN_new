@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
+import { buildClassifyTask, CATEGORIES, summarizeClassification } from '../../eval/classify-task.js';
 import { callStructured } from './structured.js';
 
 // Smoke test of the wrapper against the real provider: exactly 2 calls, no cache.
@@ -46,49 +47,27 @@ describe('llm callStructured (live)', { timeout: 15 * 60_000 }, () => {
   });
 
   it('B. real-size dynamic enum: 51 requirement ids, 3 labels', async () => {
-    const requirements = allRequirements(readCase('mama-crm'));
-    const ids = requirements.map((r) => r.id) as [string, ...string[]];
-    expect(ids).toHaveLength(51);
-    const schema = z.strictObject({
-      items: z.array(z.strictObject({ id: z.enum(ids), category: z.enum(['data', 'process', 'integration']) })),
-    });
+    const task = buildClassifyTask(readCase('mama-crm'));
+    expect(task.ids).toHaveLength(51);
 
     const result = await callStructured({
       step: 'smoke',
       name: 'B-classify',
-      schema,
-      messages: [
-        { role: 'system', content: 'You classify software requirements. Answer with JSON only, following the given schema.' },
-        {
-          role: 'user',
-          content:
-            'Classify every requirement below into exactly one category:\n' +
-            '- data: mainly about what information is stored, its quality, retention or protection\n' +
-            '- process: mainly about business behaviour, workflow, rules or operation of the platform\n' +
-            '- integration: mainly about exchanging data with external parties, formats, channels or interfaces\n' +
-            'Return exactly one item per requirement id, each id once.\n\n' +
-            requirements.map((r) => `${r.id}: ${r.text}`).join('\n'),
-        },
-      ],
+      schema: task.schema,
+      messages: task.messages,
       artefactDir: artefactDir('B'),
       useCache: false,
     });
 
-    const items = Array.isArray(result.data?.items) ? (result.data.items as { id?: unknown; category?: unknown }[]) : [];
-    const returned = items.map((item) => String(item.id));
-    const counts = new Map<string, number>();
-    for (const id of returned) counts.set(id, (counts.get(id) ?? 0) + 1);
+    const { labels, ...summary } = summarizeClassification(task.ids, result.data);
     console.log(
       'B',
       JSON.stringify(
         {
           ok: result.ok,
           findings: result.findings,
-          records: items.length,
-          missingIds: ids.filter((id) => !counts.has(id)),
-          repeatedIds: [...counts].filter(([, n]) => n > 1).map(([id]) => id),
-          idsOutsideEnum: returned.filter((id) => !ids.includes(id)),
-          categories: Object.fromEntries(['data', 'process', 'integration'].map((c) => [c, items.filter((i) => i.category === c).length])),
+          ...summary,
+          categories: Object.fromEntries(CATEGORIES.map((c) => [c, Object.values(labels).filter((l) => l === c).length])),
           promptTokens: result.usage.promptTokens,
           completionTokens: result.usage.completionTokens,
           reasoningTokens: result.usage.reasoningTokens,

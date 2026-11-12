@@ -13,6 +13,8 @@ export interface LlmConfig {
   maxRetries: number;
   /** null: not sent, the provider default applies (Kimi K3: max). */
   reasoningEffort: ReasoningEffort | null;
+  /** Sent as max_completion_tokens. */
+  maxOutputTokens: number;
   /** HTTP calls allowed per process, retries included. */
   maxCalls: number;
 }
@@ -47,6 +49,7 @@ export function loadConfig(env: Env): LlmConfig {
     timeoutMs: integer(env, 'LLM_TIMEOUT_MS', 180_000, 1),
     maxRetries: integer(env, 'LLM_MAX_RETRIES', 2, 0),
     reasoningEffort: effort as ReasoningEffort | null,
+    maxOutputTokens: integer(env, 'LLM_MAX_OUTPUT_TOKENS', 32_768, 1),
     maxCalls: integer(env, 'LLM_MAX_CALLS', 20, 1),
   };
 }
