@@ -8,17 +8,20 @@ import { toProviderSchema } from '../src/llm/schema.js';
 import { buildLlmSchema } from '../src/steps/1-clarify/contract.js';
 import { buildMessages } from '../src/steps/1-clarify/prompt.js';
 
-// tsx eval/clarify-empty.ts [calls per arm, default 10] [arm ...]
-// Diagnoses the empty `{"issues":[]}` answers of step 1 on cases/clinic (no
-// answered questions, current prompt). Each arm differs from E0 in one thing:
+// tsx eval/clarify-empty.ts [calls per arm, default 10] [--answered] [arm ...]
+// Diagnoses the empty `{"issues":[]}` answers of step 1 on cases/clinic (current prompt; with
+// --answered the questions of cases/clinic/answers.json are in the prompt, as in live run B).
+// Each arm differs from E0 in one thing:
 //   E0  baseline: json_schema response_format, configured reasoning effort
 //   E1  no response_format; the JSON Schema is appended to the system message
 //   E2  reasoning_effort "medium"
+//   E3  the system message without the sentence that allows an empty list
 // Calls the provider directly, one request at a time (no cache, no step code after the call) and
 // writes every response to runs/_eval/clarify-empty/<timestamp>/.
 
 const ROOT = new URL('../', import.meta.url);
-const ARMS = ['E0', 'E1', 'E2'] as const;
+const ARMS = ['E0', 'E1', 'E2', 'E3'] as const;
+const EMPTY_LIST_SENTENCE = '\n- An empty list is a valid answer when there is nothing to raise.';
 type Arm = (typeof ARMS)[number];
 
 interface Row {
@@ -39,11 +42,12 @@ interface Row {
 const mean = (values: number[]) => (values.length === 0 ? null : Math.round(values.reduce((a, b) => a + b, 0) / values.length));
 
 async function main(): Promise<number> {
-  const args = process.argv.slice(2);
+  const answered = process.argv.includes('--answered');
+  const args = process.argv.slice(2).filter((a) => a !== '--answered');
   const calls = Number(args[0] ?? 10);
   const arms = (args.length > 1 ? args.slice(1) : [...ARMS]) as Arm[];
   if (!Number.isInteger(calls) || calls < 1 || arms.some((a) => !ARMS.includes(a))) {
-    console.error(`Usage: tsx eval/clarify-empty.ts [calls per arm] [${ARMS.join('|')} ...]`);
+    console.error(`Usage: tsx eval/clarify-empty.ts [calls per arm] [--answered] [${ARMS.join('|')} ...]`);
     return 2;
   }
 
@@ -51,7 +55,11 @@ async function main(): Promise<number> {
   const input = SystemInput.parse(JSON.parse(readFileSync(new URL('cases/clinic/input.json', ROOT), 'utf8')));
   const ids = [...input.functional_requirements, ...input.non_functional_requirements, ...input.constraints].map((r) => r.id);
   const schema = toProviderSchema(buildLlmSchema(ids));
-  const messages = buildMessages(input, []);
+  const answers = answered ? JSON.parse(readFileSync(new URL('cases/clinic/answers.json', ROOT), 'utf8')).answers : [];
+  const messages = buildMessages(input, answers);
+  const system = messages.find((m) => m.role === 'system')!.content;
+  if (!system.includes(EMPTY_LIST_SENTENCE)) throw new Error('Arm E3: the sentence to remove is no longer in the system message of 1-clarify.');
+  const withoutEmptyListSentence = messages.map((m) => (m.role === 'system' ? { ...m, content: m.content.replace(EMPTY_LIST_SENTENCE, '') } : m));
   const outDir = fileURLToPath(new URL(`runs/_eval/clarify-empty/${new Date().toISOString().replace(/[:.]/g, '-')}/`, ROOT));
   mkdirSync(outDir, { recursive: true });
 
@@ -62,7 +70,7 @@ async function main(): Promise<number> {
     );
     return {
       model: config.model,
-      messages: arm === 'E1' ? withSchemaInPrompt : messages,
+      messages: arm === 'E1' ? withSchemaInPrompt : arm === 'E3' ? withoutEmptyListSentence : messages,
       ...(arm === 'E1' ? {} : { response_format: { type: 'json_schema', json_schema: { name: '1-clarify_issues', strict: true, schema } } }),
       max_completion_tokens: config.maxOutputTokens,
       ...(effort === null ? {} : { reasoning_effort: effort }),
@@ -133,7 +141,7 @@ async function main(): Promise<number> {
       meanMs: mean(numbers('ms')),
     };
   });
-  writeFileSync(`${outDir}summary.json`, JSON.stringify({ model: config.model, baselineEffort: config.reasoningEffort, summary, rows }, null, 2) + '\n');
+  writeFileSync(`${outDir}summary.json`, JSON.stringify({ model: config.model, baselineEffort: config.reasoningEffort, answered, summary, rows }, null, 2) + '\n');
   console.table(summary);
   console.log(`Written to ${outDir}`);
   return 0;
