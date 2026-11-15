@@ -248,10 +248,10 @@ describe('llm callStructured (fake fetch)', () => {
 
   it('9. 429 then 200 is retried; 500 forever ends as LLM-HTTP-ERROR', async () => {
     const sleep = vi.fn(async (_ms: number) => {});
-    const recovering = fakeFetch(() => httpError(429, 'rate limited', { 'retry-after': '2' }), () => completion(GOOD));
+    const recovering = fakeFetch(() => httpError(429, 'rate limited', { 'retry-after': '45' }), () => completion(GOOD));
     const ok = await call(recovering, {}, { sleep });
     expect(ok).toMatchObject({ ok: true, data: GOOD, attempts: 2, findings: [] });
-    expect(sleep).toHaveBeenCalledWith(2000);
+    expect(sleep).toHaveBeenCalledWith(45_000);
     expect(attemptLines().map((l) => l.status)).toEqual([429, 200]);
 
     const down = fakeFetch(() => httpError(500, 'upstream exploded'));
@@ -260,6 +260,27 @@ describe('llm callStructured (fake fetch)', () => {
     expect(failed.ok).toBe(false);
     expect(failed.findings).toEqual([expect.objectContaining({ ruleId: 'LLM-HTTP-ERROR', severity: 'blocking' })]);
     expect(failed.findings[0]!.message).toMatch(/500.*upstream exploded/);
+  });
+
+  it('9c. 429 waits long enough for a per-minute limit, whatever Retry-After says', async () => {
+    // Regression, live run of 15/11/2026 (2-workflows, mama-crm): the account allows 3 requests per minute,
+    // the provider said "try again after 1 seconds", and three attempts within 5 seconds all got 429.
+    const sleep = vi.fn(async (_ms: number) => {});
+    const limited = () => httpError(429, 'request reached organization max RPM: 3, please try again after 1 seconds', { 'retry-after': '1' });
+    const recovering = fakeFetch(limited, limited, () => completion(GOOD));
+    const ok = await call(recovering, {}, { sleep });
+    expect(ok).toMatchObject({ ok: true, data: GOOD, attempts: 3, findings: [] });
+    expect(sleep.mock.calls.map(([ms]) => ms)).toEqual([20_000, 40_000]);
+
+    // No Retry-After header at all: same waits.
+    const bare = vi.fn(async (_ms: number) => {});
+    await call(fakeFetch(() => httpError(429, 'rate limited'), () => completion(GOOD)), { sample: 1 }, { sleep: bare });
+    expect(bare).toHaveBeenCalledWith(20_000);
+
+    // Other retried statuses keep the short backoff and still follow Retry-After.
+    const short = vi.fn(async (_ms: number) => {});
+    await call(fakeFetch(() => httpError(503, 'busy', { 'retry-after': '2' }), () => httpError(500, 'boom'), () => completion(GOOD)), { sample: 2 }, { sleep: short });
+    expect(short.mock.calls.map(([ms]) => ms)).toEqual([2000, 1000]);
   });
 
   it('9b. a network error is retried and reported without throwing', async () => {

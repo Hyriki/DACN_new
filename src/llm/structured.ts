@@ -229,6 +229,7 @@ export async function callStructured(call: StructuredCall, deps: Partial<Structu
 
     let retry = true;
     let retryAfterMs: number | null = null;
+    let rateLimited = false;
     let envelope: Envelope | null = null;
     let success: { data: Record<string, unknown>; findings: Finding[] } | null = null;
 
@@ -240,6 +241,7 @@ export async function callStructured(call: StructuredCall, deps: Partial<Structu
       failure = llmFinding(RULES.HTTP_ERROR, `LLM provider returned HTTP ${outcome.status}: ${redact(providerMessage(outcome.body))}.`);
       retry = outcome.status === 429 || outcome.status >= 500;
       retryAfterMs = outcome.retryAfterMs;
+      rateLimited = outcome.status === 429;
     } else {
       envelope = readEnvelope(outcome.body);
       if (envelope === null) {
@@ -288,10 +290,20 @@ export async function callStructured(call: StructuredCall, deps: Partial<Structu
       return done(success.findings, { data: success.data, usage, latencyMs: elapsed(), attempts, cached: false });
     }
     if (!retry) break;
-    if (attempt <= config.maxRetries) await sleep(Math.min(retryAfterMs ?? 500 * 2 ** (attempt - 1), 30_000));
+    if (attempt <= config.maxRetries) await sleep(retryDelayMs(attempt, retryAfterMs, rateLimited));
   }
 
   return done([failure], { usage, latencyMs: elapsed(), attempts, cached: false });
+}
+
+/**
+ * Wait before attempt `attempt + 1`. A 429 means a per-minute limit (the account allows 3 requests a
+ * minute), and the provider's own hint ("try again after 1 seconds") is too short for it: wait 20 s,
+ * then 40 s, so the retries together span a full minute. Anything else: Retry-After, or 0.5 s doubling.
+ */
+function retryDelayMs(attempt: number, retryAfterMs: number | null, rateLimited: boolean): number {
+  if (rateLimited) return Math.min(Math.max(retryAfterMs ?? 0, 20_000 * attempt), 60_000);
+  return Math.min(retryAfterMs ?? 500 * 2 ** (attempt - 1), 30_000);
 }
 
 function budgetFinding(maxCalls: number): Finding {

@@ -115,7 +115,7 @@ Wrapper không kiểm nội dung theo contract của bước.
 | Rule ID | Khi nào |
 |---|---|
 | `LLM-BUDGET` | Vượt `LLM_MAX_CALLS` HTTP call trong một process |
-| `LLM-HTTP-ERROR` | Provider trả status 4xx/5xx (429 và 5xx được retry trước) |
+| `LLM-HTTP-ERROR` | Provider trả status 4xx/5xx (429 và 5xx được retry trước; riêng 429 chờ 20 giây rồi 40 giây vì tài khoản bị giới hạn theo phút) |
 | `LLM-NETWORK-ERROR` | Không nhận được response nào (DNS, kết nối), sau khi hết retry |
 | `LLM-BAD-RESPONSE` | HTTP 200 nhưng body không phải chat completion, sau khi hết retry |
 | `LLM-TIMEOUT` | Quá `LLM_TIMEOUT_MS`, sau khi hết retry |
