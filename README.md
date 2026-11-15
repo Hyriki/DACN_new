@@ -35,6 +35,10 @@ cases/<case>/           input.json, answers.json, gold/<bước>.json (viết ta
   gold/1-clarify.labels.json  Bộ nhãn gán tay cho pattern G1 (câu hỏi về R2 trích từ các lần chạy thật)
   gold/2-workflows.json Output mong muốn viết tay của 2-workflows (contracts/workflows.ts): { note, analysis }.
                         Kỳ vọng của live test nằm cạnh nó, trong gold/2-workflows.expect.json
+                        Riêng cases/mama-crm/gold/2-workflows.json là output thật của bước 2 đã ghi lại
+                        (không phải gold viết tay), chỉ dùng làm input của 3-components
+  gold/3-components.json  Output mong muốn viết tay của 3-components (contracts/components.ts): { note, output }.
+                        Kỳ vọng của live test nằm cạnh nó, trong gold/3-components.expect.json
   gold/model.json       Component model viết tay (contracts/model.ts): output mong muốn
                         của bước 3–7 và input của 8-render
   reference/            Fixture chuyển từ nguồn ngoài (vd. reference architecture của KB),

@@ -1,0 +1,155 @@
+import type { AnsweredClarification } from '../../contracts/clarification.js';
+import type { Constraint, Requirement, SystemInput } from '../../contracts/input.js';
+import type { OperationRecord, WorkflowAnalysis } from '../../contracts/workflows.js';
+import type { ChatMessage } from '../../llm/structured.js';
+import type { KeptComponent } from './contract.js';
+
+// Text only: no checks, no decisions.
+
+const COMPONENTS_SYSTEM = `You design the first logical component model of a software system from structured business-analyst (BA) requirements. The business operations, the data they read and change, the rules they preserve and the workflows that connect them are already described and listed in the user message with their ids. In this step you propose the initial logical components by grouping those operations. You do not describe relationships or dependencies between components, interfaces, technologies or deployment.
+
+The user message holds the whole input, the questions the BA has already answered, the operations, the workflows and the data.
+
+Rules:
+- Propose logical components from related operations, the data they read and change, the rules they preserve and their coordination needs.
+- Each component is a business capability, or a technical responsibility that a requirement calls for.
+- Operations that share data are a reason to look at how they coordinate; shared data is not by itself a reason to merge them into one component.
+- A component is a logical unit. It is not a deployable service, a node, a database or a technology; do not state any technology or deployment choice.
+- \`name\`: a short noun phrase for the component.
+- \`kind\`: \`component\` for a part of the system being built. Use \`external_system\` only for a system the input names as outside the system being built.
+- \`purpose\`: one sentence saying what the component is for.
+- \`operationIds\`: the operations grouped into the component, chosen from the given ids. Put every operation into exactly one component. Do not describe new operations.
+- A component may have no operation only when it carries a technical responsibility that a requirement calls for.
+- \`boundaryRationale\`: the reason these operations belong together and are kept apart from the other components.
+- Describe only what the input and the answered questions support; treat the answers as part of the input. Do not invent business facts.
+- Write \`name\`, \`purpose\` and \`boundaryRationale\` in the language the requirement texts are written in. Do not translate and do not switch to another language.
+
+Answer with JSON only, following the given schema.`;
+
+const RESPONSIBILITIES_SYSTEM = `You design the first logical component model of a software system from structured BA requirements. The initial components are already proposed and listed in the user message with their ids, together with the operations grouped into each. In this step you state what each component is responsible for. You do not change the components.
+
+Rules:
+- For each listed component, state what it is responsible for: one short sentence per responsibility, covering the obligations of its operations, their rules and the requirements they rest on.
+- \`componentId\`: the component the responsibility belongs to, chosen from the given ids.
+- \`text\`: one short sentence stating one responsibility.
+- \`requirementIds\`: the ids of the requirements the responsibility rests on, chosen from the given ids.
+- \`basis\`: \`explicit\` only when a requirement or an answer states the obligation in words; \`inferred\` when it is your reading. Leave \`requirementIds\` empty only for an \`inferred\` responsibility that no requirement supports.
+- Describe only what the input and the answered questions support; treat the answers as part of the input. Do not invent business facts, technologies or deployment.
+- Do not describe relationships or dependencies between components.
+- Write \`text\` in the language the requirement texts are written in. Do not translate and do not switch to another language.
+
+Answer with JSON only, following the given schema.`;
+
+const NOT_PROVIDED = '(not provided)';
+const NONE = '(none)';
+
+function optionalLines(fields: Record<string, string | null | undefined>, indent: string): string[] {
+  return Object.entries(fields)
+    .filter(([, value]) => value !== null && value !== undefined)
+    .map(([key, value]) => `${indent}${key}: ${value}`);
+}
+
+function requirementBlock(r: Requirement | Constraint): string {
+  return [
+    `[${r.id}]${r.title ? ` ${r.title}` : ''}`,
+    `  text: ${r.text}`,
+    `  priority: ${r.priority ?? NOT_PROVIDED}`,
+    ...optionalLines({ group: r.group, ...(r.details ?? {}) }, '  '),
+    r.acceptance_criteria.length === 0 ? `  acceptance criteria: ${NOT_PROVIDED}` : '  acceptance criteria:',
+    ...r.acceptance_criteria.map((criterion, index) => `    ${index + 1}. ${criterion}`),
+  ].join('\n');
+}
+
+function section(title: string, body: string[]): string {
+  return `## ${title}\n${body.length === 0 ? NONE : body.join('\n')}`;
+}
+
+const list = (items: readonly string[], empty = NOT_PROVIDED) => (items.length === 0 ? empty : items.join('; '));
+
+/** The whole input and the answers, as Markdown sections. */
+function inputSections(input: SystemInput, answered: readonly AnsweredClarification[]): string[] {
+  const sections = [
+    `# ${input.title}`,
+    section('Context', [input.context]),
+    section('Actors', input.actors.map((actor) => `- ${actor}`)),
+    section('Functional requirements', input.functional_requirements.map(requirementBlock)),
+    section('Non-functional requirements', input.non_functional_requirements.map(requirementBlock)),
+    section('Constraints', input.constraints.map(requirementBlock)),
+    section('Operating conditions', Object.entries(input.operating_conditions).map(([key, value]) => `- ${key}: ${value ?? NOT_PROVIDED}`)),
+  ];
+  const details = optionalLines(input.project_details ?? {}, '- ');
+  if (details.length > 0) sections.push(section('Project details', details));
+  if (answered.length > 0) {
+    sections.push(
+      section(
+        'Questions already answered by the BA',
+        answered.map((a, index) => `${index + 1}. [${a.requirementIds.join(', ')}] Question: ${a.question}\n   Answer: ${a.answer}`),
+      ),
+    );
+  }
+  return sections;
+}
+
+/** Operations, workflows and data of the step 2 analysis; ids missing from a catalog are shown as the id itself. */
+function analysisSections(analysis: WorkflowAnalysis): string[] {
+  const dataName = (id: string) => analysis.data.find((d) => d.id === id)?.name ?? id;
+  const ruleText = (id: string) => analysis.rules.find((r) => r.id === id)?.text ?? id;
+  const operationBlock = (op: OperationRecord) =>
+    [
+      `[${op.id}] ${op.name}`,
+      `  actors: ${list(op.actors)}`,
+      `  source requirements: ${list([...new Set(op.sources.map((s) => s.requirementId))])}`,
+      `  reads: ${list(op.reads.map(dataName))}`,
+      `  writes: ${list(op.writes.map(dataName))}`,
+      '  rules:',
+      ...(op.ruleIds.length === 0 ? [`    ${NONE}`] : op.ruleIds.map((id) => `    - ${ruleText(id)}`)),
+    ].join('\n');
+  const indented = (title: string, items: readonly string[]) => [`  ${title}:`, ...(items.length === 0 ? [`    ${NONE}`] : items.map((s) => `    - ${s}`))];
+  return [
+    section('Operations', analysis.operations.map(operationBlock)),
+    section(
+      'Workflows',
+      analysis.workflows.map((w) =>
+        [`[${w.id}] ${w.name}`, `  operations: ${list(w.operationIds)}`, ...indented('steps', w.steps), ...indented('conditions', w.conditions), ...indented('exceptions', w.exceptions)].join('\n'),
+      ),
+    ),
+    section('Data', analysis.data.map((d) => [`[${d.id}] ${d.name}`, `  read by: ${list(d.readBy, NONE)}`, `  written by: ${list(d.writtenBy, NONE)}`].join('\n'))),
+  ];
+}
+
+/** Last, so it is the freshest instruction. */
+function languageSection(analysis: WorkflowAnalysis): string[] {
+  const first = analysis.operations[0];
+  if (!first) return [];
+  return [section('Output language', [`Write every name, purpose, rationale and responsibility in the same language as the operation names above (the first one is "${first.name}"). Do not translate.`])];
+}
+
+export function buildComponentsMessages(input: SystemInput, answered: readonly AnsweredClarification[], analysis: WorkflowAnalysis): ChatMessage[] {
+  const sections = [...inputSections(input, answered), ...analysisSections(analysis), ...languageSection(analysis)];
+  return [
+    { role: 'system', content: COMPONENTS_SYSTEM },
+    { role: 'user', content: sections.join('\n\n') },
+  ];
+}
+
+export function buildResponsibilitiesMessages(
+  input: SystemInput,
+  answered: readonly AnsweredClarification[],
+  analysis: WorkflowAnalysis,
+  components: readonly KeptComponent[],
+): ChatMessage[] {
+  const operations = components.map((c) =>
+    [
+      `[${c.id}] ${c.name}`,
+      `  kind: ${c.kind}`,
+      `  purpose: ${c.purpose}`,
+      `  operations: ${list(c.operationIds.map((id) => `${id} ${analysis.operations.find((o) => o.id === id)?.name ?? ''}`.trim()), NONE)}`,
+      `  boundary rationale: ${c.boundaryRationale ?? NOT_PROVIDED}`,
+    ].join('\n'),
+  );
+  const sections = [...inputSections(input, answered), ...analysisSections(analysis), section('Components', operations), ...languageSection(analysis)];
+  return [
+    { role: 'system', content: RESPONSIBILITIES_SYSTEM },
+    { role: 'user', content: sections.join('\n\n') },
+  ];
+}

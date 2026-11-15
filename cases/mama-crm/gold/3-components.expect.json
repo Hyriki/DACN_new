@@ -1,0 +1,5 @@
+{
+  "note": "Kỳ vọng tối thiểu của live test bước 3-components trên case mama-crm, chạy với analysis trong gold/2-workflows.json (output thật của bước 2 đã ghi lại). Case này chưa có gold về nội dung; live test chỉ kiểm ok, không có finding blocking, số component tối thiểu, số operation chưa được gán tối đa và mọi component đều có responsibility. Hai ngưỡng dưới đây là tạm thời (provisional), chưa đo: chỉnh lại sau lần chạy LLM thật đầu tiên.",
+  "minComponents": 3,
+  "maxUnassignedOperations": 0
+}

@@ -1,0 +1,6 @@
+{
+  "note": "Kỳ vọng của live test bước 3-components trên case clinic, chạy với các câu trả lời trong answers.json và analysis trong gold/2-workflows.json. Đây không phải output mẫu: mỗi lần chạy phải ok, không có finding blocking, có ít nhất minComponents component, có nhiều nhất maxUnassignedOperations finding STEP3-UNASSIGNED-OPERATION và mọi component đều có ít nhất một responsibility. samples là số lần chạy. Các ngưỡng chưa được đo bằng LLM thật.",
+  "samples": 3,
+  "minComponents": 2,
+  "maxUnassignedOperations": 0
+}
