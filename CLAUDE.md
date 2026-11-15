@@ -33,7 +33,7 @@ Xong khi:
 4. Review accept/reject được ghi theo revision; revision cũ không bị ghi đè.
 5. Có bảng số liệu trên 5–8 case (xem "Đo").
 
-**Mốc đang làm: Tuần 1 — `3-components`.** Đã xong: `0-input`, `8-render`, `src/llm/`, `2-workflows` (chạy live 15/11/2026: clinic × 3 và mama-crm × 1 đều pass, không finding). `1-clarify` đã chạy live nhưng chưa đóng: gold G1 còn đang chỉnh. Cập nhật dòng này khi chuyển mốc.
+**Mốc đang làm: Tuần 1 — `4-mapping`.** Đã xong: `0-input`, `8-render`, `src/llm/`, `2-workflows` và `3-components` (chạy live 15/11/2026: mỗi bước clinic × 3 và mama-crm × 1 đều pass, không finding blocking hay warning). `1-clarify` đã chạy live nhưng chưa đóng: gold G1 còn đang chỉnh. Cập nhật dòng này khi chuyển mốc.
 
 ## Bài học từ DACN_old
 
@@ -116,7 +116,7 @@ Bản đồ đầy đủ và bảng "lỗi ở đâu, sửa ở đó" nằm tron
 - [x] `0-input` — Input schema + validation chương trình (PFR-01)
 - [ ] `1-clarify` — Phân tích nghĩa, phân loại finding, clarification (4.2)
 - [x] `2-workflows` — Actors, actions, workflows, operation–data–rules
-- [ ] `3-components` — Initial components
+- [x] `3-components` — Initial components
 - [ ] `4-mapping` — Map requirement / acceptance criterion → component
 - [ ] `5-interactions` — Roles, responsibilities, interactions, scenario walkthrough
 - [ ] `6-characteristics` — Architectural characteristics ở mức action (không có source thì không đề xuất split)
