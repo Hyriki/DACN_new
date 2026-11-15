@@ -32,6 +32,7 @@ cases/<case>/           input.json, answers.json, gold/<bước>.json (viết ta
   gold/1-clarify.json   Kỳ vọng của 1-clarify, không phải output mẫu từng chữ: mustRaise (issue phải có),
                         alreadyInInput (hỏi thừa), thresholds. Cách khớp ghi trong field note của file;
                         chỉ step.live.test.ts của bước dùng để chấm
+  gold/1-clarify.labels.json  Bộ nhãn gán tay cho pattern G1 (câu hỏi về R2 trích từ các lần chạy thật)
   gold/model.json       Component model viết tay (contracts/model.ts): output mong muốn
                         của bước 3–7 và input của 8-render
   reference/            Fixture chuyển từ nguồn ngoài (vd. reference architecture của KB),

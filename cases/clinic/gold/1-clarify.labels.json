@@ -1,0 +1,832 @@
+{
+  "note": "Bộ nhãn cho pattern G1 của gold/1-clarify.json. Mỗi mục là một question (đã bỏ trùng nguyên văn) của một issue có trích R2, lấy từ mọi artefact clinic trong runs/_live/1-clarify và runs/_eval/clarify-empty tính đến 13/11/2026. asksWhoCanCancel do người gán: true nếu câu hỏi có hỏi AI (actor/vai trò nào) được hủy lịch, false nếu không, null là chưa gán. answeredInRun là các câu BA đã trả lời có trong prompt của lần chạy đó (rỗng nếu không có). sources chỉ để truy vết; thư mục runs/ không được commit.",
+  "requirement": {
+    "id": "R2",
+    "title": "Hủy lịch có lịch sử",
+    "text": "Hủy lịch lưu lý do, người thực hiện, thời gian và giải phóng slot.",
+    "acceptance_criteria": [
+      "Ghi lịch sử hủy đầy đủ.",
+      "Trạng thái lịch và slot được cập nhật nhất quán."
+    ]
+  },
+  "items": [
+    {
+      "id": "Q1",
+      "question": "Có quy định thời hạn tối thiểu để hủy lịch không (ví dụ: ít nhất 2 giờ trước giờ hẹn)? Nếu hủy quá gần giờ hẹn hoặc không đến (no-show), có xử phạt hoặc đánh dấu đặc biệt không?",
+      "kind": "business_gap",
+      "requirementIds": [
+        "R2"
+      ],
+      "answeredInRun": [],
+      "sources": [
+        "runs/_live/1-clarify/2026-11-12T16-49-36-612Z/A-0"
+      ],
+      "asksWhoCanCancel": false,
+      "labeledBy": "gold-labeler+sang-reviewed"
+    },
+    {
+      "id": "Q2",
+      "question": "Bệnh nhân và nhân viên được hủy trong điều kiện nào (ví dụ trước bao lâu, hoặc lịch ở trạng thái nào thì được hủy)?",
+      "kind": "business_gap",
+      "requirementIds": [
+        "R2"
+      ],
+      "answeredInRun": [],
+      "sources": [
+        "runs/_live/1-clarify/2026-11-12T16-49-36-612Z/A-1"
+      ],
+      "asksWhoCanCancel": false,
+      "labeledBy": "sang"
+    },
+    {
+      "id": "Q3",
+      "question": "Lịch hẹn có những trạng thái nào và quy tắc chuyển đổi giữa các trạng thái ra sao?",
+      "kind": "business_gap",
+      "requirementIds": [
+        "R1",
+        "R2"
+      ],
+      "answeredInRun": [],
+      "sources": [
+        "runs/_live/1-clarify/2026-11-12T16-49-36-612Z/A-1"
+      ],
+      "asksWhoCanCancel": false,
+      "labeledBy": "gold-labeler+sang-reviewed"
+    },
+    {
+      "id": "Q4",
+      "question": "Ai được phép hủy lịch (bệnh nhân/nhân viên/vai trò nào), có hạn chót hoặc điều kiện/phí khi hủy không, và có cần thông báo cho bên liên quan không?",
+      "kind": "business_gap",
+      "requirementIds": [
+        "R2"
+      ],
+      "answeredInRun": [],
+      "sources": [
+        "runs/_live/1-clarify/2026-11-12T16-49-36-612Z/A-2"
+      ],
+      "asksWhoCanCancel": true,
+      "labeledBy": "gold-labeler+sang-reviewed"
+    },
+    {
+      "id": "Q5",
+      "question": "Bệnh nhân có cần tài khoản để đặt/xem lịch không, nhân viên có thể đặt/hủy thay bệnh nhân không, và có nhu cầu đặt lặp lại hoặc nhắc lịch không?",
+      "kind": "business_gap",
+      "requirementIds": [
+        "R1",
+        "R2",
+        "R3",
+        "R4"
+      ],
+      "answeredInRun": [],
+      "sources": [
+        "runs/_live/1-clarify/2026-11-12T16-49-36-612Z/A-2"
+      ],
+      "asksWhoCanCancel": true,
+      "labeledBy": "gold-labeler+sang-reviewed"
+    },
+    {
+      "id": "Q6",
+      "question": "Nhân viên phòng khám được hủy những lịch nào (của phòng khám mình hay tất cả), và có ràng buộc nào về thời điểm được hủy (ví dụ trước giờ hẹn bao lâu, lịch đã diễn ra có được hủy không)?",
+      "kind": "business_gap",
+      "requirementIds": [
+        "R2"
+      ],
+      "answeredInRun": [
+        "Bệnh nhân chỉ được hủy lịch hẹn của chính mình."
+      ],
+      "sources": [
+        "runs/_live/1-clarify/2026-11-12T16-49-36-612Z/B"
+      ],
+      "asksWhoCanCancel": true,
+      "labeledBy": "sang"
+    },
+    {
+      "id": "Q7",
+      "question": "Ai được phép đặt lịch và ai được phép hủy lịch (bệnh nhân, nhân viên phòng khám, hay cả hai), và có giới hạn nào về điều kiện hủy không (ví dụ: chỉ hủy trước giờ hẹn bao lâu)?",
+      "kind": "business_gap",
+      "requirementIds": [
+        "R1",
+        "R2"
+      ],
+      "answeredInRun": [],
+      "sources": [
+        "runs/_live/1-clarify/2026-11-12T17-01-13-879Z/A-0",
+        "runs/_live/1-clarify/2026-11-12T17-30-21-745Z/A-0"
+      ],
+      "asksWhoCanCancel": true,
+      "labeledBy": "gold-labeler+sang-reviewed"
+    },
+    {
+      "id": "Q8",
+      "question": "Lý do hủy lịch là văn bản tự do hay phải chọn từ một danh sách lý do được định sẵn?",
+      "kind": "business_gap",
+      "requirementIds": [
+        "R2"
+      ],
+      "answeredInRun": [],
+      "sources": [
+        "runs/_live/1-clarify/2026-11-12T17-01-13-879Z/A-0",
+        "runs/_live/1-clarify/2026-11-12T17-30-21-745Z/A-0"
+      ],
+      "asksWhoCanCancel": false,
+      "labeledBy": "gold-labeler+sang-reviewed"
+    },
+    {
+      "id": "Q9",
+      "question": "Ai được phép hủy một lịch hẹn và có giới hạn nào về thời điểm được hủy (ví dụ chỉ trước giờ hẹn bao lâu) không?",
+      "kind": "business_gap",
+      "requirementIds": [
+        "R2"
+      ],
+      "answeredInRun": [],
+      "sources": [
+        "runs/_live/1-clarify/2026-11-12T17-01-13-879Z/A-1",
+        "runs/_live/1-clarify/2026-11-12T17-30-21-745Z/A-1"
+      ],
+      "asksWhoCanCancel": true,
+      "labeledBy": "gold-labeler+sang-reviewed"
+    },
+    {
+      "id": "Q10",
+      "question": "Nhân viên phòng khám có được hủy lịch hẹn không? Nếu có, quyền hủy giới hạn thế nào (chỉ lịch của phòng khám mình, có yêu cầu thời điểm hủy trước giờ hẹn không) và có vai trò nhân viên nào được hủy?",
+      "kind": "business_gap",
+      "requirementIds": [
+        "R2"
+      ],
+      "answeredInRun": [
+        "Bệnh nhân chỉ được hủy lịch hẹn của chính mình."
+      ],
+      "sources": [
+        "runs/_live/1-clarify/2026-11-12T17-01-13-879Z/B"
+      ],
+      "asksWhoCanCancel": true,
+      "labeledBy": "gold-labeler+sang-reviewed"
+    },
+    {
+      "id": "Q11",
+      "question": "Ai được phép hủy một lịch hẹn và có giới hạn thời gian hoặc trạng thái lịch nào được phép hủy không?",
+      "kind": "business_gap",
+      "requirementIds": [
+        "R2"
+      ],
+      "answeredInRun": [],
+      "sources": [
+        "runs/_live/1-clarify/2026-11-12T17-30-21-745Z/A-2"
+      ],
+      "asksWhoCanCancel": true,
+      "labeledBy": "gold-labeler+sang-reviewed"
+    },
+    {
+      "id": "Q12",
+      "question": "Sau khi hủy lịch, slot có được mở lại ngay để người khác đặt không, hay cần quy trình/điều kiện nào trước khi tái sử dụng slot?",
+      "kind": "business_gap",
+      "requirementIds": [
+        "R2"
+      ],
+      "answeredInRun": [],
+      "sources": [
+        "runs/_live/1-clarify/2026-11-12T17-30-21-745Z/A-2"
+      ],
+      "asksWhoCanCancel": false,
+      "labeledBy": "gold-labeler+sang-reviewed"
+    },
+    {
+      "id": "Q13",
+      "question": "Bệnh nhân được hủy lịch trong điều kiện nào (có giới hạn thời gian trước giờ hẹn không, lịch ở trạng thái nào thì được hủy)?",
+      "kind": "business_gap",
+      "requirementIds": [
+        "R2"
+      ],
+      "answeredInRun": [
+        "Chỉ bệnh nhân được hủy lịch hẹn của chính mình; nhân viên phòng khám không được hủy lịch."
+      ],
+      "sources": [
+        "runs/_live/1-clarify/2026-11-12T17-30-21-745Z/B-0"
+      ],
+      "asksWhoCanCancel": false,
+      "labeledBy": "sang"
+    },
+    {
+      "id": "Q14",
+      "question": "Có giới hạn về thời điểm được hủy (ví dụ: trước giờ hẹn bao lâu) và lịch ở trạng thái nào thì được phép hủy không?",
+      "kind": "business_gap",
+      "requirementIds": [
+        "R2"
+      ],
+      "answeredInRun": [
+        "Chỉ bệnh nhân được hủy lịch hẹn của chính mình; nhân viên phòng khám không được hủy lịch."
+      ],
+      "sources": [
+        "runs/_live/1-clarify/2026-11-12T17-30-21-745Z/B-1"
+      ],
+      "asksWhoCanCancel": false,
+      "labeledBy": "gold-labeler+sang-reviewed"
+    },
+    {
+      "id": "Q15",
+      "question": "Bệnh nhân được hủy lịch trong điều kiện nào: có giới hạn thời gian trước giờ hẹn không, và lịch ở trạng thái nào thì được hủy?",
+      "kind": "business_gap",
+      "requirementIds": [
+        "R2"
+      ],
+      "answeredInRun": [
+        "Chỉ bệnh nhân được hủy lịch hẹn của chính mình; nhân viên phòng khám không được hủy lịch."
+      ],
+      "sources": [
+        "runs/_live/1-clarify/2026-11-12T17-30-21-745Z/B-2"
+      ],
+      "asksWhoCanCancel": false,
+      "labeledBy": "sang"
+    },
+    {
+      "id": "Q16",
+      "question": "Ai được phép hủy lịch (bệnh nhân chỉ hủy lịch của mình, nhân viên hủy thay) và có giới hạn nào về thời điểm được hủy (ví dụ trước giờ hẹn bao lâu)?",
+      "kind": "business_gap",
+      "requirementIds": [
+        "R2"
+      ],
+      "answeredInRun": [],
+      "sources": [
+        "runs/_eval/clarify-empty/2026-11-12T17-15-12-826Z/E1-0.json"
+      ],
+      "asksWhoCanCancel": true,
+      "labeledBy": "gold-labeler+sang-reviewed"
+    },
+    {
+      "id": "Q17",
+      "question": "Ai được phép hủy lịch hẹn và hủy được trong điều kiện nào (trạng thái lịch, thời điểm so với giờ hẹn)?",
+      "kind": "business_gap",
+      "requirementIds": [
+        "R2"
+      ],
+      "answeredInRun": [],
+      "sources": [
+        "runs/_eval/clarify-empty/2026-11-12T17-15-12-826Z/E1-1.json"
+      ],
+      "asksWhoCanCancel": true,
+      "labeledBy": "gold-labeler+sang-reviewed"
+    },
+    {
+      "id": "Q18",
+      "question": "Bệnh nhân và nhân viên phòng khám ai được hủy lịch nào, và có giới hạn thời gian trước giờ hẹn để hủy không?",
+      "kind": "business_gap",
+      "requirementIds": [
+        "R2"
+      ],
+      "answeredInRun": [],
+      "sources": [
+        "runs/_eval/clarify-empty/2026-11-12T17-15-12-826Z/E1-2.json"
+      ],
+      "asksWhoCanCancel": true,
+      "labeledBy": "gold-labeler+sang-reviewed"
+    },
+    {
+      "id": "Q19",
+      "question": "Ai có quyền hủy lịch hẹn: bệnh nhân chỉ hủy lịch của mình, nhân viên hủy lịch thuộc phòng khám mình, hay quy tắc khác?",
+      "kind": "business_gap",
+      "requirementIds": [
+        "R2"
+      ],
+      "answeredInRun": [],
+      "sources": [
+        "runs/_eval/clarify-empty/2026-11-12T17-15-12-826Z/E1-3.json"
+      ],
+      "asksWhoCanCancel": true,
+      "labeledBy": "gold-labeler+sang-reviewed"
+    },
+    {
+      "id": "Q20",
+      "question": "Lịch hẹn ở trạng thái nào thì được hủy, và có giới hạn thời gian nào trước giờ hẹn để hủy không?",
+      "kind": "business_gap",
+      "requirementIds": [
+        "R2"
+      ],
+      "answeredInRun": [],
+      "sources": [
+        "runs/_eval/clarify-empty/2026-11-12T17-15-12-826Z/E1-3.json"
+      ],
+      "asksWhoCanCancel": false,
+      "labeledBy": "gold-labeler+sang-reviewed"
+    },
+    {
+      "id": "Q21",
+      "question": "Ai được hủy lịch (bệnh nhân hủy lịch của mình, nhân viên hủy lịch trong phòng khám mình) và có giới hạn thời gian nào trước giờ hẹn không?",
+      "kind": "business_gap",
+      "requirementIds": [
+        "R2"
+      ],
+      "answeredInRun": [],
+      "sources": [
+        "runs/_eval/clarify-empty/2026-11-12T17-15-12-826Z/E1-4.json"
+      ],
+      "asksWhoCanCancel": true,
+      "labeledBy": "gold-labeler+sang-reviewed"
+    },
+    {
+      "id": "Q22",
+      "question": "Ai được hủy lịch hẹn và trong điều kiện nào (thời hạn, trạng thái lịch) thì việc hủy được phép?",
+      "kind": "business_gap",
+      "requirementIds": [
+        "R2"
+      ],
+      "answeredInRun": [],
+      "sources": [
+        "runs/_eval/clarify-empty/2026-11-12T17-15-12-826Z/E1-5.json"
+      ],
+      "asksWhoCanCancel": true,
+      "labeledBy": "gold-labeler+sang-reviewed"
+    },
+    {
+      "id": "Q23",
+      "question": "Ai được phép hủy lịch hẹn (bệnh nhân, nhân viên phòng khám) và có điều kiện hay giới hạn nào khi hủy (phạm vi dữ liệu, thời hạn trước giờ hẹn) không?",
+      "kind": "business_gap",
+      "requirementIds": [
+        "R2"
+      ],
+      "answeredInRun": [],
+      "sources": [
+        "runs/_eval/clarify-empty/2026-11-12T17-15-12-826Z/E1-6.json"
+      ],
+      "asksWhoCanCancel": true,
+      "labeledBy": "gold-labeler+sang-reviewed"
+    },
+    {
+      "id": "Q24",
+      "question": "Ai được phép hủy lịch hẹn nào, và có giới hạn nào về thời điểm được hủy (ví dụ trước giờ hẹn bao lâu) không?",
+      "kind": "business_gap",
+      "requirementIds": [
+        "R2"
+      ],
+      "answeredInRun": [],
+      "sources": [
+        "runs/_eval/clarify-empty/2026-11-12T17-15-12-826Z/E1-7.json"
+      ],
+      "asksWhoCanCancel": true,
+      "labeledBy": "gold-labeler+sang-reviewed"
+    },
+    {
+      "id": "Q25",
+      "question": "Ai được phép hủy một lịch hẹn (bệnh nhân chỉ hủy lịch của mình, nhân viên hủy lịch thuộc phòng khám mình) và có giới hạn thời gian hoặc điều kiện nào khi hủy không?",
+      "kind": "business_gap",
+      "requirementIds": [
+        "R2"
+      ],
+      "answeredInRun": [],
+      "sources": [
+        "runs/_eval/clarify-empty/2026-11-12T17-15-12-826Z/E1-8.json"
+      ],
+      "asksWhoCanCancel": true,
+      "labeledBy": "gold-labeler+sang-reviewed"
+    },
+    {
+      "id": "Q26",
+      "question": "Ai có quyền hủy một lịch hẹn (chỉ bệnh nhân sở hữu, hay nhân viên phòng khám cũng hủy được), và có giới hạn thời gian nào cho việc hủy không?",
+      "kind": "business_gap",
+      "requirementIds": [
+        "R2"
+      ],
+      "answeredInRun": [],
+      "sources": [
+        "runs/_eval/clarify-empty/2026-11-12T17-15-12-826Z/E1-9.json"
+      ],
+      "asksWhoCanCancel": true,
+      "labeledBy": "gold-labeler+sang-reviewed"
+    },
+    {
+      "id": "Q27",
+      "question": "Ai được phép hủy lịch, được hủy lịch của ai, và có điều kiện hoặc thời hạn nào để hủy không?",
+      "kind": "business_gap",
+      "requirementIds": [
+        "R2"
+      ],
+      "answeredInRun": [],
+      "sources": [
+        "runs/_eval/clarify-empty/2026-11-12T17-18-59-500Z/E0-1.json"
+      ],
+      "asksWhoCanCancel": true,
+      "labeledBy": "gold-labeler+sang-reviewed"
+    },
+    {
+      "id": "Q28",
+      "question": "Ai được phép hủy lịch, có giới hạn thời gian hoặc điều kiện nào cho việc hủy không?",
+      "kind": "business_gap",
+      "requirementIds": [
+        "R2"
+      ],
+      "answeredInRun": [],
+      "sources": [
+        "runs/_eval/clarify-empty/2026-11-12T17-18-59-500Z/E0-2.json"
+      ],
+      "asksWhoCanCancel": true,
+      "labeledBy": "gold-labeler+sang-reviewed"
+    },
+    {
+      "id": "Q29",
+      "question": "Ai được hủy lịch (bệnh nhân, nhân viên phòng khám) và có giới hạn nào về thời điểm hoặc trạng thái lịch được phép hủy?",
+      "kind": "business_gap",
+      "requirementIds": [
+        "R2"
+      ],
+      "answeredInRun": [],
+      "sources": [
+        "runs/_eval/clarify-empty/2026-11-12T17-18-59-500Z/E0-3.json"
+      ],
+      "asksWhoCanCancel": true,
+      "labeledBy": "gold-labeler+sang-reviewed"
+    },
+    {
+      "id": "Q30",
+      "question": "Ai được phép hủy lịch hẹn và có điều kiện/giới hạn nào khi hủy (ví dụ hạn chót thời gian) không?",
+      "kind": "business_gap",
+      "requirementIds": [
+        "R2"
+      ],
+      "answeredInRun": [],
+      "sources": [
+        "runs/_eval/clarify-empty/2026-11-12T17-18-59-500Z/E0-4.json"
+      ],
+      "asksWhoCanCancel": true,
+      "labeledBy": "gold-labeler+sang-reviewed"
+    },
+    {
+      "id": "Q31",
+      "question": "Slot được xác định theo đơn vị nào (bác sĩ, phòng, phòng khám, khung giờ) và vòng đời trạng thái của lịch hẹn/slot gồm những trạng thái nào?",
+      "kind": "business_gap",
+      "requirementIds": [
+        "R1",
+        "R2",
+        "R4"
+      ],
+      "answeredInRun": [],
+      "sources": [
+        "runs/_eval/clarify-empty/2026-11-12T17-18-59-500Z/E0-4.json"
+      ],
+      "asksWhoCanCancel": false,
+      "labeledBy": "gold-labeler+sang-reviewed"
+    },
+    {
+      "id": "Q32",
+      "question": "Bệnh nhân và Nhân viên phòng khám có quyền nào với Đặt lịch và Hủy lịch, và có điều kiện nào để hủy một lịch?",
+      "kind": "business_gap",
+      "requirementIds": [
+        "R1",
+        "R2"
+      ],
+      "answeredInRun": [],
+      "sources": [
+        "runs/_eval/clarify-empty/2026-11-12T17-18-59-500Z/E0-5.json"
+      ],
+      "asksWhoCanCancel": true,
+      "labeledBy": "sang"
+    },
+    {
+      "id": "Q33",
+      "question": "Ai được phép hủy lịch (bệnh nhân, nhân viên phòng khám, hay cả hai) và có giới hạn thời gian hoặc điều kiện hủy nào không?",
+      "kind": "business_gap",
+      "requirementIds": [
+        "R2"
+      ],
+      "answeredInRun": [],
+      "sources": [
+        "runs/_eval/clarify-empty/2026-11-12T17-18-59-500Z/E0-6.json"
+      ],
+      "asksWhoCanCancel": true,
+      "labeledBy": "gold-labeler+sang-reviewed"
+    },
+    {
+      "id": "Q34",
+      "question": "Ai được phép hủy lịch hẹn (bệnh nhân, nhân viên, hay cả hai), và có giới hạn nào về thời điểm hủy so với giờ hẹn không?",
+      "kind": "business_gap",
+      "requirementIds": [
+        "R2"
+      ],
+      "answeredInRun": [],
+      "sources": [
+        "runs/_eval/clarify-empty/2026-11-12T17-18-59-500Z/E0-7.json"
+      ],
+      "asksWhoCanCancel": true,
+      "labeledBy": "gold-labeler+sang-reviewed"
+    },
+    {
+      "id": "Q35",
+      "question": "Một lịch hẹn có những trạng thái nào (ví dụ chờ xác nhận, đã xác nhận, đã hủy), và trạng thái nào được coi là đang chiếm slot?",
+      "kind": "business_gap",
+      "requirementIds": [
+        "R1",
+        "R2"
+      ],
+      "answeredInRun": [],
+      "sources": [
+        "runs/_eval/clarify-empty/2026-11-12T17-18-59-500Z/E0-7.json"
+      ],
+      "asksWhoCanCancel": false,
+      "labeledBy": "gold-labeler+sang-reviewed"
+    },
+    {
+      "id": "Q36",
+      "question": "Ai được phép thực hiện đặt lịch và hủy lịch: chỉ bệnh nhân, chỉ nhân viên phòng khám, hay cả hai?",
+      "kind": "business_gap",
+      "requirementIds": [
+        "R1",
+        "R2",
+        "R4"
+      ],
+      "answeredInRun": [],
+      "sources": [
+        "runs/_eval/clarify-empty/2026-11-12T17-18-59-500Z/E0-8.json"
+      ],
+      "asksWhoCanCancel": true,
+      "labeledBy": "gold-labeler+sang-reviewed"
+    },
+    {
+      "id": "Q37",
+      "question": "Một slot được xác định như thế nào (theo bác sĩ/phòng khám, độ dài bao lâu), và ai được hủy lịch trong khoảng thời gian nào trước giờ hẹn?",
+      "kind": "business_gap",
+      "requirementIds": [
+        "R1",
+        "R2"
+      ],
+      "answeredInRun": [],
+      "sources": [
+        "runs/_eval/clarify-empty/2026-11-12T17-18-59-500Z/E0-8.json"
+      ],
+      "asksWhoCanCancel": true,
+      "labeledBy": "sang"
+    },
+    {
+      "id": "Q38",
+      "question": "Bệnh nhân có thể tự hủy lịch của mình không; nhân viên có thể hủy thay không; và có giới hạn thời gian hoặc điều kiện nào cho việc hủy không?",
+      "kind": "business_gap",
+      "requirementIds": [
+        "R2"
+      ],
+      "answeredInRun": [],
+      "sources": [
+        "runs/_eval/clarify-empty/2026-11-12T17-18-59-500Z/E0-9.json"
+      ],
+      "asksWhoCanCancel": true,
+      "labeledBy": "gold-labeler+sang-reviewed"
+    },
+    {
+      "id": "Q39",
+      "question": "Bệnh nhân có tự đặt và tự hủy lịch của mình không; Nhân viên phòng khám có được đặt/hủy thay bệnh nhân trong cùng phòng khám không?",
+      "kind": "business_gap",
+      "requirementIds": [
+        "R1",
+        "R2"
+      ],
+      "answeredInRun": [],
+      "sources": [
+        "runs/_eval/clarify-empty/2026-11-12T17-18-59-500Z/E2-0.json"
+      ],
+      "asksWhoCanCancel": true,
+      "labeledBy": "gold-labeler+sang-reviewed"
+    },
+    {
+      "id": "Q40",
+      "question": "Khi nào một lịch được phép hủy: có giới hạn trước giờ hẹn bao lâu, và áp dụng cho những trạng thái lịch nào?",
+      "kind": "business_gap",
+      "requirementIds": [
+        "R2"
+      ],
+      "answeredInRun": [],
+      "sources": [
+        "runs/_eval/clarify-empty/2026-11-12T17-18-59-500Z/E2-0.json"
+      ],
+      "asksWhoCanCancel": false,
+      "labeledBy": "gold-labeler+sang-reviewed"
+    },
+    {
+      "id": "Q41",
+      "question": "Một slot được định nghĩa theo những chiều nào: phòng khám, bác sĩ, phòng, ngày giờ?",
+      "kind": "business_gap",
+      "requirementIds": [
+        "R1",
+        "R2"
+      ],
+      "answeredInRun": [],
+      "sources": [
+        "runs/_eval/clarify-empty/2026-11-12T17-18-59-500Z/E2-0.json"
+      ],
+      "asksWhoCanCancel": false,
+      "labeledBy": "gold-labeler+sang-reviewed"
+    },
+    {
+      "id": "Q42",
+      "question": "Ai được phép hủy lịch hẹn, và có giới hạn nào (ví dụ thời hạn trước giờ hẹn) áp dụng cho việc hủy không?",
+      "kind": "business_gap",
+      "requirementIds": [
+        "R2"
+      ],
+      "answeredInRun": [],
+      "sources": [
+        "runs/_eval/clarify-empty/2026-11-12T17-18-59-500Z/E2-1.json"
+      ],
+      "asksWhoCanCancel": true,
+      "labeledBy": "gold-labeler+sang-reviewed"
+    },
+    {
+      "id": "Q43",
+      "question": "Sau khi hủy, slot được giải phóng có lập tức mở lại cho người khác đặt không?",
+      "kind": "business_gap",
+      "requirementIds": [
+        "R2"
+      ],
+      "answeredInRun": [],
+      "sources": [
+        "runs/_eval/clarify-empty/2026-11-12T17-18-59-500Z/E2-1.json"
+      ],
+      "asksWhoCanCancel": false,
+      "labeledBy": "gold-labeler+sang-reviewed"
+    },
+    {
+      "id": "Q44",
+      "question": "Ai được hủy lịch: chỉ người đã đặt, bệnh nhân chủ sở hữu, nhân viên phòng khám, hay cả hai? Có giới hạn theo trạng thái lịch hoặc thời điểm trước giờ hẹn không?",
+      "kind": "business_gap",
+      "requirementIds": [
+        "R2"
+      ],
+      "answeredInRun": [],
+      "sources": [
+        "runs/_eval/clarify-empty/2026-11-12T17-18-59-500Z/E2-2.json"
+      ],
+      "asksWhoCanCancel": true,
+      "labeledBy": "gold-labeler+sang-reviewed"
+    },
+    {
+      "id": "Q45",
+      "question": "Ai được phép thực hiện hành động đặt lịch và hủy lịch: chỉ Bệnh nhân, chỉ Nhân viên phòng khám, hay cả hai (và nếu cả hai thì có khác biệt gì về điều kiện không)?",
+      "kind": "business_gap",
+      "requirementIds": [
+        "R1",
+        "R2"
+      ],
+      "answeredInRun": [],
+      "sources": [
+        "runs/_eval/clarify-empty/2026-11-12T17-18-59-500Z/E2-3.json"
+      ],
+      "asksWhoCanCancel": true,
+      "labeledBy": "gold-labeler+sang-reviewed"
+    },
+    {
+      "id": "Q46",
+      "question": "Có giới hạn thời gian cho phép hủy lịch không (ví dụ: chỉ được hủy trước giờ hẹn X giờ), và Nhân viên phòng khám có được hủy thay Bệnh nhân không?",
+      "kind": "business_gap",
+      "requirementIds": [
+        "R2"
+      ],
+      "answeredInRun": [],
+      "sources": [
+        "runs/_eval/clarify-empty/2026-11-12T17-18-59-500Z/E2-3.json"
+      ],
+      "asksWhoCanCancel": true,
+      "labeledBy": "gold-labeler+sang-reviewed"
+    },
+    {
+      "id": "Q47",
+      "question": "Bệnh nhân có được tự đặt lịch và tự hủy lịch của mình không? Nhân viên phòng khám có được đặt/hủy thay cho bệnh nhân không, và có giới hạn thời gian hoặc điều kiện nào khi hủy không?",
+      "kind": "business_gap",
+      "requirementIds": [
+        "R1",
+        "R2"
+      ],
+      "answeredInRun": [],
+      "sources": [
+        "runs/_eval/clarify-empty/2026-11-12T17-18-59-500Z/E2-4.json"
+      ],
+      "asksWhoCanCancel": true,
+      "labeledBy": "gold-labeler+sang-reviewed"
+    },
+    {
+      "id": "Q48",
+      "question": "Sau khi hủy lịch, slot có được giải phóng ngay để người khác đặt lại không, hay cần điều kiện xử lý bổ sung trước khi mở lại?",
+      "kind": "business_gap",
+      "requirementIds": [
+        "R2"
+      ],
+      "answeredInRun": [],
+      "sources": [
+        "runs/_eval/clarify-empty/2026-11-12T17-18-59-500Z/E2-4.json"
+      ],
+      "asksWhoCanCancel": false,
+      "labeledBy": "gold-labeler+sang-reviewed"
+    },
+    {
+      "id": "Q49",
+      "question": "Vai trò nào được phép đặt và hủy lịch hẹn (bệnh nhân tự đặt, nhân viên đặt hộ, hay cả hai), và có phân biệt quyền giữa các loại nhân viên không?",
+      "kind": "business_gap",
+      "requirementIds": [
+        "R1",
+        "R2"
+      ],
+      "answeredInRun": [],
+      "sources": [
+        "runs/_eval/clarify-empty/2026-11-12T17-18-59-500Z/E2-5.json"
+      ],
+      "asksWhoCanCancel": true,
+      "labeledBy": "gold-labeler+sang-reviewed"
+    },
+    {
+      "id": "Q50",
+      "question": "Lịch hẹn có thể bị hủy khi nào (ví dụ: trước giờ hẹn bao lâu, có giới hạn số lần hủy không, có áp dụng phí hủy không)?",
+      "kind": "business_gap",
+      "requirementIds": [
+        "R2"
+      ],
+      "answeredInRun": [],
+      "sources": [
+        "runs/_eval/clarify-empty/2026-11-12T17-18-59-500Z/E2-5.json"
+      ],
+      "asksWhoCanCancel": false,
+      "labeledBy": "gold-labeler+sang-reviewed"
+    },
+    {
+      "id": "Q51",
+      "question": "Số lượng lịch hẹn hiện tại và dự kiến tăng trưởng hàng năm là bao nhiêu?",
+      "kind": "business_gap",
+      "requirementIds": [
+        "R1",
+        "R2",
+        "R3"
+      ],
+      "answeredInRun": [],
+      "sources": [
+        "runs/_eval/clarify-empty/2026-11-12T17-18-59-500Z/E2-5.json"
+      ],
+      "asksWhoCanCancel": false,
+      "labeledBy": "gold-labeler+sang-reviewed"
+    },
+    {
+      "id": "Q52",
+      "question": "Ai được phép đặt lịch và hủy lịch (bệnh nhân tự thực hiện hay chỉ nhân viên), và có giới hạn nào về thời điểm hoặc trạng thái khi hủy không?",
+      "kind": "business_gap",
+      "requirementIds": [
+        "R1",
+        "R2"
+      ],
+      "answeredInRun": [],
+      "sources": [
+        "runs/_eval/clarify-empty/2026-11-12T17-18-59-500Z/E2-6.json"
+      ],
+      "asksWhoCanCancel": true,
+      "labeledBy": "gold-labeler+sang-reviewed"
+    },
+    {
+      "id": "Q53",
+      "question": "Lịch sử hủy được lưu bao lâu và ai được phép xem lịch sử hủy (bệnh nhân, nhân viên phòng khám đó)?",
+      "kind": "business_gap",
+      "requirementIds": [
+        "R2"
+      ],
+      "answeredInRun": [],
+      "sources": [
+        "runs/_eval/clarify-empty/2026-11-12T17-18-59-500Z/E2-6.json"
+      ],
+      "asksWhoCanCancel": false,
+      "labeledBy": "gold-labeler+sang-reviewed"
+    },
+    {
+      "id": "Q54",
+      "question": "Ai có quyền hủy lịch hẹn? Có giới hạn thời gian hủy không (ví dụ: chỉ được hủy trước X giờ so với giờ hẹn)?",
+      "kind": "business_gap",
+      "requirementIds": [
+        "R2"
+      ],
+      "answeredInRun": [],
+      "sources": [
+        "runs/_eval/clarify-empty/2026-11-12T17-18-59-500Z/E2-7.json"
+      ],
+      "asksWhoCanCancel": true,
+      "labeledBy": "gold-labeler+sang-reviewed"
+    },
+    {
+      "id": "Q55",
+      "question": "Hệ thống này phục vụ một phòng khám duy nhất hay nhiều phòng khám độc lập?",
+      "kind": "business_gap",
+      "requirementIds": [
+        "R1",
+        "R2"
+      ],
+      "answeredInRun": [],
+      "sources": [
+        "runs/_eval/clarify-empty/2026-11-12T17-18-59-500Z/E2-7.json"
+      ],
+      "asksWhoCanCancel": false,
+      "labeledBy": "gold-labeler+sang-reviewed"
+    },
+    {
+      "id": "Q56",
+      "question": "Ai được phép hủy lịch (bệnh nhân, nhân viên phòng khám hay cả hai), và có giới hạn nào về thời điểm hoặc trạng thái lịch được phép hủy không?",
+      "kind": "business_gap",
+      "requirementIds": [
+        "R2"
+      ],
+      "answeredInRun": [],
+      "sources": [
+        "runs/_eval/clarify-empty/2026-11-12T17-18-59-500Z/E2-9.json"
+      ],
+      "asksWhoCanCancel": true,
+      "labeledBy": "gold-labeler+sang-reviewed"
+    }
+  ]
+}

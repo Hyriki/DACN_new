@@ -17,6 +17,8 @@ const clinic = SystemInput.parse(readJson('clinic/input.json'));
 const mamaCrm = SystemInput.parse(readJson('mama-crm/input.json'));
 const answers = readJson('clinic/answers.json');
 const gold = readJson('clinic/gold/1-clarify.json');
+const labels = readJson('clinic/gold/1-clarify.labels.json');
+const mamaCrmGold = readJson('mama-crm/gold/1-clarify.json');
 
 const requirementsOf = (input: SystemInput) => [...input.functional_requirements, ...input.non_functional_requirements, ...input.constraints];
 const idsOf = (input: SystemInput) => requirementsOf(input).map((r) => r.id);
@@ -295,6 +297,15 @@ describe('1-clarify step', () => {
     expect(toProviderSchema(llm.calls[0]!.schema)).toEqual(toProviderSchema(buildLlmSchema(idsOf(clinic))));
   });
 
+  it('7c. useCache is passed to the wrapper only when given', async () => {
+    const byDefault = fakeLlm([issue()]);
+    await clarify(clinic, { artefactDir }, byDefault.deps);
+    expect('useCache' in byDefault.calls[0]!).toBe(false);
+    const fresh = fakeLlm([]);
+    await clarify(clinic, { artefactDir, useCache: false }, fresh.deps);
+    expect(fresh.calls.map((c) => c.useCache)).toEqual([false, false]);
+  });
+
   it('8. a blocking finding of the wrapper → ok false, no issues, finding kept as is', async () => {
     const blocking: Finding = { ruleId: 'LLM-TIMEOUT', severity: 'blocking', path: '', message: 'No complete response within 2000 ms (attempt 3).' };
     const llm = fakeLlm([issue()], { ok: false, data: undefined, findings: [blocking] });
@@ -394,6 +405,15 @@ describe('1-clarify retry on an empty result', () => {
     ]);
   });
 
+  it('13g. firstAttempt says whether the first call was a cache replay and whether it was empty', async () => {
+    const retriedRun = await clarify(clinic, { artefactDir }, fakeLlmSequence([], [issue()]).deps);
+    expect(retriedRun.firstAttempt).toEqual({ cached: false, empty: true });
+    const replayed = await clarify(clinic, { artefactDir }, fakeLlm([issue()], { cached: true }).deps);
+    expect(replayed.firstAttempt).toEqual({ cached: true, empty: false });
+    const blocked = await clarify(clinic, { artefactDir }, fakeLlm([], { ok: false, data: undefined, findings: [{ ruleId: 'LLM-TIMEOUT', severity: 'blocking', path: '', message: 'Timed out.' }] }).deps);
+    expect(blocked.firstAttempt).toEqual({ cached: false, empty: false });
+  });
+
   it('13e. no retry when the wrapper blocks or the response has no issue list', async () => {
     const blocked = fakeLlm([], { ok: false, data: undefined, findings: [{ ruleId: 'LLM-TIMEOUT', severity: 'blocking', path: '', message: 'Timed out.' }] });
     expect(await clarify(clinic, { artefactDir }, blocked.deps)).toMatchObject({ ok: false, attempts: 1 });
@@ -432,6 +452,8 @@ describe('1-clarify fixtures', () => {
       expect(() => new RegExp(entry.questionPattern, 'iu')).not.toThrow();
     }
     expect(gold.thresholds).toMatchObject({ samples: expect.any(Number), mustRaiseMinHits: expect.any(Number), alreadyInInputMaxHits: expect.any(Number) });
+    expect(gold.minIssues).toBe(3);
+    expect(mamaCrmGold.minIssues).toBe(5);
     // N1 (gold v2): asking whether the 50 users are concurrent is redundant; asking for the operational peak is not.
     const n1 = new RegExp(gold.alreadyInInput[0].questionPattern, 'iu');
     expect(n1.test('50 người dùng trong R3 là đồng thời hay tổng số?')).toBe(true);
@@ -440,5 +462,17 @@ describe('1-clarify fixtures', () => {
     expect(n1.test('R3 đo với 50 người dùng trên phần cứng nào?')).toBe(false);
     // The answered question is the one G1 expects, so run B can check it is not asked again.
     expect(new RegExp(gold.mustRaise[0].questionPattern, 'iu').test(answers.answers[0].question)).toBe(true);
+  });
+
+  it('12b. the G1 pattern agrees with every label in 1-clarify.labels.json (gold v4)', () => {
+    // The labels are questions real runs asked about R2, each marked by a person: does it ask who may cancel?
+    const g1 = new RegExp(gold.mustRaise[0].questionPattern, 'iu');
+    const labelled: { id: string; question: string; asksWhoCanCancel: boolean | null }[] = labels.items.filter((item: any) => item.asksWhoCanCancel !== null);
+    expect(labelled.length).toBeGreaterThanOrEqual(50);
+    const wrong = labelled.filter((item) => g1.test(item.question) !== item.asksWhoCanCancel).map((item) => `${item.id} should be ${item.asksWhoCanCancel}: ${item.question}`);
+    expect(wrong).toEqual([]);
+    // A bare "được phép" (allowed) says nothing about who: v3 matched these by mistake.
+    expect(g1.test('Lịch ở trạng thái nào thì được phép hủy?')).toBe(false);
+    expect(g1.test('Ai được phép xem lịch sử hủy?')).toBe(false);
   });
 });

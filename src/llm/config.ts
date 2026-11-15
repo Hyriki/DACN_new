@@ -1,5 +1,8 @@
 import { existsSync } from 'node:fs';
 
+// The provider also accepts "medium" (measured 13/11/2026 by eval/clarify-empty.ts, arm E2, on
+// step 1 of clinic: 0/10 empty answers against 1/10 for low, but about 14x the reasoning tokens
+// and 3x the time). It is deliberately not listed: no step uses it.
 export const REASONING_EFFORTS = ['low', 'high', 'max'] as const;
 export type ReasoningEffort = (typeof REASONING_EFFORTS)[number];
 

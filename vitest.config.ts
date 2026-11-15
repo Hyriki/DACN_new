@@ -10,6 +10,7 @@ export default defineConfig({
     exclude: live ? ['node_modules/**'] : ['node_modules/**', 'src/**/*.live.test.ts'],
     passWithNoTests: true,
     // Live tests print their measurements; show console output even when they pass.
-    ...(live ? { silent: false } : {}),
+    // The provider account allows one request at a time, so live test files must not run side by side.
+    ...(live ? { silent: false, fileParallelism: false } : {}),
   },
 });

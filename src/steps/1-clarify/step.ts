@@ -25,6 +25,8 @@ export interface ClarifyOptions {
   /** Distinguishes repeated runs of the same prompt in the cache. */
   sample?: number;
   reasoningEffort?: ReasoningEffort;
+  /** Passed to the wrapper; false forces new calls (measurements). Default: the wrapper's (true). */
+  useCache?: boolean;
 }
 
 /** Test seam only. */
@@ -43,6 +45,8 @@ export interface ClarifyResult {
   latencyMs: number;
   /** Calls of the wrapper: 1, or 2 when the first response left no issue (STEP1-RETRIED). */
   attempts: number;
+  /** For measuring the empty rate: only a first call that was not replayed from the cache is a new observation. */
+  firstAttempt: { cached: boolean; empty: boolean };
 }
 
 interface Attempt {
@@ -52,6 +56,7 @@ interface Attempt {
   findings: Finding[];
   /** The response was usable but left no issue (STEP1-EMPTY-RESULT). */
   empty: boolean;
+  cached: boolean;
   usage: Usage;
   latencyMs: number;
 }
@@ -93,9 +98,10 @@ export async function clarify(input: SystemInput, options: ClarifyOptions, deps:
       artefactDir,
       ...(sample === undefined ? {} : { sample }),
       ...(options.reasoningEffort === undefined ? {} : { reasoningEffort: options.reasoningEffort }),
+      ...(options.useCache === undefined ? {} : { useCache: options.useCache }),
     });
-    const { usage, latencyMs } = response;
-    if (!response.ok) return { ok: false, normalized: null, issues: [], findings: response.findings, empty: false, usage, latencyMs };
+    const { usage, latencyMs, cached } = response;
+    if (!response.ok) return { ok: false, normalized: null, issues: [], findings: response.findings, empty: false, cached, usage, latencyMs };
 
     const normalized = normalizeIssues(response.data);
     const checked = normalized === null ? { kept: [], findings: [notAList()] } : checkIssues(normalized, requirementIds);
@@ -108,11 +114,12 @@ export async function clarify(input: SystemInput, options: ClarifyOptions, deps:
       return recordId === undefined ? finding : { ...finding, recordId };
     });
     const findings = [...response.findings, ...stepFindings];
-    return { ok: !findings.some((f) => f.severity === 'blocking'), normalized, issues, findings, empty, usage, latencyMs };
+    return { ok: !findings.some((f) => f.severity === 'blocking'), normalized, issues, findings, empty, cached, usage, latencyMs };
   }
 
   let attempts = 1;
   let result = await attempt(options.sample);
+  const firstAttempt = { cached: result.cached, empty: result.empty };
   if (result.empty) {
     const first = result;
     const firstDir = join(artefactDir, FIRST_ATTEMPT_DIR);
@@ -129,5 +136,5 @@ export async function clarify(input: SystemInput, options: ClarifyOptions, deps:
   writeArtefact(artefactDir, 'normalized.json', { issues: result.normalized });
   writeArtefact(artefactDir, 'output.json', { issues: result.issues, attempts });
   writeArtefact(artefactDir, 'findings.json', result.findings);
-  return { ok: result.ok, issues: result.issues, findings: result.findings, usage: result.usage, latencyMs: result.latencyMs, attempts };
+  return { ok: result.ok, issues: result.issues, findings: result.findings, usage: result.usage, latencyMs: result.latencyMs, attempts, firstAttempt };
 }
