@@ -1,0 +1,379 @@
+{
+  "note": "KHÔNG phải gold viết tay. Đây là output của bước 3-components ghi lại từ lần chạy LLM thật ngày 15/11/2026 (Kimi K3, reasoning low, 2 call, chỉ có finding info STEP3-NO-OPERATION cho hai external system) trên cases/mama-crm/input.json với analysis của cases/mama-crm/gold/2-workflows.json, chưa ai duyệt nội dung. Chỉ dùng làm input cố định cho test của bước 4-mapping trên case mama-crm, vì case này chưa có gold về nội dung. Không dùng để chấm bước 3.",
+  "output": {
+    "components": [
+      {
+        "id": "C1",
+        "name": "Campaign Configuration Management",
+        "kind": "component",
+        "purpose": "Provides the administrative capability to define, configure and operate campaign instances without programming.",
+        "responsibilities": [
+          {
+            "id": "C1.R1",
+            "text": "Allow administrators to define campaign-specific client attributes and related business entity types before campaign execution.",
+            "sourceRequirementIds": [
+              "FR-009"
+            ],
+            "basis": "explicit"
+          },
+          {
+            "id": "C1.R2",
+            "text": "Allow administrators to configure campaign communication channels, credentials and operational contact information.",
+            "sourceRequirementIds": [
+              "FR-010"
+            ],
+            "basis": "explicit"
+          },
+          {
+            "id": "C1.R3",
+            "text": "Allow administrators to define campaign metadata including dates, reply addresses and contact channels.",
+            "sourceRequirementIds": [
+              "FR-011"
+            ],
+            "basis": "explicit"
+          },
+          {
+            "id": "C1.R4",
+            "text": "Allow administrators to configure inbound, outbound, internal and scheduled data-maintenance campaign activities.",
+            "sourceRequirementIds": [
+              "FR-012"
+            ],
+            "basis": "explicit"
+          },
+          {
+            "id": "C1.R5",
+            "text": "Allow administrators to configure campaign activity flows, conditions and plausibility checks.",
+            "sourceRequirementIds": [
+              "FR-013"
+            ],
+            "basis": "explicit"
+          },
+          {
+            "id": "C1.R6",
+            "text": "Allow administrators to configure per-activity lossless compression, encryption, credentials, checksums and transmission metadata.",
+            "sourceRequirementIds": [
+              "FR-016"
+            ],
+            "basis": "explicit"
+          },
+          {
+            "id": "C1.R7",
+            "text": "Allow authorized administrators to initialize, configure and operate each campaign instance through an administrative interface without programming.",
+            "sourceRequirementIds": [
+              "FR-019",
+              "CON-001"
+            ],
+            "basis": "explicit"
+          },
+          {
+            "id": "C1.R8",
+            "text": "Support campaign configuration without campaign-specific source-code changes and within the stated configuration time limits.",
+            "sourceRequirementIds": [
+              "NFR-MOD-001",
+              "NFR-MOD-002"
+            ],
+            "basis": "explicit"
+          }
+        ],
+        "boundaryRationale": "These operations all belong to campaign setup and configuration by campaign administrators: defining client attributes and business entity types, communication channels, metadata, activities and flows, transmission settings, and initializing and operating the campaign instance through an administrative interface. They are kept apart from runtime processing because they produce configuration that the runtime components consume.",
+        "operationIds": [
+          "OP9",
+          "OP10",
+          "OP11",
+          "OP12",
+          "OP13",
+          "OP16",
+          "OP19"
+        ]
+      },
+      {
+        "id": "C2",
+        "name": "Campaign Orchestration",
+        "kind": "component",
+        "purpose": "Runs configured mass-market campaigns by evaluating campaign-specific rules and steering activities.",
+        "responsibilities": [
+          {
+            "id": "C2.R1",
+            "text": "Support configurable mass-market campaign types such as contract or tariff changes, billing-information processing, identity-image handling and meter-reading collection.",
+            "sourceRequirementIds": [
+              "FR-001"
+            ],
+            "basis": "explicit"
+          },
+          {
+            "id": "C2.R2",
+            "text": "Evaluate campaign-specific rules to determine next activities, their order, triggers, reminders, required data, retention actions and exception contacts.",
+            "sourceRequirementIds": [
+              "FR-005"
+            ],
+            "basis": "explicit"
+          }
+        ],
+        "boundaryRationale": "These operations cover supporting configurable mass-market campaigns and determining next activities, order, triggers, reminders, required data, retention actions and exception contacts from campaign-specific rules. They form the rule-driven runtime steering of a campaign, distinct from configuration and from data exchange.",
+        "operationIds": [
+          "OP1",
+          "OP5"
+        ]
+      },
+      {
+        "id": "C3",
+        "name": "Mandator Data Exchange",
+        "kind": "component",
+        "purpose": "Handles the exchange of data with mandators, including master data import, clarification and final results return.",
+        "responsibilities": [
+          {
+            "id": "C3.R1",
+            "text": "Import client and campaign master data supplied by the mandator.",
+            "sourceRequirementIds": [
+              "FR-002"
+            ],
+            "basis": "explicit"
+          },
+          {
+            "id": "C3.R2",
+            "text": "When client data is invalid, outdated or incomplete, send a clarification request to the mandator and accept corrected data or client revocation.",
+            "sourceRequirementIds": [
+              "FR-007"
+            ],
+            "basis": "explicit"
+          },
+          {
+            "id": "C3.R3",
+            "text": "Return the final campaign results the mandator needs to update its own master data and complete follow-up actions.",
+            "sourceRequirementIds": [
+              "FR-006"
+            ],
+            "basis": "explicit"
+          },
+          {
+            "id": "C3.R4",
+            "text": "Ensure that client and campaign data of one mandator is never accessible to another mandator.",
+            "sourceRequirementIds": [
+              "NFR-SEC-001"
+            ],
+            "basis": "explicit"
+          },
+          {
+            "id": "C3.R5",
+            "text": "Process and manage campaigns involving clients' financial data in compliance with PCI DSS requirements.",
+            "sourceRequirementIds": [
+              "NFR-SEC-003"
+            ],
+            "basis": "explicit"
+          }
+        ],
+        "boundaryRationale": "These operations concern the mandator-facing data lifecycle: importing client and campaign master data, handling invalid client data with clarification requests and corrected data or revocation, and returning final campaign results to the mandator. They share the mandator as the communication party, distinct from partner exchange.",
+        "operationIds": [
+          "OP2",
+          "OP6",
+          "OP7"
+        ]
+      },
+      {
+        "id": "C4",
+        "name": "Partner Data Exchange",
+        "kind": "component",
+        "purpose": "Handles the exchange of data with partners, enforcing data minimality and evaluating their reported results.",
+        "responsibilities": [
+          {
+            "id": "C4.R1",
+            "text": "Send each partner only the client data required for that partner's assigned campaign activity.",
+            "sourceRequirementIds": [
+              "FR-003"
+            ],
+            "basis": "explicit"
+          },
+          {
+            "id": "C4.R2",
+            "text": "Enforce data minimality on outbound partner interfaces so each partner receives only the client attributes needed for its campaign task.",
+            "sourceRequirementIds": [
+              "NFR-SEC-004"
+            ],
+            "basis": "explicit"
+          },
+          {
+            "id": "C4.R3",
+            "text": "Import preliminary results, process logs and partner status reports and evaluate them before marking campaign results final.",
+            "sourceRequirementIds": [
+              "FR-004"
+            ],
+            "basis": "explicit"
+          }
+        ],
+        "boundaryRationale": "These operations concern the partner-facing data lifecycle: sending each partner only the client data required for its assigned campaign activity and importing and evaluating preliminary results, process logs and partner status reports before results are marked final. They are grouped by the partner communication boundary and its data-minimality rule.",
+        "operationIds": [
+          "OP3",
+          "OP4"
+        ]
+      },
+      {
+        "id": "C5",
+        "name": "Data Format Handling",
+        "kind": "component",
+        "purpose": "Imports and exports configurable CSV, fixed-record-length and XML data formats.",
+        "responsibilities": [
+          {
+            "id": "C5.R1",
+            "text": "Import and export configurable CSV, fixed-record-length and XML data formats, including variations in field order, delimiters and validation rules.",
+            "sourceRequirementIds": [
+              "FR-014"
+            ],
+            "basis": "explicit"
+          },
+          {
+            "id": "C5.R2",
+            "text": "Allow new import and export formats to be configured during campaign configuration within two hours given format documentation and at least 10 test records.",
+            "sourceRequirementIds": [
+              "NFR-MOD-003",
+              "NFR-MOD-004",
+              "NFR-MOD-005",
+              "NFR-MOD-006",
+              "NFR-MOD-007",
+              "NFR-MOD-008"
+            ],
+            "basis": "explicit"
+          }
+        ],
+        "boundaryRationale": "This operation carries the shared technical responsibility of interpreting and producing configurable file formats used by both mandator and partner exchange, so it is kept as one component instead of repeating format handling inside each exchange group.",
+        "operationIds": [
+          "OP14"
+        ]
+      },
+      {
+        "id": "C6",
+        "name": "Data Transport",
+        "kind": "component",
+        "purpose": "Exchanges campaign data over configurable transport channels acting as client or server.",
+        "responsibilities": [
+          {
+            "id": "C6.R1",
+            "text": "Exchange campaign data over FTP, SFTP, HTTP and HTTPS while acting as either client or server as required by a campaign.",
+            "sourceRequirementIds": [
+              "FR-015"
+            ],
+            "basis": "explicit"
+          }
+        ],
+        "boundaryRationale": "This operation carries the shared technical responsibility of moving campaign data over FTP, SFTP, HTTP and HTTPS for both mandator and partner exchange, so it is separated from the business content of the exchanges.",
+        "operationIds": [
+          "OP15"
+        ]
+      },
+      {
+        "id": "C7",
+        "name": "Campaign Reporting",
+        "kind": "component",
+        "purpose": "Provides campaign status reports and reliable reports of financially relevant activities.",
+        "responsibilities": [
+          {
+            "id": "C7.R1",
+            "text": "Provide campaign status reports for mandators and partners.",
+            "sourceRequirementIds": [
+              "FR-008"
+            ],
+            "basis": "explicit"
+          },
+          {
+            "id": "C7.R2",
+            "text": "Provide reliable and trustworthy reports of campaign activities that have financial consequences for mandators and partners.",
+            "sourceRequirementIds": [
+              "FR-008",
+              "NFR-REL-001"
+            ],
+            "basis": "explicit"
+          }
+        ],
+        "boundaryRationale": "This operation produces campaign status and charge-relevant reports for mandators and partners and is kept apart because it reads results and activities produced elsewhere and must satisfy the reliability requirement for financial reports.",
+        "operationIds": [
+          "OP8"
+        ]
+      },
+      {
+        "id": "C8",
+        "name": "Campaign Evidence and Retention",
+        "kind": "component",
+        "purpose": "Archives incoming files, provides retained evidence to auditors and executes deletion of campaign data after retention.",
+        "responsibilities": [
+          {
+            "id": "C8.R1",
+            "text": "Archive every incoming file for the campaign's required audit period before campaign-specific processing changes its contents.",
+            "sourceRequirementIds": [
+              "FR-017"
+            ],
+            "basis": "explicit"
+          },
+          {
+            "id": "C8.R2",
+            "text": "Make retained incoming campaign evidence completely accessible to an authorized auditor within at most 90 minutes.",
+            "sourceRequirementIds": [
+              "NFR-SEC-002"
+            ],
+            "basis": "explicit"
+          },
+          {
+            "id": "C8.R3",
+            "text": "Execute configured deletion of client and campaign data after the applicable completion or termination period.",
+            "sourceRequirementIds": [
+              "FR-018"
+            ],
+            "basis": "explicit"
+          },
+          {
+            "id": "C8.R4",
+            "text": "Delete associated backups, configuration and metadata when the campaign is closed and the lifecycle requires deletion.",
+            "sourceRequirementIds": [
+              "FR-018",
+              "CON-016"
+            ],
+            "basis": "explicit"
+          }
+        ],
+        "boundaryRationale": "These operations manage the lifecycle of incoming files and campaign data for audit and retention: archiving every incoming file before processing, making retained evidence accessible to authorized auditors, and executing configured deletion of client and campaign data including backups, configuration and metadata when the campaign is closed.",
+        "operationIds": [
+          "OP17",
+          "OP18",
+          "OP20"
+        ]
+      },
+      {
+        "id": "C9",
+        "name": "Mandator",
+        "kind": "external_system",
+        "purpose": "Client organization that supplies master data, answers clarification requests and receives final campaign results.",
+        "responsibilities": [
+          {
+            "id": "C9.R1",
+            "text": "Supplies client and campaign master data and corrected data or client revocations, and receives clarification requests and final campaign results.",
+            "sourceRequirementIds": [
+              "FR-002",
+              "FR-006",
+              "FR-007"
+            ],
+            "basis": "explicit"
+          }
+        ],
+        "boundaryRationale": "The mandator is a party outside the system that sends client and campaign master data, corrected data or revocations, and receives clarification requests and final campaign results through its own systems.",
+        "operationIds": []
+      },
+      {
+        "id": "C10",
+        "name": "Partner",
+        "kind": "external_system",
+        "purpose": "Service partner that receives partner-specific client data and returns preliminary results, process logs and status reports.",
+        "responsibilities": [
+          {
+            "id": "C10.R1",
+            "text": "Receives only the client data required for its assigned campaign activity and returns preliminary results, process logs and partner status reports.",
+            "sourceRequirementIds": [
+              "FR-003",
+              "FR-004"
+            ],
+            "basis": "explicit"
+          }
+        ],
+        "boundaryRationale": "The partner is a party outside the system that receives the client data required for its assigned campaign activity and sends back preliminary results, process logs and partner status reports.",
+        "operationIds": []
+      }
+    ]
+  }
+}
