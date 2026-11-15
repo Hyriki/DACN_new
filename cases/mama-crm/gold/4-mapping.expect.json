@@ -1,0 +1,4 @@
+{
+  "note": "Kỳ vọng tối thiểu của live test bước 4-mapping trên case mama-crm, chạy với analysis trong gold/2-workflows.json và components trong gold/3-components.json (đều là output thật đã ghi lại của bước 2 và bước 3). Case này chưa có gold về nội dung; live test chỉ kiểm ok, không có finding blocking và số target chưa được map tối đa. Ngưỡng dưới đây là tạm thời (provisional), chưa đo: chỉnh lại sau lần chạy LLM thật đầu tiên.",
+  "maxUnmapped": 0
+}

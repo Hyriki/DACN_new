@@ -1,0 +1,6 @@
+{
+  "note": "Kỳ vọng của live test bước 4-mapping trên case clinic, chạy với các câu trả lời trong answers.json, analysis trong gold/2-workflows.json và components trong gold/3-components.json. Đây không phải output mẫu: mỗi lần chạy phải ok, không có finding blocking, có nhiều nhất maxUnmapped target chưa được map và có ít nhất minCriterionCovered acceptance criterion có status covered. samples là số lần chạy. Các ngưỡng chưa được đo bằng LLM thật.",
+  "samples": 3,
+  "maxUnmapped": 0,
+  "minCriterionCovered": 4
+}

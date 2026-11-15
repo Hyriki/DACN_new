@@ -1,0 +1,247 @@
+{
+  "note": "Output mong muốn của bước 4-mapping cho case clinic, viết tay từ cases/clinic/input.json, cases/clinic/answers.json, analysis trong cases/clinic/gold/2-workflows.json và output trong cases/clinic/gold/3-components.json (không phải kết quả chạy LLM). Đây là kỳ vọng viết tay, cần chủ đồ án review trước khi dùng làm chuẩn. R3 và R5 cùng các acceptance criterion của chúng là system_wide: chúng ràng buộc cả hệ thống, không phải trách nhiệm của component cụ thể. R2 là partial vì chưa responsibility nào nêu điều BA đã trả lời: chỉ bệnh nhân được hủy lịch hẹn của chính mình. Không thêm business fact nào ngoài input và câu trả lời của BA. ID, componentIds, unmapped và coverage theo đúng cách code của bước này cấp và suy ra.",
+  "output": {
+    "mappings": [
+      {
+        "id": "M1",
+        "target": {
+          "requirementId": "R1",
+          "criterionIndex": null
+        },
+        "status": "covered",
+        "primaryResponsibilityIds": [
+          "C1.R1"
+        ],
+        "supportingResponsibilityIds": [],
+        "componentIds": [
+          "C1"
+        ],
+        "uncovered": null
+      },
+      {
+        "id": "M2",
+        "target": {
+          "requirementId": "R1",
+          "criterionIndex": 0
+        },
+        "status": "covered",
+        "primaryResponsibilityIds": [
+          "C1.R1"
+        ],
+        "supportingResponsibilityIds": [],
+        "componentIds": [
+          "C1"
+        ],
+        "uncovered": null
+      },
+      {
+        "id": "M3",
+        "target": {
+          "requirementId": "R1",
+          "criterionIndex": 1
+        },
+        "status": "covered",
+        "primaryResponsibilityIds": [
+          "C1.R2"
+        ],
+        "supportingResponsibilityIds": [],
+        "componentIds": [
+          "C1"
+        ],
+        "uncovered": null
+      },
+      {
+        "id": "M4",
+        "target": {
+          "requirementId": "R2",
+          "criterionIndex": null
+        },
+        "status": "partial",
+        "primaryResponsibilityIds": [
+          "C1.R3",
+          "C1.R4"
+        ],
+        "supportingResponsibilityIds": [],
+        "componentIds": [
+          "C1"
+        ],
+        "uncovered": "Chưa có responsibility nào nêu rằng chỉ bệnh nhân được hủy lịch hẹn của chính mình và nhân viên phòng khám không được hủy lịch."
+      },
+      {
+        "id": "M5",
+        "target": {
+          "requirementId": "R2",
+          "criterionIndex": 0
+        },
+        "status": "covered",
+        "primaryResponsibilityIds": [
+          "C1.R3"
+        ],
+        "supportingResponsibilityIds": [],
+        "componentIds": [
+          "C1"
+        ],
+        "uncovered": null
+      },
+      {
+        "id": "M6",
+        "target": {
+          "requirementId": "R2",
+          "criterionIndex": 1
+        },
+        "status": "covered",
+        "primaryResponsibilityIds": [
+          "C1.R4"
+        ],
+        "supportingResponsibilityIds": [],
+        "componentIds": [
+          "C1"
+        ],
+        "uncovered": null
+      },
+      {
+        "id": "M7",
+        "target": {
+          "requirementId": "R3",
+          "criterionIndex": null
+        },
+        "status": "system_wide",
+        "primaryResponsibilityIds": [],
+        "supportingResponsibilityIds": [],
+        "componentIds": [],
+        "uncovered": null
+      },
+      {
+        "id": "M8",
+        "target": {
+          "requirementId": "R3",
+          "criterionIndex": 0
+        },
+        "status": "system_wide",
+        "primaryResponsibilityIds": [],
+        "supportingResponsibilityIds": [],
+        "componentIds": [],
+        "uncovered": null
+      },
+      {
+        "id": "M9",
+        "target": {
+          "requirementId": "R3",
+          "criterionIndex": 1
+        },
+        "status": "system_wide",
+        "primaryResponsibilityIds": [],
+        "supportingResponsibilityIds": [],
+        "componentIds": [],
+        "uncovered": null
+      },
+      {
+        "id": "M10",
+        "target": {
+          "requirementId": "R4",
+          "criterionIndex": null
+        },
+        "status": "covered",
+        "primaryResponsibilityIds": [
+          "C2.R1",
+          "C2.R2"
+        ],
+        "supportingResponsibilityIds": [
+          "C2.R3",
+          "C3.R1",
+          "C3.R2"
+        ],
+        "componentIds": [
+          "C2",
+          "C3"
+        ],
+        "uncovered": null
+      },
+      {
+        "id": "M11",
+        "target": {
+          "requirementId": "R4",
+          "criterionIndex": 0
+        },
+        "status": "covered",
+        "primaryResponsibilityIds": [
+          "C2.R1"
+        ],
+        "supportingResponsibilityIds": [
+          "C2.R3"
+        ],
+        "componentIds": [
+          "C2"
+        ],
+        "uncovered": null
+      },
+      {
+        "id": "M12",
+        "target": {
+          "requirementId": "R4",
+          "criterionIndex": 1
+        },
+        "status": "covered",
+        "primaryResponsibilityIds": [
+          "C2.R2"
+        ],
+        "supportingResponsibilityIds": [
+          "C2.R3"
+        ],
+        "componentIds": [
+          "C2"
+        ],
+        "uncovered": null
+      },
+      {
+        "id": "M13",
+        "target": {
+          "requirementId": "R5",
+          "criterionIndex": null
+        },
+        "status": "system_wide",
+        "primaryResponsibilityIds": [],
+        "supportingResponsibilityIds": [],
+        "componentIds": [],
+        "uncovered": null
+      },
+      {
+        "id": "M14",
+        "target": {
+          "requirementId": "R5",
+          "criterionIndex": 0
+        },
+        "status": "system_wide",
+        "primaryResponsibilityIds": [],
+        "supportingResponsibilityIds": [],
+        "componentIds": [],
+        "uncovered": null
+      },
+      {
+        "id": "M15",
+        "target": {
+          "requirementId": "R5",
+          "criterionIndex": 1
+        },
+        "status": "system_wide",
+        "primaryResponsibilityIds": [],
+        "supportingResponsibilityIds": [],
+        "componentIds": [],
+        "uncovered": null
+      }
+    ],
+    "unmapped": [],
+    "coverage": {
+      "targets": 15,
+      "mapped": 15,
+      "unmapped": 0,
+      "covered": 8,
+      "partial": 1,
+      "notCovered": 0,
+      "systemWide": 6,
+      "unknown": 0,
+      "criterionTargets": 10,
+      "criterionCovered": 6
+    }
+  }
+}

@@ -39,6 +39,10 @@ cases/<case>/           input.json, answers.json, gold/<bước>.json (viết ta
                         (không phải gold viết tay), chỉ dùng làm input của 3-components
   gold/3-components.json  Output mong muốn viết tay của 3-components (contracts/components.ts): { note, output }.
                         Kỳ vọng của live test nằm cạnh nó, trong gold/3-components.expect.json
+                        Riêng cases/mama-crm/gold/3-components.json là output thật của bước 3 đã ghi lại
+                        (không phải gold viết tay), chỉ dùng làm input của 4-mapping
+  gold/4-mapping.json   Output mong muốn viết tay của 4-mapping (contracts/mapping.ts): { note, output }.
+                        Kỳ vọng của live test nằm cạnh nó, trong gold/4-mapping.expect.json
   gold/model.json       Component model viết tay (contracts/model.ts): output mong muốn
                         của bước 3–7 và input của 8-render
   reference/            Fixture chuyển từ nguồn ngoài (vd. reference architecture của KB),
