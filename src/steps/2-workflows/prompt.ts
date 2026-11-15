@@ -17,9 +17,9 @@ Rules:
 - \`reads\`: the business data the operation reads or checks; \`writes\`: the business data it creates or changes. Name data in the words of the requirements, one short noun phrase each, and use the same name for the same data in every operation. This is logical data, not tables or fields.
 - \`rules\`: the business rules the operation must preserve, one short sentence each, taken from the requirements, their acceptance criteria and the answers.
 - \`sources\`: every requirement and acceptance criterion the operation rests on; a requirement is cited by its id, an acceptance criterion by the key shown in brackets in front of it.
-- \`basis\`: \`explicit\` when the operation with its actors, data and rules is stated in the input or the answers; \`inferred\` when any part of it is your reading.
-- A requirement that describes no behaviour (a quality target, a deployment constraint) may yield no operation.
-- Write \`name\`, \`reads\`, \`writes\` and \`rules\` in the language of the requirements.
+- \`basis\`: \`explicit\` only when the input or an answer states, in words, the operation, who performs it, and its data and rules. If you decided any of these yourself, use \`inferred\`. In particular, when you fill \`actors\` although no requirement or answer says who performs the operation, \`basis\` is \`inferred\`.
+- An operation is something an actor or the system does in the business domain. A requirement that only states a quality target (response time, load), where the system runs, or what must never happen (for example that data must not leave an environment) is not an operation: return no operation for it, and do not turn it into an operation such as protecting, keeping or ensuring something. When it restricts an operation you describe, add it to that operation's \`rules\` and \`sources\` instead.
+- Write \`name\`, \`reads\`, \`writes\` and \`rules\` in the language the requirement texts are written in. Do not translate and do not switch to another language.
 - An empty list is a valid answer.
 
 Answer with JSON only, following the given schema.`;
@@ -36,7 +36,7 @@ Rules:
 - \`exceptions\`: what happens when a condition does not hold or a step cannot complete.
 - \`sources\`: every requirement and acceptance criterion the workflow rests on (requirement id, or the key in brackets in front of a criterion).
 - Put every listed operation into a workflow when the input supports one.
-- Write \`name\`, \`steps\`, \`conditions\` and \`exceptions\` in the language of the requirements.
+- Write \`name\`, \`steps\`, \`conditions\` and \`exceptions\` in the language the requirement texts and the operation names are written in. Do not translate and do not switch to another language.
 - An empty list is a valid answer.
 
 Answer with JSON only, following the given schema.`;
@@ -109,6 +109,8 @@ export function buildWorkflowsMessages(input: SystemInput, answered: readonly An
       ),
     ),
   );
+  // Last, so it is the freshest instruction: the system prompt's language rule alone was ignored on mama-crm.
+  if (kept[0]) sections.push(section('Output language', [`Write every name, step, condition and exception in the same language as the operation names above (the first one is "${kept[0].name}"). Do not translate.`]));
   return [
     { role: 'system', content: WORKFLOWS_SYSTEM },
     { role: 'user', content: sections.join('\n\n') },

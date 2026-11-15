@@ -282,6 +282,15 @@ describe('prompt.ts', () => {
     }
   });
 
+  it('workflows message ends by anchoring the output language on the first operation name', () => {
+    // Live run of 15/11/2026: mama-crm workflows came back in German although input and operations are English.
+    const lines = user(buildWorkflowsMessages(clinic, answered, kept)).split('\n');
+    const at = lines.indexOf('## Output language');
+    expect(at).toBeGreaterThan(lines.indexOf('## Operations'));
+    expect(lines.slice(at + 1).join('\n')).toContain(`"${kept[0]!.name}"`);
+    expect(lines.slice(at + 1).some((l) => l.startsWith('## '))).toBe(false);
+  });
+
   it('system prompts name the fields and forbid inventing', () => {
     const o = buildOperationsMessages(clinic, [], batch, [])[0]!.content;
     for (const word of ['name', 'actors', 'sources', 'reads', 'writes', 'rules', 'basis', 'explicit', 'inferred', 'system', 'Do not invent']) expect(o).toContain(word);
