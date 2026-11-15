@@ -3,6 +3,18 @@
 Đồ án chuyên ngành (HCMUT): **An Automated Platform for Generating UML Component and Deployment Diagrams from Business Analyst Requirements**.
 Thiết kế gốc nằm trong report, Chương 3 (input, PFR/PQR) và Chương 4 (4.2, 4.3). Khi code lệch với report, ghi lại lý do; không tự sửa thiết kế.
 
+**Report nằm trong repo: `docs/report.pdf`** (bản `report-quantum-flow-revised.pdf`, 10/11/2026, 41 trang PDF). Đọc mục tương ứng trước khi viết contract của một bước; không đoán thiết kế từ `DACN_old`. Trang PDF = số trang in + 3:
+
+| Mục | Trang PDF |
+|---|---|
+| 3.2 Input Specification | 14–16 |
+| 3.4–3.5 PFR, PQR | 17–19 |
+| 4.2 Requirement Analysis and Clarification (bước 1) | 22–24 |
+| 4.3 Initial Component Model Construction (bước 2–9, Figure 4.3) | 25–29 |
+| Table 4.3, các record của model | 29 |
+
+Đọc bằng tool Read với `pages`, hoặc `pdftotext -layout docs/report.pdf -`. Khi report có bản mới, ghi đè file này và sửa ngày ở dòng trên.
+
 ## Mục tiêu hiện tại
 
 Implement đoạn đầu pipeline: từ **structured BA requirements (JSON)** đến **initial component diagram** (model JSON → PlantUML → SVG) đã qua user review. Tương ứng report 4.2 (S01) và 4.3 (S02).

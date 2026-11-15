@@ -39,6 +39,7 @@ cases/<case>/           input.json, answers.json, gold/<bước>.json (viết ta
                         cùng contract với gold. Chỉ để so sánh và test render, không phải đáp án
 runs/<case>/<run>/      Kết quả mỗi lần chạy (không commit)
 eval/                   Script đo
+docs/report.pdf         Report của đồ án (thiết kế gốc: Chương 3, mục 4.2 và 4.3). Bảng trang nằm trong CLAUDE.md
 docs/adr/               Quyết định kiến trúc, mỗi ADR tối đa một trang
 tools/                  plantuml.jar (không commit)
 ```
