@@ -1,5 +1,5 @@
 {
-  "note": "Bộ nhãn cho pattern G1 của gold/1-clarify.json. Mỗi mục là một question (đã bỏ trùng nguyên văn) của một issue có trích R2, lấy từ mọi artefact clinic trong runs/_live/1-clarify và runs/_eval/clarify-empty tính đến 13/11/2026. asksWhoCanCancel do người gán: true nếu câu hỏi có hỏi AI (actor/vai trò nào) được hủy lịch, false nếu không, null là chưa gán. answeredInRun là các câu BA đã trả lời có trong prompt của lần chạy đó (rỗng nếu không có). sources chỉ để truy vết; thư mục runs/ không được commit.",
+  "note": "Bộ nhãn cho pattern G1 của gold/1-clarify.json. Mỗi mục là một question (đã bỏ trùng nguyên văn) của một issue có trích R2, lấy từ mọi artefact clinic trong runs/_live/1-clarify và runs/_eval/clarify-empty tính đến 13/11/2026. Q57–Q60 thêm ngày 15/11/2026: bốn câu hỏi về thời hạn hủy mà pattern G1 v4 khớp nhầm, lấy từ runs/_eval/clarify-empty/2026-11-15T10-52-42-864Z (clinic có câu trả lời). asksWhoCanCancel do người gán: true nếu câu hỏi có hỏi AI (actor/vai trò nào) được hủy lịch, false nếu không, null là chưa gán. answeredInRun là các câu BA đã trả lời có trong prompt của lần chạy đó (rỗng nếu không có). sources chỉ để truy vết; thư mục runs/ không được commit.",
   "requirement": {
     "id": "R2",
     "title": "Hủy lịch có lịch sử",
@@ -827,6 +827,70 @@
       ],
       "asksWhoCanCancel": true,
       "labeledBy": "gold-labeler+sang-reviewed"
+    },
+    {
+      "id": "Q57",
+      "question": "Bệnh nhân có được hủy lịch vào bất kỳ thời điểm nào trước giờ hẹn, hay có giới hạn thời gian tối thiểu trước giờ hẹn?",
+      "kind": "business_gap",
+      "requirementIds": [
+        "R2"
+      ],
+      "answeredInRun": [
+        "Chỉ bệnh nhân được hủy lịch hẹn của chính mình; nhân viên phòng khám không được hủy lịch."
+      ],
+      "sources": [
+        "runs/_eval/clarify-empty/2026-11-15T10-52-42-864Z/E0-16.json"
+      ],
+      "asksWhoCanCancel": false,
+      "labeledBy": "claude-proposed+sang-confirmed"
+    },
+    {
+      "id": "Q58",
+      "question": "Bệnh nhân có thể hủy lịch đến thời điểm nào trước giờ hẹn, có giới hạn hoặc điều kiện hủy nào không?",
+      "kind": "business_gap",
+      "requirementIds": [
+        "R2"
+      ],
+      "answeredInRun": [
+        "Chỉ bệnh nhân được hủy lịch hẹn của chính mình; nhân viên phòng khám không được hủy lịch."
+      ],
+      "sources": [
+        "runs/_eval/clarify-empty/2026-11-15T10-52-42-864Z/E3-14.json"
+      ],
+      "asksWhoCanCancel": false,
+      "labeledBy": "claude-proposed+sang-confirmed"
+    },
+    {
+      "id": "Q59",
+      "question": "Bệnh nhân có được hủy lịch vào bất kỳ lúc nào trước giờ hẹn không, và những trạng thái lịch nào được phép hủy?",
+      "kind": "business_gap",
+      "requirementIds": [
+        "R2"
+      ],
+      "answeredInRun": [
+        "Chỉ bệnh nhân được hủy lịch hẹn của chính mình; nhân viên phòng khám không được hủy lịch."
+      ],
+      "sources": [
+        "runs/_eval/clarify-empty/2026-11-15T10-52-42-864Z/E3-2.json"
+      ],
+      "asksWhoCanCancel": false,
+      "labeledBy": "claude-proposed+sang-confirmed"
+    },
+    {
+      "id": "Q60",
+      "question": "Bệnh nhân có thể hủy lịch đến bao lâu trước giờ hẹn, và có giới hạn số lần hủy không?",
+      "kind": "business_gap",
+      "requirementIds": [
+        "R2"
+      ],
+      "answeredInRun": [
+        "Chỉ bệnh nhân được hủy lịch hẹn của chính mình; nhân viên phòng khám không được hủy lịch."
+      ],
+      "sources": [
+        "runs/_eval/clarify-empty/2026-11-15T10-52-42-864Z/E3-5.json"
+      ],
+      "asksWhoCanCancel": false,
+      "labeledBy": "claude-proposed+sang-confirmed"
     }
   ]
 }

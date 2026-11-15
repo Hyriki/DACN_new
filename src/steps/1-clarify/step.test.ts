@@ -464,7 +464,7 @@ describe('1-clarify fixtures', () => {
     expect(new RegExp(gold.mustRaise[0].questionPattern, 'iu').test(answers.answers[0].question)).toBe(true);
   });
 
-  it('12b. the G1 pattern agrees with every label in 1-clarify.labels.json (gold v4)', () => {
+  it('12b. the G1 pattern agrees with every label in 1-clarify.labels.json (gold v5)', () => {
     // The labels are questions real runs asked about R2, each marked by a person: does it ask who may cancel?
     const g1 = new RegExp(gold.mustRaise[0].questionPattern, 'iu');
     const labelled: { id: string; question: string; asksWhoCanCancel: boolean | null }[] = labels.items.filter((item: any) => item.asksWhoCanCancel !== null);
@@ -474,5 +474,8 @@ describe('1-clarify fixtures', () => {
     // A bare "được phép" (allowed) says nothing about who: v3 matched these by mistake.
     expect(g1.test('Lịch ở trạng thái nào thì được phép hủy?')).toBe(false);
     expect(g1.test('Ai được phép xem lịch sử hủy?')).toBe(false);
+    // A role followed by a question about time or conditions is not a question about who (gold v5).
+    expect(g1.test('Bệnh nhân có thể hủy lịch đến bao lâu trước giờ hẹn?')).toBe(false);
+    expect(g1.test('Nhân viên phòng khám có được hủy lịch hẹn không?')).toBe(true);
   });
 });
