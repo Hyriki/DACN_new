@@ -33,7 +33,7 @@ Xong khi:
 4. Review accept/reject được ghi theo revision; revision cũ không bị ghi đè.
 5. Có bảng số liệu trên 5–8 case (xem "Đo").
 
-**Mốc đang làm: Tuần 1 — bước LLM đầu tiên (`1-clarify`).** Đã xong: `0-input`, `8-render`, `src/llm/`. Cập nhật dòng này khi chuyển mốc.
+**Mốc đang làm: Tuần 1 — `3-components`.** Đã xong: `0-input`, `8-render`, `src/llm/`, `2-workflows` (chạy live 15/11/2026: clinic × 3 và mama-crm × 1 đều pass, không finding). `1-clarify` đã chạy live nhưng chưa đóng: gold G1 còn đang chỉnh. Cập nhật dòng này khi chuyển mốc.
 
 ## Bài học từ DACN_old
 
@@ -96,6 +96,8 @@ Mọi call đi qua `callStructured` trong `src/llm/structured.ts`. Mức reasoni
 
 Số đo nền ngày 12/11/2026 (phân loại 51 requirement của `mama-crm`, 6 lần chạy): lần nào cũng đủ 51 record, không id thiếu, lặp hay ngoài enum. JSON thật chỉ khoảng 577 token; reasoning chiếm phần lớn token và thời gian (`low` khoảng 19 giây, `max` 42–54 giây). Giữa hai lần chạy bất kỳ có 88–96% nhãn trùng nhau; 44/51 id ổn định qua mọi lần, 7 id còn lại đều là requirement nằm giữa hai nhãn. Hệ quả: cấu trúc output không phải rủi ro, còn phán đoán trên mục mơ hồ thì dao động, nên kết quả đánh giá phải báo kèm độ ổn định.
 
+Tài khoản Moonshot giới hạn 3 request mỗi phút và một request tại một thời điểm (đo 15/11/2026: call thứ tư trong một phút nhận HTTP 429). Wrapper chờ 20 giây rồi 40 giây khi gặp 429; bước nhiều call phải gọi tuần tự.
+
 Không thêm: NestJS, Next.js, ORM, database, queue, monorepo nhiều package.
 
 ## Cấu trúc thư mục
@@ -113,7 +115,7 @@ Bản đồ đầy đủ và bảng "lỗi ở đâu, sửa ở đó" nằm tron
 
 - [x] `0-input` — Input schema + validation chương trình (PFR-01)
 - [ ] `1-clarify` — Phân tích nghĩa, phân loại finding, clarification (4.2)
-- [ ] `2-workflows` — Actors, actions, workflows, operation–data–rules
+- [x] `2-workflows` — Actors, actions, workflows, operation–data–rules
 - [ ] `3-components` — Initial components
 - [ ] `4-mapping` — Map requirement / acceptance criterion → component
 - [ ] `5-interactions` — Roles, responsibilities, interactions, scenario walkthrough

@@ -1,0 +1,1382 @@
+{
+  "note": "KHÔNG phải gold viết tay. Đây là output của bước 2-workflows ghi lại từ lần chạy LLM thật ngày 15/11/2026 (Kimi K3, reasoning low, 4 call, không finding) trên cases/mama-crm/input.json, chưa ai duyệt nội dung. Chỉ dùng làm input cố định cho test của bước 3-components trên case mama-crm, vì case này chưa có gold về nội dung. Không dùng để chấm bước 2.",
+  "analysis": {
+    "operations": [
+      {
+        "id": "OP1",
+        "name": "Support configurable mass-market campaigns",
+        "actors": [
+          "system"
+        ],
+        "sources": [
+          {
+            "requirementId": "FR-001",
+            "criterionIndex": null
+          }
+        ],
+        "reads": [],
+        "writes": [],
+        "ruleIds": [
+          "BR1"
+        ],
+        "workflowIds": [
+          "W1"
+        ],
+        "basis": "explicit"
+      },
+      {
+        "id": "OP2",
+        "name": "Import client and campaign master data",
+        "actors": [
+          "system"
+        ],
+        "sources": [
+          {
+            "requirementId": "FR-002",
+            "criterionIndex": null
+          }
+        ],
+        "reads": [
+          "D1"
+        ],
+        "writes": [],
+        "ruleIds": [
+          "BR2"
+        ],
+        "workflowIds": [
+          "W2"
+        ],
+        "basis": "explicit"
+      },
+      {
+        "id": "OP3",
+        "name": "Send partner-specific client data",
+        "actors": [
+          "system"
+        ],
+        "sources": [
+          {
+            "requirementId": "FR-003",
+            "criterionIndex": null
+          },
+          {
+            "requirementId": "NFR-SEC-004",
+            "criterionIndex": null
+          }
+        ],
+        "reads": [
+          "D2"
+        ],
+        "writes": [],
+        "ruleIds": [
+          "BR3",
+          "BR4"
+        ],
+        "workflowIds": [
+          "W3"
+        ],
+        "basis": "explicit"
+      },
+      {
+        "id": "OP4",
+        "name": "Evaluate preliminary campaign results",
+        "actors": [
+          "system"
+        ],
+        "sources": [
+          {
+            "requirementId": "FR-004",
+            "criterionIndex": null
+          }
+        ],
+        "reads": [
+          "D3",
+          "D4",
+          "D5"
+        ],
+        "writes": [
+          "D6"
+        ],
+        "ruleIds": [
+          "BR5"
+        ],
+        "workflowIds": [
+          "W3"
+        ],
+        "basis": "explicit"
+      },
+      {
+        "id": "OP5",
+        "name": "Determine campaign activities",
+        "actors": [
+          "system"
+        ],
+        "sources": [
+          {
+            "requirementId": "FR-005",
+            "criterionIndex": null
+          }
+        ],
+        "reads": [
+          "D7"
+        ],
+        "writes": [
+          "D8",
+          "D9",
+          "D10",
+          "D11",
+          "D12",
+          "D13",
+          "D14"
+        ],
+        "ruleIds": [
+          "BR6"
+        ],
+        "workflowIds": [
+          "W3"
+        ],
+        "basis": "explicit"
+      },
+      {
+        "id": "OP6",
+        "name": "Return final campaign results",
+        "actors": [
+          "system"
+        ],
+        "sources": [
+          {
+            "requirementId": "FR-006",
+            "criterionIndex": null
+          }
+        ],
+        "reads": [
+          "D15"
+        ],
+        "writes": [],
+        "ruleIds": [
+          "BR7"
+        ],
+        "workflowIds": [
+          "W4"
+        ],
+        "basis": "explicit"
+      },
+      {
+        "id": "OP7",
+        "name": "Handle invalid client data",
+        "actors": [
+          "system"
+        ],
+        "sources": [
+          {
+            "requirementId": "FR-007",
+            "criterionIndex": null
+          }
+        ],
+        "reads": [
+          "D2"
+        ],
+        "writes": [
+          "D16"
+        ],
+        "ruleIds": [
+          "BR8"
+        ],
+        "workflowIds": [
+          "W2"
+        ],
+        "basis": "explicit"
+      },
+      {
+        "id": "OP8",
+        "name": "Provide campaign status and financial reports",
+        "actors": [
+          "system"
+        ],
+        "sources": [
+          {
+            "requirementId": "FR-008",
+            "criterionIndex": null
+          },
+          {
+            "requirementId": "NFR-REL-001",
+            "criterionIndex": null
+          }
+        ],
+        "reads": [
+          "D17",
+          "D18"
+        ],
+        "writes": [
+          "D19",
+          "D20"
+        ],
+        "ruleIds": [
+          "BR9",
+          "BR10"
+        ],
+        "workflowIds": [
+          "W3"
+        ],
+        "basis": "explicit"
+      },
+      {
+        "id": "OP9",
+        "name": "Define campaign-specific client attributes",
+        "actors": [
+          "Campaign Administrator"
+        ],
+        "sources": [
+          {
+            "requirementId": "FR-009",
+            "criterionIndex": null
+          }
+        ],
+        "reads": [],
+        "writes": [
+          "D21",
+          "D22"
+        ],
+        "ruleIds": [
+          "BR11"
+        ],
+        "workflowIds": [
+          "W1"
+        ],
+        "basis": "explicit"
+      },
+      {
+        "id": "OP10",
+        "name": "Configure campaign communication channels",
+        "actors": [
+          "Campaign Administrator"
+        ],
+        "sources": [
+          {
+            "requirementId": "FR-010",
+            "criterionIndex": null
+          }
+        ],
+        "reads": [],
+        "writes": [
+          "D23",
+          "D24",
+          "D25"
+        ],
+        "ruleIds": [
+          "BR12"
+        ],
+        "workflowIds": [
+          "W1"
+        ],
+        "basis": "explicit"
+      },
+      {
+        "id": "OP11",
+        "name": "Define campaign metadata",
+        "actors": [
+          "Campaign Administrator"
+        ],
+        "sources": [
+          {
+            "requirementId": "FR-011",
+            "criterionIndex": null
+          }
+        ],
+        "reads": [],
+        "writes": [
+          "D26"
+        ],
+        "ruleIds": [
+          "BR13"
+        ],
+        "workflowIds": [
+          "W1"
+        ],
+        "basis": "explicit"
+      },
+      {
+        "id": "OP12",
+        "name": "Configure campaign activities",
+        "actors": [
+          "Campaign Administrator"
+        ],
+        "sources": [
+          {
+            "requirementId": "FR-012",
+            "criterionIndex": null
+          }
+        ],
+        "reads": [],
+        "writes": [
+          "D27",
+          "D28",
+          "D29",
+          "D30"
+        ],
+        "ruleIds": [
+          "BR14"
+        ],
+        "workflowIds": [
+          "W1"
+        ],
+        "basis": "explicit"
+      },
+      {
+        "id": "OP13",
+        "name": "Configure campaign activity flows",
+        "actors": [
+          "Campaign Administrator"
+        ],
+        "sources": [
+          {
+            "requirementId": "FR-013",
+            "criterionIndex": null
+          }
+        ],
+        "reads": [],
+        "writes": [
+          "D31",
+          "D32",
+          "D33"
+        ],
+        "ruleIds": [
+          "BR15"
+        ],
+        "workflowIds": [
+          "W1"
+        ],
+        "basis": "explicit"
+      },
+      {
+        "id": "OP14",
+        "name": "Import and export configurable data formats",
+        "actors": [
+          "system"
+        ],
+        "sources": [
+          {
+            "requirementId": "FR-014",
+            "criterionIndex": null
+          }
+        ],
+        "reads": [
+          "D34"
+        ],
+        "writes": [
+          "D34"
+        ],
+        "ruleIds": [
+          "BR16"
+        ],
+        "workflowIds": [
+          "W2",
+          "W3",
+          "W4"
+        ],
+        "basis": "explicit"
+      },
+      {
+        "id": "OP15",
+        "name": "Exchange campaign data",
+        "actors": [
+          "system"
+        ],
+        "sources": [
+          {
+            "requirementId": "FR-015",
+            "criterionIndex": null
+          }
+        ],
+        "reads": [
+          "D35"
+        ],
+        "writes": [
+          "D35"
+        ],
+        "ruleIds": [
+          "BR17"
+        ],
+        "workflowIds": [
+          "W2",
+          "W3",
+          "W4"
+        ],
+        "basis": "explicit"
+      },
+      {
+        "id": "OP16",
+        "name": "Configure activity transmission settings",
+        "actors": [
+          "Campaign Administrator"
+        ],
+        "sources": [
+          {
+            "requirementId": "FR-016",
+            "criterionIndex": null
+          }
+        ],
+        "reads": [],
+        "writes": [
+          "D36",
+          "D37",
+          "D24",
+          "D38",
+          "D39"
+        ],
+        "ruleIds": [
+          "BR18"
+        ],
+        "workflowIds": [
+          "W1"
+        ],
+        "basis": "explicit"
+      },
+      {
+        "id": "OP17",
+        "name": "Archive incoming files",
+        "actors": [
+          "system"
+        ],
+        "sources": [
+          {
+            "requirementId": "FR-017",
+            "criterionIndex": null
+          }
+        ],
+        "reads": [
+          "D40"
+        ],
+        "writes": [
+          "D41"
+        ],
+        "ruleIds": [
+          "BR19"
+        ],
+        "workflowIds": [
+          "W2"
+        ],
+        "basis": "explicit"
+      },
+      {
+        "id": "OP18",
+        "name": "Execute deletion activities",
+        "actors": [
+          "system"
+        ],
+        "sources": [
+          {
+            "requirementId": "FR-018",
+            "criterionIndex": null
+          }
+        ],
+        "reads": [
+          "D42"
+        ],
+        "writes": [],
+        "ruleIds": [
+          "BR20"
+        ],
+        "workflowIds": [
+          "W6"
+        ],
+        "basis": "explicit"
+      },
+      {
+        "id": "OP19",
+        "name": "Operate campaign instance",
+        "actors": [
+          "Campaign Administrator"
+        ],
+        "sources": [
+          {
+            "requirementId": "FR-019",
+            "criterionIndex": null
+          }
+        ],
+        "reads": [
+          "D43"
+        ],
+        "writes": [
+          "D43"
+        ],
+        "ruleIds": [
+          "BR21"
+        ],
+        "workflowIds": [
+          "W1"
+        ],
+        "basis": "explicit"
+      },
+      {
+        "id": "OP20",
+        "name": "Provide campaign evidence to auditor",
+        "actors": [
+          "system"
+        ],
+        "sources": [
+          {
+            "requirementId": "NFR-SEC-002",
+            "criterionIndex": null
+          }
+        ],
+        "reads": [
+          "D44"
+        ],
+        "writes": [],
+        "ruleIds": [
+          "BR22",
+          "BR23"
+        ],
+        "workflowIds": [
+          "W5"
+        ],
+        "basis": "explicit"
+      }
+    ],
+    "data": [
+      {
+        "id": "D1",
+        "name": "client and campaign master data",
+        "readBy": [
+          "OP2"
+        ],
+        "writtenBy": []
+      },
+      {
+        "id": "D2",
+        "name": "client data",
+        "readBy": [
+          "OP3",
+          "OP7"
+        ],
+        "writtenBy": []
+      },
+      {
+        "id": "D3",
+        "name": "preliminary results",
+        "readBy": [
+          "OP4"
+        ],
+        "writtenBy": []
+      },
+      {
+        "id": "D4",
+        "name": "process logs",
+        "readBy": [
+          "OP4"
+        ],
+        "writtenBy": []
+      },
+      {
+        "id": "D5",
+        "name": "partner status reports",
+        "readBy": [
+          "OP4"
+        ],
+        "writtenBy": []
+      },
+      {
+        "id": "D6",
+        "name": "campaign results",
+        "readBy": [],
+        "writtenBy": [
+          "OP4"
+        ]
+      },
+      {
+        "id": "D7",
+        "name": "campaign-specific rules",
+        "readBy": [
+          "OP5"
+        ],
+        "writtenBy": []
+      },
+      {
+        "id": "D8",
+        "name": "next activities",
+        "readBy": [],
+        "writtenBy": [
+          "OP5"
+        ]
+      },
+      {
+        "id": "D9",
+        "name": "their order",
+        "readBy": [],
+        "writtenBy": [
+          "OP5"
+        ]
+      },
+      {
+        "id": "D10",
+        "name": "triggers",
+        "readBy": [],
+        "writtenBy": [
+          "OP5"
+        ]
+      },
+      {
+        "id": "D11",
+        "name": "reminders",
+        "readBy": [],
+        "writtenBy": [
+          "OP5"
+        ]
+      },
+      {
+        "id": "D12",
+        "name": "required data",
+        "readBy": [],
+        "writtenBy": [
+          "OP5"
+        ]
+      },
+      {
+        "id": "D13",
+        "name": "retention actions",
+        "readBy": [],
+        "writtenBy": [
+          "OP5"
+        ]
+      },
+      {
+        "id": "D14",
+        "name": "exception contacts",
+        "readBy": [],
+        "writtenBy": [
+          "OP5"
+        ]
+      },
+      {
+        "id": "D15",
+        "name": "final campaign results",
+        "readBy": [
+          "OP6"
+        ],
+        "writtenBy": []
+      },
+      {
+        "id": "D16",
+        "name": "clarification request",
+        "readBy": [],
+        "writtenBy": [
+          "OP7"
+        ]
+      },
+      {
+        "id": "D17",
+        "name": "campaign status",
+        "readBy": [
+          "OP8"
+        ],
+        "writtenBy": []
+      },
+      {
+        "id": "D18",
+        "name": "activities that have financial consequences",
+        "readBy": [
+          "OP8"
+        ],
+        "writtenBy": []
+      },
+      {
+        "id": "D19",
+        "name": "campaign status reports",
+        "readBy": [],
+        "writtenBy": [
+          "OP8"
+        ]
+      },
+      {
+        "id": "D20",
+        "name": "reliable reports of activities that have financial consequences",
+        "readBy": [],
+        "writtenBy": [
+          "OP8"
+        ]
+      },
+      {
+        "id": "D21",
+        "name": "campaign-specific client attributes",
+        "readBy": [],
+        "writtenBy": [
+          "OP9"
+        ]
+      },
+      {
+        "id": "D22",
+        "name": "related business entity types",
+        "readBy": [],
+        "writtenBy": [
+          "OP9"
+        ]
+      },
+      {
+        "id": "D23",
+        "name": "campaign communication channels",
+        "readBy": [],
+        "writtenBy": [
+          "OP10"
+        ]
+      },
+      {
+        "id": "D24",
+        "name": "credentials",
+        "readBy": [],
+        "writtenBy": [
+          "OP10",
+          "OP16"
+        ]
+      },
+      {
+        "id": "D25",
+        "name": "operational contact information",
+        "readBy": [],
+        "writtenBy": [
+          "OP10"
+        ]
+      },
+      {
+        "id": "D26",
+        "name": "campaign metadata",
+        "readBy": [],
+        "writtenBy": [
+          "OP11"
+        ]
+      },
+      {
+        "id": "D27",
+        "name": "inbound campaign activities",
+        "readBy": [],
+        "writtenBy": [
+          "OP12"
+        ]
+      },
+      {
+        "id": "D28",
+        "name": "outbound campaign activities",
+        "readBy": [],
+        "writtenBy": [
+          "OP12"
+        ]
+      },
+      {
+        "id": "D29",
+        "name": "internal campaign activities",
+        "readBy": [],
+        "writtenBy": [
+          "OP12"
+        ]
+      },
+      {
+        "id": "D30",
+        "name": "scheduled data-maintenance activities",
+        "readBy": [],
+        "writtenBy": [
+          "OP12"
+        ]
+      },
+      {
+        "id": "D31",
+        "name": "campaign activity flows",
+        "readBy": [],
+        "writtenBy": [
+          "OP13"
+        ]
+      },
+      {
+        "id": "D32",
+        "name": "conditions",
+        "readBy": [],
+        "writtenBy": [
+          "OP13"
+        ]
+      },
+      {
+        "id": "D33",
+        "name": "plausibility checks",
+        "readBy": [],
+        "writtenBy": [
+          "OP13"
+        ]
+      },
+      {
+        "id": "D34",
+        "name": "configurable CSV, fixed-record-length and XML data formats",
+        "readBy": [
+          "OP14"
+        ],
+        "writtenBy": [
+          "OP14"
+        ]
+      },
+      {
+        "id": "D35",
+        "name": "campaign data",
+        "readBy": [
+          "OP15"
+        ],
+        "writtenBy": [
+          "OP15"
+        ]
+      },
+      {
+        "id": "D36",
+        "name": "lossless compression",
+        "readBy": [],
+        "writtenBy": [
+          "OP16"
+        ]
+      },
+      {
+        "id": "D37",
+        "name": "encryption",
+        "readBy": [],
+        "writtenBy": [
+          "OP16"
+        ]
+      },
+      {
+        "id": "D38",
+        "name": "checksums",
+        "readBy": [],
+        "writtenBy": [
+          "OP16"
+        ]
+      },
+      {
+        "id": "D39",
+        "name": "transmission metadata",
+        "readBy": [],
+        "writtenBy": [
+          "OP16"
+        ]
+      },
+      {
+        "id": "D40",
+        "name": "incoming file",
+        "readBy": [
+          "OP17"
+        ],
+        "writtenBy": []
+      },
+      {
+        "id": "D41",
+        "name": "archived incoming file",
+        "readBy": [],
+        "writtenBy": [
+          "OP17"
+        ]
+      },
+      {
+        "id": "D42",
+        "name": "client and campaign data",
+        "readBy": [
+          "OP18"
+        ],
+        "writtenBy": []
+      },
+      {
+        "id": "D43",
+        "name": "campaign instance",
+        "readBy": [
+          "OP19"
+        ],
+        "writtenBy": [
+          "OP19"
+        ]
+      },
+      {
+        "id": "D44",
+        "name": "incoming campaign evidence",
+        "readBy": [
+          "OP20"
+        ],
+        "writtenBy": []
+      }
+    ],
+    "rules": [
+      {
+        "id": "BR1",
+        "text": "The platform shall support configurable mass-market campaigns including contract or tariff changes, billing-information processing, identity-image handling and meter-reading collection.",
+        "operationIds": [
+          "OP1"
+        ]
+      },
+      {
+        "id": "BR2",
+        "text": "The system shall import client and campaign master data supplied by the mandator.",
+        "operationIds": [
+          "OP2"
+        ]
+      },
+      {
+        "id": "BR3",
+        "text": "The system shall send each partner only the client data required for that partner's assigned campaign activity.",
+        "operationIds": [
+          "OP3"
+        ]
+      },
+      {
+        "id": "BR4",
+        "text": "Outbound partner interfaces shall enforce data minimality so that each partner receives only the client attributes needed for its campaign task.",
+        "operationIds": [
+          "OP3"
+        ]
+      },
+      {
+        "id": "BR5",
+        "text": "The system shall import preliminary results, process logs and partner status reports and evaluate them before marking campaign results final.",
+        "operationIds": [
+          "OP4"
+        ]
+      },
+      {
+        "id": "BR6",
+        "text": "The system shall evaluate campaign-specific rules to determine the next activities, their order, triggers, reminders, required data, retention actions and exception contacts.",
+        "operationIds": [
+          "OP5"
+        ]
+      },
+      {
+        "id": "BR7",
+        "text": "The system shall return the final campaign results needed by the mandator to update its own master data and complete follow-up actions.",
+        "operationIds": [
+          "OP6"
+        ]
+      },
+      {
+        "id": "BR8",
+        "text": "When client data is invalid, outdated or incomplete, the system shall send a clarification request to the mandator and accept corrected data or client revocation.",
+        "operationIds": [
+          "OP7"
+        ]
+      },
+      {
+        "id": "BR9",
+        "text": "The system shall provide campaign status reports and reliable reports of activities that have financial consequences for mandators and partners.",
+        "operationIds": [
+          "OP8"
+        ]
+      },
+      {
+        "id": "BR10",
+        "text": "Reports of campaign activities that cause charges shall be reliable and trustworthy for both mandators and partners.",
+        "operationIds": [
+          "OP8"
+        ]
+      },
+      {
+        "id": "BR11",
+        "text": "Administrators shall be able to define campaign-specific client attributes and related business entity types before campaign execution.",
+        "operationIds": [
+          "OP9"
+        ]
+      },
+      {
+        "id": "BR12",
+        "text": "Administrators shall be able to configure campaign communication channels, credentials and operational contact information.",
+        "operationIds": [
+          "OP10"
+        ]
+      },
+      {
+        "id": "BR13",
+        "text": "Administrators shall be able to define campaign metadata including start and end dates, activity target dates, reply addresses and contact channels.",
+        "operationIds": [
+          "OP11"
+        ]
+      },
+      {
+        "id": "BR14",
+        "text": "Administrators shall be able to configure inbound, outbound and internal campaign activities, including scheduled data-maintenance activities.",
+        "operationIds": [
+          "OP12"
+        ]
+      },
+      {
+        "id": "BR15",
+        "text": "Administrators shall be able to configure campaign activity flows, conditions and plausibility checks.",
+        "operationIds": [
+          "OP13"
+        ]
+      },
+      {
+        "id": "BR16",
+        "text": "The system shall import and export configurable CSV, fixed-record-length and XML data formats, including variations in field order, delimiters and validation rules.",
+        "operationIds": [
+          "OP14"
+        ]
+      },
+      {
+        "id": "BR17",
+        "text": "The system shall exchange campaign data over FTP, SFTP, HTTP and HTTPS while acting as either client or server as required by a campaign.",
+        "operationIds": [
+          "OP15"
+        ]
+      },
+      {
+        "id": "BR18",
+        "text": "For each campaign activity, administrators shall be able to configure lossless compression, encryption, credentials, checksums and transmission metadata.",
+        "operationIds": [
+          "OP16"
+        ]
+      },
+      {
+        "id": "BR19",
+        "text": "The system shall archive every incoming file for the campaign's required audit period before campaign-specific processing changes its contents.",
+        "operationIds": [
+          "OP17"
+        ]
+      },
+      {
+        "id": "BR20",
+        "text": "The system shall execute configured deletion activities for client and campaign data after the applicable completion or termination period, including associated backups, configuration and metadata when the campaign is closed.",
+        "operationIds": [
+          "OP18"
+        ]
+      },
+      {
+        "id": "BR21",
+        "text": "Authorized administrators shall be able to initialize, configure and operate each campaign instance through an administrative interface.",
+        "operationIds": [
+          "OP19"
+        ]
+      },
+      {
+        "id": "BR22",
+        "text": "Incoming campaign evidence retained for its applicable period shall be made completely accessible to an authorized auditor within at most 90 minutes.",
+        "operationIds": [
+          "OP20"
+        ]
+      },
+      {
+        "id": "BR23",
+        "text": "The retention period is normally 90 to 180 days after campaign end.",
+        "operationIds": [
+          "OP20"
+        ]
+      }
+    ],
+    "workflows": [
+      {
+        "name": "Campaign setup and configuration",
+        "operationIds": [
+          "OP19",
+          "OP9",
+          "OP10",
+          "OP11",
+          "OP12",
+          "OP13",
+          "OP16",
+          "OP1"
+        ],
+        "steps": [
+          "An authorized administrator initializes a campaign instance through the administrative interface.",
+          "The administrator defines campaign-specific client attributes and related business entity types.",
+          "The administrator configures communication channels, credentials and operational contact information.",
+          "The administrator defines campaign metadata including start and end dates, activity target dates, reply addresses and contact channels.",
+          "The administrator configures inbound, outbound, internal and scheduled data-maintenance activities.",
+          "The administrator configures the campaign activity flows, conditions and plausibility checks.",
+          "The administrator configures per-activity compression, encryption, credentials, checksums and transmission metadata.",
+          "The configured campaign runs as a configurable mass-market campaign without campaign-specific source-code changes."
+        ],
+        "conditions": [
+          "Campaign-specific client attributes and business entity types are defined before campaign execution.",
+          "Campaign setup is done through configuration without requiring programming.",
+          "Campaign configuration is completed within one workday.",
+          "New import and export formats are configurable within two hours given format documentation and at least 10 test records."
+        ],
+        "exceptions": [],
+        "sources": [
+          {
+            "requirementId": "FR-001",
+            "criterionIndex": null
+          },
+          {
+            "requirementId": "FR-009",
+            "criterionIndex": null
+          },
+          {
+            "requirementId": "FR-010",
+            "criterionIndex": null
+          },
+          {
+            "requirementId": "FR-011",
+            "criterionIndex": null
+          },
+          {
+            "requirementId": "FR-012",
+            "criterionIndex": null
+          },
+          {
+            "requirementId": "FR-013",
+            "criterionIndex": null
+          },
+          {
+            "requirementId": "FR-016",
+            "criterionIndex": null
+          },
+          {
+            "requirementId": "FR-019",
+            "criterionIndex": null
+          },
+          {
+            "requirementId": "CON-001",
+            "criterionIndex": null
+          },
+          {
+            "requirementId": "CON-012",
+            "criterionIndex": null
+          },
+          {
+            "requirementId": "NFR-MOD-001",
+            "criterionIndex": null
+          },
+          {
+            "requirementId": "NFR-MOD-002",
+            "criterionIndex": null
+          },
+          {
+            "requirementId": "NFR-MOD-003",
+            "criterionIndex": null
+          },
+          {
+            "requirementId": "NFR-MOD-004",
+            "criterionIndex": null
+          },
+          {
+            "requirementId": "NFR-MOD-005",
+            "criterionIndex": null
+          },
+          {
+            "requirementId": "NFR-MOD-006",
+            "criterionIndex": null
+          },
+          {
+            "requirementId": "NFR-MOD-007",
+            "criterionIndex": null
+          },
+          {
+            "requirementId": "NFR-MOD-008",
+            "criterionIndex": null
+          }
+        ],
+        "id": "W1"
+      },
+      {
+        "name": "Master data import and validation",
+        "operationIds": [
+          "OP2",
+          "OP14",
+          "OP15",
+          "OP17",
+          "OP7"
+        ],
+        "steps": [
+          "The mandator supplies client and campaign master data in a configured CSV, fixed-record-length or XML format.",
+          "The system receives the data over FTP, SFTP, HTTP or HTTPS acting as client or server as configured.",
+          "The system archives every incoming file for the campaign's required audit period before any processing changes its contents.",
+          "The system imports the client and campaign master data using the configured format and validation rules.",
+          "If client data is invalid, outdated or incomplete, the system sends a clarification request to the mandator.",
+          "The system accepts corrected data or a client revocation from the mandator and continues processing."
+        ],
+        "conditions": [
+          "The mandator supplies the client and campaign master data.",
+          "Client and campaign data belonging to one mandator is never accessible to another mandator.",
+          "Campaigns involving clients' financial data process that data in compliance with PCI DSS."
+        ],
+        "exceptions": [
+          "When client data is invalid, outdated or incomplete, the system sends a clarification request to the mandator and waits for corrected data or a client revocation."
+        ],
+        "sources": [
+          {
+            "requirementId": "FR-002",
+            "criterionIndex": null
+          },
+          {
+            "requirementId": "FR-007",
+            "criterionIndex": null
+          },
+          {
+            "requirementId": "FR-014",
+            "criterionIndex": null
+          },
+          {
+            "requirementId": "FR-015",
+            "criterionIndex": null
+          },
+          {
+            "requirementId": "FR-017",
+            "criterionIndex": null
+          },
+          {
+            "requirementId": "NFR-SEC-001",
+            "criterionIndex": null
+          },
+          {
+            "requirementId": "NFR-SEC-003",
+            "criterionIndex": null
+          },
+          {
+            "requirementId": "NFR-PERF-001",
+            "criterionIndex": null
+          },
+          {
+            "requirementId": "NFR-PERF-002",
+            "criterionIndex": null
+          }
+        ],
+        "id": "W2"
+      },
+      {
+        "name": "Campaign execution with partner exchange",
+        "operationIds": [
+          "OP5",
+          "OP3",
+          "OP14",
+          "OP15",
+          "OP4",
+          "OP8"
+        ],
+        "steps": [
+          "The system evaluates campaign-specific rules to determine the next activities, their order, triggers, reminders, required data, retention actions and exception contacts.",
+          "The system sends each partner only the client data required for that partner's assigned campaign activity using the configured formats and channels.",
+          "Partners perform their assigned activities and return preliminary results, process logs and status reports.",
+          "The system imports preliminary results, process logs and partner status reports and archives each incoming file before processing.",
+          "The system evaluates the received results before marking campaign results final.",
+          "The system provides campaign status reports and reliable reports of activities that have financial consequences for mandators and partners."
+        ],
+        "conditions": [
+          "Each partner receives only the client attributes needed for its campaign task (data minimality).",
+          "Reports of campaign activities that cause charges are reliable and trustworthy for both mandators and partners."
+        ],
+        "exceptions": [
+          "When a rule evaluation determines exception contacts, the corresponding contacts are involved."
+        ],
+        "sources": [
+          {
+            "requirementId": "FR-003",
+            "criterionIndex": null
+          },
+          {
+            "requirementId": "FR-004",
+            "criterionIndex": null
+          },
+          {
+            "requirementId": "FR-005",
+            "criterionIndex": null
+          },
+          {
+            "requirementId": "FR-008",
+            "criterionIndex": null
+          },
+          {
+            "requirementId": "FR-014",
+            "criterionIndex": null
+          },
+          {
+            "requirementId": "FR-015",
+            "criterionIndex": null
+          },
+          {
+            "requirementId": "FR-017",
+            "criterionIndex": null
+          },
+          {
+            "requirementId": "NFR-SEC-004",
+            "criterionIndex": null
+          },
+          {
+            "requirementId": "NFR-REL-001",
+            "criterionIndex": null
+          }
+        ],
+        "id": "W3"
+      },
+      {
+        "name": "Final results return to mandator",
+        "operationIds": [
+          "OP6",
+          "OP14",
+          "OP15"
+        ],
+        "steps": [
+          "The system takes the campaign results marked as final.",
+          "The system exports the final results in the configured format.",
+          "The system returns the final campaign results to the mandator over the configured channel so the mandator can update its own master data and complete follow-up actions."
+        ],
+        "conditions": [
+          "Campaign results have been evaluated and marked final."
+        ],
+        "exceptions": [],
+        "sources": [
+          {
+            "requirementId": "FR-006",
+            "criterionIndex": null
+          },
+          {
+            "requirementId": "FR-014",
+            "criterionIndex": null
+          },
+          {
+            "requirementId": "FR-015",
+            "criterionIndex": null
+          }
+        ],
+        "id": "W4"
+      },
+      {
+        "name": "Audit evidence access",
+        "operationIds": [
+          "OP20"
+        ],
+        "steps": [
+          "An authorized auditor or regulatory authority requests campaign evidence.",
+          "The system makes the incoming campaign evidence retained for its applicable period completely accessible to the auditor."
+        ],
+        "conditions": [
+          "The requester is an authorized auditor or regulatory authority.",
+          "The evidence is still within its applicable retention period, normally 90 to 180 days after campaign end.",
+          "The evidence is made completely accessible within at most 90 minutes."
+        ],
+        "exceptions": [],
+        "sources": [
+          {
+            "requirementId": "NFR-SEC-002",
+            "criterionIndex": null
+          }
+        ],
+        "id": "W5"
+      },
+      {
+        "name": "Campaign closure and data deletion",
+        "operationIds": [
+          "OP18"
+        ],
+        "steps": [
+          "The campaign reaches its applicable completion or termination period and is closed.",
+          "The system executes the configured deletion activities for client and campaign data.",
+          "The system deletes associated backups, configuration and metadata when the campaign is closed."
+        ],
+        "conditions": [
+          "The applicable completion or termination period has expired and the campaign lifecycle requires deletion.",
+          "Mandators remain the owners of campaign-related client data, and all campaign data, backups, configuration and metadata are purgeable."
+        ],
+        "exceptions": [],
+        "sources": [
+          {
+            "requirementId": "FR-018",
+            "criterionIndex": null
+          },
+          {
+            "requirementId": "CON-016",
+            "criterionIndex": null
+          }
+        ],
+        "id": "W6"
+      }
+    ]
+  }
+}
