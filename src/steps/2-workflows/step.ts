@@ -1,0 +1,230 @@
+import { join } from 'node:path';
+import type { AnsweredClarification } from '../../contracts/clarification.js';
+import type { Finding } from '../../contracts/finding.js';
+import type { SystemInput } from '../../contracts/input.js';
+import type { DataRecord, OperationRecord, RuleRecord, SourceRef, WorkflowAnalysis, WorkflowRecord } from '../../contracts/workflows.js';
+import { writeArtefact } from '../../core/artefacts.js';
+import type { ReasoningEffort } from '../../llm/config.js';
+import { callStructured, type StructuredCall, type StructuredResult, type Usage } from '../../llm/structured.js';
+import { buildOperationsSchema, buildSourceTable, buildWorkflowsSchema, type KeptOperation, type LlmWorkflow, type SourceTable } from './contract.js';
+import { fold, normalizeOperations, normalizeWorkflows } from './normalize.js';
+import { buildOperationsMessages, buildWorkflowsMessages } from './prompt.js';
+import { checkOperations, checkWorkflows, emptyResult, notAList, orphanOperation, type StepFinding, uncoveredRequirement } from './rules.js';
+
+const STEP = '2-workflows';
+const DEFAULT_BATCH_SIZE = 20;
+
+export interface WorkflowsOptions {
+  /** Questions the BA has already answered. */
+  answered?: readonly AnsweredClarification[];
+  /** Where this step's artefacts go; every call gets its own sub-directory. */
+  artefactDir: string;
+  /** Distinguishes repeated runs of the same prompt in the cache. */
+  sample?: number;
+  reasoningEffort?: ReasoningEffort;
+  /** Passed to the wrapper; false forces new calls (measurements). */
+  useCache?: boolean;
+  /** Requirements per operations call. Default 20. */
+  batchSize?: number;
+}
+
+/** Test seam only. */
+export interface WorkflowsDeps {
+  callStructured: typeof callStructured;
+}
+
+export interface WorkflowsResult {
+  /** False when some finding is blocking. */
+  ok: boolean;
+  output: WorkflowAnalysis;
+  findings: Finding[];
+  /** Summed over all calls. */
+  usage: Usage;
+  /** Summed over all calls. */
+  latencyMs: number;
+  /** Number of callStructured calls made. */
+  calls: number;
+}
+
+const addNullable = (a: number | null, b: number | null) => (a === null && b === null ? null : (a ?? 0) + (b ?? 0));
+
+function addUsage(a: Usage, b: Usage): Usage {
+  return {
+    promptTokens: a.promptTokens + b.promptTokens,
+    completionTokens: a.completionTokens + b.completionTokens,
+    totalTokens: a.totalTokens + b.totalTokens,
+    reasoningTokens: addNullable(a.reasoningTokens, b.reasoningTokens),
+    cachedTokens: addNullable(a.cachedTokens, b.cachedTokens),
+  };
+}
+
+const unique = <T>(items: T[]): T[] => [...new Set(items)];
+
+interface KeptWorkflow {
+  id: string;
+  record: LlmWorkflow;
+}
+
+/** Catalogs and reverse relations from the kept records; pure. */
+function derive(operations: readonly KeptOperation[], workflows: readonly KeptWorkflow[], table: SourceTable): WorkflowAnalysis {
+  const data: DataRecord[] = [];
+  const rules: RuleRecord[] = [];
+  const dataByName = new Map<string, DataRecord>();
+  const ruleByText = new Map<string, RuleRecord>();
+  const lookup = <T extends { id: string }>(items: T[], by: Map<string, T>, text: string, make: (id: string) => T): T => {
+    const key = fold(text);
+    let item = by.get(key);
+    if (!item) {
+      item = make(String(items.length + 1));
+      items.push(item);
+      by.set(key, item);
+    }
+    return item;
+  };
+  const ref = (key: string): SourceRef => table.refs.get(key)!;
+
+  const outOperations: OperationRecord[] = operations.map((op) => {
+    const dataId = (name: string) => lookup(data, dataByName, name, (n) => ({ id: `D${n}`, name, readBy: [], writtenBy: [] })).id;
+    const reads = op.reads.map(dataId);
+    const writes = op.writes.map(dataId);
+    const ruleIds = op.rules.map((text) => lookup(rules, ruleByText, text, (n) => ({ id: `BR${n}`, text, operationIds: [] })).id);
+    for (const id of unique(reads)) data.find((d) => d.id === id)!.readBy.push(op.id);
+    for (const id of unique(writes)) data.find((d) => d.id === id)!.writtenBy.push(op.id);
+    for (const id of unique(ruleIds)) rules.find((r) => r.id === id)!.operationIds.push(op.id);
+    return {
+      id: op.id,
+      name: op.name,
+      actors: op.actors,
+      sources: op.sources.map(ref),
+      reads: unique(reads),
+      writes: unique(writes),
+      ruleIds: unique(ruleIds),
+      workflowIds: workflows.filter((w) => w.record.operationIds.includes(op.id)).map((w) => w.id),
+      basis: op.basis,
+    };
+  });
+  const outWorkflows: WorkflowRecord[] = workflows.map(({ id, record }) => ({ ...record, id, sources: record.sources.map(ref) }));
+  return { operations: outOperations, data, rules, workflows: outWorkflows };
+}
+
+/**
+ * Step 2 (report 4.3.2): operations in batches, then one call for light
+ * workflows, from the validated input plus the answered questions. Code assigns
+ * every id and derives every reverse relation. Does not mutate its arguments.
+ */
+export async function analyseWorkflows(input: SystemInput, options: WorkflowsOptions, deps: Partial<WorkflowsDeps> = {}): Promise<WorkflowsResult> {
+  const { artefactDir } = options;
+  const answered = options.answered ?? [];
+  const batchSize = options.batchSize ?? DEFAULT_BATCH_SIZE;
+  if (!Number.isInteger(batchSize) || batchSize < 1) throw new Error(`batchSize must be a positive integer, got ${batchSize}`);
+
+  const table = buildSourceTable(input);
+  const sourceKeys = new Set(table.keys);
+  const requirementIds = [...input.functional_requirements, ...input.non_functional_requirements, ...input.constraints].map((r) => r.id);
+  const operationsSchema = buildOperationsSchema(input.actors, table.keys);
+  writeArtefact(artefactDir, 'input.json', { input, answered });
+
+  const call = deps.callStructured ?? callStructured;
+  let usage: Usage = { promptTokens: 0, completionTokens: 0, totalTokens: 0, reasoningTokens: null, cachedTokens: null };
+  let latencyMs = 0;
+  let calls = 0;
+  async function ask(name: string, schema: StructuredCall['schema'], messages: StructuredCall['messages']): Promise<StructuredResult> {
+    const response = await call({
+      step: STEP,
+      name,
+      schema,
+      messages,
+      artefactDir: join(artefactDir, name),
+      ...(options.sample === undefined ? {} : { sample: options.sample }),
+      ...(options.reasoningEffort === undefined ? {} : { reasoningEffort: options.reasoningEffort }),
+      ...(options.useCache === undefined ? {} : { useCache: options.useCache }),
+    });
+    calls++;
+    usage = addUsage(usage, response.usage);
+    latencyMs += response.latencyMs;
+    return response;
+  }
+
+  const findings: Finding[] = [];
+  const idByRecord = new Map<string, string>();
+  const attach = (list: StepFinding[]) => {
+    for (const { record, ...rest } of list) {
+      const recordId = record === null ? undefined : idByRecord.get(record);
+      findings.push(recordId === undefined ? rest : { ...rest, recordId });
+    }
+  };
+
+  const normalizedOperations: unknown[] = [];
+  let normalizedWorkflows: unknown[] = [];
+  const keptOperations: KeptOperation[] = [];
+  const keptIndexes: number[] = [];
+  const keptNames = new Set<string>();
+  let keptWorkflows: KeptWorkflow[] = [];
+  let aborted = false;
+
+  for (let start = 0, n = 1; start < requirementIds.length; start += batchSize, n++) {
+    const batch = requirementIds.slice(start, start + batchSize);
+    const response = await ask(`operations-${n}`, operationsSchema, buildOperationsMessages(input, answered, batch, keptOperations));
+    findings.push(...response.findings);
+    if (!response.ok) {
+      aborted = true;
+      break;
+    }
+    const normalized = normalizeOperations(response.data, input.actors);
+    if (normalized === null) {
+      attach([notAList('operations')]);
+      aborted = true;
+      break;
+    }
+    const checked = checkOperations(normalized, { offset: normalizedOperations.length, actors: input.actors, sourceKeys, keptNames });
+    normalizedOperations.push(...normalized);
+    for (const { index, record } of checked.kept) {
+      const id = `OP${keptOperations.length + 1}`;
+      keptOperations.push({ ...record, id });
+      keptIndexes.push(index);
+      idByRecord.set(`/operations/${index}`, id);
+    }
+    attach(checked.findings);
+  }
+
+  const coverage = () => {
+    const cited = new Set(keptOperations.flatMap((op) => op.sources.map((key) => table.refs.get(key)!.requirementId)));
+    return input.functional_requirements.filter((r) => !cited.has(r.id)).map((r) => uncoveredRequirement(r.id));
+  };
+
+  if (!aborted) {
+    if (keptOperations.length === 0) {
+      attach([...coverage(), emptyResult()]);
+    } else {
+      const ids = keptOperations.map((op) => op.id);
+      const response = await ask('workflows', buildWorkflowsSchema(ids, table.keys), buildWorkflowsMessages(input, answered, keptOperations));
+      findings.push(...response.findings);
+      let listed = false;
+      if (response.ok) {
+        const normalized = normalizeWorkflows(response.data);
+        if (normalized === null) {
+          attach([notAList('workflows')]);
+        } else {
+          listed = true;
+          normalizedWorkflows = normalized;
+          const checked = checkWorkflows(normalized, { operationIds: new Set(ids), sourceKeys });
+          keptWorkflows = checked.kept.map(({ index, record }, position) => {
+            const id = `W${position + 1}`;
+            idByRecord.set(`/workflows/${index}`, id);
+            return { id, record };
+          });
+          attach(checked.findings);
+        }
+      }
+      const listedBy = new Set(keptWorkflows.flatMap((w) => w.record.operationIds));
+      const orphans = listed ? keptOperations.flatMap((op, position) => (listedBy.has(op.id) ? [] : [orphanOperation(keptIndexes[position]!)])) : [];
+      attach([...orphans, ...coverage()]);
+    }
+  }
+
+  const output = derive(keptOperations, keptWorkflows, table);
+  writeArtefact(artefactDir, 'normalized.json', { operations: normalizedOperations, workflows: normalizedWorkflows });
+  writeArtefact(artefactDir, 'output.json', { ...output, calls });
+  writeArtefact(artefactDir, 'findings.json', findings);
+  return { ok: !findings.some((f) => f.severity === 'blocking'), output, findings, usage, latencyMs, calls };
+}

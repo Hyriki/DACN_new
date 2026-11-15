@@ -1,0 +1,7 @@
+{
+  "note": "Kỳ vọng của live test bước 2-workflows trên case clinic, chạy với các câu trả lời trong answers.json. Đây không phải output mẫu: mỗi lần chạy phải ok, không có finding blocking, có ít nhất minOperations operation và minWorkflows workflow, và mỗi requirement trong mustCoverRequirementIds được ít nhất một operation trích nguồn. samples là số lần chạy. Các ngưỡng chưa được đo bằng LLM thật.",
+  "samples": 3,
+  "minOperations": 3,
+  "minWorkflows": 2,
+  "mustCoverRequirementIds": ["R1", "R2", "R4"]
+}

@@ -1,0 +1,342 @@
+{
+  "note": "Output mong muốn của bước 2-workflows cho case clinic, viết tay từ cases/clinic/input.json và cases/clinic/answers.json (không phải kết quả chạy LLM). Đây là kỳ vọng viết tay, cần chủ đồ án review trước khi dùng làm chuẩn. Không thêm business fact nào ngoài input và câu trả lời của BA. OP1 có basis inferred vì R1 chỉ nói hai người đặt, không nói rõ actor nào đặt lịch. ID và các quan hệ ngược (readBy, writtenBy, operationIds của rule, workflowIds) theo đúng cách code của bước này cấp và suy ra.",
+  "analysis": {
+    "operations": [
+      {
+        "id": "OP1",
+        "name": "Xác nhận đặt lịch cho một slot",
+        "actors": [
+          "Bệnh nhân"
+        ],
+        "sources": [
+          {
+            "requirementId": "R1",
+            "criterionIndex": null
+          },
+          {
+            "requirementId": "R1",
+            "criterionIndex": 0
+          },
+          {
+            "requirementId": "R1",
+            "criterionIndex": 1
+          }
+        ],
+        "reads": [
+          "D1"
+        ],
+        "writes": [
+          "D2",
+          "D1"
+        ],
+        "ruleIds": [
+          "BR1",
+          "BR2"
+        ],
+        "workflowIds": [
+          "W1"
+        ],
+        "basis": "inferred"
+      },
+      {
+        "id": "OP2",
+        "name": "Hủy lịch hẹn",
+        "actors": [
+          "Bệnh nhân"
+        ],
+        "sources": [
+          {
+            "requirementId": "R2",
+            "criterionIndex": null
+          },
+          {
+            "requirementId": "R2",
+            "criterionIndex": 0
+          },
+          {
+            "requirementId": "R2",
+            "criterionIndex": 1
+          }
+        ],
+        "reads": [
+          "D2"
+        ],
+        "writes": [
+          "D2",
+          "D1",
+          "D3"
+        ],
+        "ruleIds": [
+          "BR3",
+          "BR4",
+          "BR5",
+          "BR6"
+        ],
+        "workflowIds": [
+          "W2"
+        ],
+        "basis": "explicit"
+      },
+      {
+        "id": "OP3",
+        "name": "Bệnh nhân xem hồ sơ của mình",
+        "actors": [
+          "Bệnh nhân"
+        ],
+        "sources": [
+          {
+            "requirementId": "R4",
+            "criterionIndex": null
+          },
+          {
+            "requirementId": "R4",
+            "criterionIndex": 0
+          }
+        ],
+        "reads": [
+          "D4"
+        ],
+        "writes": [],
+        "ruleIds": [
+          "BR7"
+        ],
+        "workflowIds": [
+          "W3"
+        ],
+        "basis": "explicit"
+      },
+      {
+        "id": "OP4",
+        "name": "Nhân viên xem dữ liệu của phòng khám mình",
+        "actors": [
+          "Nhân viên phòng khám"
+        ],
+        "sources": [
+          {
+            "requirementId": "R4",
+            "criterionIndex": null
+          },
+          {
+            "requirementId": "R4",
+            "criterionIndex": 1
+          }
+        ],
+        "reads": [
+          "D5"
+        ],
+        "writes": [],
+        "ruleIds": [
+          "BR8"
+        ],
+        "workflowIds": [
+          "W3"
+        ],
+        "basis": "explicit"
+      }
+    ],
+    "data": [
+      {
+        "id": "D1",
+        "name": "Slot",
+        "readBy": [
+          "OP1"
+        ],
+        "writtenBy": [
+          "OP1",
+          "OP2"
+        ]
+      },
+      {
+        "id": "D2",
+        "name": "Lịch hẹn",
+        "readBy": [
+          "OP2"
+        ],
+        "writtenBy": [
+          "OP1",
+          "OP2"
+        ]
+      },
+      {
+        "id": "D3",
+        "name": "Lịch sử hủy",
+        "readBy": [],
+        "writtenBy": [
+          "OP2"
+        ]
+      },
+      {
+        "id": "D4",
+        "name": "Hồ sơ bệnh nhân",
+        "readBy": [
+          "OP3"
+        ],
+        "writtenBy": []
+      },
+      {
+        "id": "D5",
+        "name": "Dữ liệu phòng khám",
+        "readBy": [
+          "OP4"
+        ],
+        "writtenBy": []
+      }
+    ],
+    "rules": [
+      {
+        "id": "BR1",
+        "text": "Tối đa một lịch được xác nhận cho một slot.",
+        "operationIds": [
+          "OP1"
+        ]
+      },
+      {
+        "id": "BR2",
+        "text": "Phản hồi xung đột chỉ rõ slot.",
+        "operationIds": [
+          "OP1"
+        ]
+      },
+      {
+        "id": "BR3",
+        "text": "Chỉ bệnh nhân được hủy lịch hẹn của chính mình; nhân viên phòng khám không được hủy lịch.",
+        "operationIds": [
+          "OP2"
+        ]
+      },
+      {
+        "id": "BR4",
+        "text": "Hủy lịch lưu lý do, người thực hiện và thời gian.",
+        "operationIds": [
+          "OP2"
+        ]
+      },
+      {
+        "id": "BR5",
+        "text": "Hủy lịch giải phóng slot.",
+        "operationIds": [
+          "OP2"
+        ]
+      },
+      {
+        "id": "BR6",
+        "text": "Trạng thái lịch và slot được cập nhật nhất quán.",
+        "operationIds": [
+          "OP2"
+        ]
+      },
+      {
+        "id": "BR7",
+        "text": "Bệnh nhân chỉ xem hồ sơ của mình.",
+        "operationIds": [
+          "OP3"
+        ]
+      },
+      {
+        "id": "BR8",
+        "text": "Nhân viên chỉ xem dữ liệu phòng khám mình.",
+        "operationIds": [
+          "OP4"
+        ]
+      }
+    ],
+    "workflows": [
+      {
+        "id": "W1",
+        "name": "Đặt lịch",
+        "operationIds": [
+          "OP1"
+        ],
+        "steps": [
+          "Nhận yêu cầu đặt lịch cho một slot.",
+          "Kiểm tra slot đã có lịch được xác nhận hay chưa.",
+          "Xác nhận lịch khi slot chưa có lịch được xác nhận."
+        ],
+        "conditions": [
+          "Một slot có tối đa một lịch được xác nhận."
+        ],
+        "exceptions": [
+          "Slot đã có lịch được xác nhận: không xác nhận lịch mới và trả phản hồi xung đột chỉ rõ slot."
+        ],
+        "sources": [
+          {
+            "requirementId": "R1",
+            "criterionIndex": null
+          },
+          {
+            "requirementId": "R1",
+            "criterionIndex": 0
+          },
+          {
+            "requirementId": "R1",
+            "criterionIndex": 1
+          }
+        ]
+      },
+      {
+        "id": "W2",
+        "name": "Hủy lịch",
+        "operationIds": [
+          "OP2"
+        ],
+        "steps": [
+          "Bệnh nhân hủy lịch hẹn của chính mình.",
+          "Lưu lý do, người thực hiện và thời gian hủy.",
+          "Giải phóng slot; trạng thái lịch và slot được cập nhật nhất quán."
+        ],
+        "conditions": [
+          "Người hủy là bệnh nhân và lịch hẹn là của chính bệnh nhân đó."
+        ],
+        "exceptions": [],
+        "sources": [
+          {
+            "requirementId": "R2",
+            "criterionIndex": null
+          },
+          {
+            "requirementId": "R2",
+            "criterionIndex": 0
+          },
+          {
+            "requirementId": "R2",
+            "criterionIndex": 1
+          }
+        ]
+      },
+      {
+        "id": "W3",
+        "name": "Xem dữ liệu trong phạm vi quyền",
+        "operationIds": [
+          "OP3",
+          "OP4"
+        ],
+        "steps": [
+          "Bệnh nhân xem hồ sơ của mình.",
+          "Nhân viên phòng khám xem dữ liệu của phòng khám mình."
+        ],
+        "conditions": [
+          "Bệnh nhân chỉ xem hồ sơ của mình.",
+          "Nhân viên chỉ xem dữ liệu phòng khám mình."
+        ],
+        "exceptions": [
+          "Truy cập khác chủ sở hữu bị chặn.",
+          "Truy cập chéo phòng khám bị chặn."
+        ],
+        "sources": [
+          {
+            "requirementId": "R4",
+            "criterionIndex": null
+          },
+          {
+            "requirementId": "R4",
+            "criterionIndex": 0
+          },
+          {
+            "requirementId": "R4",
+            "criterionIndex": 1
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,5 @@
+{
+  "note": "Kỳ vọng tối thiểu của live test bước 2-workflows trên case mama-crm. Case này chưa có gold về nội dung; live test chỉ kiểm ok, không có finding blocking và số lượng tối thiểu. Hai ngưỡng dưới đây là tạm thời (provisional), chưa đo: chỉnh lại sau lần chạy LLM thật đầu tiên.",
+  "minOperations": 10,
+  "minWorkflows": 2
+}

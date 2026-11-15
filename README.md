@@ -33,6 +33,8 @@ cases/<case>/           input.json, answers.json, gold/<bước>.json (viết ta
                         alreadyInInput (hỏi thừa), thresholds. Cách khớp ghi trong field note của file;
                         chỉ step.live.test.ts của bước dùng để chấm
   gold/1-clarify.labels.json  Bộ nhãn gán tay cho pattern G1 (câu hỏi về R2 trích từ các lần chạy thật)
+  gold/2-workflows.json Output mong muốn viết tay của 2-workflows (contracts/workflows.ts): { note, analysis }.
+                        Kỳ vọng của live test nằm cạnh nó, trong gold/2-workflows.expect.json
   gold/model.json       Component model viết tay (contracts/model.ts): output mong muốn
                         của bước 3–7 và input của 8-render
   reference/            Fixture chuyển từ nguồn ngoài (vd. reference architecture của KB),
@@ -89,6 +91,8 @@ runs/clinic/<run>/
 ```
 
 Đọc các file của một bước theo đúng thứ tự trên. **File đầu tiên sai chỉ ra chỗ sửa.**
+
+Bước gọi LLM nhiều lần (như `2-workflows`) cho mỗi call một thư mục con mang tên call đó: `2-workflows/operations-1/`, `operations-2/`, ... rồi `2-workflows/workflows/`. `request.json`, `raw.json` và `attempts.jsonl` của từng call nằm trong thư mục con của nó, nên call sau không ghi đè call trước. `input.json`, `normalized.json`, `output.json` và `findings.json` vẫn nằm ở thư mục của bước và gộp mọi call theo thứ tự.
 
 ## Lỗi ở đâu, sửa ở đó
 
