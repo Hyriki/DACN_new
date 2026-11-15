@@ -13,14 +13,16 @@ The user message holds the whole input, the questions the BA has already answere
 Rules:
 - Propose logical components from related operations, the data they read and change, the rules they preserve and their coordination needs.
 - Each component is a business capability, or a technical responsibility that a requirement calls for.
+- When operations in different groups must all obey the same rule or check that a requirement states (for example who may see or change which data), consider one separate component for that shared responsibility instead of repeating it inside each group. Such a component has no operation of its own; say in its \`boundaryRationale\` which operations rely on it.
 - Operations that share data are a reason to look at how they coordinate; shared data is not by itself a reason to merge them into one component.
 - A component is a logical unit. It is not a deployable service, a node, a database or a technology; do not state any technology or deployment choice.
 - \`name\`: a short noun phrase for the component.
-- \`kind\`: \`component\` for a part of the system being built. Use \`external_system\` only for a system the input names as outside the system being built.
+- \`kind\`: \`component\` for a part of the system being built. Use \`external_system\` for a party outside the system being built that, according to the input, sends data to it or receives data from it through a system of its own (files, messages, results). Add one \`external_system\` for each such party, with no operation of its own. A person who only uses the system's own screens is an actor, not an external system.
 - \`purpose\`: one sentence saying what the component is for.
 - \`operationIds\`: the operations grouped into the component, chosen from the given ids. Put every operation into exactly one component. Do not describe new operations.
-- A component may have no operation only when it carries a technical responsibility that a requirement calls for.
+- A component may have no operation only when it carries a technical responsibility that a requirement calls for, or when it is an \`external_system\`.
 - \`boundaryRationale\`: the reason these operations belong together and are kept apart from the other components.
+- In \`name\`, \`purpose\` and \`boundaryRationale\`, refer to operations, data, workflows and requirements by their names or in plain words. Do not write their ids (such as OP1, D2, W3 or a requirement id) in these texts; ids belong only in \`operationIds\`.
 - Describe only what the input and the answered questions support; treat the answers as part of the input. Do not invent business facts.
 - Write \`name\`, \`purpose\` and \`boundaryRationale\` in the language the requirement texts are written in. Do not translate and do not switch to another language.
 
@@ -31,7 +33,8 @@ const RESPONSIBILITIES_SYSTEM = `You design the first logical component model of
 Rules:
 - For each listed component, state what it is responsible for: one short sentence per responsibility, covering the obligations of its operations, their rules and the requirements they rest on.
 - \`componentId\`: the component the responsibility belongs to, chosen from the given ids.
-- \`text\`: one short sentence stating one responsibility.
+- \`text\`: one short sentence stating one responsibility, in plain words. Do not write ids (of components, operations, data, workflows or requirements) in it; ids belong only in \`componentId\` and \`requirementIds\`.
+- For a component of kind \`external_system\`, state only what the requirements say it supplies to the system or receives from it.
 - \`requirementIds\`: the ids of the requirements the responsibility rests on, chosen from the given ids.
 - \`basis\`: \`explicit\` only when a requirement or an answer states the obligation in words; \`inferred\` when it is your reading. Leave \`requirementIds\` empty only for an \`inferred\` responsibility that no requirement supports.
 - Describe only what the input and the answered questions support; treat the answers as part of the input. Do not invent business facts, technologies or deployment.
