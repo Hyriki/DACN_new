@@ -1,0 +1,7 @@
+{
+  "note": "Kỳ vọng của live test bước 5-interactions trên case clinic, chạy với các câu trả lời trong answers.json, analysis trong gold/2-workflows.json, components trong gold/3-components.json và mapping trong gold/4-mapping.json. Đây không phải output mẫu: mỗi lần chạy phải ok, không có finding blocking, có ít nhất minRelationships relationship và minScenarios scenario, mọi workflow có ít nhất một scenario (không có finding STEP5-WORKFLOW-NOT-WALKED), và có ít nhất một scenario partial hoặc not_covered trích R2 (thiếu sót về quyền hủy lịch mà BA đã trả lời). samples là số lần chạy. Các ngưỡng chưa được đo bằng LLM thật.",
+  "samples": 3,
+  "minRelationships": 1,
+  "minScenarios": 3,
+  "gapRequirementId": "R2"
+}

@@ -1,0 +1,827 @@
+{
+  "note": "KHÔNG phải gold viết tay. Đây là output của bước 4-mapping ghi lại từ lần chạy LLM thật ngày 16/11/2026 (Kimi K3, reasoning low, 3 call, không có finding) trên cases/mama-crm/input.json với analysis của cases/mama-crm/gold/2-workflows.json và components của cases/mama-crm/gold/3-components.json, chưa ai duyệt nội dung. Chỉ dùng làm input cố định cho test của bước 5-interactions trên case mama-crm, vì case này chưa có gold về nội dung. Không dùng để chấm bước 4.",
+  "output": {
+    "mappings": [
+      {
+        "id": "M1",
+        "target": {
+          "requirementId": "FR-001",
+          "criterionIndex": null
+        },
+        "status": "covered",
+        "primaryResponsibilityIds": [
+          "C2.R1"
+        ],
+        "supportingResponsibilityIds": [
+          "C1.R7"
+        ],
+        "componentIds": [
+          "C2",
+          "C1"
+        ],
+        "uncovered": null
+      },
+      {
+        "id": "M2",
+        "target": {
+          "requirementId": "FR-002",
+          "criterionIndex": null
+        },
+        "status": "covered",
+        "primaryResponsibilityIds": [
+          "C3.R1"
+        ],
+        "supportingResponsibilityIds": [
+          "C9.R1"
+        ],
+        "componentIds": [
+          "C3",
+          "C9"
+        ],
+        "uncovered": null
+      },
+      {
+        "id": "M3",
+        "target": {
+          "requirementId": "FR-003",
+          "criterionIndex": null
+        },
+        "status": "covered",
+        "primaryResponsibilityIds": [
+          "C4.R1"
+        ],
+        "supportingResponsibilityIds": [
+          "C4.R2",
+          "C10.R1"
+        ],
+        "componentIds": [
+          "C4",
+          "C10"
+        ],
+        "uncovered": null
+      },
+      {
+        "id": "M4",
+        "target": {
+          "requirementId": "FR-004",
+          "criterionIndex": null
+        },
+        "status": "covered",
+        "primaryResponsibilityIds": [
+          "C4.R3"
+        ],
+        "supportingResponsibilityIds": [
+          "C10.R1"
+        ],
+        "componentIds": [
+          "C4",
+          "C10"
+        ],
+        "uncovered": null
+      },
+      {
+        "id": "M5",
+        "target": {
+          "requirementId": "FR-005",
+          "criterionIndex": null
+        },
+        "status": "covered",
+        "primaryResponsibilityIds": [
+          "C2.R2"
+        ],
+        "supportingResponsibilityIds": [
+          "C1.R5"
+        ],
+        "componentIds": [
+          "C2",
+          "C1"
+        ],
+        "uncovered": null
+      },
+      {
+        "id": "M6",
+        "target": {
+          "requirementId": "FR-006",
+          "criterionIndex": null
+        },
+        "status": "covered",
+        "primaryResponsibilityIds": [
+          "C3.R3"
+        ],
+        "supportingResponsibilityIds": [
+          "C9.R1"
+        ],
+        "componentIds": [
+          "C3",
+          "C9"
+        ],
+        "uncovered": null
+      },
+      {
+        "id": "M7",
+        "target": {
+          "requirementId": "FR-007",
+          "criterionIndex": null
+        },
+        "status": "covered",
+        "primaryResponsibilityIds": [
+          "C3.R2"
+        ],
+        "supportingResponsibilityIds": [
+          "C9.R1"
+        ],
+        "componentIds": [
+          "C3",
+          "C9"
+        ],
+        "uncovered": null
+      },
+      {
+        "id": "M8",
+        "target": {
+          "requirementId": "FR-008",
+          "criterionIndex": null
+        },
+        "status": "covered",
+        "primaryResponsibilityIds": [
+          "C7.R1",
+          "C7.R2"
+        ],
+        "supportingResponsibilityIds": [],
+        "componentIds": [
+          "C7"
+        ],
+        "uncovered": null
+      },
+      {
+        "id": "M9",
+        "target": {
+          "requirementId": "FR-009",
+          "criterionIndex": null
+        },
+        "status": "covered",
+        "primaryResponsibilityIds": [
+          "C1.R1"
+        ],
+        "supportingResponsibilityIds": [],
+        "componentIds": [
+          "C1"
+        ],
+        "uncovered": null
+      },
+      {
+        "id": "M10",
+        "target": {
+          "requirementId": "FR-010",
+          "criterionIndex": null
+        },
+        "status": "covered",
+        "primaryResponsibilityIds": [
+          "C1.R2"
+        ],
+        "supportingResponsibilityIds": [],
+        "componentIds": [
+          "C1"
+        ],
+        "uncovered": null
+      },
+      {
+        "id": "M11",
+        "target": {
+          "requirementId": "FR-011",
+          "criterionIndex": null
+        },
+        "status": "covered",
+        "primaryResponsibilityIds": [
+          "C1.R3"
+        ],
+        "supportingResponsibilityIds": [],
+        "componentIds": [
+          "C1"
+        ],
+        "uncovered": null
+      },
+      {
+        "id": "M12",
+        "target": {
+          "requirementId": "FR-012",
+          "criterionIndex": null
+        },
+        "status": "covered",
+        "primaryResponsibilityIds": [
+          "C1.R4"
+        ],
+        "supportingResponsibilityIds": [],
+        "componentIds": [
+          "C1"
+        ],
+        "uncovered": null
+      },
+      {
+        "id": "M13",
+        "target": {
+          "requirementId": "FR-013",
+          "criterionIndex": null
+        },
+        "status": "covered",
+        "primaryResponsibilityIds": [
+          "C1.R5"
+        ],
+        "supportingResponsibilityIds": [],
+        "componentIds": [
+          "C1"
+        ],
+        "uncovered": null
+      },
+      {
+        "id": "M14",
+        "target": {
+          "requirementId": "FR-014",
+          "criterionIndex": null
+        },
+        "status": "covered",
+        "primaryResponsibilityIds": [
+          "C5.R1"
+        ],
+        "supportingResponsibilityIds": [],
+        "componentIds": [
+          "C5"
+        ],
+        "uncovered": null
+      },
+      {
+        "id": "M15",
+        "target": {
+          "requirementId": "FR-015",
+          "criterionIndex": null
+        },
+        "status": "covered",
+        "primaryResponsibilityIds": [
+          "C6.R1"
+        ],
+        "supportingResponsibilityIds": [],
+        "componentIds": [
+          "C6"
+        ],
+        "uncovered": null
+      },
+      {
+        "id": "M16",
+        "target": {
+          "requirementId": "FR-016",
+          "criterionIndex": null
+        },
+        "status": "covered",
+        "primaryResponsibilityIds": [
+          "C1.R6"
+        ],
+        "supportingResponsibilityIds": [],
+        "componentIds": [
+          "C1"
+        ],
+        "uncovered": null
+      },
+      {
+        "id": "M17",
+        "target": {
+          "requirementId": "FR-017",
+          "criterionIndex": null
+        },
+        "status": "covered",
+        "primaryResponsibilityIds": [
+          "C8.R1"
+        ],
+        "supportingResponsibilityIds": [],
+        "componentIds": [
+          "C8"
+        ],
+        "uncovered": null
+      },
+      {
+        "id": "M18",
+        "target": {
+          "requirementId": "FR-018",
+          "criterionIndex": null
+        },
+        "status": "covered",
+        "primaryResponsibilityIds": [
+          "C8.R3",
+          "C8.R4"
+        ],
+        "supportingResponsibilityIds": [],
+        "componentIds": [
+          "C8"
+        ],
+        "uncovered": null
+      },
+      {
+        "id": "M19",
+        "target": {
+          "requirementId": "FR-019",
+          "criterionIndex": null
+        },
+        "status": "covered",
+        "primaryResponsibilityIds": [
+          "C1.R7"
+        ],
+        "supportingResponsibilityIds": [],
+        "componentIds": [
+          "C1"
+        ],
+        "uncovered": null
+      },
+      {
+        "id": "M20",
+        "target": {
+          "requirementId": "NFR-MOD-001",
+          "criterionIndex": null
+        },
+        "status": "covered",
+        "primaryResponsibilityIds": [
+          "C1.R8"
+        ],
+        "supportingResponsibilityIds": [
+          "C5.R2"
+        ],
+        "componentIds": [
+          "C1",
+          "C5"
+        ],
+        "uncovered": null
+      },
+      {
+        "id": "M21",
+        "target": {
+          "requirementId": "NFR-MOD-002",
+          "criterionIndex": null
+        },
+        "status": "covered",
+        "primaryResponsibilityIds": [
+          "C1.R8"
+        ],
+        "supportingResponsibilityIds": [],
+        "componentIds": [
+          "C1"
+        ],
+        "uncovered": null
+      },
+      {
+        "id": "M22",
+        "target": {
+          "requirementId": "NFR-MOD-003",
+          "criterionIndex": null
+        },
+        "status": "covered",
+        "primaryResponsibilityIds": [
+          "C5.R2"
+        ],
+        "supportingResponsibilityIds": [],
+        "componentIds": [
+          "C5"
+        ],
+        "uncovered": null
+      },
+      {
+        "id": "M23",
+        "target": {
+          "requirementId": "NFR-MOD-004",
+          "criterionIndex": null
+        },
+        "status": "covered",
+        "primaryResponsibilityIds": [
+          "C5.R2"
+        ],
+        "supportingResponsibilityIds": [],
+        "componentIds": [
+          "C5"
+        ],
+        "uncovered": null
+      },
+      {
+        "id": "M24",
+        "target": {
+          "requirementId": "NFR-MOD-005",
+          "criterionIndex": null
+        },
+        "status": "covered",
+        "primaryResponsibilityIds": [
+          "C5.R2"
+        ],
+        "supportingResponsibilityIds": [],
+        "componentIds": [
+          "C5"
+        ],
+        "uncovered": null
+      },
+      {
+        "id": "M25",
+        "target": {
+          "requirementId": "NFR-MOD-006",
+          "criterionIndex": null
+        },
+        "status": "covered",
+        "primaryResponsibilityIds": [
+          "C5.R2"
+        ],
+        "supportingResponsibilityIds": [],
+        "componentIds": [
+          "C5"
+        ],
+        "uncovered": null
+      },
+      {
+        "id": "M26",
+        "target": {
+          "requirementId": "NFR-MOD-007",
+          "criterionIndex": null
+        },
+        "status": "covered",
+        "primaryResponsibilityIds": [
+          "C5.R2"
+        ],
+        "supportingResponsibilityIds": [],
+        "componentIds": [
+          "C5"
+        ],
+        "uncovered": null
+      },
+      {
+        "id": "M27",
+        "target": {
+          "requirementId": "NFR-MOD-008",
+          "criterionIndex": null
+        },
+        "status": "covered",
+        "primaryResponsibilityIds": [
+          "C5.R2"
+        ],
+        "supportingResponsibilityIds": [],
+        "componentIds": [
+          "C5"
+        ],
+        "uncovered": null
+      },
+      {
+        "id": "M28",
+        "target": {
+          "requirementId": "NFR-PERF-001",
+          "criterionIndex": null
+        },
+        "status": "system_wide",
+        "primaryResponsibilityIds": [],
+        "supportingResponsibilityIds": [
+          "C3.R1",
+          "C5.R1"
+        ],
+        "componentIds": [
+          "C3",
+          "C5"
+        ],
+        "uncovered": null
+      },
+      {
+        "id": "M29",
+        "target": {
+          "requirementId": "NFR-PERF-002",
+          "criterionIndex": null
+        },
+        "status": "system_wide",
+        "primaryResponsibilityIds": [],
+        "supportingResponsibilityIds": [
+          "C3.R1",
+          "C5.R1"
+        ],
+        "componentIds": [
+          "C3",
+          "C5"
+        ],
+        "uncovered": null
+      },
+      {
+        "id": "M30",
+        "target": {
+          "requirementId": "NFR-SEC-001",
+          "criterionIndex": null
+        },
+        "status": "covered",
+        "primaryResponsibilityIds": [
+          "C3.R4"
+        ],
+        "supportingResponsibilityIds": [],
+        "componentIds": [
+          "C3"
+        ],
+        "uncovered": null
+      },
+      {
+        "id": "M31",
+        "target": {
+          "requirementId": "NFR-SEC-002",
+          "criterionIndex": null
+        },
+        "status": "covered",
+        "primaryResponsibilityIds": [
+          "C8.R2"
+        ],
+        "supportingResponsibilityIds": [],
+        "componentIds": [
+          "C8"
+        ],
+        "uncovered": null
+      },
+      {
+        "id": "M32",
+        "target": {
+          "requirementId": "NFR-SEC-003",
+          "criterionIndex": null
+        },
+        "status": "covered",
+        "primaryResponsibilityIds": [
+          "C3.R5"
+        ],
+        "supportingResponsibilityIds": [],
+        "componentIds": [
+          "C3"
+        ],
+        "uncovered": null
+      },
+      {
+        "id": "M33",
+        "target": {
+          "requirementId": "NFR-SEC-004",
+          "criterionIndex": null
+        },
+        "status": "covered",
+        "primaryResponsibilityIds": [
+          "C4.R2"
+        ],
+        "supportingResponsibilityIds": [
+          "C4.R1"
+        ],
+        "componentIds": [
+          "C4"
+        ],
+        "uncovered": null
+      },
+      {
+        "id": "M34",
+        "target": {
+          "requirementId": "NFR-MNT-001",
+          "criterionIndex": null
+        },
+        "status": "system_wide",
+        "primaryResponsibilityIds": [],
+        "supportingResponsibilityIds": [],
+        "componentIds": [],
+        "uncovered": null
+      },
+      {
+        "id": "M35",
+        "target": {
+          "requirementId": "NFR-REL-001",
+          "criterionIndex": null
+        },
+        "status": "covered",
+        "primaryResponsibilityIds": [
+          "C7.R2"
+        ],
+        "supportingResponsibilityIds": [],
+        "componentIds": [
+          "C7"
+        ],
+        "uncovered": null
+      },
+      {
+        "id": "M36",
+        "target": {
+          "requirementId": "CON-006",
+          "criterionIndex": null
+        },
+        "status": "system_wide",
+        "primaryResponsibilityIds": [],
+        "supportingResponsibilityIds": [],
+        "componentIds": [],
+        "uncovered": null
+      },
+      {
+        "id": "M37",
+        "target": {
+          "requirementId": "CON-007",
+          "criterionIndex": null
+        },
+        "status": "system_wide",
+        "primaryResponsibilityIds": [],
+        "supportingResponsibilityIds": [],
+        "componentIds": [],
+        "uncovered": null
+      },
+      {
+        "id": "M38",
+        "target": {
+          "requirementId": "CON-008",
+          "criterionIndex": null
+        },
+        "status": "system_wide",
+        "primaryResponsibilityIds": [],
+        "supportingResponsibilityIds": [],
+        "componentIds": [],
+        "uncovered": null
+      },
+      {
+        "id": "M39",
+        "target": {
+          "requirementId": "CON-001",
+          "criterionIndex": null
+        },
+        "status": "covered",
+        "primaryResponsibilityIds": [
+          "C1.R7"
+        ],
+        "supportingResponsibilityIds": [],
+        "componentIds": [
+          "C1"
+        ],
+        "uncovered": null
+      },
+      {
+        "id": "M40",
+        "target": {
+          "requirementId": "CON-002",
+          "criterionIndex": null
+        },
+        "status": "system_wide",
+        "primaryResponsibilityIds": [],
+        "supportingResponsibilityIds": [],
+        "componentIds": [],
+        "uncovered": null
+      },
+      {
+        "id": "M41",
+        "target": {
+          "requirementId": "CON-003",
+          "criterionIndex": null
+        },
+        "status": "system_wide",
+        "primaryResponsibilityIds": [],
+        "supportingResponsibilityIds": [],
+        "componentIds": [],
+        "uncovered": null
+      },
+      {
+        "id": "M42",
+        "target": {
+          "requirementId": "CON-004",
+          "criterionIndex": null
+        },
+        "status": "system_wide",
+        "primaryResponsibilityIds": [],
+        "supportingResponsibilityIds": [],
+        "componentIds": [],
+        "uncovered": null
+      },
+      {
+        "id": "M43",
+        "target": {
+          "requirementId": "CON-005",
+          "criterionIndex": null
+        },
+        "status": "system_wide",
+        "primaryResponsibilityIds": [],
+        "supportingResponsibilityIds": [],
+        "componentIds": [],
+        "uncovered": null
+      },
+      {
+        "id": "M44",
+        "target": {
+          "requirementId": "CON-009",
+          "criterionIndex": null
+        },
+        "status": "system_wide",
+        "primaryResponsibilityIds": [],
+        "supportingResponsibilityIds": [],
+        "componentIds": [],
+        "uncovered": null
+      },
+      {
+        "id": "M45",
+        "target": {
+          "requirementId": "CON-010",
+          "criterionIndex": null
+        },
+        "status": "system_wide",
+        "primaryResponsibilityIds": [],
+        "supportingResponsibilityIds": [
+          "C1.R7"
+        ],
+        "componentIds": [
+          "C1"
+        ],
+        "uncovered": null
+      },
+      {
+        "id": "M46",
+        "target": {
+          "requirementId": "CON-011",
+          "criterionIndex": null
+        },
+        "status": "system_wide",
+        "primaryResponsibilityIds": [],
+        "supportingResponsibilityIds": [
+          "C1.R7",
+          "C2.R2"
+        ],
+        "componentIds": [
+          "C1",
+          "C2"
+        ],
+        "uncovered": null
+      },
+      {
+        "id": "M47",
+        "target": {
+          "requirementId": "CON-012",
+          "criterionIndex": null
+        },
+        "status": "covered",
+        "primaryResponsibilityIds": [
+          "C1.R7"
+        ],
+        "supportingResponsibilityIds": [],
+        "componentIds": [
+          "C1"
+        ],
+        "uncovered": null
+      },
+      {
+        "id": "M48",
+        "target": {
+          "requirementId": "CON-013",
+          "criterionIndex": null
+        },
+        "status": "system_wide",
+        "primaryResponsibilityIds": [],
+        "supportingResponsibilityIds": [],
+        "componentIds": [],
+        "uncovered": null
+      },
+      {
+        "id": "M49",
+        "target": {
+          "requirementId": "CON-014",
+          "criterionIndex": null
+        },
+        "status": "system_wide",
+        "primaryResponsibilityIds": [],
+        "supportingResponsibilityIds": [],
+        "componentIds": [],
+        "uncovered": null
+      },
+      {
+        "id": "M50",
+        "target": {
+          "requirementId": "CON-015",
+          "criterionIndex": null
+        },
+        "status": "covered",
+        "primaryResponsibilityIds": [
+          "C7.R2"
+        ],
+        "supportingResponsibilityIds": [],
+        "componentIds": [
+          "C7"
+        ],
+        "uncovered": null
+      },
+      {
+        "id": "M51",
+        "target": {
+          "requirementId": "CON-016",
+          "criterionIndex": null
+        },
+        "status": "covered",
+        "primaryResponsibilityIds": [
+          "C8.R4"
+        ],
+        "supportingResponsibilityIds": [],
+        "componentIds": [
+          "C8"
+        ],
+        "uncovered": null
+      }
+    ],
+    "unmapped": [],
+    "coverage": {
+      "targets": 51,
+      "mapped": 51,
+      "unmapped": 0,
+      "covered": 36,
+      "partial": 0,
+      "notCovered": 0,
+      "systemWide": 15,
+      "unknown": 0,
+      "criterionTargets": 0,
+      "criterionCovered": 0
+    }
+  }
+}

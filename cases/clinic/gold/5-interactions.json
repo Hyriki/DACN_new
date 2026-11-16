@@ -1,0 +1,221 @@
+{
+  "note": "Output mong muốn của bước 5-interactions cho case clinic, viết tay từ cases/clinic/input.json, cases/clinic/answers.json, analysis trong cases/clinic/gold/2-workflows.json, output trong cases/clinic/gold/3-components.json và cases/clinic/gold/4-mapping.json (không phải kết quả chạy LLM). Đây là kỳ vọng viết tay, cần chủ đồ án review trước khi dùng làm chuẩn. Ba relationship lấy nguyên từ cases/clinic/gold/model.json; operationIds là phần bước này thêm, workflowIds do code suy ra. Mỗi workflow có một scenario chính và một scenario ngoại lệ. Hai scenario hủy lịch là partial và not_covered vì chưa responsibility nào nêu điều BA đã trả lời (chỉ bệnh nhân được hủy lịch hẹn của chính mình); concern CN1 ghi lại thiếu sót đó để bước 7 xử lý. REL3 không thuộc scenario nào nên code sinh finding info STEP5-UNUSED-RELATIONSHIP. Không thêm business fact nào ngoài input và câu trả lời của BA.",
+  "output": {
+    "relationships": [
+      {
+        "id": "REL1",
+        "from": "C3",
+        "to": "C2",
+        "capability": "kiểm tra quyền xem dữ liệu",
+        "sourceRequirementIds": [
+          "R4"
+        ],
+        "basis": "inferred",
+        "rationale": "R4 yêu cầu chặn truy cập sai chủ sở hữu và chéo phòng khám; việc để Tra cứu dữ liệu gọi một component quyền riêng là lựa chọn thiết kế.",
+        "operationIds": [
+          "OP3",
+          "OP4"
+        ],
+        "workflowIds": [
+          "W3"
+        ]
+      },
+      {
+        "id": "REL2",
+        "from": "C1",
+        "to": "C2",
+        "capability": "xác định người thực hiện thao tác",
+        "sourceRequirementIds": [
+          "R2"
+        ],
+        "basis": "inferred",
+        "rationale": "R2 yêu cầu ghi người thực hiện khi hủy lịch, nên Quản lý lịch hẹn cần biết danh tính người yêu cầu.",
+        "operationIds": [
+          "OP2"
+        ],
+        "workflowIds": [
+          "W2"
+        ]
+      },
+      {
+        "id": "REL3",
+        "from": "C3",
+        "to": "C1",
+        "capability": "đọc lịch hẹn để hiển thị",
+        "sourceRequirementIds": [],
+        "basis": "unknown",
+        "rationale": "Input không nói dữ liệu được xem có bao gồm lịch hẹn hay không; cần BA làm rõ.",
+        "operationIds": [],
+        "workflowIds": []
+      }
+    ],
+    "scenarios": [
+      {
+        "id": "S1",
+        "name": "Đặt lịch cho slot chưa có lịch được xác nhận",
+        "workflowId": "W1",
+        "kind": "normal",
+        "sources": [
+          {
+            "requirementId": "R1",
+            "criterionIndex": null
+          },
+          {
+            "requirementId": "R1",
+            "criterionIndex": 0
+          }
+        ],
+        "componentIds": [
+          "C1"
+        ],
+        "relationshipIds": [],
+        "walkthrough": "Quản lý lịch hẹn nhận yêu cầu đặt lịch, kiểm tra slot chưa có lịch được xác nhận rồi xác nhận lịch, nên slot có tối đa một lịch được xác nhận.",
+        "status": "covered",
+        "uncovered": null,
+        "assumptions": []
+      },
+      {
+        "id": "S2",
+        "name": "Đặt lịch cho slot đã có lịch được xác nhận",
+        "workflowId": "W1",
+        "kind": "exception",
+        "sources": [
+          {
+            "requirementId": "R1",
+            "criterionIndex": 0
+          },
+          {
+            "requirementId": "R1",
+            "criterionIndex": 1
+          }
+        ],
+        "componentIds": [
+          "C1"
+        ],
+        "relationshipIds": [],
+        "walkthrough": "Quản lý lịch hẹn thấy slot đã có lịch được xác nhận, không xác nhận lịch mới và trả phản hồi xung đột chỉ rõ slot.",
+        "status": "covered",
+        "uncovered": null,
+        "assumptions": []
+      },
+      {
+        "id": "S3",
+        "name": "Bệnh nhân hủy lịch hẹn của chính mình",
+        "workflowId": "W2",
+        "kind": "normal",
+        "sources": [
+          {
+            "requirementId": "R2",
+            "criterionIndex": null
+          },
+          {
+            "requirementId": "R2",
+            "criterionIndex": 0
+          },
+          {
+            "requirementId": "R2",
+            "criterionIndex": 1
+          }
+        ],
+        "componentIds": [
+          "C1",
+          "C2"
+        ],
+        "relationshipIds": [
+          "REL2"
+        ],
+        "walkthrough": "Quản lý lịch hẹn nhờ Kiểm soát truy cập xác định người thực hiện, hủy lịch và ghi lý do, người thực hiện và thời gian hủy, rồi giải phóng slot và cập nhật trạng thái lịch và slot nhất quán.",
+        "status": "partial",
+        "uncovered": "Chưa responsibility nào kiểm tra rằng người hủy là bệnh nhân sở hữu lịch hẹn đó.",
+        "assumptions": []
+      },
+      {
+        "id": "S4",
+        "name": "Nhân viên phòng khám yêu cầu hủy một lịch hẹn",
+        "workflowId": "W2",
+        "kind": "exception",
+        "sources": [
+          {
+            "requirementId": "R2",
+            "criterionIndex": null
+          }
+        ],
+        "componentIds": [
+          "C1",
+          "C2"
+        ],
+        "relationshipIds": [
+          "REL2"
+        ],
+        "walkthrough": "Theo câu trả lời của BA, nhân viên phòng khám không được hủy lịch. Kiểm soát truy cập xác định được vai trò của người yêu cầu, nhưng không responsibility nào từ chối yêu cầu hủy của nhân viên.",
+        "status": "not_covered",
+        "uncovered": "Chưa responsibility nào từ chối yêu cầu hủy lịch của nhân viên phòng khám.",
+        "assumptions": []
+      },
+      {
+        "id": "S5",
+        "name": "Xem dữ liệu trong phạm vi quyền",
+        "workflowId": "W3",
+        "kind": "normal",
+        "sources": [
+          {
+            "requirementId": "R4",
+            "criterionIndex": null
+          }
+        ],
+        "componentIds": [
+          "C3",
+          "C2"
+        ],
+        "relationshipIds": [
+          "REL1"
+        ],
+        "walkthrough": "Tra cứu dữ liệu nhờ Kiểm soát truy cập xác định người yêu cầu và kiểm tra quyền, rồi cho bệnh nhân xem hồ sơ của mình hoặc cho nhân viên xem dữ liệu của phòng khám mình.",
+        "status": "covered",
+        "uncovered": null,
+        "assumptions": []
+      },
+      {
+        "id": "S6",
+        "name": "Truy cập khác chủ sở hữu hoặc chéo phòng khám",
+        "workflowId": "W3",
+        "kind": "exception",
+        "sources": [
+          {
+            "requirementId": "R4",
+            "criterionIndex": 0
+          },
+          {
+            "requirementId": "R4",
+            "criterionIndex": 1
+          }
+        ],
+        "componentIds": [
+          "C3",
+          "C2"
+        ],
+        "relationshipIds": [
+          "REL1"
+        ],
+        "walkthrough": "Kiểm soát truy cập chặn bệnh nhân xem hồ sơ không phải của mình và chặn nhân viên xem dữ liệu của phòng khám khác, nên Tra cứu dữ liệu không trả dữ liệu đó.",
+        "status": "covered",
+        "uncovered": null,
+        "assumptions": []
+      }
+    ],
+    "concerns": [
+      {
+        "id": "CN1",
+        "kind": "missing_responsibility",
+        "componentIds": [
+          "C1"
+        ],
+        "responsibilityIds": [],
+        "sourceRequirementIds": [
+          "R2"
+        ],
+        "description": "Chưa responsibility nào nêu rằng chỉ bệnh nhân được hủy lịch hẹn của chính mình và nhân viên phòng khám không được hủy lịch, như BA đã trả lời cho R2."
+      }
+    ]
+  }
+}

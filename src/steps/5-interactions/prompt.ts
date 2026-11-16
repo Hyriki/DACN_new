@@ -1,0 +1,261 @@
+import type { AnsweredClarification } from '../../contracts/clarification.js';
+import type { ComponentsOutput } from '../../contracts/components.js';
+import type { Constraint, Requirement, SystemInput } from '../../contracts/input.js';
+import type { InteractionRecord, ScenarioRecord } from '../../contracts/interactions.js';
+import type { MappingOutput } from '../../contracts/mapping.js';
+import type { OperationRecord, WorkflowAnalysis } from '../../contracts/workflows.js';
+import type { ChatMessage } from '../../llm/structured.js';
+import { sourceKey } from './contract.js';
+
+// Text only: no checks, no decisions.
+
+const CONTEXT = `You analyse the first logical component model of a software system built from structured business-analyst (BA) requirements. The components, with their responsibilities and the business operations grouped into each, are already proposed and listed in the user message with their ids, together with the operations, workflows, data and business rules they rest on.`;
+
+const COMMON_RULES = `- Judge only on the input, the answered questions and the listed model; treat the answers as part of the input. Do not invent business facts, components, responsibilities or technologies.
+- In every text field, refer to components, responsibilities, operations, workflows and requirements by their names or in plain words. Do not write their ids in these texts; ids belong only in the id fields.`;
+
+const RELATIONSHIPS_SYSTEM = `${CONTEXT} In this step you state the dependencies between the components. You do not change the components or their responsibilities.
+
+Rules:
+- A dependency means that one component (\`from\`) needs a capability that another component (\`to\`) provides in order to carry out one of its responsibilities. Record it only when a responsibility of \`from\` cannot be carried out without \`to\`.
+- Shared data, or two operations being adjacent steps of a workflow, does not by itself establish a dependency.
+- A component of kind \`external_system\` may be either end, when the input says data is exchanged with that party.
+- At most one relationship for each ordered pair of components: put every capability \`from\` needs from \`to\` into that one record.
+- \`capability\`: a short phrase naming what \`to\` provides to \`from\`. Describe the capability, not a protocol, an interface technology or a message format.
+- \`operationIds\`: the operations the dependency serves, chosen from the given ids.
+- \`requirementIds\`: the requirements the dependency rests on, chosen from the given ids.
+- \`basis\`: \`explicit\` when a requirement or an answer states the interaction in words; \`inferred\` when it is your design reading of the responsibilities; \`unknown\` when the dependency may exist but the input does not say whether it does, so the BA must clarify. Leave \`requirementIds\` empty only for \`inferred\` or \`unknown\`.
+- \`rationale\`: one or two sentences saying why \`from\` needs \`to\`; for \`unknown\`, what the input leaves open.
+${COMMON_RULES}
+- An empty list is a valid answer when no component depends on another.
+- Write \`capability\` and \`rationale\` in the language the requirement texts are written in. Do not translate and do not switch to another language.
+
+Answer with JSON only, following the given schema.`;
+
+const SCENARIOS_SYSTEM = `${CONTEXT} The dependencies between the components are listed too. In this step you walk through representative scenarios to check whether the responsibilities and the dependencies handle them. You do not change the model.
+
+Rules:
+- For each workflow, walk through its normal flow, and each exception that the workflow lists or that a requirement, an acceptance criterion, a business rule or an answer of the BA implies. Add a scenario for a requirement, criterion or rule that no workflow covers.
+- \`workflowId\`: the workflow walked through, chosen from the given ids; null for a scenario that comes from a requirement or a rule alone.
+- \`kind\`: \`normal\` for the expected flow, \`exception\` for a condition that is not met, a conflict or a refused action.
+- \`name\`: a short phrase naming the situation.
+- \`sources\`: the keys of the requirements and acceptance criteria the scenario comes from, chosen from the given keys. A requirement is named by its id, an acceptance criterion by the key shown in brackets in front of it.
+- \`componentIds\`: the components that take part, in the order they act, chosen from the given ids.
+- \`walkthrough\`: a few sentences stating which component does what, and through which dependency it relies on another.
+- \`status\`: \`covered\` when the listed responsibilities and dependencies handle the whole scenario; \`partial\` when they handle only part of it; \`not_covered\` when no responsibility handles it. A responsibility that cites the requirement is not by itself coverage: its text must actually handle the step.
+- \`uncovered\`: one sentence stating what no responsibility or dependency handles. Required for \`partial\` and \`not_covered\`; null for \`covered\`.
+- \`assumptions\`: each fact the walkthrough had to assume that the input and the answers do not state, one sentence each; empty when there is none. They are recorded for review, not as requirements.
+${COMMON_RULES}
+- Write \`name\`, \`walkthrough\`, \`uncovered\` and \`assumptions\` in the language the requirement texts are written in. Do not translate and do not switch to another language.
+
+Answer with JSON only, following the given schema.`;
+
+const CONCERNS_SYSTEM = `${CONTEXT} The dependencies between the components, the walkthrough of representative scenarios and the obligations the requirement mapping left uncovered are listed too. In this step you review the responsibilities and the boundaries of the components. You do not change the model; a later step acts on your concerns.
+
+Each concern has exactly one kind:
+- missing_responsibility: an obligation stated by a requirement, an acceptance criterion, a business rule or an answer of the BA that no responsibility states.
+- overlapping_responsibility: two or more responsibilities, usually of different components, state the same obligation.
+- too_broad: a component groups responsibilities that have unrelated reasons to change, so its boundary is wider than its purpose.
+- too_narrow: a component holds so little that it only passes requests on to another component.
+- missing_interaction: a scenario needs two components to coordinate but no dependency links them.
+
+Rules:
+- Raise a concern only when the input, the answers, the scenarios or the mapping support it, and say in \`description\` what supports it.
+- \`componentIds\`, \`responsibilityIds\`, \`requirementIds\`: the components, responsibilities and requirements concerned, chosen from the given ids.
+- \`description\`: one or two sentences stating the problem. State the problem; do not design the new component model.
+- Do not raise a concern about technologies, deployment or runtime sizing.
+${COMMON_RULES}
+- An empty list is a valid answer when there is nothing to raise.
+- Write \`description\` in the language the requirement texts are written in. Do not translate and do not switch to another language.
+
+Answer with JSON only, following the given schema.`;
+
+const NOT_PROVIDED = '(not provided)';
+const NONE = '(none)';
+const list = (items: readonly string[], empty = NOT_PROVIDED) => (items.length === 0 ? empty : items.join('; '));
+
+function optionalLines(fields: Record<string, string | null | undefined>, indent: string): string[] {
+  return Object.entries(fields)
+    .filter(([, value]) => value !== null && value !== undefined)
+    .map(([key, value]) => `${indent}${key}: ${value}`);
+}
+
+function requirementBlock(r: Requirement | Constraint): string {
+  return [
+    `[${r.id}]${r.title ? ` ${r.title}` : ''}`,
+    `  text: ${r.text}`,
+    `  priority: ${r.priority ?? NOT_PROVIDED}`,
+    ...optionalLines({ group: r.group, ...(r.details ?? {}) }, '  '),
+    r.acceptance_criteria.length === 0 ? `  acceptance criteria: ${NOT_PROVIDED}` : '  acceptance criteria:',
+    ...r.acceptance_criteria.map((criterion, index) => `    [${sourceKey(r.id, index)}] ${criterion}`),
+  ].join('\n');
+}
+
+function section(title: string, body: string[]): string {
+  return `## ${title}\n${body.length === 0 ? NONE : body.join('\n')}`;
+}
+
+/** The whole input and the answers, as Markdown sections. */
+function inputSections(input: SystemInput, answered: readonly AnsweredClarification[]): string[] {
+  const sections = [
+    `# ${input.title}`,
+    section('Context', [input.context]),
+    section('Actors', input.actors.map((actor) => `- ${actor}`)),
+    section('Functional requirements', input.functional_requirements.map(requirementBlock)),
+    section('Non-functional requirements', input.non_functional_requirements.map(requirementBlock)),
+    section('Constraints', input.constraints.map(requirementBlock)),
+    section('Operating conditions', Object.entries(input.operating_conditions).map(([key, value]) => `- ${key}: ${value ?? NOT_PROVIDED}`)),
+  ];
+  const details = optionalLines(input.project_details ?? {}, '- ');
+  if (details.length > 0) sections.push(section('Project details', details));
+  if (answered.length > 0) {
+    sections.push(
+      section(
+        'Questions already answered by the BA',
+        answered.map((a, index) => `${index + 1}. [${a.requirementIds.join(', ')}] Question: ${a.question}\n   Answer: ${a.answer}`),
+      ),
+    );
+  }
+  return sections;
+}
+
+/** Operations, workflows, data and rules of the step 2 analysis; ids missing from a catalog are shown as the id itself. */
+function analysisSections(analysis: WorkflowAnalysis): string[] {
+  const dataName = (id: string) => analysis.data.find((d) => d.id === id)?.name ?? id;
+  const ruleText = (id: string) => analysis.rules.find((r) => r.id === id)?.text ?? id;
+  const operationBlock = (op: OperationRecord) =>
+    [
+      `[${op.id}] ${op.name}`,
+      `  actors: ${list(op.actors)}`,
+      `  source requirements: ${list([...new Set(op.sources.map((s) => s.requirementId))])}`,
+      `  reads: ${list(op.reads.map(dataName))}`,
+      `  writes: ${list(op.writes.map(dataName))}`,
+      '  rules:',
+      ...(op.ruleIds.length === 0 ? [`    ${NONE}`] : op.ruleIds.map((id) => `    - ${ruleText(id)}`)),
+    ].join('\n');
+  const indented = (title: string, items: readonly string[]) => [`  ${title}:`, ...(items.length === 0 ? [`    ${NONE}`] : items.map((s) => `    - ${s}`))];
+  return [
+    section('Operations', analysis.operations.map(operationBlock)),
+    section(
+      'Workflows',
+      analysis.workflows.map((w) =>
+        [`[${w.id}] ${w.name}`, `  operations: ${list(w.operationIds, NONE)}`, ...indented('steps', w.steps), ...indented('conditions', w.conditions), ...indented('exceptions', w.exceptions)].join('\n'),
+      ),
+    ),
+  ];
+}
+
+function componentSection(components: ComponentsOutput, analysis: WorkflowAnalysis): string {
+  const names = new Map(analysis.operations.map((o) => [o.id, o.name]));
+  return section(
+    'Components',
+    components.components.map((c) =>
+      [
+        `[${c.id}] ${c.name}`,
+        `  kind: ${c.kind}`,
+        `  purpose: ${c.purpose}`,
+        `  boundary rationale: ${c.boundaryRationale ?? NOT_PROVIDED}`,
+        `  operations: ${list(c.operationIds.map((id) => (names.has(id) ? `${id} ${names.get(id)}` : id)), NONE)}`,
+        '  responsibilities:',
+        ...(c.responsibilities.length === 0
+          ? [`    ${NONE}`]
+          : c.responsibilities.flatMap((r) => [`    [${r.id}] ${r.text}`, `      source requirements: ${list(r.sourceRequirementIds, NONE)}`, `      basis: ${r.basis}`])),
+      ].join('\n'),
+    ),
+  );
+}
+
+function relationshipSection(relationships: readonly InteractionRecord[], components: ComponentsOutput): string {
+  const name = (id: string) => components.components.find((c) => c.id === id)?.name ?? id;
+  return section(
+    'Dependencies',
+    relationships.map((r) =>
+      [
+        `[${r.id}] ${name(r.from)} (${r.from}) depends on ${name(r.to)} (${r.to})`,
+        `  capability: ${r.capability}`,
+        `  operations: ${list(r.operationIds, NONE)}`,
+        `  source requirements: ${list(r.sourceRequirementIds, NONE)}`,
+        `  basis: ${r.basis}`,
+        `  rationale: ${r.rationale ?? NOT_PROVIDED}`,
+      ].join('\n'),
+    ),
+  );
+}
+
+function scenarioSection(scenarios: readonly ScenarioRecord[]): string {
+  return section(
+    'Scenario walkthrough',
+    scenarios.map((s) =>
+      [
+        `[${s.id}] ${s.name}`,
+        `  workflow: ${s.workflowId ?? NONE}; kind: ${s.kind}; status: ${s.status}`,
+        `  sources: ${list(s.sources.map((ref) => sourceKey(ref.requirementId, ref.criterionIndex)), NONE)}`,
+        `  components: ${list(s.componentIds, NONE)}`,
+        `  walkthrough: ${s.walkthrough}`,
+        `  uncovered: ${s.uncovered ?? NONE}`,
+        `  assumptions: ${list(s.assumptions, NONE)}`,
+      ].join('\n'),
+    ),
+  );
+}
+
+/** Targets the mapping did not mark covered or system-wide, and the targets it left unmapped. */
+function mappingSection(mapping: MappingOutput): string {
+  const open = mapping.mappings
+    .filter((m) => m.status !== 'covered' && m.status !== 'system_wide')
+    .map((m) => `- [${sourceKey(m.target.requirementId, m.target.criterionIndex)}] ${m.status}: ${m.uncovered ?? NOT_PROVIDED}`);
+  const unmapped = mapping.unmapped.map((ref) => `- [${sourceKey(ref.requirementId, ref.criterionIndex)}] not mapped`);
+  return section('Uncovered obligations of the requirement mapping', [...open, ...unmapped]);
+}
+
+/** Last, so it is the freshest instruction. */
+function languageSection(input: SystemInput, fields: string): string[] {
+  const first = input.functional_requirements[0];
+  if (!first) return [];
+  return [section('Output language', [`Write every ${fields} in the same language as the requirement texts above (the first one is "${first.text}"). Do not translate.`])];
+}
+
+const messages = (system: string, sections: string[]): ChatMessage[] => [
+  { role: 'system', content: system },
+  { role: 'user', content: sections.join('\n\n') },
+];
+
+export function buildRelationshipsMessages(input: SystemInput, answered: readonly AnsweredClarification[], analysis: WorkflowAnalysis, components: ComponentsOutput): ChatMessage[] {
+  return messages(RELATIONSHIPS_SYSTEM, [...inputSections(input, answered), ...analysisSections(analysis), componentSection(components, analysis), ...languageSection(input, 'capability and rationale')]);
+}
+
+export function buildScenariosMessages(
+  input: SystemInput,
+  answered: readonly AnsweredClarification[],
+  analysis: WorkflowAnalysis,
+  components: ComponentsOutput,
+  relationships: readonly InteractionRecord[],
+): ChatMessage[] {
+  return messages(SCENARIOS_SYSTEM, [
+    ...inputSections(input, answered),
+    ...analysisSections(analysis),
+    componentSection(components, analysis),
+    relationshipSection(relationships, components),
+    ...languageSection(input, 'name, walkthrough, uncovered sentence and assumption'),
+  ]);
+}
+
+export function buildConcernsMessages(
+  input: SystemInput,
+  answered: readonly AnsweredClarification[],
+  analysis: WorkflowAnalysis,
+  components: ComponentsOutput,
+  mapping: MappingOutput,
+  relationships: readonly InteractionRecord[],
+  scenarios: readonly ScenarioRecord[],
+): ChatMessage[] {
+  return messages(CONCERNS_SYSTEM, [
+    ...inputSections(input, answered),
+    ...analysisSections(analysis),
+    componentSection(components, analysis),
+    relationshipSection(relationships, components),
+    scenarioSection(scenarios),
+    mappingSection(mapping),
+    ...languageSection(input, 'description'),
+  ]);
+}
