@@ -690,7 +690,7 @@ describe('clinic gold fixture', () => {
   it('expectation files', () => {
     const clinicExpect = readJson('clinic/gold/5-interactions.expect.json');
     expect(Object.keys(clinicExpect).sort()).toEqual(['gapRequirementId', 'minRelationships', 'minScenarios', 'note', 'samples']);
-    expect(clinicExpect.note).toContain('chưa được đo');
+    expect(clinicExpect.note).toContain('Đo lần đầu');
     expect(gold.relationships.length).toBeGreaterThanOrEqual(clinicExpect.minRelationships);
     expect(gold.scenarios.length).toBeGreaterThanOrEqual(clinicExpect.minScenarios);
     const mamaExpect = readJson('mama-crm/gold/5-interactions.expect.json');

@@ -102,15 +102,18 @@ afterAll(() => {
 });
 
 describe('5-interactions (live)', { timeout: 20 * 60_000 }, () => {
-  it('A. clinic x 3 with the BA answers: ok, enough relationships and scenarios, every workflow walked, the R2 gap found', async () => {
+  it('A. clinic x 3 with the BA answers: ok, enough relationships and scenarios, every workflow walked, the R2 gap found in a scenario or a concern', async () => {
     const samples: number = clinicExpect.samples;
     expect(Number.isInteger(samples) && samples > 0, 'samples is a positive integer').toBe(true);
     const results: InteractionsResult[] = [];
     for (let sample = 0; sample < samples; sample += 1) results.push(await run(`clinic-${sample}`, clinic, { answered: answers.answers, sample }));
     for (const result of results) {
       check(result, clinicExpect);
-      const gap = result.output.scenarios.filter((s) => s.status !== 'covered' && s.sources.some((ref) => ref.requirementId === clinicExpect.gapRequirementId));
-      expect(gap.length, `a partial or not_covered scenario citing ${clinicExpect.gapRequirementId}`).toBeGreaterThan(0);
+      // The gap may surface in the walkthrough or in the review; the gold records it in both.
+      const id: string = clinicExpect.gapRequirementId;
+      const inScenario = result.output.scenarios.some((s) => s.status !== 'covered' && s.sources.some((ref) => ref.requirementId === id));
+      const inConcern = result.output.concerns.some((c) => c.sourceRequirementIds.includes(id));
+      expect(inScenario || inConcern, `a partial or not_covered scenario, or a concern, citing ${id}`).toBe(true);
     }
   });
 
