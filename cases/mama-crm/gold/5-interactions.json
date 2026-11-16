@@ -1,0 +1,563 @@
+{
+  "note": "KHÔNG phải gold viết tay. Đây là output của bước 5-interactions ghi lại từ lần chạy LLM thật ngày 17/11/2026 (Kimi K3, reasoning low, 3 call, không có finding) trên cases/mama-crm/input.json với analysis của cases/mama-crm/gold/2-workflows.json, components của cases/mama-crm/gold/3-components.json và mapping của cases/mama-crm/gold/4-mapping.json, chưa ai duyệt nội dung. Chỉ dùng làm input cố định cho test của bước 6-characteristics trên case mama-crm, vì case này chưa có gold về nội dung. Không dùng để chấm bước 5.",
+  "output": {
+    "relationships": [
+      {
+        "id": "REL1",
+        "from": "C2",
+        "to": "C1",
+        "capability": "campaign configuration (client attributes, communication channels, metadata, activities, flows, and transmission settings)",
+        "sourceRequirementIds": [
+          "FR-001",
+          "FR-005",
+          "FR-009",
+          "FR-010",
+          "FR-011",
+          "FR-012",
+          "FR-013",
+          "FR-016"
+        ],
+        "basis": "inferred",
+        "rationale": "Campaign orchestration must read the configured client attributes, channel definitions, metadata, activity and flow definitions, and transmission settings to evaluate rules and steer activities.",
+        "operationIds": [
+          "OP1",
+          "OP5"
+        ],
+        "workflowIds": [
+          "W1",
+          "W3"
+        ]
+      },
+      {
+        "id": "REL2",
+        "from": "C3",
+        "to": "C5",
+        "capability": "import and export of configurable CSV, fixed-record-length, and XML data formats",
+        "sourceRequirementIds": [
+          "FR-014",
+          "FR-002",
+          "FR-006"
+        ],
+        "basis": "explicit",
+        "rationale": "Mandator data exchange needs format handling to import supplied master data and export final campaign results in the configured format.",
+        "operationIds": [
+          "OP2",
+          "OP6"
+        ],
+        "workflowIds": [
+          "W2",
+          "W4"
+        ]
+      },
+      {
+        "id": "REL3",
+        "from": "C3",
+        "to": "C6",
+        "capability": "exchange of campaign data over FTP, SFTP, HTTP, and HTTPS",
+        "sourceRequirementIds": [
+          "FR-015",
+          "FR-002",
+          "FR-006"
+        ],
+        "basis": "explicit",
+        "rationale": "Mandator data exchange needs data transport to receive master data and return final results over the configured channel.",
+        "operationIds": [
+          "OP2",
+          "OP6"
+        ],
+        "workflowIds": [
+          "W2",
+          "W4"
+        ]
+      },
+      {
+        "id": "REL4",
+        "from": "C4",
+        "to": "C5",
+        "capability": "import and export of configurable CSV, fixed-record-length, and XML data formats",
+        "sourceRequirementIds": [
+          "FR-014",
+          "FR-003",
+          "FR-004"
+        ],
+        "basis": "explicit",
+        "rationale": "Partner data exchange needs format handling to send partner-specific client data and import partner results in the configured format.",
+        "operationIds": [
+          "OP3",
+          "OP4"
+        ],
+        "workflowIds": [
+          "W3"
+        ]
+      },
+      {
+        "id": "REL5",
+        "from": "C4",
+        "to": "C6",
+        "capability": "exchange of campaign data over FTP, SFTP, HTTP, and HTTPS",
+        "sourceRequirementIds": [
+          "FR-015",
+          "FR-003",
+          "FR-004"
+        ],
+        "basis": "explicit",
+        "rationale": "Partner data exchange needs data transport to send partner-specific client data and receive partner results over the configured channel.",
+        "operationIds": [
+          "OP3",
+          "OP4"
+        ],
+        "workflowIds": [
+          "W3"
+        ]
+      },
+      {
+        "id": "REL6",
+        "from": "C5",
+        "to": "C8",
+        "capability": "archiving of every incoming file before campaign-specific processing changes its contents",
+        "sourceRequirementIds": [
+          "FR-017"
+        ],
+        "basis": "explicit",
+        "rationale": "Incoming files must be archived before format-specific processing changes their contents, so format handling depends on evidence retention to do this first.",
+        "operationIds": [
+          "OP14"
+        ],
+        "workflowIds": [
+          "W2",
+          "W3",
+          "W4"
+        ]
+      },
+      {
+        "id": "REL7",
+        "from": "C7",
+        "to": "C4",
+        "capability": "evaluated preliminary campaign results, process logs, and partner status reports",
+        "sourceRequirementIds": [
+          "FR-008",
+          "FR-004"
+        ],
+        "basis": "inferred",
+        "rationale": "Campaign reporting needs the evaluated partner results and logs produced by partner exchange to provide status and financially relevant reports.",
+        "operationIds": [
+          "OP8"
+        ],
+        "workflowIds": [
+          "W3"
+        ]
+      },
+      {
+        "id": "REL8",
+        "from": "C3",
+        "to": "C9",
+        "capability": "supply of master data, corrected data or revocations, and receipt of clarification requests and final results",
+        "sourceRequirementIds": [
+          "FR-002",
+          "FR-006",
+          "FR-007"
+        ],
+        "basis": "explicit",
+        "rationale": "Mandator data exchange requires the mandator to supply master data and corrected data or revocations, and to receive clarification requests and final campaign results.",
+        "operationIds": [
+          "OP2",
+          "OP6",
+          "OP7"
+        ],
+        "workflowIds": [
+          "W2",
+          "W4"
+        ]
+      },
+      {
+        "id": "REL9",
+        "from": "C4",
+        "to": "C10",
+        "capability": "receipt of partner-specific client data and return of preliminary results, process logs, and status reports",
+        "sourceRequirementIds": [
+          "FR-003",
+          "FR-004"
+        ],
+        "basis": "explicit",
+        "rationale": "Partner data exchange requires the partner to receive only the required client data and to return preliminary results, process logs, and status reports.",
+        "operationIds": [
+          "OP3",
+          "OP4"
+        ],
+        "workflowIds": [
+          "W3"
+        ]
+      }
+    ],
+    "scenarios": [
+      {
+        "id": "S1",
+        "name": "Campaign setup and configuration by an authorized administrator",
+        "workflowId": "W1",
+        "kind": "normal",
+        "sources": [
+          {
+            "requirementId": "FR-009",
+            "criterionIndex": null
+          },
+          {
+            "requirementId": "FR-010",
+            "criterionIndex": null
+          },
+          {
+            "requirementId": "FR-011",
+            "criterionIndex": null
+          },
+          {
+            "requirementId": "FR-012",
+            "criterionIndex": null
+          },
+          {
+            "requirementId": "FR-013",
+            "criterionIndex": null
+          },
+          {
+            "requirementId": "FR-016",
+            "criterionIndex": null
+          },
+          {
+            "requirementId": "FR-019",
+            "criterionIndex": null
+          },
+          {
+            "requirementId": "CON-001",
+            "criterionIndex": null
+          }
+        ],
+        "componentIds": [
+          "C1",
+          "C2"
+        ],
+        "relationshipIds": [
+          "REL1"
+        ],
+        "walkthrough": "An authorized campaign administrator uses the administrative interface in Campaign Configuration Management to initialize the campaign instance, define campaign-specific client attributes and business entity types, configure communication channels and credentials, define campaign metadata, configure inbound, outbound, internal and scheduled activities, configure activity flows, conditions and plausibility checks, and set per-activity transmission settings. Campaign Orchestration then reads this configuration through its dependency on Campaign Configuration Management and runs the configured mass-market campaign without campaign-specific source-code changes.",
+        "status": "covered",
+        "uncovered": null,
+        "assumptions": []
+      },
+      {
+        "id": "S2",
+        "name": "Invalid, outdated or incomplete client data leads to a clarification request",
+        "workflowId": "W2",
+        "kind": "exception",
+        "sources": [
+          {
+            "requirementId": "FR-002",
+            "criterionIndex": null
+          },
+          {
+            "requirementId": "FR-007",
+            "criterionIndex": null
+          },
+          {
+            "requirementId": "FR-014",
+            "criterionIndex": null
+          },
+          {
+            "requirementId": "FR-015",
+            "criterionIndex": null
+          },
+          {
+            "requirementId": "FR-017",
+            "criterionIndex": null
+          }
+        ],
+        "componentIds": [
+          "C6",
+          "C5",
+          "C8",
+          "C3",
+          "C9"
+        ],
+        "relationshipIds": [
+          "REL2",
+          "REL3",
+          "REL6",
+          "REL8"
+        ],
+        "walkthrough": "The mandator supplies client and campaign master data which Data Transport receives over the configured channel and Data Format Handling archives through Campaign Evidence and Retention before interpreting the configured format. Mandator Data Exchange imports the data using the configured validation rules, detects invalid, outdated or incomplete client data, sends a clarification request to the mandator, and accepts corrected data or a client revocation through its dependency on the mandator before processing continues.",
+        "status": "covered",
+        "uncovered": null,
+        "assumptions": []
+      },
+      {
+        "id": "S3",
+        "name": "Rule evaluation steers partner exchange and preliminary result evaluation",
+        "workflowId": "W3",
+        "kind": "normal",
+        "sources": [
+          {
+            "requirementId": "FR-003",
+            "criterionIndex": null
+          },
+          {
+            "requirementId": "FR-004",
+            "criterionIndex": null
+          },
+          {
+            "requirementId": "FR-005",
+            "criterionIndex": null
+          },
+          {
+            "requirementId": "FR-008",
+            "criterionIndex": null
+          },
+          {
+            "requirementId": "FR-014",
+            "criterionIndex": null
+          },
+          {
+            "requirementId": "FR-015",
+            "criterionIndex": null
+          },
+          {
+            "requirementId": "NFR-SEC-004",
+            "criterionIndex": null
+          }
+        ],
+        "componentIds": [
+          "C2",
+          "C4",
+          "C5",
+          "C6",
+          "C10",
+          "C8",
+          "C7"
+        ],
+        "relationshipIds": [
+          "REL4",
+          "REL5",
+          "REL6",
+          "REL7",
+          "REL9"
+        ],
+        "walkthrough": "Campaign Orchestration evaluates campaign-specific rules to determine the next activities, order, triggers, reminders, required data, retention actions and exception contacts. Partner Data Exchange sends each partner only the required client data, using Data Format Handling for the configured format and Data Transport for the configured channel, and the partner returns preliminary results, process logs and status reports. Data Format Handling archives each incoming file through Campaign Evidence and Retention before Partner Data Exchange imports and evaluates the results and marks them final; Campaign Reporting then reads the evaluated results through its dependency on Partner Data Exchange to provide status and financially relevant reports.",
+        "status": "covered",
+        "uncovered": null,
+        "assumptions": []
+      },
+      {
+        "id": "S4",
+        "name": "Rule evaluation determines exception contacts",
+        "workflowId": "W3",
+        "kind": "exception",
+        "sources": [
+          {
+            "requirementId": "FR-005",
+            "criterionIndex": null
+          }
+        ],
+        "componentIds": [
+          "C2"
+        ],
+        "relationshipIds": [],
+        "walkthrough": "Campaign Orchestration evaluates the campaign-specific rules and, when the rules determine exception contacts for a situation, determines the corresponding contacts to involve as part of the determined next activities.",
+        "status": "covered",
+        "uncovered": null,
+        "assumptions": [
+          "The walkthrough assumes that actually notifying the determined exception contacts is part of steering the next activities by Campaign Orchestration, since no separate notification responsibility exists."
+        ]
+      },
+      {
+        "id": "S5",
+        "name": "Final results are returned to the mandator",
+        "workflowId": "W4",
+        "kind": "normal",
+        "sources": [
+          {
+            "requirementId": "FR-006",
+            "criterionIndex": null
+          },
+          {
+            "requirementId": "FR-014",
+            "criterionIndex": null
+          },
+          {
+            "requirementId": "FR-015",
+            "criterionIndex": null
+          }
+        ],
+        "componentIds": [
+          "C3",
+          "C5",
+          "C6",
+          "C9"
+        ],
+        "relationshipIds": [
+          "REL2",
+          "REL3",
+          "REL8"
+        ],
+        "walkthrough": "Mandator Data Exchange takes the campaign results marked as final, relies on Data Format Handling to export them in the configured format and on Data Transport to transmit them over the configured channel, and returns them to the mandator so the mandator can update its own master data and complete follow-up actions.",
+        "status": "covered",
+        "uncovered": null,
+        "assumptions": []
+      },
+      {
+        "id": "S6",
+        "name": "Authorized auditor accesses retained campaign evidence",
+        "workflowId": "W5",
+        "kind": "normal",
+        "sources": [
+          {
+            "requirementId": "NFR-SEC-002",
+            "criterionIndex": null
+          }
+        ],
+        "componentIds": [
+          "C8"
+        ],
+        "relationshipIds": [],
+        "walkthrough": "An authorized auditor or regulatory authority requests campaign evidence, and Campaign Evidence and Retention makes the incoming campaign evidence retained for its applicable period completely accessible to the auditor within the required time.",
+        "status": "covered",
+        "uncovered": null,
+        "assumptions": []
+      },
+      {
+        "id": "S7",
+        "name": "Campaign closure triggers deletion of data, backups, configuration and metadata",
+        "workflowId": "W6",
+        "kind": "normal",
+        "sources": [
+          {
+            "requirementId": "FR-018",
+            "criterionIndex": null
+          },
+          {
+            "requirementId": "CON-016",
+            "criterionIndex": null
+          }
+        ],
+        "componentIds": [
+          "C8"
+        ],
+        "relationshipIds": [],
+        "walkthrough": "When the campaign reaches its applicable completion or termination period and is closed, Campaign Evidence and Retention executes the configured deletion activities for client and campaign data and deletes associated backups, configuration and metadata as the campaign lifecycle requires.",
+        "status": "covered",
+        "uncovered": null,
+        "assumptions": []
+      },
+      {
+        "id": "S8",
+        "name": "Campaign activity with financial consequences is reported reliably",
+        "workflowId": "W3",
+        "kind": "normal",
+        "sources": [
+          {
+            "requirementId": "FR-008",
+            "criterionIndex": null
+          },
+          {
+            "requirementId": "NFR-REL-001",
+            "criterionIndex": null
+          }
+        ],
+        "componentIds": [
+          "C7",
+          "C4"
+        ],
+        "relationshipIds": [
+          "REL7"
+        ],
+        "walkthrough": "Campaign Reporting reads the evaluated partner results, process logs and status reports through its dependency on Partner Data Exchange and produces reliable and trustworthy reports of campaign activities that have financial consequences for mandators and partners.",
+        "status": "covered",
+        "uncovered": null,
+        "assumptions": []
+      },
+      {
+        "id": "S9",
+        "name": "Mandator data remains inaccessible to other mandators",
+        "workflowId": "W2",
+        "kind": "normal",
+        "sources": [
+          {
+            "requirementId": "NFR-SEC-001",
+            "criterionIndex": null
+          }
+        ],
+        "componentIds": [
+          "C3"
+        ],
+        "relationshipIds": [],
+        "walkthrough": "While importing and handling client and campaign master data, Mandator Data Exchange ensures that client and campaign data belonging to one mandator is never accessible to another mandator.",
+        "status": "covered",
+        "uncovered": null,
+        "assumptions": []
+      },
+      {
+        "id": "S10",
+        "name": "Client financial data is processed in compliance with PCI DSS",
+        "workflowId": "W2",
+        "kind": "normal",
+        "sources": [
+          {
+            "requirementId": "NFR-SEC-003",
+            "criterionIndex": null
+          }
+        ],
+        "componentIds": [
+          "C3"
+        ],
+        "relationshipIds": [],
+        "walkthrough": "For campaigns involving clients' financial data, Mandator Data Exchange processes and manages that data in compliance with PCI DSS requirements while importing and handling the master data.",
+        "status": "covered",
+        "uncovered": null,
+        "assumptions": []
+      },
+      {
+        "id": "S11",
+        "name": "New import and export formats are configured during campaign setup",
+        "workflowId": "W1",
+        "kind": "normal",
+        "sources": [
+          {
+            "requirementId": "FR-014",
+            "criterionIndex": null
+          },
+          {
+            "requirementId": "NFR-MOD-003",
+            "criterionIndex": null
+          },
+          {
+            "requirementId": "NFR-MOD-004",
+            "criterionIndex": null
+          },
+          {
+            "requirementId": "NFR-MOD-005",
+            "criterionIndex": null
+          },
+          {
+            "requirementId": "NFR-MOD-006",
+            "criterionIndex": null
+          },
+          {
+            "requirementId": "NFR-MOD-007",
+            "criterionIndex": null
+          },
+          {
+            "requirementId": "NFR-MOD-008",
+            "criterionIndex": null
+          }
+        ],
+        "componentIds": [
+          "C5",
+          "C1"
+        ],
+        "relationshipIds": [],
+        "walkthrough": "During campaign configuration, Data Format Handling allows new CSV, fixed-record-length and XML import and export formats to be configured given format documentation and at least 10 test records, so the campaign configured in Campaign Configuration Management can use them without campaign-specific source-code changes.",
+        "status": "covered",
+        "uncovered": null,
+        "assumptions": [
+          "The walkthrough assumes that the format definitions configured through the administrative interface are passed to Data Format Handling, since no explicit dependency from Campaign Configuration Management to Data Format Handling is listed."
+        ]
+      }
+    ],
+    "concerns": []
+  }
+}

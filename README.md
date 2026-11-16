@@ -47,6 +47,10 @@ cases/<case>/           input.json, answers.json, gold/<bước>.json (viết ta
                         (không phải gold viết tay), chỉ dùng làm input của 5-interactions
   gold/5-interactions.json  Output mong muốn viết tay của 5-interactions (contracts/interactions.ts):
                         { note, output }. Kỳ vọng của live test nằm cạnh nó, trong gold/5-interactions.expect.json
+                        Riêng cases/mama-crm/gold/5-interactions.json là output thật của bước 5 đã ghi lại
+                        (không phải gold viết tay), chỉ dùng làm input của 6-characteristics
+  gold/6-characteristics.json  Output mong muốn viết tay của 6-characteristics (contracts/characteristics.ts):
+                        { note, output }. Kỳ vọng của live test nằm cạnh nó, trong gold/6-characteristics.expect.json
   gold/model.json       Component model viết tay (contracts/model.ts): output mong muốn
                         của bước 3–7 và input của 8-render
   reference/            Fixture chuyển từ nguồn ngoài (vd. reference architecture của KB),

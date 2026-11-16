@@ -1,0 +1,5 @@
+{
+  "note": "Kỳ vọng của live test bước 6-characteristics trên case clinic, chạy với các câu trả lời trong answers.json, analysis trong gold/2-workflows.json, components trong gold/3-components.json và interactions trong gold/5-interactions.json. Đây không phải output mẫu: mỗi lần chạy phải ok, không có finding blocking, mọi non-functional requirement và constraint đều được ít nhất một characteristic trích (không có finding STEP6-REQUIREMENT-NOT-ANALYSED), và có nhiều nhất maxProposals proposal vì input không nêu khác biệt về nhu cầu chất lượng giữa các thao tác. samples là số lần chạy. Các ngưỡng chưa được đo bằng LLM thật.",
+  "samples": 3,
+  "maxProposals": 0
+}

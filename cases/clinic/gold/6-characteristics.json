@@ -1,0 +1,98 @@
+{
+  "note": "Output mong muốn của bước 6-characteristics cho case clinic, viết tay từ cases/clinic/input.json, cases/clinic/answers.json, analysis trong cases/clinic/gold/2-workflows.json, output trong cases/clinic/gold/3-components.json và cases/clinic/gold/5-interactions.json (không phải kết quả chạy LLM). Đây là kỳ vọng viết tay, cần chủ đồ án review trước khi dùng làm chuẩn. R3 và R5 là characteristic nhưng không mang tính kiến trúc: mục tiêu p95 như nhau cho mọi thao tác, còn triển khai local chỉ hạn chế phương án công nghệ. R1, R2 (tính nhất quán của slot) và R4 cùng câu trả lời của BA về quyền hủy (phân quyền) là kiến trúc vì chúng giải thích boundary hiện có. Không có proposal: input không nêu khác biệt về nhu cầu chất lượng giữa các thao tác trong cùng một component (report 4.3.5 nói ví dụ tách Appointment Query chỉ là điều kiện). priority và componentIds do code suy ra.",
+  "output": {
+    "characteristics": [
+      {
+        "id": "CH1",
+        "quality": "data_integrity",
+        "name": "Slot và lịch hẹn nhất quán",
+        "sourceRequirementIds": [
+          "R1",
+          "R2"
+        ],
+        "operationIds": [
+          "OP1",
+          "OP2"
+        ],
+        "componentIds": [
+          "C1"
+        ],
+        "priority": null,
+        "goal": "Mỗi slot có tối đa một lịch được xác nhận; khi hủy lịch, trạng thái lịch và slot được cập nhật nhất quán.",
+        "conditions": "Hai người đặt cùng một slot.",
+        "architectural": true,
+        "effect": "Đặt lịch và hủy lịch cùng thay đổi trạng thái slot và phải giữ chung một quy tắc, nên đây là lý do giữ hai thao tác trong cùng một component; tách chúng sẽ cần điều phối tường minh giữa các component.",
+        "verification": "Kiểm thử hai yêu cầu đặt cùng một slot: tối đa một lịch được xác nhận và phản hồi xung đột chỉ rõ slot; sau khi hủy, lịch và slot cùng ở trạng thái đúng.",
+        "question": null
+      },
+      {
+        "id": "CH2",
+        "quality": "performance",
+        "name": "Thời gian phản hồi p95",
+        "sourceRequirementIds": [
+          "R3"
+        ],
+        "operationIds": [
+          "OP1",
+          "OP2",
+          "OP3",
+          "OP4"
+        ],
+        "componentIds": [
+          "C1",
+          "C3"
+        ],
+        "priority": null,
+        "goal": "Thời gian phản hồi phía server ở percentile 95 không quá 2 giây.",
+        "conditions": "50 người dùng trong 30 phút (điều kiện kiểm thử); chưa biết tải đỉnh khi vận hành.",
+        "architectural": false,
+        "effect": "Cùng một mục tiêu áp dụng cho mọi thao tác trong các kịch bản chính, nên không tạo ra khác biệt giữa các thao tác để xem xét tách component; việc đạt mục tiêu được kiểm chứng ở giai đoạn triển khai.",
+        "verification": "Đo p95 phía server với 50 người dùng trong 30 phút.",
+        "question": null
+      },
+      {
+        "id": "CH3",
+        "quality": "security",
+        "name": "Phân quyền theo chủ sở hữu và phòng khám",
+        "sourceRequirementIds": [
+          "R2",
+          "R4"
+        ],
+        "operationIds": [
+          "OP2",
+          "OP3",
+          "OP4"
+        ],
+        "componentIds": [
+          "C1",
+          "C3"
+        ],
+        "priority": null,
+        "goal": "Bệnh nhân chỉ xem hồ sơ và chỉ hủy lịch hẹn của mình; nhân viên chỉ xem dữ liệu phòng khám mình và không được hủy lịch.",
+        "conditions": null,
+        "architectural": true,
+        "effect": "Cùng một quy tắc quyền áp dụng cho các thao tác xem và hủy ở hai component, nên nó là lý do có component Kiểm soát truy cập riêng và các dependency từ Tra cứu dữ liệu và Quản lý lịch hẹn tới component đó.",
+        "verification": "Kiểm thử truy cập khác chủ sở hữu, truy cập chéo phòng khám và yêu cầu hủy của nhân viên đều bị chặn.",
+        "question": null
+      },
+      {
+        "id": "CH4",
+        "quality": "deployment",
+        "name": "Triển khai local, dữ liệu không ra ngoài",
+        "sourceRequirementIds": [
+          "R5"
+        ],
+        "operationIds": [],
+        "componentIds": [],
+        "priority": "must",
+        "goal": "App và database chạy trong môi trường local; không có luồng gửi dữ liệu lịch hẹn ra ngoài.",
+        "conditions": null,
+        "architectural": false,
+        "effect": "Ràng buộc loại bỏ các phương án gửi dữ liệu lịch hẹn tới hệ thống bên ngoài nhưng không tạo khác biệt giữa các thao tác, nên không ảnh hưởng tới boundary giữa các component.",
+        "verification": "Kiểm tra cấu hình triển khai và các luồng dữ liệu ra ngoài.",
+        "question": null
+      }
+    ],
+    "proposals": []
+  }
+}

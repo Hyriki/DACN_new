@@ -1,0 +1,4 @@
+{
+  "note": "Kỳ vọng tối thiểu của live test bước 6-characteristics trên case mama-crm, chạy với analysis trong gold/2-workflows.json, components trong gold/3-components.json và interactions trong gold/5-interactions.json (đều là output thật đã ghi lại). Case này chưa có gold về nội dung; live test chỉ kiểm ok, không có finding blocking, mọi non-functional requirement và constraint đều được trích, và số characteristic tối thiểu. Ngưỡng dưới đây là tạm thời (provisional), chưa đo: chỉnh lại sau lần chạy LLM thật đầu tiên.",
+  "minCharacteristics": 8
+}
