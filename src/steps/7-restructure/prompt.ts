@@ -1,0 +1,168 @@
+import type { AnsweredClarification } from '../../contracts/clarification.js';
+import type { Constraint, Requirement, SystemInput } from '../../contracts/input.js';
+import type { RestructuredModel, IssueRecord } from '../../contracts/restructure.js';
+import type { WorkflowAnalysis } from '../../contracts/workflows.js';
+import type { ChatMessage } from '../../llm/structured.js';
+import { NEW_KEYS, targetKey } from './contract.js';
+
+// Text only: no checks, no decisions.
+
+const PATCH_SYSTEM = `You revise the first logical component model of a software system built from structured business-analyst (BA) requirements. The model (components with their operations and responsibilities, and the dependencies between them) and the issues that the earlier analysis left open are listed in the user message with their ids. In this step you propose the smallest set of changes that answers the issues. Code applies your changes in a fixed order and checks every id.
+
+Answer with these lists; any of them may be empty:
+- \`newComponents\`: a component to add. Give it one of the keys ${NEW_KEYS.join(', ')}; the other lists of this answer refer to it by that key. A split is a new component plus the operations and responsibilities moved into it.
+- \`moveOperations\`: an operation that moves to another component.
+- \`moveResponsibilities\`: a responsibility that moves to another component. It keeps its id.
+- \`addResponsibilities\`: a missing responsibility: one short sentence, the requirements it rests on, and \`basis\` (\`explicit\` when a requirement or an answer of the BA states it in words, \`inferred\` when it is your reading).
+- \`updateRationales\`: a new boundary rationale for an existing component whose operations or responsibilities change.
+- \`removeComponents\`: a component to remove. Only an empty one can be removed: move its operations and responsibilities first. A merge is those moves plus the removal.
+- \`addRelationships\`: a missing dependency: \`from\` needs the capability that \`to\` provides. At most one per ordered pair; never one that already exists.
+- \`declined\`: an issue you decide not to act on, with the reason (for example a proposal whose trade-offs outweigh its benefit, or an issue only the BA can settle).
+
+Rules:
+- Every change names in \`issueIds\` the issues it answers. Answer every issue with at least one change or one decline.
+- Prefer the smallest change: add a missing responsibility before moving or splitting anything.
+- Do not restate what the model already holds, and do not invent business facts, requirements, technologies or deployment.
+- In every text field, refer to components, operations and requirements by their names or in plain words, not by their ids.
+- Write every text in the language the requirement texts are written in. Do not translate.
+
+Answer with JSON only, following the given schema.`;
+
+const REMAP_SYSTEM = `You check how well the revised logical component model of a software system represents its structured business-analyst (BA) requirements. The components and their responsibilities are listed in the user message with their ids. Return exactly one record for each target in \`Targets to map now\` (a requirement as a whole, or one of its acceptance criteria).
+
+Rules:
+- \`target\`: the key of the target, chosen from the given keys. A requirement is named by its id, an acceptance criterion by the key shown in brackets in front of it.
+- \`primaryResponsibilityIds\`: the responsibilities that carry the obligation; \`supportingResponsibilityIds\`: others it also needs. Choose only from the given ids, never the same id in both.
+- \`status\`: \`covered\` when the listed responsibilities state the whole obligation; \`partial\` when only part; \`not_covered\` when none; \`system_wide\` when the requirement constrains the system as a whole rather than particular components.
+- A responsibility that cites the requirement id is not by itself coverage: its text must actually state the obligation.
+- \`uncovered\`: one sentence stating the part no responsibility represents. Required for \`partial\` and \`not_covered\`; null otherwise.
+- Judge only on the input, the answered questions and the listed components. Do not invent business facts.
+- Write \`uncovered\` in the language the requirement texts are written in. Do not translate.
+
+Answer with JSON only, following the given schema.`;
+
+const NOT_PROVIDED = '(not provided)';
+const NONE = '(none)';
+const list = (items: readonly string[], empty = NONE) => (items.length === 0 ? empty : items.join('; '));
+
+function optionalLines(fields: Record<string, string | null | undefined>, indent: string): string[] {
+  return Object.entries(fields)
+    .filter(([, value]) => value !== null && value !== undefined)
+    .map(([key, value]) => `${indent}${key}: ${value}`);
+}
+
+function requirementBlock(r: Requirement | Constraint): string {
+  return [
+    `[${r.id}]${r.title ? ` ${r.title}` : ''}`,
+    `  text: ${r.text}`,
+    `  priority: ${r.priority ?? NOT_PROVIDED}`,
+    ...optionalLines({ group: r.group, ...(r.details ?? {}) }, '  '),
+    r.acceptance_criteria.length === 0 ? `  acceptance criteria: ${NOT_PROVIDED}` : '  acceptance criteria:',
+    ...r.acceptance_criteria.map((criterion, index) => `    [${targetKey(r.id, index)}] ${criterion}`),
+  ].join('\n');
+}
+
+function section(title: string, body: string[]): string {
+  return `## ${title}\n${body.length === 0 ? NONE : body.join('\n')}`;
+}
+
+function inputSections(input: SystemInput, answered: readonly AnsweredClarification[]): string[] {
+  const sections = [
+    `# ${input.title}`,
+    section('Context', [input.context]),
+    section('Actors', input.actors.map((actor) => `- ${actor}`)),
+    section('Functional requirements', input.functional_requirements.map(requirementBlock)),
+    section('Non-functional requirements', input.non_functional_requirements.map(requirementBlock)),
+    section('Constraints', input.constraints.map(requirementBlock)),
+    section('Operating conditions', Object.entries(input.operating_conditions).map(([key, value]) => `- ${key}: ${value ?? NOT_PROVIDED}`)),
+  ];
+  const details = optionalLines(input.project_details ?? {}, '- ');
+  if (details.length > 0) sections.push(section('Project details', details));
+  if (answered.length > 0) {
+    sections.push(
+      section(
+        'Questions already answered by the BA',
+        answered.map((a, index) => `${index + 1}. [${a.requirementIds.join(', ')}] Question: ${a.question}\n   Answer: ${a.answer}`),
+      ),
+    );
+  }
+  return sections;
+}
+
+function operationSection(analysis: WorkflowAnalysis): string {
+  return section(
+    'Operations',
+    analysis.operations.map((op) => `[${op.id}] ${op.name} (actors: ${list(op.actors, NOT_PROVIDED)}; source requirements: ${list([...new Set(op.sources.map((s) => s.requirementId))], NOT_PROVIDED)})`),
+  );
+}
+
+function componentSection(model: RestructuredModel, analysis: WorkflowAnalysis): string {
+  const names = new Map(analysis.operations.map((o) => [o.id, o.name]));
+  return section(
+    'Components',
+    model.components.map((c) =>
+      [
+        `[${c.id}] ${c.name}`,
+        `  kind: ${c.kind}`,
+        `  purpose: ${c.purpose}`,
+        `  boundary rationale: ${c.boundaryRationale ?? NOT_PROVIDED}`,
+        `  operations: ${list(c.operationIds.map((id) => (names.has(id) ? `${id} ${names.get(id)}` : id)))}`,
+        '  responsibilities:',
+        ...(c.responsibilities.length === 0
+          ? [`    ${NONE}`]
+          : c.responsibilities.flatMap((r) => [`    [${r.id}] ${r.text}`, `      source requirements: ${list(r.sourceRequirementIds)}; basis: ${r.basis}`])),
+      ].join('\n'),
+    ),
+  );
+}
+
+function dependencySection(model: RestructuredModel): string {
+  const name = (id: string) => model.components.find((c) => c.id === id)?.name ?? id;
+  return section(
+    'Dependencies',
+    model.relationships.map((r) => `- [${r.id}] ${name(r.from)} (${r.from}) depends on ${name(r.to)} (${r.to}) for: ${r.capability} [${r.basis}]`),
+  );
+}
+
+function languageSection(input: SystemInput, fields: string): string[] {
+  const first = input.functional_requirements[0];
+  if (!first) return [];
+  return [section('Output language', [`Write every ${fields} in the same language as the requirement texts above (the first one is "${first.text}"). Do not translate.`])];
+}
+
+const messages = (system: string, sections: string[]): ChatMessage[] => [
+  { role: 'system', content: system },
+  { role: 'user', content: sections.join('\n\n') },
+];
+
+export function buildPatchMessages(
+  input: SystemInput,
+  answered: readonly AnsweredClarification[],
+  analysis: WorkflowAnalysis,
+  model: RestructuredModel,
+  issues: readonly IssueRecord[],
+): ChatMessage[] {
+  return messages(PATCH_SYSTEM, [
+    ...inputSections(input, answered),
+    operationSection(analysis),
+    componentSection(model, analysis),
+    dependencySection(model),
+    section('Open issues', issues.map((i) => `- [${i.id}] (${i.source}) ${i.text}`)),
+    ...languageSection(input, 'name, purpose, rationale, responsibility, capability and reason'),
+  ]);
+}
+
+export function buildRemapMessages(
+  input: SystemInput,
+  answered: readonly AnsweredClarification[],
+  analysis: WorkflowAnalysis,
+  model: RestructuredModel,
+  targets: readonly string[],
+): ChatMessage[] {
+  return messages(REMAP_SYSTEM, [
+    ...inputSections(input, answered),
+    componentSection(model, analysis),
+    section('Targets to map now', targets.map((key) => `- ${key}`)),
+    ...languageSection(input, '`uncovered` sentence'),
+  ]);
+}

@@ -51,6 +51,10 @@ cases/<case>/           input.json, answers.json, gold/<bước>.json (viết ta
                         (không phải gold viết tay), chỉ dùng làm input của 6-characteristics
   gold/6-characteristics.json  Output mong muốn viết tay của 6-characteristics (contracts/characteristics.ts):
                         { note, output }. Kỳ vọng của live test nằm cạnh nó, trong gold/6-characteristics.expect.json
+                        Riêng cases/mama-crm/gold/6-characteristics.json là output thật của bước 6 đã ghi lại
+  gold/7-restructure.json  Output mong muốn của một lượt 7-restructure (contracts/restructure.ts): { note, output }.
+                        Phán đoán viết tay nằm trong gold/7-restructure.answers.json (câu trả lời của call patch
+                        và remap); phần suy ra (ID, change log, revision, coverage) do code tính từ đó
   gold/model.json       Component model viết tay (contracts/model.ts): output mong muốn
                         của bước 3–7 và input của 8-render
   reference/            Fixture chuyển từ nguồn ngoài (vd. reference architecture của KB),

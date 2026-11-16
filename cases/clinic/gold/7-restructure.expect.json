@@ -1,0 +1,6 @@
+{
+  "note": "Kỳ vọng của live test bước 7-restructure trên case clinic (một lượt), chạy với các câu trả lời trong answers.json và gold của bước 2–6. Đây không phải output mẫu: mỗi lần chạy phải ok, không có finding blocking, có thay đổi (revision tăng), có nhiều nhất maxOpenIssues issue không được thay đổi nào trả lời hay từ chối, và mọi target trong mustCover phải covered sau khi map lại. samples là số lần chạy. Các ngưỡng chưa được đo bằng LLM thật.",
+  "samples": 3,
+  "maxOpenIssues": 0,
+  "mustCover": ["R2"]
+}

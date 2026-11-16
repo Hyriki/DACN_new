@@ -1,0 +1,64 @@
+{
+  "note": "Câu trả lời viết tay của hai call (patch, remap) dùng để dựng gold/7-restructure.json; unit test cho chúng chạy qua bước 7 và so với gold.",
+  "patch": {
+    "newComponents": [],
+    "moveOperations": [],
+    "moveResponsibilities": [],
+    "updateRationales": [],
+    "removeComponents": [],
+    "addRelationships": [],
+    "declined": [],
+    "addResponsibilities": [
+      {
+        "componentId": "C1",
+        "text": "Chỉ cho bệnh nhân hủy lịch hẹn của chính mình và từ chối yêu cầu hủy lịch của nhân viên phòng khám.",
+        "requirementIds": [
+          "R2"
+        ],
+        "basis": "explicit",
+        "reason": "BA đã trả lời rằng chỉ bệnh nhân được hủy lịch hẹn của chính mình và nhân viên phòng khám không được hủy lịch, nhưng chưa responsibility nào nêu điều này.",
+        "issueIds": [
+          "CN1",
+          "S3",
+          "S4",
+          "M4"
+        ]
+      }
+    ]
+  },
+  "remap": {
+    "mappings": [
+      {
+        "target": "R2",
+        "status": "covered",
+        "primaryResponsibilityIds": [
+          "C1.R3",
+          "C1.R4",
+          "C1.R5"
+        ],
+        "supportingResponsibilityIds": [
+          "C2.R3"
+        ],
+        "uncovered": null
+      },
+      {
+        "target": "R2#1",
+        "status": "covered",
+        "primaryResponsibilityIds": [
+          "C1.R3"
+        ],
+        "supportingResponsibilityIds": [],
+        "uncovered": null
+      },
+      {
+        "target": "R2#2",
+        "status": "covered",
+        "primaryResponsibilityIds": [
+          "C1.R4"
+        ],
+        "supportingResponsibilityIds": [],
+        "uncovered": null
+      }
+    ]
+  }
+}

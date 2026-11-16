@@ -1,0 +1,492 @@
+import { existsSync, mkdtempSync, readdirSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { CharacteristicsOutput } from '../../contracts/characteristics.js';
+import type { AnsweredClarification } from '../../contracts/clarification.js';
+import { ComponentsOutput } from '../../contracts/components.js';
+import { Finding } from '../../contracts/finding.js';
+import { SystemInput } from '../../contracts/input.js';
+import { InteractionsOutput } from '../../contracts/interactions.js';
+import { MappingOutput } from '../../contracts/mapping.js';
+import { ChangeRecord, RestructuredModel, RestructureOutput } from '../../contracts/restructure.js';
+import { WorkflowAnalysis } from '../../contracts/workflows.js';
+import { toProviderSchema } from '../../llm/schema.js';
+import type { StructuredCall, StructuredResult } from '../../llm/structured.js';
+import { buildPatchSchema, buildRemapSchema, NEW_KEYS, PATCH_LISTS } from './contract.js';
+import { normalizeChange, normalizeMapping, normalizePatch } from './normalize.js';
+import { buildPatchMessages, buildRemapMessages } from './prompt.js';
+import { RULES } from './rules.js';
+import { collectIssues, restructure } from './step.js';
+
+const readJson = (path: string): any => JSON.parse(readFileSync(new URL(`../../../cases/${path}`, import.meta.url), 'utf8'));
+const clinic = SystemInput.parse(readJson('clinic/input.json'));
+const mamaCrm = SystemInput.parse(readJson('mama-crm/input.json'));
+const answered: AnsweredClarification[] = readJson('clinic/answers.json').answers;
+const analysis = WorkflowAnalysis.parse(readJson('clinic/gold/2-workflows.json').analysis);
+const components = ComponentsOutput.parse(readJson('clinic/gold/3-components.json').output).components;
+const mapping = MappingOutput.parse(readJson('clinic/gold/4-mapping.json').output);
+const interactions = InteractionsOutput.parse(readJson('clinic/gold/5-interactions.json').output);
+const characteristics = CharacteristicsOutput.parse(readJson('clinic/gold/6-characteristics.json').output);
+const model: RestructuredModel = { revision: 0, components, relationships: interactions.relationships };
+const gold = RestructureOutput.parse(readJson('clinic/gold/7-restructure.json').output);
+const goldAnswers = readJson('clinic/gold/7-restructure.answers.json');
+
+const USAGE = { promptTokens: 100, completionTokens: 40, totalTokens: 140, reasoningTokens: 25, cachedTokens: null };
+const ISSUE_IDS = ['CN1', 'S3', 'S4', 'M4'];
+const EMPTY = Object.fromEntries(PATCH_LISTS.map((l) => [l, []])) as unknown as Record<(typeof PATCH_LISTS)[number], unknown[]>;
+const patch = (lists: Partial<Record<(typeof PATCH_LISTS)[number], unknown[]>>) => ({ ...EMPTY, ...lists });
+const addResp = (o: Record<string, unknown> = {}) => ({ componentId: 'C1', text: 'Chỉ bệnh nhân hủy lịch của mình.', requirementIds: ['R2'], basis: 'explicit', reason: 'BA trả lời.', issueIds: ['CN1'], ...o });
+const decline = (issueId: string) => ({ issueId, reason: 'BA phải quyết.' });
+const declineAll = () => ['S3', 'S4', 'M4'].map(decline);
+
+type Entry = Record<string, unknown> | 'fail';
+type Script = Partial<Record<'patch' | 'remap', Entry>>;
+
+function fakeLlm(script: Script = {}, options: { findings?: Finding[] } = {}) {
+  const calls: StructuredCall[] = [];
+  const callStructured = async (call: StructuredCall): Promise<StructuredResult> => {
+    calls.push(call);
+    const entry = script[call.name as 'patch' | 'remap'] ?? goldAnswers[call.name];
+    if (entry === 'fail') return { ok: false, findings: [{ ruleId: 'LLM-TIMEOUT', severity: 'blocking', path: '', message: 'Timed out.' }], usage: USAGE, latencyMs: 5, attempts: 1, cached: false };
+    return { ok: true, data: entry, findings: options.findings ?? [], usage: USAGE, latencyMs: 5, attempts: 1, cached: false };
+  };
+  return { calls, deps: { callStructured } };
+}
+
+function deepFreeze<T>(value: T): T {
+  if (typeof value === 'object' && value !== null) {
+    for (const v of Object.values(value)) deepFreeze(v);
+    Object.freeze(value);
+  }
+  return value;
+}
+const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value));
+
+let dir: string;
+beforeEach(() => {
+  dir = mkdtempSync(join(tmpdir(), 'restructure-'));
+});
+
+const byRule = (findings: Finding[], ruleId: string) => findings.filter((f) => f.ruleId === ruleId);
+const readOut = (name: string) => JSON.parse(readFileSync(join(dir, name), 'utf8'));
+const run = (script: Script = {}, extra: Record<string, unknown> = {}, fakeOptions: { findings?: Finding[] } = {}) => {
+  const fake = fakeLlm(script, fakeOptions);
+  return restructure(clinic, analysis, model, mapping, interactions, characteristics, { answered, artefactDir: dir, ...extra }, fake.deps).then((result) => ({ result, calls: fake.calls }));
+};
+const comp = (m: RestructuredModel, id: string) => m.components.find((c) => c.id === id);
+
+// ---------------------------------------------------------------------------
+describe('contracts/restructure.ts', () => {
+  it('the gold output parses; revision is a non-negative integer; extra fields are rejected', () => {
+    expect(RestructureOutput.safeParse(gold).success).toBe(true);
+    expect(RestructuredModel.safeParse({ ...model, revision: -1 }).success).toBe(false);
+    expect(RestructuredModel.safeParse({ ...model, revision: 0.5 }).success).toBe(false);
+    expect(ChangeRecord.safeParse({ ...gold.changes[0], extra: 1 }).success).toBe(false);
+  });
+
+  it('imports only zod and contracts', () => {
+    const text = readFileSync(new URL('../../contracts/restructure.ts', import.meta.url), 'utf8');
+    expect([...text.matchAll(/^\s*(?:import|export)\s[^;]*?from\s*['"]([^'"]+)['"]/gm)].map((m) => m[1]).sort()).toEqual(['./components.js', './interactions.js', './mapping.js', 'zod']);
+  });
+});
+
+// ---------------------------------------------------------------------------
+describe('collectIssues', () => {
+  it('clinic: the concern, the two open scenarios and the partial mapping, with their own ids', () => {
+    const issues = collectIssues(model, mapping, interactions, characteristics);
+    expect(issues.map((i) => [i.id, i.source])).toEqual([
+      ['CN1', 'concern'],
+      ['S3', 'scenario'],
+      ['S4', 'scenario'],
+      ['M4', 'mapping'],
+    ]);
+    expect(issues[3]!.text).toContain('R2 is partial');
+  });
+
+  it('a proposal becomes an issue naming the components', () => {
+    const withProposal = { ...characteristics, proposals: [{ id: 'P1', componentId: 'C3', operationIds: ['OP4'], targetComponentId: null, characteristicIds: ['CH3'], reason: 'Khác nhu cầu.', benefit: 'Tách tải.', tradeoffs: [], assumptions: [] }] };
+    const issue = collectIssues(model, mapping, interactions, withProposal).find((i) => i.id === 'P1')!;
+    expect(issue).toMatchObject({ source: 'proposal' });
+    expect(issue.text).toContain('Tra cứu dữ liệu');
+    expect(issue.text).toContain('a new component');
+  });
+
+  it('mama-crm recorded fixtures leave no issue', () => {
+    const mamaModel = { revision: 0, components: ComponentsOutput.parse(readJson('mama-crm/gold/3-components.json').output).components, relationships: [] };
+    const issues = collectIssues(
+      mamaModel,
+      MappingOutput.parse(readJson('mama-crm/gold/4-mapping.json').output),
+      InteractionsOutput.parse(readJson('mama-crm/gold/5-interactions.json').output),
+      CharacteristicsOutput.parse(readJson('mama-crm/gold/6-characteristics.json').output),
+    );
+    expect(issues).toEqual([]);
+  });
+});
+
+// ---------------------------------------------------------------------------
+describe('contract.ts', () => {
+  const ids = { componentIds: ['C1', 'C2', 'C3'], operationIds: ['OP1', 'OP2'], responsibilityIds: ['C1.R1'], requirementIds: ['R1', 'R2'], issueIds: ISSUE_IDS };
+
+  it('patch provider schema: every list, new keys offered where a component is named', () => {
+    const p = (toProviderSchema(buildPatchSchema(ids)) as any).properties;
+    expect(Object.keys(p)).toEqual([...PATCH_LISTS]);
+    expect(p.newComponents.items.properties.key.enum).toEqual([...NEW_KEYS]);
+    expect(p.moveOperations.items.properties.toComponentId.enum).toEqual(['C1', 'C2', 'C3', ...NEW_KEYS]);
+    expect(p.updateRationales.items.properties.componentId.enum).toEqual(['C1', 'C2', 'C3']);
+    expect(p.removeComponents.items.properties.componentId.enum).toEqual(['C1', 'C2', 'C3']);
+    expect(p.addRelationships.items.properties.basis.enum).toEqual(['explicit', 'inferred', 'unknown']);
+    expect(p.declined.items.properties.issueId.enum).toEqual(ISSUE_IDS);
+    expect(p.addResponsibilities.items.properties.issueIds.items.enum).toEqual(ISSUE_IDS);
+  });
+
+  it('an empty catalog gets a placeholder so the schema stays valid', () => {
+    expect(() => toProviderSchema(buildPatchSchema({ ...ids, responsibilityIds: [] }))).not.toThrow();
+  });
+
+  it('remap provider schema as in step 4', () => {
+    const item = (toProviderSchema(buildRemapSchema(['R2', 'R2#1'], ['C1.R1'])) as any).properties.mappings.items;
+    expect(item.properties.target.enum).toEqual(['R2', 'R2#1']);
+    expect(item.properties.status.enum).toEqual(['covered', 'partial', 'not_covered', 'system_wide']);
+  });
+});
+
+// ---------------------------------------------------------------------------
+describe('prompt.ts', () => {
+  const issues = collectIssues(model, mapping, interactions, characteristics);
+  const p = buildPatchMessages(clinic, answered, analysis, model, issues);
+  const r = buildRemapMessages(clinic, answered, analysis, gold.model, ['R2', 'R2#1']);
+  const headingsOf = (text: string) => text.split('\n').filter((l) => l.startsWith('## '));
+
+  it('headings in order, Output language last', () => {
+    const base = ['## Context', '## Actors', '## Functional requirements', '## Non-functional requirements', '## Constraints', '## Operating conditions', '## Questions already answered by the BA'];
+    expect(headingsOf(p[1]!.content)).toEqual([...base, '## Operations', '## Components', '## Dependencies', '## Open issues', '## Output language']);
+    expect(headingsOf(r[1]!.content)).toEqual([...base, '## Components', '## Targets to map now', '## Output language']);
+  });
+
+  it('the patch message shows responsibilities, dependencies and every issue with its id', () => {
+    const user = p[1]!.content;
+    for (const c of components) for (const resp of c.responsibilities) expect(user).toContain(`[${resp.id}] ${resp.text}`);
+    expect(user).toContain('- [REL1] Tra cứu dữ liệu (C3) depends on Kiểm soát truy cập (C2)');
+    for (const i of issues) expect(user).toContain(`- [${i.id}] (${i.source}) ${i.text}`);
+  });
+
+  it('the remap message shows the revised responsibilities and only the asked targets', () => {
+    const user = r[1]!.content;
+    expect(user).toContain('[C1.R5]');
+    expect(user).toContain('## Targets to map now\n- R2\n- R2#1\n');
+  });
+
+  it('system prompts name every list and the core rules', () => {
+    for (const list of PATCH_LISTS) expect(p[0]!.content).toContain(list);
+    for (const word of ['smallest', 'issueIds', 'empty one', 'do not invent']) expect(p[0]!.content).toContain(word);
+    for (const word of ['covered', 'partial', 'not_covered', 'system_wide', 'uncovered']) expect(r[0]!.content).toContain(word);
+  });
+});
+
+// ---------------------------------------------------------------------------
+describe('normalize.ts', () => {
+  const known = { componentIds: ['C1', 'C2', 'C3', ...NEW_KEYS], operationIds: ['OP1'], responsibilityIds: ['C1.R1'], requirementIds: ['R2'], issueIds: ISSUE_IDS };
+
+  it('trims, spells ids, folds basis, lists issue and requirement ids', () => {
+    expect(normalizeChange('addResponsibilities', addResp({ componentId: ' c1 ', text: ' t ', requirementIds: 'r2', basis: 'Explicit', issueIds: ['cn1', 'CN1'] }), known)).toEqual(addResp({ text: 't' }));
+    expect(normalizeChange('moveOperations', { operationId: 'op1', toComponentId: 'n1', reason: 'r', issueIds: null }, known)).toEqual({ operationId: 'OP1', toComponentId: 'N1', reason: 'r', issueIds: [] });
+  });
+
+  it('a basis outside the three becomes unknown with a mark; a bad kind is left for the rules', () => {
+    expect(normalizeChange('addRelationships', { from: 'C1', to: 'C2', capability: 'c', requirementIds: [], basis: 'guess', rationale: 'r', issueIds: [] }, known)).toMatchObject({ basis: 'unknown', replaced: { basis: 'guess' } });
+    expect(normalizeChange('newComponents', { key: 'N1', name: 'n', kind: 'service', purpose: 'p', boundaryRationale: 'b', reason: 'r', issueIds: [] }, known)).toMatchObject({ kind: 'service' });
+  });
+
+  it('declined has no issueIds list; a raw replaced key is dropped; non-records pass', () => {
+    expect(normalizeChange('declined', { issueId: 'm4', reason: ' r ', replaced: 1 }, known)).toEqual({ issueId: 'M4', reason: 'r' });
+    expect(normalizeChange('declined', 'x', known)).toBe('x');
+  });
+
+  it('normalizePatch: a missing or non-array list is null', () => {
+    const out = normalizePatch({ declined: [decline('S3')], newComponents: 'x' }, known);
+    expect(out.declined).toEqual([decline('S3')]);
+    expect(out.newComponents).toBeNull();
+    expect(out.moveOperations).toBeNull();
+  });
+
+  it('normalizeMapping: status folded, empty uncovered null', () => {
+    expect(normalizeMapping({ target: 'r2', status: 'Not Covered', primaryResponsibilityIds: 'c1.r1', supportingResponsibilityIds: null, uncovered: '' }, { targetKeys: ['R2'], responsibilityIds: ['C1.R1'] })).toEqual({
+      target: 'R2',
+      status: 'not_covered',
+      primaryResponsibilityIds: ['C1.R1'],
+      supportingResponsibilityIds: [],
+      uncovered: null,
+    });
+  });
+});
+
+// ---------------------------------------------------------------------------
+describe('step.ts', () => {
+  it('clinic gold: patch then remap; output equals the gold, no finding', async () => {
+    const { result, calls } = await run();
+    expect(calls.map((c) => c.name)).toEqual(['patch', 'remap']);
+    expect(result.output).toEqual(gold);
+    expect(result).toMatchObject({ ok: true, changed: true, calls: 2 });
+    expect(result.findings).toEqual([]);
+  });
+
+  it('remap asks the open targets and those of requirements a new responsibility rests on', async () => {
+    const { calls } = await run({ patch: patch({ addResponsibilities: [addResp({ requirementIds: ['R1', 'R2'], issueIds: ISSUE_IDS })] }) });
+    expect((toProviderSchema(calls[1]!.schema) as any).properties.mappings.items.properties.target.enum).toEqual(['R1', 'R1#1', 'R1#2', 'R2', 'R2#1', 'R2#2']);
+  });
+
+  it('no issue: no call, the model and revision stay', async () => {
+    const quiet = { ...interactions, concerns: [], scenarios: interactions.scenarios.map((s) => ({ ...s, status: 'covered' as const, uncovered: null })) };
+    const covered = { ...mapping, mappings: mapping.mappings.map((m) => (m.status === 'partial' ? { ...m, status: 'covered' as const, uncovered: null } : m)) };
+    const fake = fakeLlm();
+    const result = await restructure(clinic, analysis, model, covered, quiet, characteristics, { artefactDir: dir }, fake.deps);
+    expect(fake.calls).toHaveLength(0);
+    expect(result).toMatchObject({ ok: true, changed: false, calls: 0 });
+    expect(result.output.model).toEqual(model);
+    expect(result.output.openIssueIds).toEqual([]);
+  });
+
+  it('declines only: no change, revision stays, no remap', async () => {
+    const { result, calls } = await run({ patch: patch({ declined: ISSUE_IDS.map(decline) }) });
+    expect(calls.map((c) => c.name)).toEqual(['patch']);
+    expect(result.changed).toBe(false);
+    expect(result.output.model.revision).toBe(0);
+    expect(result.output.changes.map((c) => [c.kind, c.subjectIds])).toEqual(ISSUE_IDS.map((id) => ['decline', [id]]));
+    expect(result.output.openIssueIds).toEqual([]);
+  });
+
+  it('a split: new component by key, moves into it, rationale update; ids, revision and change log', async () => {
+    const { result } = await run({
+      patch: patch({
+        newComponents: [{ key: 'N1', name: 'Tra cứu của nhân viên', kind: 'component', purpose: 'p', boundaryRationale: 'b', reason: 'Tách.', issueIds: ['CN1'] }],
+        moveOperations: [{ operationId: 'OP4', toComponentId: 'N1', reason: 'Tách.', issueIds: ['CN1'] }],
+        moveResponsibilities: [{ responsibilityId: 'C3.R2', toComponentId: 'N1', reason: 'Tách.', issueIds: ['CN1'] }],
+        updateRationales: [{ componentId: 'C3', boundaryRationale: 'Chỉ còn bệnh nhân.', reason: 'Tách.', issueIds: ['CN1'] }],
+        declined: declineAll(),
+      }),
+      remap: { mappings: [] },
+    });
+    expect(comp(result.output.model, 'C4')).toMatchObject({ name: 'Tra cứu của nhân viên', operationIds: ['OP4'], responsibilities: [{ id: 'C3.R2' }] });
+    expect(comp(result.output.model, 'C3')!.boundaryRationale).toBe('Chỉ còn bệnh nhân.');
+    expect(result.output.model.revision).toBe(1);
+    expect(result.output.changes.map((c) => [c.id, c.kind, c.subjectIds[0]])).toEqual([
+      ['CHG1', 'add_component', 'C4'],
+      ['CHG2', 'move_operation', 'OP4'],
+      ['CHG3', 'move_responsibility', 'C3.R2'],
+      ['CHG4', 'update_rationale', 'C3'],
+      ['CHG5', 'decline', 'S3'],
+      ['CHG6', 'decline', 'S4'],
+      ['CHG7', 'decline', 'M4'],
+    ]);
+    const m = result.output.mapping.mappings.find((x) => x.id === 'M10')!;
+    expect(m.componentIds).toEqual(['C2', 'C3', 'C4']);
+  });
+
+  it('a merge: removing a component drops its relationships and logs each drop', async () => {
+    const { result } = await run({
+      patch: patch({
+        moveOperations: ['OP3', 'OP4'].map((operationId) => ({ operationId, toComponentId: 'C1', reason: 'Gộp.', issueIds: ['CN1'] })),
+        moveResponsibilities: ['C3.R1', 'C3.R2'].map((responsibilityId) => ({ responsibilityId, toComponentId: 'C1', reason: 'Gộp.', issueIds: ['CN1'] })),
+        removeComponents: [{ componentId: 'C3', reason: 'Gộp.', issueIds: ['CN1'] }],
+        declined: declineAll(),
+      }),
+      remap: { mappings: [] },
+    });
+    expect(result.output.model.components.map((c) => c.id)).toEqual(['C1', 'C2']);
+    expect(result.output.changes.filter((c) => c.kind === 'drop_relationship').map((c) => c.subjectIds)).toEqual([
+      ['REL1', 'C3'],
+      ['REL3', 'C3'],
+    ]);
+    expect(result.ok).toBe(true);
+  });
+
+  it('mutates none of its arguments', async () => {
+    const args = [clone(clinic), clone(analysis), clone(model), clone(mapping), clone(interactions), clone(characteristics)] as const;
+    for (const a of args) deepFreeze(a);
+    await expect(restructure(...args, { artefactDir: dir }, fakeLlm().deps)).resolves.toMatchObject({ ok: true });
+  });
+});
+
+// ---------------------------------------------------------------------------
+describe('rules.ts', () => {
+  it('RULES has exactly the 20 ids, all STEP7-', () => {
+    const ids = Object.values(RULES);
+    expect(ids).toHaveLength(20);
+    expect(new Set(ids).size).toBe(20);
+    for (const id of ids) expect(id).toMatch(/^STEP7-[A-Z-]+$/);
+  });
+
+  it('SCHEMA drops a bad change; every list missing is blocking', async () => {
+    const { result } = await run({ patch: patch({ addResponsibilities: [{ componentId: 'C1' }, addResp({ issueIds: ISSUE_IDS })] }) });
+    expect(byRule(result.findings, RULES.SCHEMA).map((f) => [f.path, f.severity])).toEqual([['/addResponsibilities/0', 'warning']]);
+    expect(result.output.changes).toHaveLength(1);
+    const blocked = await run({ patch: { something: [] } });
+    expect(byRule(blocked.result.findings, RULES.SCHEMA)[0]).toMatchObject({ severity: 'blocking' });
+    expect(blocked.result.ok).toBe(false);
+  });
+
+  it('UNKNOWN-COMPONENT: an undeclared key or unknown id drops the change', async () => {
+    const { result } = await run({ patch: patch({ moveOperations: [{ operationId: 'OP4', toComponentId: 'N2', reason: 'r', issueIds: ['CN1'] }], addResponsibilities: [addResp({ componentId: 'C9' })], declined: ISSUE_IDS.map(decline) }) });
+    expect(byRule(result.findings, RULES.UNKNOWN_COMPONENT).map((f) => f.path)).toEqual(['/moveOperations/0/toComponentId', '/addResponsibilities/0/componentId']);
+    expect(result.changed).toBe(false);
+  });
+
+  it('UNKNOWN-OPERATION and UNKNOWN-RESPONSIBILITY drop the move', async () => {
+    const { result } = await run({
+      patch: patch({
+        moveOperations: [{ operationId: 'OP9', toComponentId: 'C1', reason: 'r', issueIds: ['CN1'] }],
+        moveResponsibilities: [{ responsibilityId: 'C9.R1', toComponentId: 'C1', reason: 'r', issueIds: ['CN1'] }],
+        declined: ISSUE_IDS.map(decline),
+      }),
+    });
+    expect(byRule(result.findings, RULES.UNKNOWN_OPERATION)).toHaveLength(1);
+    expect(byRule(result.findings, RULES.UNKNOWN_RESPONSIBILITY)).toHaveLength(1);
+  });
+
+  it('UNKNOWN-REQUIREMENT, UNKNOWN-ISSUE, NO-ISSUE and NO-SOURCE keep the change', async () => {
+    const { result } = await run({ patch: patch({ addResponsibilities: [addResp({ requirementIds: ['R9'], issueIds: ['X1'] })], declined: [...ISSUE_IDS.map(decline), decline('X2')] }) });
+    expect(byRule(result.findings, RULES.UNKNOWN_REQUIREMENT).map((f) => f.recordId)).toEqual(['CHG1']);
+    expect(byRule(result.findings, RULES.UNKNOWN_ISSUE).map((f) => f.path)).toEqual(['/addResponsibilities/0/issueIds/0', '/declined/4/issueId']);
+    expect(byRule(result.findings, RULES.NO_ISSUE).map((f) => f.recordId)).toEqual(['CHG1']);
+    expect(byRule(result.findings, RULES.NO_SOURCE).map((f) => f.recordId)).toEqual(['CHG1']);
+    expect(result.changed).toBe(true);
+  });
+
+  it('DUPLICATE-KEY drops the second new component with the same key', async () => {
+    const nc = (name: string) => ({ key: 'N1', name, kind: 'external_system', purpose: 'p', boundaryRationale: 'b', reason: 'r', issueIds: ['CN1'] });
+    const { result } = await run({ patch: patch({ newComponents: [nc('A'), nc('B')], declined: declineAll() }), remap: { mappings: [] } });
+    expect(byRule(result.findings, RULES.DUPLICATE_KEY).map((f) => f.path)).toEqual(['/newComponents/1/key']);
+    expect(result.output.model.components.map((c) => c.name)).toContain('A');
+  });
+
+  it('REJECTED: a change the model cannot take is not applied and carries no record id', async () => {
+    const { result } = await run({
+      patch: patch({
+        removeComponents: [{ componentId: 'C3', reason: 'r', issueIds: ['CN1'] }],
+        addRelationships: [{ from: 'C3', to: 'C2', capability: 'c', requirementIds: [], basis: 'inferred', rationale: 'r', issueIds: ['CN1'] }],
+        declined: ISSUE_IDS.map(decline),
+      }),
+    });
+    expect(byRule(result.findings, RULES.REJECTED).map((f) => [f.path, f.recordId])).toEqual([
+      ['/removeComponents/0', undefined],
+      ['/addRelationships/0', undefined],
+    ]);
+    expect(result.changed).toBe(false);
+  });
+
+  it('EMPTY-COMPONENT: a new component left empty; an external system is not reported', async () => {
+    const nc = (key: string, kind: string) => ({ key, name: key, kind, purpose: 'p', boundaryRationale: 'b', reason: 'r', issueIds: ['CN1'] });
+    const { result } = await run({ patch: patch({ newComponents: [nc('N1', 'component'), nc('N2', 'external_system')], declined: declineAll() }), remap: { mappings: [] } });
+    expect(byRule(result.findings, RULES.EMPTY_COMPONENT).map((f) => f.recordId)).toEqual(['CHG1']);
+  });
+
+  it('OPEN-ISSUE: one warning per issue nothing answers', async () => {
+    const { result } = await run({ patch: patch({ addResponsibilities: [addResp()] }) });
+    expect(byRule(result.findings, RULES.OPEN_ISSUE).map((f) => f.message)).toEqual([expect.stringContaining('S3'), expect.stringContaining('S4'), expect.stringContaining('M4')]);
+    expect(result.output.openIssueIds).toEqual(['S3', 'S4', 'M4']);
+  });
+
+  it('remap rules: unknown target, duplicate, unknown id, role conflict, gap texts, not remapped', async () => {
+    const m = (o: Record<string, unknown>) => ({ target: 'R2', status: 'covered', primaryResponsibilityIds: ['C1.R5'], supportingResponsibilityIds: [], uncovered: null, ...o });
+    const { result } = await run({
+      remap: {
+        mappings: [
+          m({ target: 'R1' }),
+          m({ primaryResponsibilityIds: ['C9.R1', 'C1.R5'], supportingResponsibilityIds: ['C1.R5'], uncovered: 'thừa' }),
+          m({}),
+          m({ target: 'R2#1', status: 'partial', uncovered: null }),
+        ],
+      },
+    });
+    expect(byRule(result.findings, RULES.UNKNOWN_TARGET).map((f) => f.path)).toEqual(['/mappings/0/target']);
+    expect(byRule(result.findings, RULES.DUPLICATE_TARGET).map((f) => f.path)).toEqual(['/mappings/2/target']);
+    expect(byRule(result.findings, RULES.UNKNOWN_RESPONSIBILITY).map((f) => f.recordId)).toEqual(['M4']);
+    expect(byRule(result.findings, RULES.ROLE_CONFLICT).map((f) => f.recordId)).toEqual(['M4']);
+    expect(byRule(result.findings, RULES.GAP_ON_COVERED).map((f) => f.recordId)).toEqual(['M4']);
+    expect(byRule(result.findings, RULES.NO_GAP_TEXT).map((f) => f.recordId)).toEqual(['M5']);
+    expect(byRule(result.findings, RULES.NOT_REMAPPED).map((f) => f.message)).toEqual([expect.stringContaining('R2#2')]);
+    expect(result.output.mapping.mappings.find((x) => x.id === 'M6')).toEqual(mapping.mappings.find((x) => x.id === 'M6'));
+  });
+
+  it('EMPTY-INPUT: no component, no call', async () => {
+    const fake = fakeLlm();
+    const result = await restructure(clinic, analysis, { revision: 0, components: [], relationships: [] }, mapping, interactions, characteristics, { artefactDir: dir }, fake.deps);
+    expect(fake.calls).toHaveLength(0);
+    expect(result.findings.map((f) => [f.ruleId, f.severity])).toEqual([[RULES.EMPTY_INPUT, 'blocking']]);
+  });
+
+  it('every finding parses and names a field', async () => {
+    const { result } = await run({ patch: patch({ addResponsibilities: [addResp({ requirementIds: ['R9'], issueIds: [] })], removeComponents: [{ componentId: 'C3', reason: 'r', issueIds: [] }] }) });
+    for (const f of result.findings) {
+      expect(Finding.safeParse(f).success).toBe(true);
+      expect(f.message).toMatch(/Field|Fields|change|record/);
+    }
+  });
+});
+
+// ---------------------------------------------------------------------------
+describe('failure paths and artefacts', () => {
+  it('patch call fails: model unchanged, every issue open, not ok', async () => {
+    const { result, calls } = await run({ patch: 'fail' });
+    expect(calls).toHaveLength(1);
+    expect(result.ok).toBe(false);
+    expect(result.output.model).toEqual(model);
+    expect(result.output.openIssueIds).toEqual(ISSUE_IDS);
+  });
+
+  it('remap fails: the change stays, the mapping is the earlier one re-derived', async () => {
+    const { result } = await run({ remap: 'fail' });
+    expect(result.changed).toBe(true);
+    expect(result.ok).toBe(false);
+    expect(result.output.mapping.mappings.find((m) => m.id === 'M4')!.status).toBe('partial');
+  });
+
+  it('writes the four files and a sub-directory per call', async () => {
+    const { result, calls } = await run();
+    expect(calls.map((c) => c.artefactDir)).toEqual([join(dir, 'patch'), join(dir, 'remap')]);
+    expect(readOut('output.json')).toEqual({ ...result.output, calls: 2 });
+    expect(readOut('findings.json')).toEqual(result.findings);
+    expect(Object.keys(readOut('normalized.json'))).toEqual(['patch', 'mappings']);
+    expect(existsSync(join(dir, 'input.json'))).toBe(true);
+  });
+
+  it('expectation file and gold note', () => {
+    const e = readJson('clinic/gold/7-restructure.expect.json');
+    expect(Object.keys(e).sort()).toEqual(['maxOpenIssues', 'mustCover', 'note', 'samples']);
+    expect(gold.openIssueIds.length).toBeLessThanOrEqual(e.maxOpenIssues);
+    for (const id of e.mustCover) expect(gold.mapping.mappings.find((m) => m.target.requirementId === id && m.target.criterionIndex === null)!.status).toBe('covered');
+    expect(readJson('clinic/gold/7-restructure.json').note).toContain('chủ đồ án review');
+    expect(mamaCrm.functional_requirements.length).toBeGreaterThan(0);
+  });
+});
+
+// ---------------------------------------------------------------------------
+describe('directory structure', () => {
+  const stepDir = new URL('./', import.meta.url);
+  const files = readdirSync(stepDir);
+  const ALLOWED = ['contract.ts', 'prompt.ts', 'normalize.ts', 'rules.ts', 'step.ts', 'step.test.ts', 'step.live.test.ts'];
+  const specifiers = (text: string) => [...text.matchAll(/^\s*(?:import|export)\s[^;]*?from\s*['"]([^'"]+)['"]/gm)].map((m) => m[1]!);
+
+  it('holds exactly the step files', () => {
+    expect([...files].sort()).toEqual([...ALLOWED].sort());
+  });
+
+  it('imports only what the directory rule allows', () => {
+    for (const f of files.filter((n) => n.endsWith('.ts'))) {
+      for (const s of specifiers(readFileSync(new URL(f, stepDir), 'utf8'))) {
+        const ok = s === 'zod' || s.startsWith('node:') || (s === 'vitest' && f.endsWith('.test.ts')) || /^\.\.\/\.\.\/(contracts|core|llm)\//.test(s) || /^\.\/(contract|prompt|normalize|rules|step)\.js$/.test(s);
+        expect(ok, `${f} imports ${s}`).toBe(true);
+      }
+    }
+  });
+
+  it('nothing outside the directory but pipeline/ imports it', () => {
+    const walk = (url: URL): URL[] =>
+      readdirSync(url, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(new URL(`${e.name}/`, url)) : e.name.endsWith('.ts') ? [new URL(e.name, url)] : []));
+    for (const file of [new URL('../../', import.meta.url), new URL('../../../eval/', import.meta.url)].flatMap(walk)) {
+      if (file.pathname.includes('/steps/7-restructure/') || file.pathname.includes('/src/pipeline/')) continue;
+      for (const s of specifiers(readFileSync(file, 'utf8'))) expect(s, file.pathname).not.toContain('7-restructure');
+    }
+  });
+});

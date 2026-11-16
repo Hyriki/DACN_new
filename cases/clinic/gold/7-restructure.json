@@ -1,0 +1,462 @@
+{
+  "note": "Output mong muốn của bước 7-restructure cho case clinic (một lượt). Phán đoán viết tay: thêm vào Quản lý lịch hẹn một responsibility nêu điều BA đã trả lời cho R2 (chỉ bệnh nhân được hủy lịch hẹn của chính mình, nhân viên phòng khám không được hủy lịch), trả lời bốn issue CN1, S3, S4 và M4; rồi map lại R2 và hai acceptance criterion của nó. Không tách, gộp hay thêm dependency: issue không đòi hỏi, và bước 6 không có proposal. ID, change log, revision, componentIds và coverage do code suy ra từ phán đoán đó (cases/clinic/gold/7-restructure.answers.json). Đây là kỳ vọng viết tay, cần chủ đồ án review trước khi dùng làm chuẩn.",
+  "output": {
+    "model": {
+      "revision": 1,
+      "components": [
+        {
+          "id": "C1",
+          "name": "Quản lý lịch hẹn",
+          "kind": "component",
+          "purpose": "Điều phối vòng đời lịch hẹn và trạng thái slot khi đặt và hủy lịch.",
+          "responsibilities": [
+            {
+              "id": "C1.R1",
+              "text": "Xác nhận đặt lịch sao cho mỗi slot có tối đa một lịch được xác nhận.",
+              "sourceRequirementIds": [
+                "R1"
+              ],
+              "basis": "explicit"
+            },
+            {
+              "id": "C1.R2",
+              "text": "Trả phản hồi xung đột chỉ rõ slot khi slot đã có lịch được xác nhận.",
+              "sourceRequirementIds": [
+                "R1"
+              ],
+              "basis": "explicit"
+            },
+            {
+              "id": "C1.R3",
+              "text": "Hủy lịch và ghi lại lý do, người thực hiện và thời gian hủy.",
+              "sourceRequirementIds": [
+                "R2"
+              ],
+              "basis": "explicit"
+            },
+            {
+              "id": "C1.R4",
+              "text": "Giải phóng slot khi hủy lịch và giữ trạng thái lịch và slot nhất quán.",
+              "sourceRequirementIds": [
+                "R2"
+              ],
+              "basis": "explicit"
+            },
+            {
+              "id": "C1.R5",
+              "text": "Chỉ cho bệnh nhân hủy lịch hẹn của chính mình và từ chối yêu cầu hủy lịch của nhân viên phòng khám.",
+              "sourceRequirementIds": [
+                "R2"
+              ],
+              "basis": "explicit"
+            }
+          ],
+          "boundaryRationale": "Đặt lịch và hủy lịch cùng thay đổi vòng đời lịch hẹn và trạng thái slot, nên gom vào một component để việc điều phối giữa chúng tường minh.",
+          "operationIds": [
+            "OP1",
+            "OP2"
+          ]
+        },
+        {
+          "id": "C2",
+          "name": "Kiểm soát truy cập",
+          "kind": "component",
+          "purpose": "Quyết định một người có được xem một dữ liệu hay không theo chủ sở hữu và phòng khám.",
+          "responsibilities": [
+            {
+              "id": "C2.R1",
+              "text": "Chặn bệnh nhân xem hồ sơ không phải của mình.",
+              "sourceRequirementIds": [
+                "R4"
+              ],
+              "basis": "explicit"
+            },
+            {
+              "id": "C2.R2",
+              "text": "Chặn nhân viên xem dữ liệu của phòng khám khác.",
+              "sourceRequirementIds": [
+                "R4"
+              ],
+              "basis": "explicit"
+            },
+            {
+              "id": "C2.R3",
+              "text": "Xác định người yêu cầu là ai, có vai trò gì và thuộc phòng khám nào.",
+              "sourceRequirementIds": [
+                "R4"
+              ],
+              "basis": "inferred"
+            }
+          ],
+          "boundaryRationale": "Quy tắc quyền áp dụng cho mọi thao tác xem dữ liệu, nên tách riêng để không lặp lại trong từng component nghiệp vụ.",
+          "operationIds": []
+        },
+        {
+          "id": "C3",
+          "name": "Tra cứu dữ liệu",
+          "kind": "component",
+          "purpose": "Cho bệnh nhân và nhân viên xem dữ liệu trong phạm vi quyền của họ.",
+          "responsibilities": [
+            {
+              "id": "C3.R1",
+              "text": "Cho bệnh nhân xem hồ sơ của chính mình.",
+              "sourceRequirementIds": [
+                "R4"
+              ],
+              "basis": "explicit"
+            },
+            {
+              "id": "C3.R2",
+              "text": "Cho nhân viên xem dữ liệu của phòng khám mình.",
+              "sourceRequirementIds": [
+                "R4"
+              ],
+              "basis": "explicit"
+            }
+          ],
+          "boundaryRationale": "Thao tác xem không thay đổi trạng thái lịch hẹn hay slot, nên tách khỏi Quản lý lịch hẹn.",
+          "operationIds": [
+            "OP3",
+            "OP4"
+          ]
+        }
+      ],
+      "relationships": [
+        {
+          "id": "REL1",
+          "from": "C3",
+          "to": "C2",
+          "capability": "kiểm tra quyền xem dữ liệu",
+          "sourceRequirementIds": [
+            "R4"
+          ],
+          "basis": "inferred",
+          "rationale": "R4 yêu cầu chặn truy cập sai chủ sở hữu và chéo phòng khám; việc để Tra cứu dữ liệu gọi một component quyền riêng là lựa chọn thiết kế.",
+          "operationIds": [
+            "OP3",
+            "OP4"
+          ],
+          "workflowIds": [
+            "W3"
+          ]
+        },
+        {
+          "id": "REL2",
+          "from": "C1",
+          "to": "C2",
+          "capability": "xác định người thực hiện thao tác",
+          "sourceRequirementIds": [
+            "R2"
+          ],
+          "basis": "inferred",
+          "rationale": "R2 yêu cầu ghi người thực hiện khi hủy lịch, nên Quản lý lịch hẹn cần biết danh tính người yêu cầu.",
+          "operationIds": [
+            "OP2"
+          ],
+          "workflowIds": [
+            "W2"
+          ]
+        },
+        {
+          "id": "REL3",
+          "from": "C3",
+          "to": "C1",
+          "capability": "đọc lịch hẹn để hiển thị",
+          "sourceRequirementIds": [],
+          "basis": "unknown",
+          "rationale": "Input không nói dữ liệu được xem có bao gồm lịch hẹn hay không; cần BA làm rõ.",
+          "operationIds": [],
+          "workflowIds": []
+        }
+      ]
+    },
+    "mapping": {
+      "mappings": [
+        {
+          "id": "M1",
+          "target": {
+            "requirementId": "R1",
+            "criterionIndex": null
+          },
+          "status": "covered",
+          "primaryResponsibilityIds": [
+            "C1.R1"
+          ],
+          "supportingResponsibilityIds": [],
+          "componentIds": [
+            "C1"
+          ],
+          "uncovered": null
+        },
+        {
+          "id": "M2",
+          "target": {
+            "requirementId": "R1",
+            "criterionIndex": 0
+          },
+          "status": "covered",
+          "primaryResponsibilityIds": [
+            "C1.R1"
+          ],
+          "supportingResponsibilityIds": [],
+          "componentIds": [
+            "C1"
+          ],
+          "uncovered": null
+        },
+        {
+          "id": "M3",
+          "target": {
+            "requirementId": "R1",
+            "criterionIndex": 1
+          },
+          "status": "covered",
+          "primaryResponsibilityIds": [
+            "C1.R2"
+          ],
+          "supportingResponsibilityIds": [],
+          "componentIds": [
+            "C1"
+          ],
+          "uncovered": null
+        },
+        {
+          "id": "M4",
+          "target": {
+            "requirementId": "R2",
+            "criterionIndex": null
+          },
+          "status": "covered",
+          "primaryResponsibilityIds": [
+            "C1.R3",
+            "C1.R4",
+            "C1.R5"
+          ],
+          "supportingResponsibilityIds": [
+            "C2.R3"
+          ],
+          "componentIds": [
+            "C1",
+            "C2"
+          ],
+          "uncovered": null
+        },
+        {
+          "id": "M5",
+          "target": {
+            "requirementId": "R2",
+            "criterionIndex": 0
+          },
+          "status": "covered",
+          "primaryResponsibilityIds": [
+            "C1.R3"
+          ],
+          "supportingResponsibilityIds": [],
+          "componentIds": [
+            "C1"
+          ],
+          "uncovered": null
+        },
+        {
+          "id": "M6",
+          "target": {
+            "requirementId": "R2",
+            "criterionIndex": 1
+          },
+          "status": "covered",
+          "primaryResponsibilityIds": [
+            "C1.R4"
+          ],
+          "supportingResponsibilityIds": [],
+          "componentIds": [
+            "C1"
+          ],
+          "uncovered": null
+        },
+        {
+          "id": "M7",
+          "target": {
+            "requirementId": "R3",
+            "criterionIndex": null
+          },
+          "status": "system_wide",
+          "primaryResponsibilityIds": [],
+          "supportingResponsibilityIds": [],
+          "componentIds": [],
+          "uncovered": null
+        },
+        {
+          "id": "M8",
+          "target": {
+            "requirementId": "R3",
+            "criterionIndex": 0
+          },
+          "status": "system_wide",
+          "primaryResponsibilityIds": [],
+          "supportingResponsibilityIds": [],
+          "componentIds": [],
+          "uncovered": null
+        },
+        {
+          "id": "M9",
+          "target": {
+            "requirementId": "R3",
+            "criterionIndex": 1
+          },
+          "status": "system_wide",
+          "primaryResponsibilityIds": [],
+          "supportingResponsibilityIds": [],
+          "componentIds": [],
+          "uncovered": null
+        },
+        {
+          "id": "M10",
+          "target": {
+            "requirementId": "R4",
+            "criterionIndex": null
+          },
+          "status": "covered",
+          "primaryResponsibilityIds": [
+            "C2.R1",
+            "C2.R2"
+          ],
+          "supportingResponsibilityIds": [
+            "C2.R3",
+            "C3.R1",
+            "C3.R2"
+          ],
+          "componentIds": [
+            "C2",
+            "C3"
+          ],
+          "uncovered": null
+        },
+        {
+          "id": "M11",
+          "target": {
+            "requirementId": "R4",
+            "criterionIndex": 0
+          },
+          "status": "covered",
+          "primaryResponsibilityIds": [
+            "C2.R1"
+          ],
+          "supportingResponsibilityIds": [
+            "C2.R3"
+          ],
+          "componentIds": [
+            "C2"
+          ],
+          "uncovered": null
+        },
+        {
+          "id": "M12",
+          "target": {
+            "requirementId": "R4",
+            "criterionIndex": 1
+          },
+          "status": "covered",
+          "primaryResponsibilityIds": [
+            "C2.R2"
+          ],
+          "supportingResponsibilityIds": [
+            "C2.R3"
+          ],
+          "componentIds": [
+            "C2"
+          ],
+          "uncovered": null
+        },
+        {
+          "id": "M13",
+          "target": {
+            "requirementId": "R5",
+            "criterionIndex": null
+          },
+          "status": "system_wide",
+          "primaryResponsibilityIds": [],
+          "supportingResponsibilityIds": [],
+          "componentIds": [],
+          "uncovered": null
+        },
+        {
+          "id": "M14",
+          "target": {
+            "requirementId": "R5",
+            "criterionIndex": 0
+          },
+          "status": "system_wide",
+          "primaryResponsibilityIds": [],
+          "supportingResponsibilityIds": [],
+          "componentIds": [],
+          "uncovered": null
+        },
+        {
+          "id": "M15",
+          "target": {
+            "requirementId": "R5",
+            "criterionIndex": 1
+          },
+          "status": "system_wide",
+          "primaryResponsibilityIds": [],
+          "supportingResponsibilityIds": [],
+          "componentIds": [],
+          "uncovered": null
+        }
+      ],
+      "unmapped": [],
+      "coverage": {
+        "targets": 15,
+        "mapped": 15,
+        "unmapped": 0,
+        "covered": 9,
+        "partial": 0,
+        "notCovered": 0,
+        "systemWide": 6,
+        "unknown": 0,
+        "criterionTargets": 10,
+        "criterionCovered": 6
+      }
+    },
+    "issues": [
+      {
+        "id": "CN1",
+        "source": "concern",
+        "text": "missing_responsibility: Chưa responsibility nào nêu rằng chỉ bệnh nhân được hủy lịch hẹn của chính mình và nhân viên phòng khám không được hủy lịch, như BA đã trả lời cho R2."
+      },
+      {
+        "id": "S3",
+        "source": "scenario",
+        "text": "Bệnh nhân hủy lịch hẹn của chính mình (partial): Chưa responsibility nào kiểm tra rằng người hủy là bệnh nhân sở hữu lịch hẹn đó."
+      },
+      {
+        "id": "S4",
+        "source": "scenario",
+        "text": "Nhân viên phòng khám yêu cầu hủy một lịch hẹn (not_covered): Chưa responsibility nào từ chối yêu cầu hủy lịch của nhân viên phòng khám."
+      },
+      {
+        "id": "M4",
+        "source": "mapping",
+        "text": "R2 is partial: Chưa có responsibility nào nêu rằng chỉ bệnh nhân được hủy lịch hẹn của chính mình và nhân viên phòng khám không được hủy lịch."
+      }
+    ],
+    "changes": [
+      {
+        "id": "CHG1",
+        "kind": "add_responsibility",
+        "subjectIds": [
+          "C1.R5",
+          "C1"
+        ],
+        "reason": "BA đã trả lời rằng chỉ bệnh nhân được hủy lịch hẹn của chính mình và nhân viên phòng khám không được hủy lịch, nhưng chưa responsibility nào nêu điều này.",
+        "issueIds": [
+          "CN1",
+          "S3",
+          "S4",
+          "M4"
+        ]
+      }
+    ],
+    "openIssueIds": []
+  }
+}

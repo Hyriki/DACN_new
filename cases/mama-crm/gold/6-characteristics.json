@@ -1,0 +1,500 @@
+{
+  "note": "KHÔNG phải gold viết tay. Đây là output của bước 6-characteristics ghi lại từ lần chạy LLM thật ngày 17/11/2026 (Kimi K3, reasoning low, 2 call, không có finding, không có proposal) trên cases/mama-crm/input.json với analysis, components và interactions trong cases/mama-crm/gold, chưa ai duyệt nội dung. Chỉ dùng làm input cố định cho test của bước 7-restructure trên case mama-crm, vì case này chưa có gold về nội dung. Không dùng để chấm bước 6.",
+  "output": {
+    "characteristics": [
+      {
+        "id": "CH1",
+        "quality": "modifiability",
+        "name": "Configuration-driven campaigns without source-code changes",
+        "sourceRequirementIds": [
+          "NFR-MOD-001",
+          "CON-001"
+        ],
+        "operationIds": [],
+        "componentIds": [],
+        "priority": "must",
+        "goal": "A new mandator or campaign with new data structures and file formats shall be supported entirely through configuration, without modifying campaign-specific source code and without requiring programming.",
+        "conditions": null,
+        "architectural": true,
+        "effect": "This need drives the split between Campaign Configuration Management and the runtime components: campaign behaviour must be data-driven from configuration produced by the configuration operations and consumed by orchestration, exchange and format handling, so it fixes component boundaries and the configuration dependency between them.",
+        "verification": "Set up a campaign for a new mandator with new data structures and file formats purely through the administrative interface and confirm no campaign-specific source code is added or changed.",
+        "question": null
+      },
+      {
+        "id": "CH2",
+        "quality": "modifiability",
+        "name": "Campaign configuration within one workday",
+        "sourceRequirementIds": [
+          "NFR-MOD-002"
+        ],
+        "operationIds": [
+          "OP9",
+          "OP10",
+          "OP11",
+          "OP12",
+          "OP13",
+          "OP16",
+          "OP19"
+        ],
+        "componentIds": [
+          "C1"
+        ],
+        "priority": "must",
+        "goal": "InDAC administrators shall be able to configure all campaign-specific data exchange and rule aspects within one workday.",
+        "conditions": null,
+        "architectural": true,
+        "effect": "The time limit applies to the configuration operations, so the configuration capabilities must be cohesive and usable together in one place; this supports keeping all setup operations together in Campaign Configuration Management rather than scattering them across runtime components.",
+        "verification": "Time a complete campaign configuration performed by an InDAC administrator and check it fits within one workday.",
+        "question": null
+      },
+      {
+        "id": "CH3",
+        "quality": "modifiability",
+        "name": "New import and export formats configurable within two hours",
+        "sourceRequirementIds": [
+          "NFR-MOD-003",
+          "NFR-MOD-004",
+          "NFR-MOD-005",
+          "NFR-MOD-006",
+          "NFR-MOD-007",
+          "NFR-MOD-008"
+        ],
+        "operationIds": [
+          "OP14"
+        ],
+        "componentIds": [
+          "C5"
+        ],
+        "priority": "must",
+        "goal": "Given format documentation and at least 10 test records, a new CSV, fixed-field or XML import or export format shall be configurable during campaign configuration within two hours.",
+        "conditions": "Configuration takes place during campaign configuration with format documentation and at least 10 test records available.",
+        "architectural": true,
+        "effect": "All format variants share the same two-hour configurability need, which justifies concentrating configurable format interpretation in Data Format Handling as a single component used by both Mandator Data Exchange and Partner Data Exchange instead of duplicating format logic in each exchange component.",
+        "verification": "For each format type (CSV, fixed-field, XML, import and export), configure a new format from documentation and 10 test records and measure the configuration time against the two-hour limit.",
+        "question": null
+      },
+      {
+        "id": "CH4",
+        "quality": "performance",
+        "name": "Document import throughput",
+        "sourceRequirementIds": [
+          "NFR-PERF-001"
+        ],
+        "operationIds": [
+          "OP2"
+        ],
+        "componentIds": [
+          "C3"
+        ],
+        "priority": "must",
+        "goal": "The system shall import and fully process 250,000 scanned documents, including associated image files, within 24 hours.",
+        "conditions": "Batch of 250,000 scanned documents with associated image files.",
+        "architectural": true,
+        "effect": "Full processing of the import involves Mandator Data Exchange together with Data Format Handling, Data Transport and archiving before processing, so the sustained throughput target shapes how these components coordinate during high-volume imports and favours batch-oriented processing across them.",
+        "verification": "Run an import of 250,000 scanned documents with image files and measure the elapsed time until processing is complete against the 24-hour limit.",
+        "question": "Which campaign type and processing steps does 'fully process' cover for the scanned documents, so the 24-hour measurement scope is defined?"
+      },
+      {
+        "id": "CH5",
+        "quality": "performance",
+        "name": "CSV record import throughput",
+        "sourceRequirementIds": [
+          "NFR-PERF-002"
+        ],
+        "operationIds": [
+          "OP2",
+          "OP14"
+        ],
+        "componentIds": [
+          "C3",
+          "C5"
+        ],
+        "priority": "must",
+        "goal": "The system shall import and fully process 100,000 records from a CSV file within 30 minutes.",
+        "conditions": "Import of 100,000 records from a single CSV file.",
+        "architectural": true,
+        "effect": "The 30-minute target binds the CSV import path spanning Mandator Data Exchange and Data Format Handling, requiring their coordination to sustain high-volume record intake rather than handling records in a slow interactive manner.",
+        "verification": "Import a CSV file with 100,000 records and measure the time until all records are fully processed against the 30-minute limit.",
+        "question": null
+      },
+      {
+        "id": "CH6",
+        "quality": "security",
+        "name": "Mandator data isolation",
+        "sourceRequirementIds": [
+          "NFR-SEC-001"
+        ],
+        "operationIds": [],
+        "componentIds": [],
+        "priority": "must",
+        "goal": "Client and campaign data belonging to one mandator shall never be accessible to another mandator.",
+        "conditions": null,
+        "architectural": true,
+        "effect": "Isolation must hold wherever mandator data is stored or exchanged, affecting how Mandator Data Exchange, Partner Data Exchange and the retained data in Campaign Evidence and Retention separate and guard mandator-scoped data and how access is coordinated across those boundaries.",
+        "verification": "Attempt to access one mandator's client and campaign data through another mandator's access paths and confirm access is denied in all cases.",
+        "question": null
+      },
+      {
+        "id": "CH7",
+        "quality": "auditability",
+        "name": "Timely auditor access to retained evidence",
+        "sourceRequirementIds": [
+          "NFR-SEC-002"
+        ],
+        "operationIds": [
+          "OP17",
+          "OP20"
+        ],
+        "componentIds": [
+          "C8"
+        ],
+        "priority": "must",
+        "goal": "Incoming campaign evidence retained for its applicable period shall be made completely accessible to an authorized auditor within at most 90 minutes.",
+        "conditions": "Evidence retained for its applicable period, normally 90 to 180 days after campaign end.",
+        "architectural": true,
+        "effect": "The 90-minute retrieval guarantee concerns the archived evidence handled by Campaign Evidence and Retention, supporting a dedicated component that archives incoming files before processing and provides auditor access as its own responsibility rather than leaving it inside processing components.",
+        "verification": "Request the complete retained evidence of a campaign as an authorized auditor and measure the time until full access is provided against the 90-minute limit.",
+        "question": null
+      },
+      {
+        "id": "CH8",
+        "quality": "security",
+        "name": "PCI DSS compliance for financial data",
+        "sourceRequirementIds": [
+          "NFR-SEC-003"
+        ],
+        "operationIds": [],
+        "componentIds": [],
+        "priority": "must",
+        "goal": "Campaigns involving clients' financial data shall process and manage that data in compliance with PCI DSS requirements.",
+        "conditions": "Applies to campaigns that involve clients' financial data.",
+        "architectural": true,
+        "effect": "PCI DSS obligations apply to every component that processes, exchanges or retains client financial data, constraining how Mandator Data Exchange, Partner Data Exchange, Data Transport and Campaign Evidence and Retention handle, protect and purge such data and how their responsibilities are separated.",
+        "verification": "Assess the processing and management of client financial data in affected campaigns against the applicable PCI DSS requirements.",
+        "question": null
+      },
+      {
+        "id": "CH9",
+        "quality": "privacy",
+        "name": "Partner data minimality",
+        "sourceRequirementIds": [
+          "NFR-SEC-004",
+          "FR-003"
+        ],
+        "operationIds": [
+          "OP3"
+        ],
+        "componentIds": [
+          "C4"
+        ],
+        "priority": "must",
+        "goal": "Outbound partner interfaces shall enforce data minimality so that each partner receives only the client attributes needed for its campaign task.",
+        "conditions": null,
+        "architectural": true,
+        "effect": "Enforcing per-partner attribute restriction on outbound data is a distinguishing responsibility of the partner-facing exchange, supporting the separate Partner Data Exchange component and its filtering of client data before it passes through format handling and transport.",
+        "verification": "Inspect the client data sent to each partner and confirm it contains only the attributes required for that partner's assigned campaign activity.",
+        "question": null
+      },
+      {
+        "id": "CH10",
+        "quality": "reliability",
+        "name": "Trustworthy financial activity reports",
+        "sourceRequirementIds": [
+          "NFR-REL-001",
+          "FR-008"
+        ],
+        "operationIds": [
+          "OP8"
+        ],
+        "componentIds": [
+          "C7"
+        ],
+        "priority": "must",
+        "goal": "Reports of campaign activities that cause charges shall be reliable and trustworthy for both mandators and partners.",
+        "conditions": null,
+        "architectural": true,
+        "effect": "The trustworthiness need justifies keeping financially relevant reporting as its own responsibility in Campaign Reporting, which must obtain complete and correct evaluated results from Partner Data Exchange rather than mixing ad-hoc reporting into other components.",
+        "verification": "Compare financial activity reports against the underlying evaluated campaign activities and results to confirm the reported charges are complete and correct.",
+        "question": null
+      },
+      {
+        "id": "CH11",
+        "quality": "auditability",
+        "name": "Archiving of incoming files before processing",
+        "sourceRequirementIds": [
+          "FR-017"
+        ],
+        "operationIds": [
+          "OP17"
+        ],
+        "componentIds": [
+          "C8"
+        ],
+        "priority": "must",
+        "goal": "Every incoming file shall be archived for the campaign's required audit period before campaign-specific processing changes its contents.",
+        "conditions": null,
+        "architectural": true,
+        "effect": "Archiving must occur before any processing alters a file, which forces a coordination point between Data Format Handling and Campaign Evidence and Retention so that every incoming file passes through archiving first; this is reflected in the explicit dependency between those components.",
+        "verification": "Submit incoming files and confirm an unaltered archived copy exists for each file for the campaign's audit period before any processing output is produced.",
+        "question": null
+      },
+      {
+        "id": "CH12",
+        "quality": "data_integrity",
+        "name": "Configured deletion of campaign data",
+        "sourceRequirementIds": [
+          "FR-018",
+          "CON-016"
+        ],
+        "operationIds": [
+          "OP18"
+        ],
+        "componentIds": [
+          "C8"
+        ],
+        "priority": "must",
+        "goal": "Configured deletion activities for client and campaign data shall be executed after the applicable completion or termination period, including associated backups, configuration and metadata when the campaign is closed, and all such data shall be purgeable when the campaign lifecycle requires deletion.",
+        "conditions": "After the applicable campaign completion or termination period, when the campaign is closed.",
+        "architectural": true,
+        "effect": "Complete purging spans business data, backups, configuration and metadata held by several components, so deletion must be coordinated by Campaign Evidence and Retention across the components that store campaign-related data, affecting their dependencies at campaign closure.",
+        "verification": "Close a campaign after its retention period and verify that client and campaign data, backups, configuration and metadata are no longer present or recoverable.",
+        "question": null
+      },
+      {
+        "id": "CH13",
+        "quality": "other",
+        "name": "Maintainable technical documentation",
+        "sourceRequirementIds": [
+          "NFR-MNT-001",
+          "CON-009"
+        ],
+        "operationIds": [],
+        "componentIds": [],
+        "priority": "must",
+        "goal": "The system shall have maintainable, understandable and expressive technical documentation suitable for long-lived and cost-effective operation, and technical documentation is a required part of the long-lived system delivery.",
+        "conditions": null,
+        "architectural": false,
+        "effect": "Documentation quality supports long-lived operation but does not change which components exist, how operations are grouped or how components depend on and coordinate with each other.",
+        "verification": "Review the delivered technical documentation for completeness, understandability and currency against the delivered system.",
+        "question": null
+      },
+      {
+        "id": "CH14",
+        "quality": "interoperability",
+        "name": "Configurable exchange formats and transport channels",
+        "sourceRequirementIds": [
+          "FR-014",
+          "FR-015"
+        ],
+        "operationIds": [
+          "OP14",
+          "OP15"
+        ],
+        "componentIds": [
+          "C5",
+          "C6"
+        ],
+        "priority": "must",
+        "goal": "The system shall import and export configurable CSV, fixed-record-length and XML data formats with variations in field order, delimiters and validation rules, and shall exchange campaign data over FTP, SFTP, HTTP and HTTPS acting as client or server as a campaign requires.",
+        "conditions": null,
+        "architectural": true,
+        "effect": "The shared nature of format interpretation and transport across mandator and partner exchanges justifies separate Data Format Handling and Data Transport components that both exchange components depend on, rather than embedding these concerns in each exchange component.",
+        "verification": "Exchange campaign data with each supported format and transport variant, in both client and server roles, and confirm correct import and export.",
+        "question": null
+      },
+      {
+        "id": "CH15",
+        "quality": "other",
+        "name": "Configurable per-activity transmission protection",
+        "sourceRequirementIds": [
+          "FR-016"
+        ],
+        "operationIds": [
+          "OP16"
+        ],
+        "componentIds": [
+          "C1"
+        ],
+        "priority": "must",
+        "goal": "For each campaign activity, administrators shall be able to configure lossless compression, encryption, credentials, checksums and transmission metadata.",
+        "conditions": null,
+        "architectural": false,
+        "effect": "These settings are configuration items produced by Campaign Configuration Management and consumed by transport; they add configurable parameters but do not by themselves change component boundaries or coordination beyond the existing configuration dependency.",
+        "verification": "Configure compression, encryption, credentials, checksums and transmission metadata for an activity and confirm the corresponding exchange applies them.",
+        "question": null
+      },
+      {
+        "id": "CH16",
+        "quality": "deployment",
+        "name": "One virtual machine per campaign instance",
+        "sourceRequirementIds": [
+          "CON-010"
+        ],
+        "operationIds": [
+          "OP19"
+        ],
+        "componentIds": [
+          "C1"
+        ],
+        "priority": "must",
+        "goal": "Every MaMa-CRM campaign instance shall be operable in its own virtual machine.",
+        "conditions": null,
+        "architectural": false,
+        "effect": "This constraint restricts how campaign instances are deployed and isolated at runtime, not the logical component boundaries, operation grouping or dependencies.",
+        "verification": "Start and operate a campaign instance in its own virtual machine and confirm it runs independently of other instances.",
+        "question": null
+      },
+      {
+        "id": "CH17",
+        "quality": "deployment",
+        "name": "Batch or background operation",
+        "sourceRequirementIds": [
+          "CON-011"
+        ],
+        "operationIds": [],
+        "componentIds": [],
+        "priority": "must",
+        "goal": "The campaign runtime shall operate in batch or background mode to minimize operational overhead.",
+        "conditions": null,
+        "architectural": false,
+        "effect": "Running runtime processing in batch or background mode is an operational and deployment characteristic that does not alter which components exist or how they depend on each other.",
+        "verification": "Observe campaign runtime processing and confirm it executes in batch or background mode without interactive operation.",
+        "question": null
+      },
+      {
+        "id": "CH18",
+        "quality": "other",
+        "name": "Configuration through Eclipse plugin or browser interface",
+        "sourceRequirementIds": [
+          "CON-012"
+        ],
+        "operationIds": [
+          "OP9",
+          "OP10",
+          "OP11",
+          "OP12",
+          "OP13",
+          "OP16",
+          "OP19"
+        ],
+        "componentIds": [
+          "C1"
+        ],
+        "priority": "must",
+        "goal": "Complete campaign configuration shall be possible through a custom Eclipse plugin or, alternatively, a browser interface.",
+        "conditions": null,
+        "architectural": false,
+        "effect": "The choice between an Eclipse plugin and a browser interface concerns the user-interface technology of the administrative interface, not the logical grouping of configuration operations or their dependencies.",
+        "verification": "Perform a complete campaign configuration through the chosen administrative interface and confirm all configuration capabilities are reachable.",
+        "question": null
+      },
+      {
+        "id": "CH19",
+        "quality": "other",
+        "name": "Java runtime platform",
+        "sourceRequirementIds": [
+          "CON-002"
+        ],
+        "operationIds": [],
+        "componentIds": [],
+        "priority": "must",
+        "goal": "MaMa-CRM shall run on a Java runtime newer than version 1.6.",
+        "conditions": null,
+        "architectural": false,
+        "effect": "This constraint restricts the runtime platform technology only and has no effect on component boundaries, operation grouping or coordination.",
+        "verification": "Run the system on a Java runtime newer than 1.6 and confirm correct operation.",
+        "question": null
+      },
+      {
+        "id": "CH20",
+        "quality": "other",
+        "name": "Oracle Database for campaign data storage",
+        "sourceRequirementIds": [
+          "CON-003"
+        ],
+        "operationIds": [],
+        "componentIds": [],
+        "priority": "must",
+        "goal": "Oracle Database shall be used for campaign data storage because of the operator's licensing agreement.",
+        "conditions": null,
+        "architectural": false,
+        "effect": "This constraint mandates a database technology for licensing reasons and does not change the logical components, their operations or their dependencies.",
+        "verification": "Inspect the deployed system and confirm campaign data storage uses Oracle Database.",
+        "question": null
+      },
+      {
+        "id": "CH21",
+        "quality": "other",
+        "name": "Linux operating platform",
+        "sourceRequirementIds": [
+          "CON-004"
+        ],
+        "operationIds": [],
+        "componentIds": [],
+        "priority": "must",
+        "goal": "The system shall run on Linux, preferably a hardened Red Hat Enterprise Linux edition.",
+        "conditions": null,
+        "architectural": false,
+        "effect": "This constraint restricts the operating-system platform only and leaves component boundaries, dependencies and coordination unaffected.",
+        "verification": "Deploy and operate the system on the specified Linux platform and confirm correct operation.",
+        "question": null
+      },
+      {
+        "id": "CH22",
+        "quality": "other",
+        "name": "Open-source license restrictions",
+        "sourceRequirementIds": [
+          "CON-005"
+        ],
+        "operationIds": [],
+        "componentIds": [],
+        "priority": "must",
+        "goal": "Open-source frameworks may be used only with licenses acceptable to InDAC; GNU and FSF licenses are prohibited.",
+        "conditions": null,
+        "architectural": false,
+        "effect": "License acceptability restricts which third-party frameworks may be selected during development, not the logical component structure.",
+        "verification": "Review the licenses of all used open-source frameworks against InDAC's acceptability criteria and the GNU/FSF prohibition.",
+        "question": null
+      },
+      {
+        "id": "CH23",
+        "quality": "other",
+        "name": "Preferred development methods and tools",
+        "sourceRequirementIds": [
+          "CON-006",
+          "CON-007",
+          "CON-008"
+        ],
+        "operationIds": [],
+        "componentIds": [],
+        "priority": "should",
+        "goal": "Code generation or model-driven software development is preferred, use of a UML modeling tool is recommended, and an iterative development process is preferred but not mandated.",
+        "conditions": null,
+        "architectural": false,
+        "effect": "These are development-process and tooling preferences that do not constrain the system's component boundaries, dependencies or coordination.",
+        "verification": "Check the development process and tooling used against the stated preferences.",
+        "question": null
+      },
+      {
+        "id": "CH24",
+        "quality": "other",
+        "name": "In-house operation and scope limits",
+        "sourceRequirementIds": [
+          "CON-013",
+          "CON-014",
+          "CON-015"
+        ],
+        "operationIds": [],
+        "componentIds": [],
+        "priority": "must",
+        "goal": "MaMa-CRM shall be operated exclusively by InDAC and not become a marketable product, shall not replace a conventional general-purpose CRM system, and shall not perform billing or payment for charges generated by campaign activities.",
+        "conditions": null,
+        "architectural": false,
+        "effect": "These constraints delimit the product's business scope and operating organization; they confirm what the system is not but do not change the given component boundaries or dependencies.",
+        "verification": "Review the system scope and operation model to confirm it is operated only by InDAC and contains no general-purpose CRM or billing/payment functionality.",
+        "question": null
+      }
+    ],
+    "proposals": []
+  }
+}
