@@ -33,7 +33,7 @@ Xong khi:
 4. Review accept/reject được ghi theo revision; revision cũ không bị ghi đè.
 5. Có bảng số liệu trên 5–8 case (xem "Đo").
 
-**Mốc đang làm: Tuần 1 — `6-characteristics`.** Đã xong: `0-input`, `8-render`, `src/llm/`, `1-clarify` (gold v5; live clinic × 3 không và có câu trả lời, mama-crm × 3 đều pass), `2-workflows`, `3-components`, `4-mapping` (chạy live 15–16/11/2026: mỗi bước clinic × 3 và mama-crm × 1 đều pass, không finding blocking hay warning) và `5-interactions` (live 17/11/2026: clinic × 3 và mama-crm × 1 pass, không finding; 3 call mỗi run). Cập nhật dòng này khi chuyển mốc.
+**Mốc đang làm: Tuần 1 — `7-restructure`.** Đã xong: `0-input`, `8-render`, `src/llm/`, `1-clarify` (gold v5; live clinic × 3 không và có câu trả lời, mama-crm × 3 đều pass), `2-workflows`, `3-components`, `4-mapping` (chạy live 15–16/11/2026: mỗi bước clinic × 3 và mama-crm × 1 đều pass, không finding blocking hay warning) `5-interactions` (live 17/11/2026: clinic × 3 và mama-crm × 1 pass, không finding; 3 call mỗi run) và `6-characteristics` (live 17/11/2026: clinic × 3 và mama-crm × 1 pass ngay lần đầu, không finding, không proposal nào). Cập nhật dòng này khi chuyển mốc.
 
 ## Bài học từ DACN_old
 
@@ -119,7 +119,7 @@ Bản đồ đầy đủ và bảng "lỗi ở đâu, sửa ở đó" nằm tron
 - [x] `3-components` — Initial components
 - [x] `4-mapping` — Map requirement / acceptance criterion → component
 - [x] `5-interactions` — Roles, responsibilities, interactions, scenario walkthrough
-- [ ] `6-characteristics` — Architectural characteristics ở mức action (không có source thì không đề xuất split)
+- [x] `6-characteristics` — Architectural characteristics ở mức action (không có source thì không đề xuất split)
 - [ ] `7-restructure` — Patch ops, tối đa 2 vòng 7 → 5–6
 - [x] `8-render` — Validate model → PlantUML → SVG (code cố định, không LLM)
 - [ ] `9-review` — User review, accept/reject theo revision
