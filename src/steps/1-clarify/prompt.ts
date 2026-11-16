@@ -26,7 +26,7 @@ Rules:
 - Merge related questions into one issue. Do not ask about optional details.
 - Do not present a proposed answer as if it were a fact. Do not invent requirements.
 - In \`summary\` and \`affects\`, name only concepts that appear in the input. Do not bring in features, policies or technologies the input does not mention.
-- Write \`summary\`, \`affects\` and \`question\` in the language of the requirements.
+- Write \`summary\`, \`affects\` and \`question\` in the language the requirement texts are written in. Do not translate and do not switch to another language.
 - An empty list is a valid answer when there is nothing to raise.
 
 Answer with JSON only, following the given schema.`;
@@ -75,6 +75,9 @@ export function buildMessages(input: SystemInput, answered: readonly AnsweredCla
       ),
     );
   }
+  // Last, so it is the freshest instruction: the system prompt's language rule alone was ignored on mama-crm.
+  const first = input.functional_requirements[0];
+  if (first) sections.push(section('Output language', [`Write every summary, affects and question in the same language as the requirement texts above (the first one is "${first.text}"). Do not translate.`]));
   return [
     { role: 'system', content: SYSTEM },
     { role: 'user', content: sections.join('\n\n') },

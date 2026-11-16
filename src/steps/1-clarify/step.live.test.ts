@@ -52,6 +52,7 @@ const N1: GoldEntry = gold.alreadyInInput[0];
 
 const runs: { name: string; result: ClarifyResult }[] = [];
 const caseOf = (name: string) => (name.startsWith('C') ? 'mama-crm' : 'clinic');
+const GERMAN = /[äöüß]|\b(welche|wie|und|der|wird|ist|nicht|oder|für)\b/i;
 const minIssuesOf = (name: string): number => (name.startsWith('C') ? mamaCrmGold.minIssues : gold.minIssues);
 
 function count<T>(items: T[], key: (item: T) => string): string {
@@ -133,7 +134,7 @@ describe('1-clarify (live)', { timeout: 15 * 60_000 }, () => {
     expect(again).toEqual([]);
   });
 
-  it('C. mama-crm × 3: every call succeeds with at least minIssues issues', async () => {
+  it('C. mama-crm × 3: every call succeeds with at least minIssues issues, written in English', async () => {
     // No content gold for this case: only that the step runs and does not come back empty or cut short.
     const results: ClarifyResult[] = [];
     for (let sample = 0; sample < 3; sample += 1) {
@@ -144,6 +145,10 @@ describe('1-clarify (live)', { timeout: 15 * 60_000 }, () => {
     for (const result of results) {
       expect(result.ok).toBe(true);
       expect(result.issues.length).toBeGreaterThanOrEqual(mamaCrmGold.minIssues);
+      // The input is English; every run of 15-16/11/2026 answered in German. A crude check, enough to catch that.
+      for (const issue of result.issues) {
+        for (const text of [issue.summary, issue.affects, issue.question ?? '']) expect(text, issue.id).not.toMatch(GERMAN);
+      }
     }
   });
 });

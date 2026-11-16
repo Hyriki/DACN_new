@@ -125,6 +125,18 @@ describe('1-clarify prompt', () => {
     await clarify(clinic, { artefactDir, answered: answers.answers }, llm.deps);
     expect(llm.calls[0]!.messages[1]!.content).toContain(answers.answers[0].answer);
   });
+
+  it('2c. the user message ends by anchoring the output language on the first requirement text', () => {
+    // Live runs of 15-16/11/2026: every mama-crm run (6 of 6) asked its questions in German although the input is English.
+    for (const input of [clinic, mamaCrm]) {
+      for (const answered of [[], answers.answers]) {
+        const user = buildMessages(input, answered)[1]!.content;
+        const headings = user.split('\n').filter((l) => l.startsWith('## '));
+        expect(headings.at(-1)).toBe('## Output language');
+        expect(user.slice(user.lastIndexOf('## Output language'))).toContain(`"${input.functional_requirements[0]!.text}"`);
+      }
+    }
+  });
 });
 
 describe('1-clarify contract', () => {
