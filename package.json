@@ -6,7 +6,8 @@
     "test": "vitest run",
     "test:live": "LIVE_LLM=1 vitest run",
     "typecheck": "tsc --noEmit",
-    "render": "tsx src/pipeline/render-case.ts"
+    "render": "tsx src/pipeline/render-case.ts",
+    "run-case": "tsx src/pipeline/run-case.ts"
   },
   "dependencies": {
     "zod": "^4.6.7"
