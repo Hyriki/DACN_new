@@ -856,12 +856,14 @@ describe('directory structure', () => {
     }
   });
 
-  it('nothing outside the directory imports it', () => {
+  it('nothing outside the directory but pipeline/ imports it', () => {
     const walk = (url: URL): URL[] =>
       readdirSync(url, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(new URL(`${e.name}/`, url)) : e.name.endsWith('.ts') ? [new URL(e.name, url)] : []));
     const roots = [new URL('../../', import.meta.url), new URL('../../../eval/', import.meta.url)];
     for (const file of roots.flatMap(walk)) {
       if (file.pathname.includes('/steps/4-mapping/')) continue;
+      // pipeline/ is the one place that knows the order of the steps (CLAUDE.md).
+      if (file.pathname.includes('/src/pipeline/')) continue;
       for (const s of specifiers(readFileSync(file, 'utf8'))) expect(s, file.pathname).not.toContain('4-mapping');
     }
   });
