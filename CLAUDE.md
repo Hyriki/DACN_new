@@ -33,7 +33,7 @@ Xong khi:
 4. Review accept/reject được ghi theo revision; revision cũ không bị ghi đè.
 5. Có bảng số liệu trên 5–8 case (xem "Đo").
 
-**Mốc đang làm: Tuần 1 — `4-mapping`.** Đã xong: `0-input`, `8-render`, `src/llm/`, `1-clarify` (gold v5; live clinic × 3 không và có câu trả lời, mama-crm × 3 đều pass), `2-workflows` và `3-components` (chạy live 15/11/2026: mỗi bước clinic × 3 và mama-crm × 1 đều pass, không finding blocking hay warning). Cập nhật dòng này khi chuyển mốc.
+**Mốc đang làm: Tuần 1 — `5-interactions`.** Đã xong: `0-input`, `8-render`, `src/llm/`, `1-clarify` (gold v5; live clinic × 3 không và có câu trả lời, mama-crm × 3 đều pass), `2-workflows`, `3-components` và `4-mapping` (chạy live 15–16/11/2026: mỗi bước clinic × 3 và mama-crm × 1 đều pass, không finding blocking hay warning). Cập nhật dòng này khi chuyển mốc.
 
 ## Bài học từ DACN_old
 
@@ -117,7 +117,7 @@ Bản đồ đầy đủ và bảng "lỗi ở đâu, sửa ở đó" nằm tron
 - [x] `1-clarify` — Phân tích nghĩa, phân loại finding, clarification (4.2)
 - [x] `2-workflows` — Actors, actions, workflows, operation–data–rules
 - [x] `3-components` — Initial components
-- [ ] `4-mapping` — Map requirement / acceptance criterion → component
+- [x] `4-mapping` — Map requirement / acceptance criterion → component
 - [ ] `5-interactions` — Roles, responsibilities, interactions, scenario walkthrough
 - [ ] `6-characteristics` — Architectural characteristics ở mức action (không có source thì không đề xuất split)
 - [ ] `7-restructure` — Patch ops, tối đa 2 vòng 7 → 5–6
