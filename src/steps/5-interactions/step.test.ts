@@ -293,7 +293,7 @@ describe('prompt.ts', () => {
   it('system prompts state each point', () => {
     const [a, b, c] = all.map((m) => m[0]!.content);
     for (const word of ['from', 'to', 'capability', 'basis', 'explicit', 'inferred', 'unknown', 'Shared data', 'At most one relationship']) expect(a).toContain(word);
-    for (const word of ['normal', 'exception', 'sources', 'componentIds', 'covered', 'partial', 'not_covered', 'uncovered', 'assumptions']) expect(b).toContain(word);
+    for (const word of ['normal', 'exception', 'sources', 'componentIds', 'covered', 'partial', 'not_covered', 'uncovered', 'assumptions', 'constrains the system as a whole']) expect(b).toContain(word);
     for (const word of ['missing_responsibility', 'overlapping_responsibility', 'too_broad', 'too_narrow', 'missing_interaction', 'An empty list']) expect(c).toContain(word);
     for (const s of [a, b, c]) expect(s).toContain('Do not invent');
   });

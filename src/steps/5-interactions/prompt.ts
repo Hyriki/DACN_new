@@ -36,6 +36,7 @@ const SCENARIOS_SYSTEM = `${CONTEXT} The dependencies between the components are
 
 Rules:
 - For each workflow, walk through its normal flow, and each exception that the workflow lists or that a requirement, an acceptance criterion, a business rule or an answer of the BA implies. Add a scenario for a requirement, criterion or rule that no workflow covers.
+- Do not write a scenario for a requirement that constrains the system as a whole (a quality target such as response time, a load condition, or a constraint on where or how the system runs). Those are analysed in a later step, not walked through here.
 - \`workflowId\`: the workflow walked through, chosen from the given ids; null for a scenario that comes from a requirement or a rule alone.
 - \`kind\`: \`normal\` for the expected flow, \`exception\` for a condition that is not met, a conflict or a refused action.
 - \`name\`: a short phrase naming the situation.
