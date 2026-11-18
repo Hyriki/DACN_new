@@ -53,7 +53,8 @@ export function loadConfig(env: Env): LlmConfig {
     maxRetries: integer(env, 'LLM_MAX_RETRIES', 2, 0),
     reasoningEffort: effort as ReasoningEffort | null,
     maxOutputTokens: integer(env, 'LLM_MAX_OUTPUT_TOKENS', 32_768, 1),
-    maxCalls: integer(env, 'LLM_MAX_CALLS', 20, 1),
+    // run-case with two restructure passes makes about 25 calls (measured 18/11/2026); 40 leaves room for retries.
+    maxCalls: integer(env, 'LLM_MAX_CALLS', 40, 1),
   };
 }
 

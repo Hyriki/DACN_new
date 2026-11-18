@@ -13,7 +13,7 @@ describe('llm loadConfig', () => {
       maxRetries: 2,
       reasoningEffort: null,
       maxOutputTokens: 32768,
-      maxCalls: 20,
+      maxCalls: 40,
     });
   });
 
