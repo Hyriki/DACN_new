@@ -1,0 +1,117 @@
+import { join } from 'node:path';
+import type { AnsweredClarification } from '../contracts/clarification.js';
+import type { ComponentCandidate } from '../contracts/components.js';
+import type { SystemInput } from '../contracts/input.js';
+import type { InteractionRecord } from '../contracts/interactions.js';
+import type { MappingOutput } from '../contracts/mapping.js';
+import type { RestructuredModel } from '../contracts/restructure.js';
+import type { WorkflowAnalysis } from '../contracts/workflows.js';
+import type { ReasoningEffort } from '../llm/config.js';
+import { analyseInteractions, type InteractionsResult } from '../steps/5-interactions/step.js';
+import { analyseCharacteristics, type CharacteristicsResult } from '../steps/6-characteristics/step.js';
+import { collectIssues, restructure, type RestructureResult } from '../steps/7-restructure/step.js';
+
+/** Restructure passes before the model is left pending review with its open issues. */
+export const MAX_PASSES = 2;
+
+/**
+ * Why the loop stopped (report 4.3.5): no issue left; step 7 changed nothing
+ * (no progress); the pass limit was reached; or a step had a blocking finding.
+ * Only `no_issues` means nothing is left for the BA; the others leave open issues.
+ */
+export type StopReason = 'no_issues' | 'no_progress' | 'limit' | 'blocked';
+
+export type StepRun =
+  | { step: '5-interactions'; revision: number; result: InteractionsResult }
+  | { step: '6-characteristics'; revision: number; result: CharacteristicsResult }
+  | { step: '7-restructure'; revision: number; result: RestructureResult };
+
+export interface RefineResult {
+  stopped: StopReason;
+  /** The latest model: revision 0 is steps 3 and 5, each pass that changed something adds 1. */
+  model: RestructuredModel;
+  /** The mapping of `model`. */
+  mapping: MappingOutput;
+  /** Ids of the issues the latest pass left open (record ids of that revision's steps 4-6). */
+  openIssueIds: string[];
+  /** Every step run, in order. */
+  runs: StepRun[];
+}
+
+export interface RefineOptions {
+  answered: readonly AnsweredClarification[];
+  /** Run directory; step N on revision R writes to `<runDir>/<step>/rev-<R>/`. */
+  runDir: string;
+  reasoningEffort?: ReasoningEffort;
+  useCache?: boolean;
+  maxPasses?: number;
+}
+
+/** Test seam only. */
+export interface RefineSteps {
+  analyseInteractions: typeof analyseInteractions;
+  analyseCharacteristics: typeof analyseCharacteristics;
+  restructure: typeof restructure;
+  collectIssues: typeof collectIssues;
+}
+
+/**
+ * Steps 5-7 and the loop back from 7 to 5-6 (report 4.3.4-4.3.5, Figure 4.3).
+ * Steps 5-6 look at revision 0; while they leave issues, step 7 runs one pass
+ * and, when it changed the model, steps 5-6 recheck the new revision. Step 5
+ * rechecks the model's relationships instead of stating them again, so their
+ * ids survive across revisions. Step 4 does not run again: step 7 maps again
+ * what it touched. At most `maxPasses` restructure passes.
+ */
+export async function refine(
+  input: SystemInput,
+  analysis: WorkflowAnalysis,
+  components: readonly ComponentCandidate[],
+  mapping: MappingOutput,
+  options: RefineOptions,
+  steps: Partial<RefineSteps> = {},
+): Promise<RefineResult> {
+  const s: RefineSteps = { analyseInteractions, analyseCharacteristics, restructure, collectIssues, ...steps };
+  const maxPasses = options.maxPasses ?? MAX_PASSES;
+  const common = {
+    answered: options.answered,
+    ...(options.reasoningEffort === undefined ? {} : { reasoningEffort: options.reasoningEffort }),
+    ...(options.useCache === undefined ? {} : { useCache: options.useCache }),
+  };
+  const dir = (step: string, revision: number) => join(options.runDir, step, `rev-${revision}`);
+  const runs: StepRun[] = [];
+
+  let revision = 0;
+  let current: ComponentCandidate[] = [...components];
+  let relationships: InteractionRecord[] | undefined;
+  let currentMapping = mapping;
+  for (let pass = 0; ; pass++) {
+    const r5 = await s.analyseInteractions(input, analysis, { components: current }, currentMapping, {
+      ...common,
+      artefactDir: dir('5-interactions', revision),
+      ...(relationships === undefined ? {} : { relationships }),
+    });
+    runs.push({ step: '5-interactions', revision, result: r5 });
+    const model: RestructuredModel = { revision, components: current, relationships: r5.output.relationships };
+    const done = (stopped: StopReason, openIssueIds: string[]): RefineResult => ({ stopped, model, mapping: currentMapping, openIssueIds, runs });
+    if (!r5.ok) return done('blocked', []);
+
+    const r6 = await s.analyseCharacteristics(input, analysis, { components: current }, r5.output, { ...common, artefactDir: dir('6-characteristics', revision) });
+    runs.push({ step: '6-characteristics', revision, result: r6 });
+    if (!r6.ok) return done('blocked', []);
+
+    const issues = s.collectIssues(model, currentMapping, r5.output, r6.output);
+    if (issues.length === 0) return done('no_issues', []);
+    if (pass >= maxPasses) return done('limit', issues.map((i) => i.id));
+
+    const r7 = await s.restructure(input, analysis, model, currentMapping, r5.output, r6.output, { ...common, artefactDir: dir('7-restructure', revision) });
+    runs.push({ step: '7-restructure', revision, result: r7 });
+    if (!r7.ok) return done('blocked', issues.map((i) => i.id));
+    if (!r7.changed) return done('no_progress', r7.output.openIssueIds);
+
+    revision = r7.output.model.revision;
+    current = r7.output.model.components;
+    relationships = r7.output.model.relationships;
+    currentMapping = r7.output.mapping;
+  }
+}

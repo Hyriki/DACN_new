@@ -112,6 +112,11 @@ runs/clinic/<run>/
 
 Đọc các file của một bước theo đúng thứ tự trên. **File đầu tiên sai chỉ ra chỗ sửa.**
 
+Bước 5–7 chạy trong vòng lặp 7 → 5–6 (`pipeline/refine.ts`, tối đa 2 lượt restructure), nên mỗi lần chạy nằm ở
+`<bước>/rev-<n>/`, với n là revision của model mà bước đó nhìn vào: `5-interactions/rev-0/`, `7-restructure/rev-0/`
+(ra revision 1), `5-interactions/rev-1/`, ... Revision cũ không bị ghi đè. Lý do vòng lặp dừng (`no_issues`,
+`no_progress`, `limit`, `blocked`) và các issue còn mở nằm trong `model.json` và `summary.json`.
+
 Bước gọi LLM nhiều lần (như `2-workflows`) cho mỗi call một thư mục con mang tên call đó: `2-workflows/operations-1/`, `operations-2/`, ... rồi `2-workflows/workflows/`. `request.json`, `raw.json` và `attempts.jsonl` của từng call nằm trong thư mục con của nó, nên call sau không ghi đè call trước. `input.json`, `normalized.json`, `output.json` và `findings.json` vẫn nằm ở thư mục của bước và gộp mọi call theo thứ tự.
 
 ## Lỗi ở đâu, sửa ở đó

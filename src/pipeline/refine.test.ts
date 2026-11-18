@@ -1,0 +1,118 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { CharacteristicsOutput } from '../contracts/characteristics.js';
+import { ComponentsOutput } from '../contracts/components.js';
+import { SystemInput } from '../contracts/input.js';
+import { InteractionsOutput } from '../contracts/interactions.js';
+import { MappingOutput } from '../contracts/mapping.js';
+import type { IssueRecord, RestructuredModel } from '../contracts/restructure.js';
+import { WorkflowAnalysis } from '../contracts/workflows.js';
+import type { CharacteristicsResult } from '../steps/6-characteristics/step.js';
+import type { InteractionsResult } from '../steps/5-interactions/step.js';
+import type { RestructureResult } from '../steps/7-restructure/step.js';
+import { MAX_PASSES, refine, type RefineSteps } from './refine.js';
+
+const readJson = (path: string): any => JSON.parse(readFileSync(new URL(`../../cases/${path}`, import.meta.url), 'utf8'));
+const input = SystemInput.parse(readJson('clinic/input.json'));
+const analysis = WorkflowAnalysis.parse(readJson('clinic/gold/2-workflows.json').analysis);
+const components = ComponentsOutput.parse(readJson('clinic/gold/3-components.json').output).components;
+const mapping = MappingOutput.parse(readJson('clinic/gold/4-mapping.json').output);
+const interactions = InteractionsOutput.parse(readJson('clinic/gold/5-interactions.json').output);
+const characteristics = CharacteristicsOutput.parse(readJson('clinic/gold/6-characteristics.json').output);
+
+const USAGE = { promptTokens: 1, completionTokens: 1, totalTokens: 2, reasoningTokens: null, cachedTokens: null };
+const base = { findings: [], usage: USAGE, latencyMs: 1, calls: 1 };
+const ISSUE: IssueRecord = { id: 'CN1', source: 'concern', text: 'concern' };
+
+interface Script {
+  /** Issues collectIssues reports after steps 5-6 on each revision; missing revisions report none. */
+  issues?: Record<number, IssueRecord[]>;
+  /** Whether step 7 changes the model on each revision; default true. */
+  changes?: Record<number, boolean>;
+  /** Revisions on which step 5 has a blocking finding. */
+  block5?: number[];
+}
+
+/** Fake steps 5-7 recording what each call received. */
+function fakeSteps(script: Script = {}) {
+  const seen: { step: string; artefactDir: string; relationships?: unknown; components: string[]; mapping: MappingOutput }[] = [];
+  const steps: RefineSteps = {
+    analyseInteractions: async (_i, _a, comps, map, options) => {
+      seen.push({ step: '5', artefactDir: options.artefactDir, relationships: options.relationships, components: comps.components.map((c) => c.id), mapping: map });
+      const revision = Number(/rev-(\d+)$/.exec(options.artefactDir)![1]);
+      const ok = !(script.block5 ?? []).includes(revision);
+      return { ...base, ok, output: { ...interactions, relationships: options.relationships ? [...options.relationships] : interactions.relationships } } as InteractionsResult;
+    },
+    analyseCharacteristics: async (_i, _a, comps, _int, options) => {
+      seen.push({ step: '6', artefactDir: options.artefactDir, components: comps.components.map((c) => c.id), mapping });
+      return { ...base, ok: true, output: characteristics } as CharacteristicsResult;
+    },
+    collectIssues: (model) => script.issues?.[model.revision] ?? [],
+    restructure: async (_i, _a, model, map, _int, _ch, options) => {
+      seen.push({ step: '7', artefactDir: options.artefactDir, components: model.components.map((c) => c.id), mapping: map });
+      const changed = script.changes?.[model.revision] ?? true;
+      const next: RestructuredModel = changed
+        ? { revision: model.revision + 1, components: [...model.components, { ...model.components[0]!, id: `C${model.components.length + 1}` }], relationships: [...model.relationships.slice(1)] }
+        : model;
+      const revisedMapping = { ...map, coverage: { ...map.coverage, covered: map.coverage.covered + (changed ? 1 : 0) } };
+      return { ...base, ok: true, changed, output: { model: next, mapping: revisedMapping, issues: [ISSUE], changes: [], openIssueIds: changed ? [] : ['CN1'] } } as RestructureResult;
+    },
+  };
+  return { steps, seen };
+}
+
+const run = (script: Script = {}, maxPasses?: number) => {
+  const fake = fakeSteps(script);
+  return refine(input, analysis, components, mapping, { answered: [], runDir: '/run', ...(maxPasses === undefined ? {} : { maxPasses }) }, fake.steps).then((result) => ({ result, seen: fake.seen }));
+};
+const order = (seen: { step: string; artefactDir: string }[]) => seen.map((s) => `${s.step}@${/rev-\d+$/.exec(s.artefactDir)![0]}`);
+
+describe('refine', () => {
+  it('no issue after steps 5-6: step 7 does not run, revision 0 is the model', async () => {
+    const { result, seen } = await run();
+    expect(order(seen)).toEqual(['5@rev-0', '6@rev-0']);
+    expect(result).toMatchObject({ stopped: 'no_issues', openIssueIds: [] });
+    expect(result.model).toEqual({ revision: 0, components, relationships: interactions.relationships });
+    expect(seen[0]!.relationships).toBeUndefined();
+  });
+
+  it('one change, then no issue: steps 5-6 recheck revision 1 with its relationships, components and mapping', async () => {
+    const { result, seen } = await run({ issues: { 0: [ISSUE] } });
+    expect(order(seen)).toEqual(['5@rev-0', '6@rev-0', '7@rev-0', '5@rev-1', '6@rev-1']);
+    expect(result.stopped).toBe('no_issues');
+    expect(result.model.revision).toBe(1);
+    expect(seen[3]!.relationships).toEqual(interactions.relationships.slice(1));
+    expect(seen[3]!.components).toHaveLength(components.length + 1);
+    expect(seen[3]!.mapping.coverage.covered).toBe(mapping.coverage.covered + 1);
+    expect(result.mapping.coverage.covered).toBe(mapping.coverage.covered + 1);
+    expect(result.runs.map((r) => `${r.step}@${r.revision}`)).toEqual(['5-interactions@0', '6-characteristics@0', '7-restructure@0', '5-interactions@1', '6-characteristics@1']);
+  });
+
+  it(`stops at the limit of ${MAX_PASSES} passes and leaves the last issues open`, async () => {
+    const always = { 0: [ISSUE], 1: [ISSUE], 2: [{ ...ISSUE, id: 'S4' }] };
+    const { result, seen } = await run({ issues: always });
+    expect(order(seen)).toEqual(['5@rev-0', '6@rev-0', '7@rev-0', '5@rev-1', '6@rev-1', '7@rev-1', '5@rev-2', '6@rev-2']);
+    expect(result).toMatchObject({ stopped: 'limit', openIssueIds: ['S4'] });
+    expect(result.model.revision).toBe(2);
+  });
+
+  it('maxPasses 0 runs steps 5-6 once and no restructure', async () => {
+    const { result, seen } = await run({ issues: { 0: [ISSUE] } }, 0);
+    expect(order(seen)).toEqual(['5@rev-0', '6@rev-0']);
+    expect(result).toMatchObject({ stopped: 'limit', openIssueIds: ['CN1'] });
+  });
+
+  it('step 7 changes nothing: no progress, its open issues stay open, steps 5-6 do not run again', async () => {
+    const { result, seen } = await run({ issues: { 0: [ISSUE] }, changes: { 0: false } });
+    expect(order(seen)).toEqual(['5@rev-0', '6@rev-0', '7@rev-0']);
+    expect(result).toMatchObject({ stopped: 'no_progress', openIssueIds: ['CN1'] });
+    expect(result.model.revision).toBe(0);
+  });
+
+  it('a blocking recheck stops the loop and keeps the revision step 7 produced', async () => {
+    const { result, seen } = await run({ issues: { 0: [ISSUE] }, block5: [1] });
+    expect(order(seen)).toEqual(['5@rev-0', '6@rev-0', '7@rev-0', '5@rev-1']);
+    expect(result.stopped).toBe('blocked');
+    expect(result.model.revision).toBe(1);
+  });
+});

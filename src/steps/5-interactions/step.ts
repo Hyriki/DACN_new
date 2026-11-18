@@ -19,6 +19,12 @@ const STEP = '5-interactions';
 export interface InteractionsOptions {
   /** Questions the BA has already answered. */
   answered?: readonly AnsweredClarification[];
+  /**
+   * The relationships of the current model, for a recheck after step 7: the
+   * relationships call is skipped and the scenario and concern calls walk
+   * through these, keeping their ids. Absent on the first pass.
+   */
+  relationships?: readonly InteractionRecord[];
   /** Where this step's artefacts go; every call gets its own sub-directory. */
   artefactDir: string;
   /** Distinguishes repeated runs of the same prompt in the cache. */
@@ -65,7 +71,9 @@ function addUsage(a: Usage, b: Usage): Usage {
  * Code assigns every id, checks every reference per record and derives the
  * workflows a dependency serves, the dependencies inside each scenario, the
  * owners of the responsibilities a concern names, the workflows no scenario
- * walks through and the dependencies no scenario uses. Does not mutate its arguments.
+ * walks through and the dependencies no scenario uses. Given `relationships`
+ * (a recheck after step 7), the first call is skipped and those dependencies
+ * are walked through with their ids. Does not mutate its arguments.
  */
 export async function analyseInteractions(
   input: SystemInput,
@@ -83,7 +91,7 @@ export async function analyseInteractions(
   const requirementIds = [...input.functional_requirements, ...input.non_functional_requirements, ...input.constraints].map((r) => r.id);
   const responsibilityIds = components.components.flatMap((c) => c.responsibilities.map((r) => r.id));
   const sources = buildSourceTable(input);
-  writeArtefact(artefactDir, 'input.json', { input, answered, analysis, components, mapping });
+  writeArtefact(artefactDir, 'input.json', { input, answered, analysis, components, mapping, ...(options.relationships === undefined ? {} : { relationships: options.relationships }) });
 
   const call = deps.callStructured ?? callStructured;
   let usage: Usage = { promptTokens: 0, completionTokens: 0, totalTokens: 0, reasoningTokens: null, cachedTokens: null };
@@ -150,31 +158,43 @@ export async function analyseInteractions(
   if (componentIds.length === 0 || operationIds.length === 0) {
     attach([emptyInput(componentIds.length === 0 ? 'component' : 'operation')]);
   } else {
-    const first = await round(
-      'relationships',
-      buildRelationshipsSchema(componentIds, operationIds, requirementIds),
-      buildRelationshipsMessages(input, answered, analysis, components),
-      (data) => normalizeRelationships(data, { componentIds, operationIds, requirementIds }),
-      (records) => checkRelationships(records, { componentIds: new Set(componentIds), operationIds: new Set(operationIds), requirementIds: new Set(requirementIds) }),
-      'REL',
-    );
-    if (first !== null) {
-      const workflowsOf = (ops: readonly string[]) => analysis.workflows.filter((w) => w.operationIds.some((id) => ops.includes(id))).map((w) => w.id);
-      first.kept.forEach(({ record }, position) => {
-        relationships.push({
-          id: first.ids[position]!,
-          from: record.from,
-          to: record.to,
-          capability: record.capability,
-          sourceRequirementIds: record.requirementIds,
-          basis: record.basis,
-          rationale: record.rationale,
-          operationIds: record.operationIds,
-          workflowIds: workflowsOf(record.operationIds),
-        });
+    /** Each relationship with its position in its list; null when the relationships call failed. */
+    let listed: { index: number; id: string }[] | null = null;
+    if (options.relationships !== undefined) {
+      options.relationships.forEach((r, index) => {
+        relationships.push(structuredClone(r));
+        idByRecord.set(`/relationships/${index}`, r.id);
       });
-      attach(first.findings);
-
+      listed = options.relationships.map((r, index) => ({ index, id: r.id }));
+    } else {
+      const first = await round(
+        'relationships',
+        buildRelationshipsSchema(componentIds, operationIds, requirementIds),
+        buildRelationshipsMessages(input, answered, analysis, components),
+        (data) => normalizeRelationships(data, { componentIds, operationIds, requirementIds }),
+        (records) => checkRelationships(records, { componentIds: new Set(componentIds), operationIds: new Set(operationIds), requirementIds: new Set(requirementIds) }),
+        'REL',
+      );
+      if (first !== null) {
+        const workflowsOf = (ops: readonly string[]) => analysis.workflows.filter((w) => w.operationIds.some((id) => ops.includes(id))).map((w) => w.id);
+        first.kept.forEach(({ record }, position) => {
+          relationships.push({
+            id: first.ids[position]!,
+            from: record.from,
+            to: record.to,
+            capability: record.capability,
+            sourceRequirementIds: record.requirementIds,
+            basis: record.basis,
+            rationale: record.rationale,
+            operationIds: record.operationIds,
+            workflowIds: workflowsOf(record.operationIds),
+          });
+        });
+        attach(first.findings);
+        listed = first.kept.map(({ index }, position) => ({ index, id: first.ids[position]! }));
+      }
+    }
+    if (listed !== null) {
       const second = await round(
         'scenarios',
         buildScenariosSchema(workflowIds, sources.keys, componentIds),
@@ -204,7 +224,7 @@ export async function analyseInteractions(
         const walked = new Set(scenarios.map((s) => s.workflowId));
         attach(workflowIds.filter((id) => !walked.has(id)).map(workflowNotWalked));
         const used = new Set(scenarios.flatMap((s) => s.relationshipIds));
-        attach(first.kept.flatMap(({ index }, position) => (used.has(first.ids[position]!) ? [] : [unusedRelationship(index, first.ids[position]!)])));
+        attach(listed.flatMap(({ index, id }) => (used.has(id) ? [] : [unusedRelationship(index, id)])));
 
         const owner = new Map<string, string>();
         for (const c of components.components) for (const r of c.responsibilities) if (!owner.has(r.id)) owner.set(r.id, c.id);

@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { AnsweredClarification } from '../contracts/clarification.js';
 import type { Finding } from '../contracts/finding.js';
@@ -9,11 +9,17 @@ import { clarify } from '../steps/1-clarify/step.js';
 import { analyseWorkflows } from '../steps/2-workflows/step.js';
 import { identifyComponents } from '../steps/3-components/step.js';
 import { mapRequirements } from '../steps/4-mapping/step.js';
+import { renderModel } from '../steps/8-render/step.js';
+import { refine } from './refine.js';
+import { toComponentModel } from './to-model.js';
 
 // pnpm run-case <case> [--cache]
-// Chains steps 0-4 on live outputs: every step reads what the previous step produced in this run,
-// not the gold fixture. Step 1 runs without answers; steps 2-4 get cases/<case>/answers.json when it exists.
-// Every call is new unless --cache is given. Artefacts: runs/<case>/<timestamp>/<step>/.
+// Chains steps 0-8 on live outputs: every step reads what the previous step produced in this run,
+// not the gold fixture. Step 1 runs without answers; steps 2-7 get cases/<case>/answers.json when it exists.
+// Steps 5-7 loop (pipeline/refine.ts): at most 2 restructure passes, each followed by steps 5-6 on the
+// new revision. Step 8 draws the latest revision. Every call is new unless --cache is given.
+// Artefacts: runs/<case>/<timestamp>/<step>/ (steps 5-7: <step>/rev-<n>/, n = revision the step looked at),
+// plus model.json, diagram.puml and diagram.svg in the run directory.
 
 const ROOT = new URL('../../', import.meta.url);
 const REASONING_EFFORT = 'low' as const;
@@ -59,12 +65,13 @@ async function main(): Promise<number> {
   const rows: Row[] = [];
   const allFindings: { step: string; findings: Finding[] }[] = [];
 
+  let loopSummary: { stopped: string; revision: number; openIssueIds: string[] } | null = null;
   const finish = (code: number) => {
     console.table(rows);
     for (const { step, findings } of allFindings) {
       for (const f of findings) console.log(`  ${step} [${f.severity}] ${f.ruleId} ${f.path ?? ''}: ${f.message}`);
     }
-    writeArtefact(runDir, 'summary.json', { case: caseName, useCache, reasoningEffort: REASONING_EFFORT, rows });
+    writeArtefact(runDir, 'summary.json', { case: caseName, useCache, reasoningEffort: REASONING_EFFORT, loop: loopSummary, rows });
     console.log(runDir);
     return code;
   };
@@ -113,9 +120,44 @@ async function main(): Promise<number> {
   const c = step4.output.coverage;
   rows.push({ step: '4-mapping', ok: step4.ok, summary: `${c.mapped}/${c.targets} mapped, AC ${c.criterionCovered}/${c.criterionTargets} covered, ${c.unmapped} unmapped`, calls: step4.calls, findings: countRules(step4.findings), ...usageCols(step4.usage, step4.latencyMs) });
 
+  if (!step4.ok) return finish(1);
+
+  // Steps 5-7 and the loop back from 7 to 5-6 (pipeline/refine.ts).
+  const loop = await refine(input, a, comps, step4.output, { runDir, answered, ...common });
+  for (const run of loop.runs) {
+    const name = `${run.step}@rev${run.revision}`;
+    allFindings.push({ step: name, findings: run.result.findings });
+    let summary: string;
+    if (run.step === '5-interactions') {
+      const o = run.result.output;
+      summary = `${o.relationships.length} rel, ${o.scenarios.length} scenarios, ${o.concerns.length} concerns`;
+    } else if (run.step === '6-characteristics') {
+      const o = run.result.output;
+      summary = `${o.characteristics.length} needs, ${o.proposals.length} proposals`;
+    } else {
+      const o = run.result.output;
+      summary = `-> rev ${o.model.revision}, ${o.changes.length} changes, ${o.issues.length - o.openIssueIds.length}/${o.issues.length} issues answered, ${o.model.components.length} comps`;
+    }
+    rows.push({ step: name, ok: run.result.ok, summary, calls: run.result.calls, findings: countRules(run.result.findings), ...usageCols(run.result.usage, run.result.latencyMs) });
+  }
+  loopSummary = { stopped: loop.stopped, revision: loop.model.revision, openIssueIds: loop.openIssueIds };
+  console.log(`  loop stopped: ${loop.stopped} at revision ${loop.model.revision}; open issues: ${loop.openIssueIds.join(', ') || '-'}`);
+
+  // Step 8: no LLM.
+  const model = toComponentModel(loop.model);
+  writeArtefact(runDir, 'model.json', { revision: loop.model.revision, stopped: loop.stopped, openIssueIds: loop.openIssueIds, ...model });
+  writeArtefact(dir('8-render'), 'input.json', model);
+  const step8 = await renderModel(model, { title: input.title });
+  writeArtefact(dir('8-render'), 'findings.json', step8.findings);
+  if (step8.puml !== undefined) writeFileSync(`${runDir}diagram.puml`, step8.puml);
+  if (step8.svg !== undefined) writeFileSync(`${runDir}diagram.svg`, step8.svg);
+  allFindings.push({ step: '8-render', findings: step8.findings });
+  rows.push({ step: '8-render', ok: step8.ok, summary: `${step8.displayed.componentIds.length} comps, ${step8.displayed.relationshipIds.length} rel drawn`, calls: 0, findings: countRules(step8.findings), prompt: 0, completion: 0, reasoning: null, ms: 0 });
+
   const total = rows.reduce((t, r) => ({ calls: t.calls + r.calls, ms: t.ms + r.ms, tokens: t.tokens + r.prompt + r.completion }), { calls: 0, ms: 0, tokens: 0 });
   console.log(`total: ${total.calls} calls, ${Math.round(total.ms / 1000)} s of LLM time, ${total.tokens} tokens`);
-  return finish(step4.ok ? 0 : 1);
+  // A blocked loop still draws its latest revision, but the run is not a success.
+  return finish(step8.ok && loop.stopped !== 'blocked' ? 0 : 1);
 }
 
 process.exitCode = await main();
