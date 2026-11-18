@@ -33,7 +33,7 @@ Xong khi:
 4. Review accept/reject được ghi theo revision; revision cũ không bị ghi đè.
 5. Có bảng số liệu trên 5–8 case (xem "Đo").
 
-**Mốc đang làm: Tuần 2 — nối `pipeline/run-case` 0→8 (model → PlantUML → SVG) và vòng 7 → 5–6.** Đã xong: `0-input`, `8-render`, `src/llm/`, `1-clarify` (gold v5; live clinic × 3 không và có câu trả lời, mama-crm × 3 đều pass), `2-workflows`, `3-components`, `4-mapping` (chạy live 15–16/11/2026: mỗi bước clinic × 3 và mama-crm × 1 đều pass, không finding blocking hay warning) `5-interactions` (live 17/11/2026: clinic × 3 và mama-crm × 1 pass, không finding; 3 call mỗi run) `6-characteristics` (live 17/11/2026: clinic × 3 và mama-crm × 1 pass ngay lần đầu, không finding, không proposal nào) và `7-restructure` một lượt (live 17/11/2026: clinic × 3 pass, không finding, mọi issue được trả lời, R2 thành covered; mama-crm không có issue nên không gọi LLM). Vòng lặp 7 → 5–6 thuộc `pipeline/`, chưa làm. Cập nhật dòng này khi chuyển mốc.
+**Mốc đang làm: Tuần 3 — chạy lại live Kimi cho bước 5–7 sau hai thay đổi contract ngày 18–19/11 (`none` thay enum nullable ở 5–6; `mergeResponsibilities` thay `removeComponents` ở 7), chạy mama-crm end-to-end, rồi `9-review`.** Đã xong tuần 2: `pipeline/run-case` nối 0→8 và vòng 7 → 5–6 (`pipeline/refine.ts`, tối đa 2 lượt). Live clinic end-to-end ra SVG: Kimi K3 18/11/2026 (dừng `no_progress` ở rev 0), Claude Opus 5.5 qua endpoint OpenAI-compatible 19/11/2026 (merge ở rev 0, dừng `no_issues` ở rev 1; 16 call, 205 giây, 115k token). Claude chỉ biên dịch được tối đa 8 list trong schema patch của bước 7 (ghi trong `7-restructure/contract.ts`). Trước đó đã xong: `0-input`, `8-render`, `src/llm/`, `1-clarify` (gold v5; live clinic × 3 không và có câu trả lời, mama-crm × 3 đều pass), `2-workflows`, `3-components`, `4-mapping` (chạy live 15–16/11/2026: mỗi bước clinic × 3 và mama-crm × 1 đều pass, không finding blocking hay warning) `5-interactions` (live 17/11/2026: clinic × 3 và mama-crm × 1 pass, không finding; 3 call mỗi run) `6-characteristics` (live 17/11/2026: clinic × 3 và mama-crm × 1 pass ngay lần đầu, không finding, không proposal nào) và `7-restructure` một lượt (live 17/11/2026: clinic × 3 pass, không finding, mọi issue được trả lời, R2 thành covered; mama-crm không có issue nên không gọi LLM). Cập nhật dòng này khi chuyển mốc.
 
 ## Bài học từ DACN_old
 
@@ -120,7 +120,7 @@ Bản đồ đầy đủ và bảng "lỗi ở đâu, sửa ở đó" nằm tron
 - [x] `4-mapping` — Map requirement / acceptance criterion → component
 - [x] `5-interactions` — Roles, responsibilities, interactions, scenario walkthrough
 - [x] `6-characteristics` — Architectural characteristics ở mức action (không có source thì không đề xuất split)
-- [x] `7-restructure` — Patch ops, tối đa 2 vòng 7 → 5–6 (bước: một lượt; vòng lặp ở `pipeline/`, chưa làm)
+- [x] `7-restructure` — Patch ops, tối đa 2 vòng 7 → 5–6 (bước: một lượt; vòng lặp ở `pipeline/refine.ts`)
 - [x] `8-render` — Validate model → PlantUML → SVG (code cố định, không LLM)
 - [ ] `9-review` — User review, accept/reject theo revision
 
