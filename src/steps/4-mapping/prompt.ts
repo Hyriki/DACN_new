@@ -2,12 +2,17 @@ import type { AnsweredClarification } from '../../contracts/clarification.js';
 import type { ComponentsOutput } from '../../contracts/components.js';
 import type { Constraint, Requirement, SystemInput } from '../../contracts/input.js';
 import type { WorkflowAnalysis } from '../../contracts/workflows.js';
+import { definitions, PIPELINE_CONTEXT } from '../../contracts/glossary.js';
 import type { ChatMessage } from '../../llm/structured.js';
 import { targetKey } from './contract.js';
 
 // Text only: no checks, no decisions.
 
 const SYSTEM = `You check how well the first logical component model of a software system represents its structured business-analyst (BA) requirements. The components are already proposed and listed in the user message with their ids, their operations and their responsibilities. In this step you assign each listed target (a requirement as a whole, or one of its acceptance criteria) to the component responsibilities that carry it, and you judge whether those responsibilities state the whole obligation. You do not change the components.
+
+${PIPELINE_CONTEXT}
+
+${definitions('responsibility', 'systemWide')}
 
 The user message holds the whole input, the questions the BA has already answered, the components, and a final list \`Targets to map now\`. Return exactly one record for each listed target: each requirement as a whole and each of its acceptance criteria separately. Use the rest of the input as context.
 
@@ -16,7 +21,7 @@ Rules:
 - \`primaryResponsibilityIds\`: the responsibilities that carry the obligation, chosen only from the given responsibility ids.
 - \`supportingResponsibilityIds\`: other responsibilities the obligation also needs, chosen only from the given responsibility ids. Never put the same id in both lists.
 - A requirement may involve several components, and a component may serve several requirements.
-- \`status\`: \`covered\` when the listed responsibilities state the whole obligation; \`partial\` when they state only part of it; \`not_covered\` when no responsibility states it; \`system_wide\` when the requirement constrains the system as a whole (a quality target, a load or deployment condition, a constraint on where or how the system runs) rather than being the duty of particular components. For a \`system_wide\` target, responsibilities it directly restricts may be listed as supporting.
+- \`status\`: \`covered\` when the listed responsibilities state the whole obligation; \`partial\` when they state only part of it; \`not_covered\` when no responsibility states it; \`system_wide\` when the requirement is system-wide as defined above. For a \`system_wide\` target, responsibilities it directly restricts may be listed as supporting.
 - A responsibility that cites the requirement id is not by itself coverage: the text of the responsibility must actually state the obligation.
 - \`uncovered\`: one sentence stating the part of the obligation that no responsibility represents. Required for \`partial\` and \`not_covered\`; null otherwise.
 - Judge only on the input, the answered questions and the listed components; treat the answers as part of the input. Do not invent business facts, responsibilities, components or technologies, and do not propose changes to the components.

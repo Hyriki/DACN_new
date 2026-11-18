@@ -4,27 +4,31 @@ import type { Constraint, Requirement, SystemInput } from '../../contracts/input
 import type { InteractionRecord, ScenarioRecord } from '../../contracts/interactions.js';
 import type { MappingOutput } from '../../contracts/mapping.js';
 import type { OperationRecord, WorkflowAnalysis } from '../../contracts/workflows.js';
+import { BOUNDARY_CRITERIA, definitions, PIPELINE_CONTEXT } from '../../contracts/glossary.js';
 import type { ChatMessage } from '../../llm/structured.js';
 import { sourceKey } from './contract.js';
 
 // Text only: no checks, no decisions.
 
-const CONTEXT = `You analyse the first logical component model of a software system built from structured business-analyst (BA) requirements. The components, with their responsibilities and the business operations grouped into each, are already proposed and listed in the user message with their ids, together with the operations, workflows, data and business rules they rest on.`;
+const CONTEXT = `You analyse the first logical component model of a software system built from structured business-analyst (BA) requirements. The components, with their responsibilities and the business operations grouped into each, are already proposed and listed in the user message with their ids, together with the operations, workflows, data and business rules they rest on.
+
+${PIPELINE_CONTEXT}`;
 
 const COMMON_RULES = `- Judge only on the input, the answered questions and the listed model; treat the answers as part of the input. Do not invent business facts, components, responsibilities or technologies.
 - In every text field, refer to components, responsibilities, operations, workflows and requirements by their names or in plain words. Do not write their ids in these texts; ids belong only in the id fields.`;
 
 const RELATIONSHIPS_SYSTEM = `${CONTEXT} In this step you state the dependencies between the components. You do not change the components or their responsibilities.
 
+${definitions('dependency', 'basis')}
+
 Rules:
-- A dependency means that one component (\`from\`) needs a capability that another component (\`to\`) provides in order to carry out one of its responsibilities. Record it only when a responsibility of \`from\` cannot be carried out without \`to\`.
-- Shared data, or two operations being adjacent steps of a workflow, does not by itself establish a dependency.
+- Record a dependency only when a responsibility of \`from\` cannot be carried out without \`to\`.
 - A component of kind \`external_system\` may be either end, when the input says data is exchanged with that party.
 - At most one relationship for each ordered pair of components: put every capability \`from\` needs from \`to\` into that one record.
 - \`capability\`: a short phrase naming what \`to\` provides to \`from\`. Describe the capability, not a protocol, an interface technology or a message format.
 - \`operationIds\`: the operations the dependency serves, chosen from the given ids.
 - \`requirementIds\`: the requirements the dependency rests on, chosen from the given ids.
-- \`basis\`: \`explicit\` only when a requirement or an answer names the exchange between the two parts itself (for example "orders are passed to the warehouse system"). A rule that a part must enforce (for example "a user sees only their own records") states an obligation, not a dependency: a dependency you derive from such a rule is \`inferred\`. \`inferred\` when it is your design reading of the responsibilities; \`unknown\` when the dependency may exist but the input does not say whether it does, so the BA must clarify. Leave \`requirementIds\` empty only for \`inferred\` or \`unknown\`.
+- \`basis\`: as defined above. Leave \`requirementIds\` empty only for \`inferred\` or \`unknown\`.
 - \`rationale\`: one or two sentences saying why \`from\` needs \`to\`; for \`unknown\`, what the input leaves open.
 ${COMMON_RULES}
 - An empty list is a valid answer when no component depends on another.
@@ -53,11 +57,15 @@ Answer with JSON only, following the given schema.`;
 
 const CONCERNS_SYSTEM = `${CONTEXT} The dependencies between the components, the walkthrough of representative scenarios and the obligations the requirement mapping left uncovered are listed too. In this step you review the responsibilities and the boundaries of the components. You do not change the model; a later step acts on your concerns.
 
+${definitions('responsibility')}
+
+${BOUNDARY_CRITERIA}
+
 Each concern has exactly one kind:
 - missing_responsibility: an obligation stated by a requirement, an acceptance criterion, a business rule or an answer of the BA that no responsibility states.
 - overlapping_responsibility: two or more responsibilities, usually of different components, state the same obligation.
-- too_broad: a component groups responsibilities that have unrelated reasons to change, so its boundary is wider than its purpose.
-- too_narrow: a component holds so little that it only passes requests on to another component.
+- too_broad: a component is too broad as stated in the component boundaries above.
+- too_narrow: a component, or a pair of components, is too narrow as stated in the component boundaries above.
 - missing_interaction: a scenario needs two components to coordinate but no dependency links them.
 
 Rules:

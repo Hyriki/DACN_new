@@ -4,16 +4,21 @@ import type { ComponentsOutput } from '../../contracts/components.js';
 import type { Constraint, Requirement, SystemInput } from '../../contracts/input.js';
 import type { InteractionsOutput } from '../../contracts/interactions.js';
 import type { OperationRecord, WorkflowAnalysis } from '../../contracts/workflows.js';
+import { definitions, PIPELINE_CONTEXT } from '../../contracts/glossary.js';
 import type { ChatMessage } from '../../llm/structured.js';
 
 // Text only: no checks, no decisions.
 
-const CONTEXT = `You analyse the architectural characteristics of the first logical component model of a software system built from structured business-analyst (BA) requirements. The business operations, the components with their operations and responsibilities, and the dependencies between the components are already listed in the user message with their ids.`;
+const CONTEXT = `You analyse the architectural characteristics of the first logical component model of a software system built from structured business-analyst (BA) requirements. The business operations, the components with their operations and responsibilities, and the dependencies between the components are already listed in the user message with their ids.
+
+${PIPELINE_CONTEXT}`;
 
 const COMMON_RULES = `- Judge only on the input, the answered questions and the listed model; treat the answers as part of the input. Do not invent business facts, targets, loads, numbers or technologies the input does not state.
 - In every text field, refer to components, operations and requirements by their names or in plain words. Do not write their ids in these texts; ids belong only in the id fields.`;
 
 const CHARACTERISTICS_SYSTEM = `${CONTEXT} In this step you identify the quality needs the requirements state and judge whether meeting them affects component boundaries, dependencies or coordination. You do not change the model and you do not choose technologies or deployment.
+
+${definitions('qualityNeed', 'systemWide')}
 
 Rules:
 - Consider every non-functional requirement and every constraint. A requirement is not automatically an architectural characteristic: state the quality involved and judge its architectural significance. A requirement with no architectural effect still gets a record, with \`architectural\` false.

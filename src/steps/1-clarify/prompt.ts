@@ -1,5 +1,6 @@
 import type { AnsweredClarification } from '../../contracts/clarification.js';
 import type { Constraint, Requirement, SystemInput } from '../../contracts/input.js';
+import { TERMS } from '../../contracts/glossary.js';
 import type { ChatMessage } from '../../llm/structured.js';
 
 // Text only: no checks, no decisions.
@@ -19,11 +20,11 @@ Rules:
 - Never ask again about something covered by the already answered questions. Treat those answers as part of the input.
 - \`requirementIds\`: the requirements the issue is about. Leave it empty only when the issue concerns the system as a whole.
 - \`summary\`: one sentence saying what is unclear.
-- \`question\`: for business_gap and conflict, one question the BA can answer directly; null for design_alternative.
+- \`question\`: for business_gap and conflict, a question the BA can answer directly; null for design_alternative. ${TERMS.question}
 - \`neededBy\` is one of:
   - "component_modelling": the answer changes which components exist, what each is responsible for, or how they depend on each other.
   - "later": the answer only matters for deployment or runtime decisions (sizing, capacity, infrastructure, operations).
-- Merge related questions into one issue. Do not ask about optional details.
+- Merge issues that ask for the same decision into one issue; separate decisions get separate issues. Do not ask about optional details.
 - Do not present a proposed answer as if it were a fact. Do not invent requirements.
 - In \`summary\` and \`affects\`, name only concepts that appear in the input. Do not bring in features, policies or technologies the input does not mention.
 - Write \`summary\`, \`affects\` and \`question\` in the language the requirement texts are written in. Do not translate and do not switch to another language.

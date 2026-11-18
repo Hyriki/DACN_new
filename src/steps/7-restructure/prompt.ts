@@ -2,6 +2,7 @@ import type { AnsweredClarification } from '../../contracts/clarification.js';
 import type { Constraint, Requirement, SystemInput } from '../../contracts/input.js';
 import type { RestructuredModel, IssueRecord } from '../../contracts/restructure.js';
 import type { WorkflowAnalysis } from '../../contracts/workflows.js';
+import { BOUNDARY_CRITERIA, definitions, PIPELINE_CONTEXT } from '../../contracts/glossary.js';
 import type { ChatMessage } from '../../llm/structured.js';
 import { NEW_KEYS, targetKey } from './contract.js';
 
@@ -9,14 +10,20 @@ import { NEW_KEYS, targetKey } from './contract.js';
 
 const PATCH_SYSTEM = `You revise the first logical component model of a software system built from structured business-analyst (BA) requirements. The model (components with their operations and responsibilities, and the dependencies between them) and the issues that the earlier analysis left open are listed in the user message with their ids. In this step you propose the smallest set of changes that answers the issues. Code applies your changes in a fixed order and checks every id.
 
+${PIPELINE_CONTEXT}
+
+${definitions('component', 'responsibility', 'dependency', 'basis')}
+
+${BOUNDARY_CRITERIA}
+
 Answer with these lists; any of them may be empty:
 - \`newComponents\`: a component to add. Give it one of the keys ${NEW_KEYS.join(', ')}; the other lists of this answer refer to it by that key. A split is a new component plus the operations and responsibilities moved into it. A component left with no operation and no responsibility is removed by code, so merging two components means moving or merging everything out of one.
 - \`moveOperations\`: an operation that moves to another component.
 - \`moveResponsibilities\`: a responsibility that moves to another component. It keeps its id.
 - \`mergeResponsibilities\`: a responsibility that states the same obligation as another one, in the same or another component. It is removed; the one named in \`intoResponsibilityId\` stays unchanged and takes over its mappings.
-- \`addResponsibilities\`: a missing responsibility: one short sentence, the requirements it rests on, and \`basis\` (\`explicit\` when a requirement or an answer of the BA states it in words, \`inferred\` when it is your reading).
+- \`addResponsibilities\`: a missing responsibility: one short sentence, the requirements it rests on, and \`basis\` as defined above.
 - \`updateRationales\`: a new boundary rationale for an existing component whose operations or responsibilities change.
-- \`addRelationships\`: a missing dependency: \`from\` needs the capability that \`to\` provides. At most one per ordered pair; never one that already exists. \`basis\` is \`explicit\` only when a requirement or an answer of the BA names the exchange itself; a dependency you derive from a rule or an obligation is \`inferred\`.
+- \`addRelationships\`: a missing dependency: \`from\` needs the capability that \`to\` provides. At most one per ordered pair; never one that already exists. \`basis\` as defined above.
 - \`declined\`: an issue you decide not to act on, with the reason (for example a proposal whose trade-offs outweigh its benefit, or an issue only the BA can settle).
 
 Rules:
@@ -31,10 +38,12 @@ Answer with JSON only, following the given schema.`;
 
 const REMAP_SYSTEM = `You check how well the revised logical component model of a software system represents its structured business-analyst (BA) requirements. The components and their responsibilities are listed in the user message with their ids. Return exactly one record for each target in \`Targets to map now\` (a requirement as a whole, or one of its acceptance criteria).
 
+${definitions('responsibility', 'systemWide')}
+
 Rules:
 - \`target\`: the key of the target, chosen from the given keys. A requirement is named by its id, an acceptance criterion by the key shown in brackets in front of it.
 - \`primaryResponsibilityIds\`: the responsibilities that carry the obligation; \`supportingResponsibilityIds\`: others it also needs. Choose only from the given ids, never the same id in both.
-- \`status\`: \`covered\` when the listed responsibilities state the whole obligation; \`partial\` when only part; \`not_covered\` when none; \`system_wide\` when the requirement constrains the system as a whole rather than particular components.
+- \`status\`: \`covered\` when the listed responsibilities state the whole obligation; \`partial\` when only part; \`not_covered\` when none; \`system_wide\` when the requirement is system-wide as defined above.
 - A responsibility that cites the requirement id is not by itself coverage: its text must actually state the obligation.
 - \`uncovered\`: one sentence stating the part no responsibility represents. Required for \`partial\` and \`not_covered\`; null otherwise.
 - Judge only on the input, the answered questions and the listed components. Do not invent business facts.
