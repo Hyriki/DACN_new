@@ -12,7 +12,7 @@ export const PatchOp = z.discriminatedUnion('op', [
   z.strictObject({ op: z.literal('add_component'), id: Text, name: Text, kind: ComponentKind, purpose: Text, boundaryRationale: z.string().nullable() }),
   z.strictObject({ op: z.literal('move_operation'), operationId: Text, to: Text }),
   z.strictObject({ op: z.literal('move_responsibility'), responsibilityId: Text, to: Text }),
-  /** Removes `responsibilityId`, which states the same obligation as `into`; `into` keeps its text and basis and gains its source requirements. */
+  /** Removes `responsibilityId`, which states the same obligation as `into`; `into` stays unchanged (text, basis, sources). */
   z.strictObject({ op: z.literal('merge_responsibility'), responsibilityId: Text, into: Text }),
   z.strictObject({ op: z.literal('add_responsibility'), componentId: Text, text: Text, sourceRequirementIds: z.array(z.string()), basis: Basis }),
   z.strictObject({ op: z.literal('update_rationale'), componentId: Text, boundaryRationale: Text }),

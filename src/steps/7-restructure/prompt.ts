@@ -13,10 +13,10 @@ Answer with these lists; any of them may be empty:
 - \`newComponents\`: a component to add. Give it one of the keys ${NEW_KEYS.join(', ')}; the other lists of this answer refer to it by that key. A split is a new component plus the operations and responsibilities moved into it. A component left with no operation and no responsibility is removed by code, so merging two components means moving or merging everything out of one.
 - \`moveOperations\`: an operation that moves to another component.
 - \`moveResponsibilities\`: a responsibility that moves to another component. It keeps its id.
-- \`mergeResponsibilities\`: a responsibility that states the same obligation as another one, in the same or another component. It is removed; the one named in \`intoResponsibilityId\` stays with its text and takes over its requirements.
+- \`mergeResponsibilities\`: a responsibility that states the same obligation as another one, in the same or another component. It is removed; the one named in \`intoResponsibilityId\` stays unchanged and takes over its mappings.
 - \`addResponsibilities\`: a missing responsibility: one short sentence, the requirements it rests on, and \`basis\` (\`explicit\` when a requirement or an answer of the BA states it in words, \`inferred\` when it is your reading).
 - \`updateRationales\`: a new boundary rationale for an existing component whose operations or responsibilities change.
-- \`addRelationships\`: a missing dependency: \`from\` needs the capability that \`to\` provides. At most one per ordered pair; never one that already exists.
+- \`addRelationships\`: a missing dependency: \`from\` needs the capability that \`to\` provides. At most one per ordered pair; never one that already exists. \`basis\` is \`explicit\` only when a requirement or an answer of the BA names the exchange itself; a dependency you derive from a rule or an obligation is \`inferred\`.
 - \`declined\`: an issue you decide not to act on, with the reason (for example a proposal whose trade-offs outweigh its benefit, or an issue only the BA can settle).
 
 Rules:

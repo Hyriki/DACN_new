@@ -65,11 +65,8 @@ export function applyPatch(model: PatchModel, ops: readonly PatchOp[]): { model:
         const from = components.find((c) => c.responsibilities.some((r) => r.id === op.responsibilityId));
         const owner = components.find((c) => c.responsibilities.some((r) => r.id === op.into));
         if (!from || !owner) return rejected('unknown_responsibility');
-        const merged = from.responsibilities.find((r) => r.id === op.responsibilityId)!;
+        // The one kept stays as it is: its sources are those of its own text. Mappings carry the trace (step 7 points them at it).
         from.responsibilities = from.responsibilities.filter((r) => r.id !== op.responsibilityId);
-        owner.responsibilities = owner.responsibilities.map((r) =>
-          r.id === op.into ? { ...r, sourceRequirementIds: [...new Set([...r.sourceRequirementIds, ...merged.sourceRequirementIds])] } : r,
-        );
         return applied([op.responsibilityId, op.into, from.id, ...(owner === from ? [] : [owner.id])]);
       }
       case 'add_responsibility': {

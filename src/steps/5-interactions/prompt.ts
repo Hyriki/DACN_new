@@ -24,7 +24,7 @@ Rules:
 - \`capability\`: a short phrase naming what \`to\` provides to \`from\`. Describe the capability, not a protocol, an interface technology or a message format.
 - \`operationIds\`: the operations the dependency serves, chosen from the given ids.
 - \`requirementIds\`: the requirements the dependency rests on, chosen from the given ids.
-- \`basis\`: \`explicit\` when a requirement or an answer states the interaction in words; \`inferred\` when it is your design reading of the responsibilities; \`unknown\` when the dependency may exist but the input does not say whether it does, so the BA must clarify. Leave \`requirementIds\` empty only for \`inferred\` or \`unknown\`.
+- \`basis\`: \`explicit\` only when a requirement or an answer names the exchange between the two parts itself (for example "orders are passed to the warehouse system"). A rule that a part must enforce (for example "a user sees only their own records") states an obligation, not a dependency: a dependency you derive from such a rule is \`inferred\`. \`inferred\` when it is your design reading of the responsibilities; \`unknown\` when the dependency may exist but the input does not say whether it does, so the BA must clarify. Leave \`requirementIds\` empty only for \`inferred\` or \`unknown\`.
 - \`rationale\`: one or two sentences saying why \`from\` needs \`to\`; for \`unknown\`, what the input leaves open.
 ${COMMON_RULES}
 - An empty list is a valid answer when no component depends on another.

@@ -122,15 +122,16 @@ describe('core/patch.ts', () => {
     expect(outcomes[1]).toEqual({ status: 'applied', subjectIds: ['OP9', 'C2'], droppedRelationshipIds: [] });
   });
 
-  it('merge_responsibility removes the duplicate and adds its sources to the one kept, in another component', () => {
+  it('merge_responsibility removes the duplicate and leaves the one kept unchanged, in another component', () => {
     const { model: out, outcomes } = applyPatch(model, [{ op: 'merge_responsibility', responsibilityId: 'C1.R3', into: 'C2.R1' }]);
     expect(outcomes).toEqual([{ status: 'applied', subjectIds: ['C1.R3', 'C2.R1', 'C1', 'C2'], droppedRelationshipIds: [] }]);
     expect(comp(out, 'C1').responsibilities.map((r) => r.id)).toEqual(['C1.R1', 'C1.R2', 'C1.R4']);
     const kept = comp(out, 'C2').responsibilities.find((r) => r.id === 'C2.R1')!;
-    expect(kept).toEqual({ ...comp(model, 'C2').responsibilities[0]!, sourceRequirementIds: ['R4', 'R2'] });
+    // Not R4 + R2: run 2026-11-18T17-03-00-342Z gave 'block access to another owner's record' the cancel requirement R2 this way.
+    expect(kept).toEqual(comp(model, 'C2').responsibilities[0]);
   });
 
-  it('merge_responsibility inside one component lists the component once; sources are not repeated', () => {
+  it('merge_responsibility inside one component lists the component once', () => {
     const { model: out, outcomes } = applyPatch(model, [{ op: 'merge_responsibility', responsibilityId: 'C2.R2', into: 'C2.R1' }]);
     expect(outcomes[0]).toEqual({ status: 'applied', subjectIds: ['C2.R2', 'C2.R1', 'C2'], droppedRelationshipIds: [] });
     expect(comp(out, 'C2').responsibilities.map((r) => [r.id, r.sourceRequirementIds])).toEqual([['C2.R1', ['R4']], ['C2.R3', ['R4']]]);
