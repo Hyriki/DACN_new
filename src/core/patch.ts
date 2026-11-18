@@ -60,6 +60,18 @@ export function applyPatch(model: PatchModel, ops: readonly PatchOp[]): { model:
         to.responsibilities.push(responsibility);
         return applied([op.responsibilityId, to.id, from.id]);
       }
+      case 'merge_responsibility': {
+        if (op.responsibilityId === op.into) return rejected('same_responsibility');
+        const from = components.find((c) => c.responsibilities.some((r) => r.id === op.responsibilityId));
+        const owner = components.find((c) => c.responsibilities.some((r) => r.id === op.into));
+        if (!from || !owner) return rejected('unknown_responsibility');
+        const merged = from.responsibilities.find((r) => r.id === op.responsibilityId)!;
+        from.responsibilities = from.responsibilities.filter((r) => r.id !== op.responsibilityId);
+        owner.responsibilities = owner.responsibilities.map((r) =>
+          r.id === op.into ? { ...r, sourceRequirementIds: [...new Set([...r.sourceRequirementIds, ...merged.sourceRequirementIds])] } : r,
+        );
+        return applied([op.responsibilityId, op.into, from.id, ...(owner === from ? [] : [owner.id])]);
+      }
       case 'add_responsibility': {
         const owner = find(op.componentId);
         if (!owner) return rejected('unknown_component');

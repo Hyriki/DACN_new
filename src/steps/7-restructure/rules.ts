@@ -6,9 +6,9 @@ import {
   LlmDecline,
   LlmMapping,
   LlmMoveOperation,
+  LlmMergeResponsibility,
   LlmMoveResponsibility,
   LlmNewComponent,
-  LlmRemoveComponent,
   LlmUpdateRationale,
   NEW_KEYS,
   type PatchList,
@@ -39,7 +39,7 @@ export const RULES = {
   NO_ISSUE: 'STEP7-NO-ISSUE',
   /** An explicit responsibility or relationship with no source requirement left. It is applied. */
   NO_SOURCE: 'STEP7-NO-SOURCE',
-  /** A change the model as it stood could not take (already there, not empty, self or duplicate dependency). Nothing changed. */
+  /** A change the model as it stood could not take (already there, not empty, self or duplicate dependency, merge into itself). Nothing changed. */
   REJECTED: 'STEP7-REJECTED',
   /** A component added by this pass that ends with no operation and no responsibility. */
   EMPTY_COMPONENT: 'STEP7-EMPTY-COMPONENT',
@@ -114,6 +114,7 @@ const REJECTION: Record<RejectReason, string> = {
   not_empty: 'removes a component that still holds operations or responsibilities',
   self_dependency: 'adds a dependency of a component on itself',
   duplicate_pair: 'adds a dependency between two components that are already linked in that direction',
+  same_responsibility: 'merges a responsibility into itself',
 };
 
 export function rejected(at: string, reason: RejectReason): StepFinding {
@@ -179,9 +180,9 @@ const SCHEMAS = {
   newComponents: LlmNewComponent,
   moveOperations: LlmMoveOperation,
   moveResponsibilities: LlmMoveResponsibility,
+  mergeResponsibilities: LlmMergeResponsibility,
   addResponsibilities: LlmAddResponsibility,
   updateRationales: LlmUpdateRationale,
-  removeComponents: LlmRemoveComponent,
   addRelationships: LlmAddRelationship,
   declined: LlmDecline,
 } as const;
@@ -261,6 +262,15 @@ export function checkPatch(lists: Record<PatchList, unknown[]>, context: PatchCo
           op = { op: 'move_responsibility', responsibilityId: r.responsibilityId, to };
           break;
         }
+        case 'mergeResponsibilities': {
+          for (const field of ['responsibilityId', 'intoResponsibilityId'] as const) {
+            if (!context.responsibilityIds.has(r[field])) {
+              return drop(RULES.UNKNOWN_RESPONSIBILITY, field, `Field '${field}' holds ${r[field]}, which is not a responsibility of the model, so the change was dropped.`);
+            }
+          }
+          op = { op: 'merge_responsibility', responsibilityId: r.responsibilityId, into: r.intoResponsibilityId };
+          break;
+        }
         case 'addResponsibilities': {
           const owner = component('componentId');
           if (owner === null) return;
@@ -271,12 +281,6 @@ export function checkPatch(lists: Record<PatchList, unknown[]>, context: PatchCo
           const target = component('componentId');
           if (target === null) return;
           op = { op: 'update_rationale', componentId: target, boundaryRationale: r.boundaryRationale };
-          break;
-        }
-        case 'removeComponents': {
-          const target = component('componentId');
-          if (target === null) return;
-          op = { op: 'remove_component', componentId: target };
           break;
         }
         case 'addRelationships': {

@@ -10,18 +10,19 @@ import { NEW_KEYS, targetKey } from './contract.js';
 const PATCH_SYSTEM = `You revise the first logical component model of a software system built from structured business-analyst (BA) requirements. The model (components with their operations and responsibilities, and the dependencies between them) and the issues that the earlier analysis left open are listed in the user message with their ids. In this step you propose the smallest set of changes that answers the issues. Code applies your changes in a fixed order and checks every id.
 
 Answer with these lists; any of them may be empty:
-- \`newComponents\`: a component to add. Give it one of the keys ${NEW_KEYS.join(', ')}; the other lists of this answer refer to it by that key. A split is a new component plus the operations and responsibilities moved into it.
+- \`newComponents\`: a component to add. Give it one of the keys ${NEW_KEYS.join(', ')}; the other lists of this answer refer to it by that key. A split is a new component plus the operations and responsibilities moved into it. A component left with no operation and no responsibility is removed by code, so merging two components means moving or merging everything out of one.
 - \`moveOperations\`: an operation that moves to another component.
 - \`moveResponsibilities\`: a responsibility that moves to another component. It keeps its id.
+- \`mergeResponsibilities\`: a responsibility that states the same obligation as another one, in the same or another component. It is removed; the one named in \`intoResponsibilityId\` stays with its text and takes over its requirements.
 - \`addResponsibilities\`: a missing responsibility: one short sentence, the requirements it rests on, and \`basis\` (\`explicit\` when a requirement or an answer of the BA states it in words, \`inferred\` when it is your reading).
 - \`updateRationales\`: a new boundary rationale for an existing component whose operations or responsibilities change.
-- \`removeComponents\`: a component to remove. Only an empty one can be removed: move its operations and responsibilities first. A merge is those moves plus the removal.
 - \`addRelationships\`: a missing dependency: \`from\` needs the capability that \`to\` provides. At most one per ordered pair; never one that already exists.
 - \`declined\`: an issue you decide not to act on, with the reason (for example a proposal whose trade-offs outweigh its benefit, or an issue only the BA can settle).
 
 Rules:
 - Every change names in \`issueIds\` the issues it answers. Answer every issue with at least one change or one decline.
 - Prefer the smallest change: add a missing responsibility before moving or splitting anything.
+- When an issue says that responsibilities overlap or state one obligation more than once, merge them; moving one of them leaves the overlap in place.
 - Do not restate what the model already holds, and do not invent business facts, requirements, technologies or deployment.
 - In every text field, refer to components, operations and requirements by their names or in plain words, not by their ids.
 - Write every text in the language the requirement texts are written in. Do not translate.

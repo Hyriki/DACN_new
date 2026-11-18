@@ -134,7 +134,10 @@ describe('contract.ts', () => {
     expect(p.newComponents.items.properties.key.enum).toEqual([...NEW_KEYS]);
     expect(p.moveOperations.items.properties.toComponentId.enum).toEqual(['C1', 'C2', 'C3', ...NEW_KEYS]);
     expect(p.updateRationales.items.properties.componentId.enum).toEqual(['C1', 'C2', 'C3']);
-    expect(p.removeComponents.items.properties.componentId.enum).toEqual(['C1', 'C2', 'C3']);
+    expect(p.removeComponents).toBeUndefined();
+    expect(Object.keys(p)).toHaveLength(8);
+    expect(p.mergeResponsibilities.items.properties.responsibilityId.enum).toEqual(['C1.R1']);
+    expect(p.mergeResponsibilities.items.properties.intoResponsibilityId.enum).toEqual(['C1.R1']);
     expect(p.addRelationships.items.properties.basis.enum).toEqual(['explicit', 'inferred', 'unknown']);
     expect(p.declined.items.properties.issueId.enum).toEqual(ISSUE_IDS);
     expect(p.addResponsibilities.items.properties.issueIds.items.enum).toEqual(ISSUE_IDS);
@@ -179,7 +182,8 @@ describe('prompt.ts', () => {
 
   it('system prompts name every list and the core rules', () => {
     for (const list of PATCH_LISTS) expect(p[0]!.content).toContain(list);
-    for (const word of ['smallest', 'issueIds', 'empty one', 'do not invent']) expect(p[0]!.content).toContain(word);
+    for (const word of ['smallest', 'issueIds', 'removed by code', 'merge them', 'do not invent']) expect(p[0]!.content).toContain(word);
+    expect(p[0]!.content).not.toContain('removeComponents');
     for (const word of ['covered', 'partial', 'not_covered', 'system_wide', 'uncovered']) expect(r[0]!.content).toContain(word);
   });
 });
@@ -283,22 +287,93 @@ describe('step.ts', () => {
     expect(m.componentIds).toEqual(['C2', 'C3', 'C4']);
   });
 
-  it('a merge: removing a component drops its relationships and logs each drop', async () => {
+  it('a merge: code removes the component the moves emptied, drops its relationships and logs each step', async () => {
     const { result } = await run({
       patch: patch({
         moveOperations: ['OP3', 'OP4'].map((operationId) => ({ operationId, toComponentId: 'C1', reason: 'Gộp.', issueIds: ['CN1'] })),
         moveResponsibilities: ['C3.R1', 'C3.R2'].map((responsibilityId) => ({ responsibilityId, toComponentId: 'C1', reason: 'Gộp.', issueIds: ['CN1'] })),
-        removeComponents: [{ componentId: 'C3', reason: 'Gộp.', issueIds: ['CN1'] }],
         declined: declineAll(),
       }),
       remap: { mappings: [] },
     });
     expect(result.output.model.components.map((c) => c.id)).toEqual(['C1', 'C2']);
+    const removed = result.output.changes.find((c) => c.kind === 'remove_component')!;
+    expect(removed).toMatchObject({ subjectIds: ['C3'], issueIds: ['CN1'] });
     expect(result.output.changes.filter((c) => c.kind === 'drop_relationship').map((c) => c.subjectIds)).toEqual([
       ['REL1', 'C3'],
       ['REL3', 'C3'],
     ]);
     expect(result.ok).toBe(true);
+  });
+
+  it('a merge of responsibilities that empties a component removes it too (pattern of run 16-39-37-660Z)', async () => {
+    const { result } = await run({
+      patch: patch({
+        mergeResponsibilities: ['C3.R1', 'C3.R2'].map((responsibilityId) => ({ responsibilityId, intoResponsibilityId: 'C2.R1', reason: 'Trùng.', issueIds: ['CN1'] })),
+        moveOperations: ['OP3', 'OP4'].map((operationId) => ({ operationId, toComponentId: 'C2', reason: 'Theo trách nhiệm.', issueIds: ['CN1'] })),
+        declined: declineAll(),
+      }),
+      remap: { mappings: [] },
+    });
+    expect(result.output.model.components.map((c) => c.id)).toEqual(['C1', 'C2']);
+    expect(result.output.changes.map((c) => c.kind)).toEqual(['move_operation', 'move_operation', 'merge_responsibility', 'merge_responsibility', 'decline', 'decline', 'decline', 'remove_component', 'drop_relationship', 'drop_relationship']);
+  });
+
+  it('a component that was already empty before the pass is not removed', async () => {
+    const empty = { id: 'C4', name: 'Trống', kind: 'component' as const, purpose: 'p', responsibilities: [], boundaryRationale: null, operationIds: [] };
+    const withEmpty: RestructuredModel = { ...model, components: [...model.components, empty] };
+    const fake = fakeLlm({ patch: patch({ addResponsibilities: [addResp()], declined: declineAll() }), remap: { mappings: [] } });
+    const result = await restructure(clinic, analysis, withEmpty, mapping, interactions, characteristics, { answered, artefactDir: dir }, fake.deps);
+    expect(result.output.model.components.map((c) => c.id)).toContain('C4');
+    expect(result.output.changes.map((c) => c.kind)).not.toContain('remove_component');
+  });
+
+  it('merge_responsibility: the duplicate goes, the one kept takes its sources, mappings follow it', async () => {
+    // Pattern of run clinic/2026-11-18T16-39-37-660Z: an overlap that moves could not remove.
+    const { result } = await run({
+      patch: patch({
+        mergeResponsibilities: [
+          { responsibilityId: 'C2.R2', intoResponsibilityId: 'C2.R1', reason: 'Cùng một nghĩa vụ.', issueIds: ['CN1'] },
+          { responsibilityId: 'C3.R1', intoResponsibilityId: 'C2.R1', reason: 'Cùng một nghĩa vụ.', issueIds: ['CN1'] },
+        ],
+        declined: declineAll(),
+      }),
+      remap: { mappings: [] },
+    });
+    expect(result.changed).toBe(true);
+    expect(result.output.model.revision).toBe(1);
+    expect(result.output.changes.map((c) => [c.kind, c.subjectIds])).toEqual([
+      ['merge_responsibility', ['C2.R2', 'C2.R1', 'C2']],
+      ['merge_responsibility', ['C3.R1', 'C2.R1', 'C3', 'C2']],
+      ['decline', ['S3']],
+      ['decline', ['S4']],
+      ['decline', ['M4']],
+    ]);
+    const ids = result.output.model.components.flatMap((c) => c.responsibilities.map((r) => r.id));
+    expect(ids).not.toContain('C2.R2');
+    expect(ids).not.toContain('C3.R1');
+    const byId = new Map(result.output.mapping.mappings.map((m) => [m.id, m]));
+    // M10 cited C2.R1, C2.R2 as primary and C3.R1 as supporting: each now C2.R1, once, primary only.
+    expect(byId.get('M10')).toMatchObject({ primaryResponsibilityIds: ['C2.R1'], supportingResponsibilityIds: ['C2.R3', 'C3.R2'], componentIds: ['C2', 'C3'] });
+    expect(byId.get('M12')).toMatchObject({ primaryResponsibilityIds: ['C2.R1'], supportingResponsibilityIds: ['C2.R3'] });
+    for (const m of result.output.mapping.mappings) for (const id of [...m.primaryResponsibilityIds, ...m.supportingResponsibilityIds]) expect(ids).toContain(id);
+    expect(result.output.openIssueIds).toEqual([]);
+  });
+
+  it('merge_responsibility: unknown ids drop the change, a merge into itself is rejected', async () => {
+    const { result } = await run({
+      patch: patch({
+        mergeResponsibilities: [
+          { responsibilityId: 'C9.R1', intoResponsibilityId: 'C2.R1', reason: 'r', issueIds: ['CN1'] },
+          { responsibilityId: 'C2.R1', intoResponsibilityId: 'C9.R1', reason: 'r', issueIds: ['CN1'] },
+          { responsibilityId: 'C2.R1', intoResponsibilityId: 'C2.R1', reason: 'r', issueIds: ['CN1'] },
+        ],
+        declined: ISSUE_IDS.map(decline),
+      }),
+    });
+    expect(byRule(result.findings, RULES.UNKNOWN_RESPONSIBILITY).map((f) => f.path)).toEqual(['/mergeResponsibilities/0/responsibilityId', '/mergeResponsibilities/1/intoResponsibilityId']);
+    expect(byRule(result.findings, RULES.REJECTED).map((f) => f.path)).toEqual(['/mergeResponsibilities/2']);
+    expect(result.changed).toBe(false);
   });
 
   it('mutates none of its arguments', async () => {
@@ -363,13 +438,13 @@ describe('rules.ts', () => {
   it('REJECTED: a change the model cannot take is not applied and carries no record id', async () => {
     const { result } = await run({
       patch: patch({
-        removeComponents: [{ componentId: 'C3', reason: 'r', issueIds: ['CN1'] }],
+        moveResponsibilities: [{ responsibilityId: 'C3.R1', toComponentId: 'C3', reason: 'r', issueIds: ['CN1'] }],
         addRelationships: [{ from: 'C3', to: 'C2', capability: 'c', requirementIds: [], basis: 'inferred', rationale: 'r', issueIds: ['CN1'] }],
         declined: ISSUE_IDS.map(decline),
       }),
     });
     expect(byRule(result.findings, RULES.REJECTED).map((f) => [f.path, f.recordId])).toEqual([
-      ['/removeComponents/0', undefined],
+      ['/moveResponsibilities/0', undefined],
       ['/addRelationships/0', undefined],
     ]);
     expect(result.changed).toBe(false);
@@ -417,7 +492,7 @@ describe('rules.ts', () => {
   });
 
   it('every finding parses and names a field', async () => {
-    const { result } = await run({ patch: patch({ addResponsibilities: [addResp({ requirementIds: ['R9'], issueIds: [] })], removeComponents: [{ componentId: 'C3', reason: 'r', issueIds: [] }] }) });
+    const { result } = await run({ patch: patch({ addResponsibilities: [addResp({ requirementIds: ['R9'], issueIds: [] })], updateRationales: [{ componentId: 'C3', boundaryRationale: 'b', reason: 'r', issueIds: [] }] }) });
     for (const f of result.findings) {
       expect(Finding.safeParse(f).success).toBe(true);
       expect(f.message).toMatch(/Field|Fields|change|record/);

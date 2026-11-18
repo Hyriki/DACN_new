@@ -34,6 +34,7 @@ export const ChangeKind = z.enum([
   'add_component',
   'move_operation',
   'move_responsibility',
+  'merge_responsibility',
   'add_responsibility',
   'update_rationale',
   'remove_component',

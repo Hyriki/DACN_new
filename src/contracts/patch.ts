@@ -12,6 +12,8 @@ export const PatchOp = z.discriminatedUnion('op', [
   z.strictObject({ op: z.literal('add_component'), id: Text, name: Text, kind: ComponentKind, purpose: Text, boundaryRationale: z.string().nullable() }),
   z.strictObject({ op: z.literal('move_operation'), operationId: Text, to: Text }),
   z.strictObject({ op: z.literal('move_responsibility'), responsibilityId: Text, to: Text }),
+  /** Removes `responsibilityId`, which states the same obligation as `into`; `into` keeps its text and basis and gains its source requirements. */
+  z.strictObject({ op: z.literal('merge_responsibility'), responsibilityId: Text, into: Text }),
   z.strictObject({ op: z.literal('add_responsibility'), componentId: Text, text: Text, sourceRequirementIds: z.array(z.string()), basis: Basis }),
   z.strictObject({ op: z.literal('update_rationale'), componentId: Text, boundaryRationale: Text }),
   z.strictObject({ op: z.literal('remove_component'), componentId: Text }),
@@ -27,7 +29,7 @@ export const PatchOp = z.discriminatedUnion('op', [
 ]);
 export type PatchOp = z.infer<typeof PatchOp>;
 
-export const RejectReason = z.enum(['unknown_component', 'unknown_operation', 'unknown_responsibility', 'duplicate_id', 'already_there', 'not_empty', 'self_dependency', 'duplicate_pair']);
+export const RejectReason = z.enum(['unknown_component', 'unknown_operation', 'unknown_responsibility', 'duplicate_id', 'already_there', 'not_empty', 'self_dependency', 'duplicate_pair', 'same_responsibility']);
 export type RejectReason = z.infer<typeof RejectReason>;
 
 export const PatchOutcome = z.discriminatedUnion('status', [

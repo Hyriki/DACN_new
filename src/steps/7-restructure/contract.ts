@@ -18,23 +18,29 @@ const issueIds = z.array(z.string());
 export const LlmNewComponent = z.strictObject({ key: z.string(), name: Text, kind: ComponentKind, purpose: Text, boundaryRationale: Text, reason: Text, issueIds });
 export const LlmMoveOperation = z.strictObject({ operationId: z.string(), toComponentId: z.string(), reason: Text, issueIds });
 export const LlmMoveResponsibility = z.strictObject({ responsibilityId: z.string(), toComponentId: z.string(), reason: Text, issueIds });
+export const LlmMergeResponsibility = z.strictObject({ responsibilityId: z.string(), intoResponsibilityId: z.string(), reason: Text, issueIds });
 export const LlmAddResponsibility = z.strictObject({ componentId: z.string(), text: Text, requirementIds: z.array(z.string()), basis: Basis, reason: Text, issueIds });
 export const LlmUpdateRationale = z.strictObject({ componentId: z.string(), boundaryRationale: Text, reason: Text, issueIds });
-export const LlmRemoveComponent = z.strictObject({ componentId: z.string(), reason: Text, issueIds });
 export const LlmAddRelationship = z.strictObject({ from: z.string(), to: z.string(), capability: Text, requirementIds: z.array(z.string()), basis: Basis, rationale: Text, issueIds });
 export const LlmDecline = z.strictObject({ issueId: z.string(), reason: Text });
 
 export type LlmNewComponent = z.infer<typeof LlmNewComponent>;
 export type LlmMoveOperation = z.infer<typeof LlmMoveOperation>;
 export type LlmMoveResponsibility = z.infer<typeof LlmMoveResponsibility>;
+export type LlmMergeResponsibility = z.infer<typeof LlmMergeResponsibility>;
 export type LlmAddResponsibility = z.infer<typeof LlmAddResponsibility>;
 export type LlmUpdateRationale = z.infer<typeof LlmUpdateRationale>;
-export type LlmRemoveComponent = z.infer<typeof LlmRemoveComponent>;
 export type LlmAddRelationship = z.infer<typeof LlmAddRelationship>;
 export type LlmDecline = z.infer<typeof LlmDecline>;
 
-/** The lists of the patch answer, in the order code applies them. */
-export const PATCH_LISTS = ['newComponents', 'moveOperations', 'moveResponsibilities', 'addResponsibilities', 'updateRationales', 'removeComponents', 'addRelationships', 'declined'] as const;
+/**
+ * The lists of the patch answer, in the order code applies them. Removing a
+ * component is not a list: code removes a component the pass emptied. Claude
+ * compiles at most 8 such lists into its grammar (9 returned HTTP 400 "The
+ * compiled grammar is too large", probe 19/11/2026; enum length did not
+ * matter up to 150 values), so a new list must replace one.
+ */
+export const PATCH_LISTS = ['newComponents', 'moveOperations', 'moveResponsibilities', 'mergeResponsibilities', 'addResponsibilities', 'updateRationales', 'addRelationships', 'declined'] as const;
 export type PatchList = (typeof PATCH_LISTS)[number];
 
 export const LlmMapping = z.strictObject({
@@ -86,9 +92,9 @@ export function buildPatchSchema(ids: PatchIds) {
     newComponents: z.array(z.strictObject({ key: z.enum(NEW_KEYS), name: z.string(), kind: ComponentKind, purpose: z.string(), boundaryRationale: z.string(), reason: z.string(), issueIds: issues })),
     moveOperations: z.array(z.strictObject({ operationId: enumOf(ids.operationIds), toComponentId: component, reason: z.string(), issueIds: issues })),
     moveResponsibilities: z.array(z.strictObject({ responsibilityId: enumOf(ids.responsibilityIds), toComponentId: component, reason: z.string(), issueIds: issues })),
+    mergeResponsibilities: z.array(z.strictObject({ responsibilityId: enumOf(ids.responsibilityIds), intoResponsibilityId: enumOf(ids.responsibilityIds), reason: z.string(), issueIds: issues })),
     addResponsibilities: z.array(z.strictObject({ componentId: component, text: z.string(), requirementIds: requirements, basis: Basis, reason: z.string(), issueIds: issues })),
     updateRationales: z.array(z.strictObject({ componentId: existing, boundaryRationale: z.string(), reason: z.string(), issueIds: issues })),
-    removeComponents: z.array(z.strictObject({ componentId: existing, reason: z.string(), issueIds: issues })),
     addRelationships: z.array(
       z.strictObject({ from: component, to: component, capability: z.string(), requirementIds: requirements, basis: Basis, rationale: z.string(), issueIds: issues }),
     ),

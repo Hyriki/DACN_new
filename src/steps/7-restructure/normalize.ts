@@ -54,9 +54,9 @@ const SPECS: Record<PatchList, Spec> = {
   newComponents: { ids: { key: 'component' }, enums: { kind: { values: ['component', 'external_system'], fallback: null } }, texts: ['name', 'purpose', 'boundaryRationale', 'reason'], requirementLists: false },
   moveOperations: { ids: { operationId: 'operation', toComponentId: 'component' }, enums: {}, texts: ['reason'], requirementLists: false },
   moveResponsibilities: { ids: { responsibilityId: 'responsibility', toComponentId: 'component' }, enums: {}, texts: ['reason'], requirementLists: false },
+  mergeResponsibilities: { ids: { responsibilityId: 'responsibility', intoResponsibilityId: 'responsibility' }, enums: {}, texts: ['reason'], requirementLists: false },
   addResponsibilities: { ids: { componentId: 'component' }, enums: { basis: BASIS }, texts: ['text', 'reason'], requirementLists: true },
   updateRationales: { ids: { componentId: 'component' }, enums: {}, texts: ['boundaryRationale', 'reason'], requirementLists: false },
-  removeComponents: { ids: { componentId: 'component' }, enums: {}, texts: ['reason'], requirementLists: false },
   addRelationships: { ids: { from: 'component', to: 'component' }, enums: { basis: BASIS }, texts: ['capability', 'rationale'], requirementLists: true },
   declined: { ids: { issueId: 'issue' }, enums: {}, texts: ['reason'], requirementLists: false },
 };

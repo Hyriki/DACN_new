@@ -76,6 +76,29 @@ export function collectIssues(model: RestructuredModel, mapping: MappingOutput, 
   ];
 }
 
+/**
+ * Mappings that cited a merged responsibility cite the one it was merged into
+ * (following chains), each id once and never in both roles.
+ */
+function followMerges(mappings: readonly MappingRecord[], changes: readonly ChangeRecord[]): MappingRecord[] {
+  const into = new Map<string, string>();
+  for (const c of changes) if (c.kind === 'merge_responsibility') into.set(c.subjectIds[0]!, c.subjectIds[1]!);
+  if (into.size === 0) return [...mappings];
+  const resolve = (id: string) => {
+    const seen = new Set<string>();
+    while (into.has(id) && !seen.has(id)) {
+      seen.add(id);
+      id = into.get(id)!;
+    }
+    return id;
+  };
+  return mappings.map((m) => {
+    const primary = [...new Set(m.primaryResponsibilityIds.map(resolve))];
+    const supporting = [...new Set(m.supportingResponsibilityIds.map(resolve))].filter((id) => !primary.includes(id));
+    return { ...m, primaryResponsibilityIds: primary, supportingResponsibilityIds: supporting };
+  });
+}
+
 /** componentIds, unmapped and coverage of the mapping, derived again for the revised model. */
 function rederive(mappings: readonly MappingRecord[], table: TargetTable, model: RestructuredModel): MappingOutput {
   const owner = new Map<string, string>();
@@ -215,11 +238,28 @@ export async function restructure(
             changes.push({ id: `CHG${changes.length + 1}`, kind: 'drop_relationship', subjectIds: [dropped, outcome.subjectIds[0]!], reason: `Its component ${outcome.subjectIds[0]} was removed.`, issueIds: plan.issueIds });
           }
         }
+        // A component of the model that this pass emptied is removed by code (the LLM has no list for it, see PATCH_LISTS).
+        const before = new Map(model.components.map((c) => [c.id, c]));
+        const emptied = applied.model.components.filter((c) => {
+          const old = before.get(c.id);
+          return old !== undefined && c.operationIds.length === 0 && c.responsibilities.length === 0 && (old.operationIds.length > 0 || old.responsibilities.length > 0);
+        });
+        const removal = applyPatch(applied.model, emptied.map((c) => ({ op: 'remove_component' as const, componentId: c.id })));
+        emptied.forEach((c, i) => {
+          const outcome = removal.outcomes[i]!;
+          if (outcome.status !== 'applied') return;
+          const issueIds = [...new Set(changes.filter((ch) => ch.subjectIds.includes(c.id)).flatMap((ch) => ch.issueIds))];
+          changes.push({ id: `CHG${changes.length + 1}`, kind: 'remove_component', subjectIds: [c.id], reason: `This pass moved or merged every operation and responsibility of ${c.name} elsewhere, so the component was removed.`, issueIds });
+          for (const dropped of outcome.droppedRelationshipIds) {
+            changes.push({ id: `CHG${changes.length + 1}`, kind: 'drop_relationship', subjectIds: [dropped, c.id], reason: `Its component ${c.id} was removed.`, issueIds });
+          }
+        });
         // Findings of a change that was not applied lose their record id.
         attach(checked.findings.map((f) => (f.record !== null && !idByRecord.has(f.record) ? { ...f, record: null } : f)));
         attach(late);
         changed = changes.some((c) => c.kind !== 'decline');
-        revised = { revision: model.revision + (changed ? 1 : 0), ...applied.model };
+        revised = { revision: model.revision + (changed ? 1 : 0), ...removal.model };
+        mappings = followMerges(mappings, changes);
         for (const plan of checked.planned) {
           if (plan.op?.op !== 'add_component' || !idByRecord.has(plan.at)) continue;
           const added = revised.components.find((c) => c.id === (plan.op as { id: string }).id);
