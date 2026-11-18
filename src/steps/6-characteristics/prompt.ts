@@ -41,7 +41,7 @@ Rules:
 - Propose moving operations out of a component only when the listed architectural characteristics show that their needs differ from those of the operations that stay, for example different load growth, availability, security or change needs. Shared data, a long list of operations or a matter of taste is not such a reason.
 - Without such a difference, propose nothing. An empty list is a valid and common answer.
 - \`componentId\`: the component the operations leave. \`operationIds\`: the operations that move, chosen among the operations that component holds.
-- \`targetComponentId\`: the existing component they move to, or null for a new component.
+- \`targetComponentId\`: the existing component they move to, or \`none\` for a new component.
 - \`characteristicIds\`: the architectural characteristics whose differing needs justify the move, chosen from the given ids. Never empty.
 - \`reason\`: why the needs of the moving operations differ from those that stay.
 - \`benefit\`: how the new boundary could help. It does not prove that the parts can scale or be deployed independently.

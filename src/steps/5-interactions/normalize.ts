@@ -1,6 +1,8 @@
 // Tolerant fixes applied to one raw record before it is validated. Never
 // throws, never mutates; anything it does not understand is passed on for the rules.
 
+import { NO_ID } from './contract.js';
+
 const isRecord = (raw: unknown): raw is Record<string, unknown> => typeof raw === 'object' && raw !== null && !Array.isArray(raw);
 
 /** Exact match first, then the first known id equal ignoring case, else the text itself. */
@@ -97,6 +99,7 @@ export function normalizeScenario(raw: unknown, known: ScenarioIds): unknown {
   const out = copy(raw, ['name', 'workflowId', 'walkthrough', 'uncovered']);
   const replaced: Record<string, string> = {};
   nullable(out, 'workflowId');
+  if (typeof out.workflowId === 'string' && out.workflowId.trim().toLowerCase() === NO_ID) out.workflowId = null;
   if (typeof out.workflowId === 'string') out.workflowId = canonical(out.workflowId, known.workflowIds);
   out.sources = normalizeList(out.sources, known.sourceKeys);
   out.componentIds = normalizeList(out.componentIds, known.componentIds);

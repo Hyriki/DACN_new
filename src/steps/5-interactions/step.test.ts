@@ -189,10 +189,11 @@ describe('contract.ts', () => {
     expect(item.properties.basis.enum).toEqual(['explicit', 'inferred', 'unknown']);
   });
 
-  it('scenarios provider schema: unknown not offered, workflowId nullable', () => {
+  it('scenarios provider schema: unknown not offered, workflowId offers none in place of null', () => {
     const item = (toProviderSchema(buildScenariosSchema(WF_IDS, CLINIC_KEYS, COMP_IDS)) as any).properties.scenarios.items;
     expect([...item.required].sort()).toEqual(['assumptions', 'componentIds', 'kind', 'name', 'sources', 'status', 'uncovered', 'walkthrough', 'workflowId']);
-    expect(item.properties.workflowId).toEqual({ type: ['string', 'null'], enum: [...WF_IDS, null] });
+    // A nullable enum is rejected by Claude (HTTP 400, run 2026-11-18T16-30-51-202Z).
+    expect(item.properties.workflowId).toEqual({ type: 'string', enum: [...WF_IDS, 'none'] });
     expect(item.properties.kind.enum).toEqual(['normal', 'exception']);
     expect(item.properties.status.enum).toEqual(['covered', 'partial', 'not_covered']);
     expect(item.properties.sources.items.enum).toEqual(CLINIC_KEYS);
@@ -200,9 +201,9 @@ describe('contract.ts', () => {
     expect(item.properties.uncovered).toEqual({ type: ['string', 'null'] });
   });
 
-  it('scenarios provider schema without workflows: workflowId is a nullable string', () => {
+  it('scenarios provider schema without workflows: workflowId offers only none', () => {
     const item = (toProviderSchema(buildScenariosSchema([], CLINIC_KEYS, COMP_IDS)) as any).properties.scenarios.items;
-    expect(item.properties.workflowId).toEqual({ type: ['string', 'null'] });
+    expect(item.properties.workflowId).toEqual({ type: 'string', enum: ['none'] });
   });
 
   it('concerns provider schema', () => {
@@ -222,7 +223,8 @@ describe('contract.ts', () => {
     expect(buildRelationshipsSchema(COMP_IDS, OP_IDS, REQ_IDS).safeParse(rels(relRec())).success).toBe(true);
     expect(buildRelationshipsSchema(COMP_IDS, OP_IDS, REQ_IDS).safeParse(rels(relRec({ to: 'C9' }))).success).toBe(false);
     expect(buildScenariosSchema(WF_IDS, CLINIC_KEYS, COMP_IDS).safeParse(scs(scRec())).success).toBe(true);
-    expect(buildScenariosSchema(WF_IDS, CLINIC_KEYS, COMP_IDS).safeParse(scs(scRec({ workflowId: null }))).success).toBe(true);
+    expect(buildScenariosSchema(WF_IDS, CLINIC_KEYS, COMP_IDS).safeParse(scs(scRec({ workflowId: 'none' }))).success).toBe(true);
+    expect(buildScenariosSchema(WF_IDS, CLINIC_KEYS, COMP_IDS).safeParse(scs(scRec({ workflowId: null }))).success).toBe(false);
     expect(buildScenariosSchema(WF_IDS, CLINIC_KEYS, COMP_IDS).safeParse(scs(scRec({ status: 'unknown' }))).success).toBe(false);
     expect(buildConcernsSchema(COMP_IDS, RESP_IDS, REQ_IDS).safeParse(cns(cnRec({ responsibilityIds: ['C9.R1'] }))).success).toBe(false);
   });
@@ -325,7 +327,7 @@ describe('normalize.ts', () => {
   });
 
   it("scenario: 'null', '' and missing workflowId -> null; known spelling otherwise", () => {
-    for (const w of ['null', '', undefined, 'NULL']) expect((normalizeScenario(scRec({ workflowId: w }), scIds) as any).workflowId).toBeNull();
+    for (const w of ['null', '', undefined, 'NULL', 'none', ' None ']) expect((normalizeScenario(scRec({ workflowId: w }), scIds) as any).workflowId).toBeNull();
     expect((normalizeScenario(scRec({ workflowId: 'w3' }), scIds) as any).workflowId).toBe('W3');
   });
 
@@ -397,6 +399,44 @@ describe('step.ts: calls', () => {
     for (const a of args) deepFreeze(a);
     const fake = fakeLlm();
     await expect(analyseInteractions(args[0], args[1], args[2], args[3], { answered, artefactDir: dir }, fake.deps)).resolves.toMatchObject({ ok: true });
+  });
+});
+
+describe('step.ts: recheck with the relationships of the current model', () => {
+  // As step 7 leaves them: ids no longer in call order, one relationship no scenario uses.
+  const current: InteractionRecord[] = [
+    ...gold.relationships.map((r) => ({ ...r, id: `${r.id}x` })),
+    { id: 'REL9', from: 'C1', to: 'C3', capability: 'thêm sau bước 7', sourceRequirementIds: [], basis: 'unknown', rationale: null, operationIds: [], workflowIds: [] },
+  ];
+
+  it('skips the relationships call and keeps the given relationships and their ids', async () => {
+    const { result, calls } = await run({}, { relationships: current });
+    expect(calls.map((c) => c.name)).toEqual(['scenarios', 'concerns']);
+    expect(result.calls).toBe(2);
+    expect(result.output.relationships).toEqual(current);
+    expect(calls[0]!.messages[1]!.content).toContain(`[${current[0]!.id}]`);
+  });
+
+  it('derives scenario relationshipIds and unused relationships from the given ids', async () => {
+    const { result } = await run({}, { relationships: current });
+    const used = new Set(result.output.scenarios.flatMap((s) => s.relationshipIds));
+    for (const id of used) expect(current.map((r) => r.id)).toContain(id);
+    const unused = byRule(result.findings, RULES.UNUSED_RELATIONSHIP);
+    expect(unused.map((f) => f.recordId)).toEqual(current.filter((r) => !used.has(r.id)).map((r) => r.id));
+    expect(unused.map((f) => f.recordId)).toContain('REL9');
+  });
+
+  it('an empty list is a recheck too: no relationships call, no relationship in the output', async () => {
+    const { result, calls } = await run({}, { relationships: [] });
+    expect(calls.map((c) => c.name)).toEqual(['scenarios', 'concerns']);
+    expect(result.output.relationships).toEqual([]);
+  });
+
+  it('does not mutate the given relationships', async () => {
+    const frozen = deepFreeze(clone(current));
+    const { result } = await run({}, { relationships: frozen });
+    expect(result.output.relationships).not.toBe(frozen);
+    expect(result.ok).toBe(true);
   });
 });
 

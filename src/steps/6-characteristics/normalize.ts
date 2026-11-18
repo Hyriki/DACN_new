@@ -1,6 +1,8 @@
 // Tolerant fixes applied to one raw record before it is validated. Never
 // throws, never mutates; anything it does not understand is passed on for the rules.
 
+import { NO_ID } from './contract.js';
+
 const isRecord = (raw: unknown): raw is Record<string, unknown> => typeof raw === 'object' && raw !== null && !Array.isArray(raw);
 
 /** Exact match first, then the first known id equal ignoring case, else the text itself. */
@@ -81,6 +83,7 @@ export function normalizeProposal(raw: unknown, known: ProposalIds): unknown {
   const out = copy(raw, ['reason', 'benefit']);
   if (typeof out.componentId === 'string') out.componentId = canonical(out.componentId.trim(), known.componentIds);
   nullable(out, 'targetComponentId');
+  if (typeof out.targetComponentId === 'string' && out.targetComponentId.trim().toLowerCase() === NO_ID) out.targetComponentId = null;
   if (typeof out.targetComponentId === 'string') out.targetComponentId = canonical(out.targetComponentId.trim(), known.componentIds);
   out.operationIds = normalizeList(out.operationIds, known.operationIds);
   out.characteristicIds = normalizeList(out.characteristicIds, known.characteristicIds);

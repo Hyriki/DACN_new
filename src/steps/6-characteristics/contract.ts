@@ -36,6 +36,13 @@ export type LlmProposal = z.infer<typeof LlmProposal>;
 
 const enumOf = (values: readonly string[]) => z.enum(values as [string, ...string[]]);
 
+/**
+ * Offered in place of null in an id enum: a nullable enum (`type: [string, null]`
+ * with null in the enum) is rejected by some providers (Claude, HTTP 400).
+ * normalize.ts turns it back into null.
+ */
+export const NO_ID = 'none';
+
 /** Schema of the characteristics call. `unknown` is not offered for quality. Both lists must be non-empty. */
 export function buildCharacteristicsSchema(requirementIds: readonly string[], operationIds: readonly string[]) {
   return z.strictObject({
@@ -63,7 +70,7 @@ export function buildProposalsSchema(componentIds: readonly string[], operationI
       z.strictObject({
         componentId: enumOf(componentIds),
         operationIds: z.array(enumOf(operationIds)),
-        targetComponentId: enumOf(componentIds).nullable(),
+        targetComponentId: enumOf([...componentIds, NO_ID]),
         characteristicIds: z.array(enumOf(characteristicIds)),
         reason: z.string(),
         benefit: z.string(),

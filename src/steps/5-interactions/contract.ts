@@ -70,6 +70,13 @@ export function buildSourceTable(input: SystemInput): SourceTable {
 
 const enumOf = (values: readonly string[]) => z.enum(values as [string, ...string[]]);
 
+/**
+ * Offered in place of null in an id enum: a nullable enum (`type: [string, null]`
+ * with null in the enum) is rejected by some providers (Claude, HTTP 400).
+ * normalize.ts turns it back into null.
+ */
+export const NO_ID = 'none';
+
 /** Schema of the relationships call. Both lists must be non-empty; `unknown` is offered for basis (an interaction that needs the BA). */
 export function buildRelationshipsSchema(componentIds: readonly string[], operationIds: readonly string[], requirementIds: readonly string[]) {
   return z.strictObject({
@@ -93,8 +100,8 @@ export function buildScenariosSchema(workflowIds: readonly string[], sourceKeys:
     scenarios: z.array(
       z.strictObject({
         name: z.string(),
-        // Without workflows there is no list to offer; rules turn any string into null.
-        workflowId: workflowIds.length === 0 ? z.string().nullable() : enumOf(workflowIds).nullable(),
+        // NO_ID stands for null, so the enum is never empty and never nullable.
+        workflowId: enumOf([...workflowIds, NO_ID]),
         kind: ScenarioKind.exclude(['unknown']),
         sources: z.array(enumOf(sourceKeys)),
         componentIds: z.array(enumOf(componentIds)),

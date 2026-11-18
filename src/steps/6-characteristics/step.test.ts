@@ -184,7 +184,8 @@ describe('contract.ts', () => {
     const item = (toProviderSchema(buildProposalsSchema(COMP_IDS, OP_IDS, ['CH1', 'CH3'])) as any).properties.proposals.items;
     expect([...item.required].sort()).toEqual(['assumptions', 'benefit', 'characteristicIds', 'componentId', 'operationIds', 'reason', 'targetComponentId', 'tradeoffs']);
     expect(item.properties.componentId.enum).toEqual(COMP_IDS);
-    expect(item.properties.targetComponentId).toEqual({ type: ['string', 'null'], enum: [...COMP_IDS, null] });
+    // A nullable enum is rejected by Claude (HTTP 400, run 2026-11-18T16-30-51-202Z).
+    expect(item.properties.targetComponentId).toEqual({ type: 'string', enum: [...COMP_IDS, 'none'] });
     expect(item.properties.characteristicIds.items.enum).toEqual(['CH1', 'CH3']);
   });
 
@@ -253,7 +254,7 @@ describe('prompt.ts', () => {
     const a = first[0]!.content;
     const b = second[0]!.content;
     for (const word of ['every non-functional requirement and every constraint', 'architectural', 'operationIds', 'metric priorities', 'question', 'verification', 'false']) expect(a).toContain(word);
-    for (const word of ['differ', 'An empty list is a valid', 'characteristicIds', 'Never empty', 'tradeoffs', 'targetComponentId', 'null for a new component']) expect(b).toContain(word);
+    for (const word of ['differ', 'An empty list is a valid', 'characteristicIds', 'Never empty', 'tradeoffs', 'targetComponentId', '`none` for a new component']) expect(b).toContain(word);
     for (const s of [a, b]) expect(s).toContain('Do not invent');
   });
 
@@ -286,6 +287,7 @@ describe('normalize.ts', () => {
       prRec({ tradeoffs: ['a'] }),
     );
     expect((normalizeProposal(prRec({ targetComponentId: 'c1' }), prIds) as any).targetComponentId).toBe('C1');
+    for (const t of ['none', ' NONE ']) expect((normalizeProposal(prRec({ targetComponentId: t }), prIds) as any).targetComponentId).toBeNull();
   });
 
   it('drops a raw replaced key, passes non-records, does not mutate', () => {
