@@ -31,12 +31,6 @@ export const STEPS: StepMeta[] = [
   { key: '9-review', n: 9, title: 'User review', short: 'Review', phase: 'output', report: '4.3.6', llm: false, loop: false, what: 'Người dùng accept hoặc reject đúng revision đang vẽ. Record chỉ được thêm, không bị ghi đè.' },
 ];
 
-export const PHASES: Record<Phase, { label: string }> = {
-  analysis: { label: 'Phân tích yêu cầu' },
-  modelling: { label: 'Dựng component model' },
-  refine: { label: 'Vòng lặp 7 → 5–6' },
-  output: { label: 'Diagram & review' },
-};
 
 export const stepMeta = (key: string) => STEPS.find((s) => s.key === key);
 

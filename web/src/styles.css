@@ -5,32 +5,43 @@
 @import "tailwindcss";
 
 :root {
-  --tile: #c5cdbf; --tile-line: #aeb8a8; --plate: #eef1ea; --plate-2: #e2e7dd;
+  --tile: #c5cdbf; --tile-line: #bec7b8; --plate: #eef1ea; --plate-2: #e2e7dd;
   --ink: #16201a; --ink-2: #364239; --muted: #59655d; --line: #98a393; --line-2: #cbd3c5;
   --relay: #1f2924; --relay-2: #26312b; --relay-ink: #e6ece3; --relay-ink-2: #aebbb1; --relay-line: rgba(230, 236, 227, 0.14); --socket: #2b3530;
-  --ok: #17804a; --ok-soft: #d5eadb; --warn: #8a5b00; --warn-soft: #f5e4bb; --bad: #b3291f; --bad-soft: #f4d6d1;
+  --ok: #0f6b3c; --ok-soft: #d5eadb; --warn: #8a5b00; --warn-soft: #f5e4bb; --bad: #b3291f; --bad-soft: #f4d6d1;
   --info: #255d7e; --info-soft: #d3e2ea; --neutral-soft: #dde3d8;
-  --ph-analysis: #c98a0b; --ph-modelling: #1f9a55; --ph-refine: #2e6f95; --ph-output: #d23a2e;
+  /* Phase hues mark where a step sits in Figure 4.3, never its status: red, yellow and green belong
+     to the lamps, so modelling is a teal and output a violet, both off every lamp value. */
+  --ph-analysis: #c98a0b; --ph-modelling: #0d7a6b; --ph-refine: #2e6f95; --ph-output: #7a5bb0;
+  /* Text on a phase fill: enamel ink on the bright hues, white on the deep ones (all >= 4.5:1). */
+  --on-ph-analysis: #16201a; --on-ph-modelling: #ffffff; --on-ph-refine: #ffffff; --on-ph-output: #ffffff;
+  /* Frame of relay panels (heroes, diagram, JSON): enamel in light; in dark a lighter rim, >= 3:1
+     against the tile, so the dark panel still reads as a framed object. */
+  --panel-rim: #16201a;
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --tile: #121915; --tile-line: #1b241f; --plate: #1c2520; --plate-2: #232e28;
+    --tile: #121915; --tile-line: #171f1a; --plate: #1c2520; --plate-2: #232e28;
     --ink: #e6ece3; --ink-2: #c3cec5; --muted: #8e9c92; --line: #3a4740; --line-2: #2b3630;
     --relay: #0c110e; --relay-2: #151d18;
     --ok: #4cc785; --ok-soft: #173525; --warn: #f0b743; --warn-soft: #3a2e12; --bad: #ff7b6e; --bad-soft: #3d1c18;
     --info: #6fb3da; --info-soft: #15303f; --neutral-soft: #26312b;
-    --ph-analysis: #e5a31b; --ph-modelling: #3fc07a; --ph-refine: #5fa3cf; --ph-output: #f0624f;
+    --ph-analysis: #e5a31b; --ph-modelling: #3cbfa8; --ph-refine: #5fa3cf; --ph-output: #b49be6;
+    --on-ph-analysis: #16201a; --on-ph-modelling: #16201a; --on-ph-refine: #16201a; --on-ph-output: #16201a;
+    --panel-rim: #66756c;
     color-scheme: dark;
   }
 }
 :root[data-theme="dark"] {
-  --tile: #121915; --tile-line: #1b241f; --plate: #1c2520; --plate-2: #232e28;
+  --tile: #121915; --tile-line: #171f1a; --plate: #1c2520; --plate-2: #232e28;
   --ink: #e6ece3; --ink-2: #c3cec5; --muted: #8e9c92; --line: #3a4740; --line-2: #2b3630;
   --relay: #0c110e; --relay-2: #151d18;
   --ok: #4cc785; --ok-soft: #173525; --warn: #f0b743; --warn-soft: #3a2e12; --bad: #ff7b6e; --bad-soft: #3d1c18;
   --info: #6fb3da; --info-soft: #15303f; --neutral-soft: #26312b;
-  --ph-analysis: #e5a31b; --ph-modelling: #3fc07a; --ph-refine: #5fa3cf; --ph-output: #f0624f;
+  --ph-analysis: #e5a31b; --ph-modelling: #3cbfa8; --ph-refine: #5fa3cf; --ph-output: #b49be6;
+  --on-ph-analysis: #16201a; --on-ph-modelling: #16201a; --on-ph-refine: #16201a; --on-ph-output: #16201a;
+  --panel-rim: #66756c;
   color-scheme: dark;
 }
 
@@ -63,14 +74,38 @@
   --color-ph-modelling: var(--ph-modelling);
   --color-ph-refine: var(--ph-refine);
   --color-ph-output: var(--ph-output);
+  --color-on-ph-analysis: var(--on-ph-analysis);
+  --color-on-ph-modelling: var(--on-ph-modelling);
+  --color-on-ph-refine: var(--on-ph-refine);
+  --color-on-ph-output: var(--on-ph-output);
+  --color-panel-rim: var(--panel-rim);
 }
 
 @theme {
+  /* Enamel: fixed, never flips with the theme. For surfaces that stay dark (chips, discs, table and
+     card headers, tags, frames) and for text on lamp or plate fills. `ink` is text only. */
+  --color-enamel: #16201a;
+  --color-enamel-2: #364239;
+  --color-enamel-plate: #eef1ea;
+  --color-enamel-track: #3d4943;
+  --color-enamel-rim: #0f1512;
   --color-lamp-red: #d23a2e;
   --color-lamp-yellow: #e5a31b;
   --color-lamp-green: #1f9a55;
   --color-lamp-white: #fff8e4;
   --color-steel: #2e6f95;
+  /* Type scale, one role per step; sized for a projector at 1440 (nothing under 14px). */
+  --text-meta: 0.875rem;  --text-meta--line-height: 1.4;     /* ids, chips, labels, pills, mono sub-lines */
+  --text-body: 1rem;      --text-body--line-height: 1.55;    /* running text */
+  --text-lead: 1.125rem;  --text-lead--line-height: 1.45;    /* questions, hero context */
+  --text-subheading: 1.25rem; --text-subheading--line-height: 1.2; /* item titles */
+  --text-heading: 1.5rem; --text-heading--line-height: 1.15; /* card and section titles */
+  --text-metric: 1.875rem; --text-metric--line-height: 1.05; /* secondary figures */
+  --text-figure: 2.75rem; --text-figure--line-height: 1;     /* lead figures */
+  --text-title: clamp(2.25rem, 4vw, 3.625rem); --text-title--line-height: 1.02;
+  --text-hero: clamp(2.75rem, 5.4vw, 5rem); --text-hero--line-height: 1.02;
+  /* Height of the sticky top bar at lg and up; the rail's sticky offset reads the same token. */
+  --spacing-header: 4rem;
   --font-display: "Barlow Condensed", "Arial Narrow", "Roboto Condensed", sans-serif;
   --font-sans: "Atkinson Hyperlegible", "Segoe UI", system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
@@ -81,10 +116,11 @@
   @keyframes enter { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 }
 
-/* 44px tile grid, the reference's floor; `bg-grid-sm` is the finer grid inside relay panels. */
+/* The tile grid, the reference's floor: faint and wide (88px) so it reads as texture, never as lines
+   competing with text; `bg-grid-sm` is the finer grid inside relay panels. */
 @utility bg-tiles {
   background-image: linear-gradient(var(--tile-line) 1px, transparent 1px), linear-gradient(90deg, var(--tile-line) 1px, transparent 1px);
-  background-size: 44px 44px;
+  background-size: 88px 88px;
 }
 @utility bg-grid-sm {
   background-image: linear-gradient(rgba(230, 236, 227, 0.06) 1px, transparent 1px), linear-gradient(90deg, rgba(230, 236, 227, 0.06) 1px, transparent 1px);
@@ -100,11 +136,11 @@
 }
 
 @layer base {
-  body { @apply bg-tile bg-tiles text-ink font-sans antialiased; font-size: 15px; line-height: 1.55; }
+  body { @apply bg-tile bg-tiles text-ink font-sans antialiased; font-size: 16px; line-height: 1.55; }
   button { cursor: pointer; }
   button:disabled { cursor: not-allowed; opacity: 0.45; }
   :focus-visible { outline: 3px solid var(--color-lamp-yellow); outline-offset: 2px; }
-  select option { color: #16201a; }
+  select option { color: var(--color-enamel); }
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation: none !important; transition: none !important; }
   }

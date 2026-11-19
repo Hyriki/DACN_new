@@ -28,9 +28,10 @@ src/
                         review-run.ts (bước 9 trên thư mục run)
   server/               API Hono mỏng cho UI: đọc artefact của run, ghi answers.json, chạy
                         run-case trong child process (jobs.ts, một job một lúc). Chỉ import pipeline/
-web/                    UI React (Vite + Tailwind v4): mỗi bước một trang hiển thị output thật của bước
-                        đó (src/steps/), rail pipeline, chạy run, trả lời câu hỏi bước 1, accept/reject.
-                        Chỉ gọi API (artefact qua /api/.../files/<bước>/output.json), không đọc file
+web/                    UI React (Vite + Tailwind v4), một trang cho mỗi run: sơ đồ đường ray theo dõi
+                        tiến độ ở trên cùng, rồi mỗi bước một section với output thật (src/sections/);
+                        chạy run, trả lời câu hỏi bước 1, accept/reject. Chỉ gọi API (artefact qua
+                        /api/.../files/<bước>/output.json), không đọc file
 cases/<case>/           input.json, answers.json, gold/<bước>.json (viết tay),
                         source.json (nguồn gốc và quy tắc chuyển đổi, nếu case lấy từ ngoài)
   answers.json          Các câu BA đã trả lời (contracts/clarification.ts, AnsweredClarification):

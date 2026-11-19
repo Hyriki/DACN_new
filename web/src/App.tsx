@@ -1,22 +1,19 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api, type CaseBrief, type Job, type RunBrief, type RunDetail } from './api';
 import { RunProvider } from './context';
-import { Overview } from './Overview';
-import { Rail } from './Rail';
-import { CharacteristicsStep } from './steps/CharacteristicsStep';
-import { ClarifyStep } from './steps/ClarifyStep';
-import { ComponentsStep } from './steps/ComponentsStep';
-import { InputStep } from './steps/InputStep';
-import { InteractionsStep } from './steps/InteractionsStep';
-import { MappingStep } from './steps/MappingStep';
-import { RenderStep } from './steps/RenderStep';
-import { RestructureStep } from './steps/RestructureStep';
-import { ReviewStep } from './steps/ReviewStep';
-import { WorkflowsStep } from './steps/WorkflowsStep';
-import { Button, cx, DISPLAY, StateBadge } from './ui';
+import { stepMeta } from './meta';
+import { ClarifySection, InputSection, WorkflowsSection } from './sections/Analysis';
+import { Hero } from './sections/Hero';
+import { LoopSection } from './sections/Loop';
+import { ComponentsSection, MappingSection } from './sections/Modelling';
+import { DiagramSection, ReviewSection } from './sections/Output';
+import { WRAP } from './sections/Section';
+import { TrackMap } from './sections/TrackMap';
+import { Button, cx, DISPLAY } from './ui';
 
-// Shell: top bar (case, run, new run, theme), pipeline rail, and the page of the selected step.
-// Route in the hash: #/<case>/<run>/<step>/<rev>, so a reload or a shared link keeps the view.
+// One page per run, top to bottom, after the reference: a thin top bar (case, run, new run, theme),
+// the opening statement, the track map of the whole run, then one section per step. The hash
+// #/<case>/<run>/<step>/<rev-n> scrolls to a step (and picks the loop's revision), so a link keeps the view.
 
 interface Route { caseName: string | null; run: string | null; step: string; rev?: number }
 
@@ -26,11 +23,13 @@ const parseHash = (): Route => {
 };
 const toHash = (r: Route) => '/' + [r.caseName, r.run, r.step === 'overview' ? null : r.step, r.rev === undefined ? null : `rev-${r.rev}`].filter((x) => x !== null && x !== undefined).map((x) => encodeURIComponent(String(x))).join('/');
 
-const readTheme = (): string | null => {
+/** Light is the default (the reference is light); a stored choice wins. */
+type Theme = 'light' | 'dark';
+const readTheme = (): Theme => {
   try {
-    return localStorage.getItem('theme');
+    return localStorage.getItem('theme') === 'dark' ? 'dark' : 'light';
   } catch {
-    return null;
+    return 'light';
   }
 };
 
@@ -43,7 +42,7 @@ export function App() {
   const [detail, setDetail] = useState<RunDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [useCache, setUseCache] = useState(false);
-  const [theme, setTheme] = useState<string | null>(readTheme);
+  const [theme, setTheme] = useState<Theme>(readTheme);
 
   useEffect(() => {
     const onHash = () => setRoute(parseHash());
@@ -52,11 +51,9 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    if (theme) document.documentElement.dataset.theme = theme;
-    else delete document.documentElement.dataset.theme;
+    document.documentElement.dataset.theme = theme;
     try {
-      if (theme) localStorage.setItem('theme', theme);
-      else localStorage.removeItem('theme');
+      localStorage.setItem('theme', theme);
     } catch {
       /* private window: theme is not remembered */
     }
@@ -128,6 +125,21 @@ export function App() {
 
   const go = useCallback((step: string, rev?: number) => navigate({ caseName: route.caseName, run: route.run, step, ...(rev === undefined ? {} : { rev }) }), [navigate, route.caseName, route.run]);
 
+  // The loop band shows one revision at a time; a link to a loop step picks it, then the page scrolls there.
+  const [loopRev, setLoopRev] = useState(0);
+  useEffect(() => {
+    if (route.rev !== undefined) setLoopRev(route.rev);
+  }, [route.rev, route.run]);
+  useEffect(() => {
+    if (!detail || route.step === 'overview') return;
+    const loop = stepMeta(route.step)?.loop;
+    const id = loop ? `${route.step}-${route.rev ?? loopRev}` : route.step;
+    const t = window.setTimeout(() => (document.getElementById(id) ?? (loop ? document.getElementById('loop') : null))?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 120);
+    return () => window.clearTimeout(t);
+    // Scroll on navigation only, not on every poll of the run.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [route.step, route.rev, detail === null]);
+
   const startRun = async () => {
     if (!route.caseName) return;
     try {
@@ -140,69 +152,87 @@ export function App() {
   };
 
   const currentCase = cases.find((c) => c.name === route.caseName);
-  const nextTheme = theme === 'dark' ? 'light' : theme === 'light' ? null : 'dark';
 
   return (
     <div className="flex min-h-screen flex-col">
-      <header className="sticky top-0 z-30 flex flex-wrap items-center justify-between gap-4 border-b-[3px] border-ink bg-relay px-4 py-2.5 text-relay-ink sm:px-[22px]">
-        <div className="flex items-center gap-3">
-          <span aria-hidden className="grid size-10 place-items-center rounded-lg border-2 border-[#3d4943] bg-socket">
-            <svg viewBox="0 0 32 32" className="size-7 fill-none stroke-lamp-yellow stroke-[1.8]"><rect x="3" y="5" width="11" height="9" rx="2" className="fill-lamp-yellow/20" /><rect x="18" y="5" width="11" height="9" rx="2" className="fill-lamp-yellow/20" /><rect x="10.5" y="19" width="11" height="9" rx="2" className="fill-lamp-yellow/20" /><path d="M8.5 14v3h15v-3M16 17v2" /></svg>
-          </span>
-          <div>
-            <b className="block font-display text-xl font-bold uppercase leading-none tracking-[0.14em] text-white">Component Model Studio</b>
-            <span className="mt-1 hidden font-display text-[11.5px] font-semibold uppercase tracking-[0.14em] text-relay-ink-2 sm:block">BA requirements → UML component diagram</span>
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2.5">
-          <Picker label="Case">
-            <select value={route.caseName ?? ''} onChange={(e) => navigate({ caseName: e.target.value, run: null, step: 'overview' })} className={SELECT}>
-              {cases.map((c) => <option key={c.name} value={c.name}>{c.name} · {c.requirements} req</option>)}
-            </select>
-          </Picker>
-          <Picker label="Run">
-            <select value={route.run ?? ''} onChange={(e) => navigate({ caseName: route.caseName, run: e.target.value, step: 'overview' })} className={cx(SELECT, 'max-w-[340px]')}>
-              {runs.map((r) => (
-                <option key={r.run} value={r.run}>
-                  {r.run.replace(/^(\d{4}-\d\d-\d\d)T(\d\d)-(\d\d)-(\d\d)-\d+Z$/, '$1 $2:$3:$4')} · {r.state}{r.revision !== null ? ` · rev ${r.revision}` : ''}{r.decision ? ` · ${r.decision}` : ''}
-                </option>
-              ))}
-            </select>
-          </Picker>
-          {detail && <StateBadge state={detail.state} />}
-          <div className="flex items-center gap-2">
-            <Button variant="signal" disabled={busy} onClick={startRun} title={external ? `run-case ${external} đang chạy ngoài UI` : job ? 'Đang có job chạy' : 'Chạy bước 0–1 với LLM thật'}>Chạy mới</Button>
-            <label className="flex items-center gap-1.5 font-display text-[11.5px] font-semibold uppercase tracking-[0.12em] text-relay-ink-2">
-              <input type="checkbox" checked={useCache} onChange={(e) => setUseCache(e.target.checked)} className="accent-lamp-yellow" /> cache
+      <header className="sticky top-0 z-30 border-b-[3px] border-enamel bg-relay text-relay-ink">
+        <div className="mx-auto flex min-h-14 w-full max-w-[1180px] flex-wrap items-center justify-between gap-x-6 gap-y-2 px-4 py-2 sm:px-8">
+          <a href={route.caseName && route.run ? `#/${route.caseName}/${route.run}` : '#'} onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+            className="flex items-center gap-2.5 font-display text-subheading font-bold uppercase tracking-[0.16em] text-white no-underline">
+            DACN <span aria-hidden className="text-lamp-red">✳</span>
+            <span className="hidden text-meta font-semibold tracking-[0.16em] text-relay-ink-2 sm:inline">Component model studio</span>
+          </a>
+          <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2 font-mono text-meta">
+            <Picker label="case">
+              <select value={route.caseName ?? ''} onChange={(e) => navigate({ caseName: e.target.value, run: null, step: 'overview' })} className={SELECT}>
+                {cases.map((c) => <option key={c.name} value={c.name}>{c.name}</option>)}
+              </select>
+            </Picker>
+            <Picker label="@">
+              <select value={route.run ?? ''} onChange={(e) => navigate({ caseName: route.caseName, run: e.target.value, step: 'overview' })} className={cx(SELECT, 'max-w-[300px]')}>
+                {runs.map((r) => (
+                  <option key={r.run} value={r.run}>
+                    {r.run.replace(/^(\d{4}-\d\d-\d\d)T(\d\d)-(\d\d)-\d\d-\d+Z$/, '$1 $2:$3')} · {r.state}{r.revision !== null ? ` · rev ${r.revision}` : ''}{r.decision ? ` · ${r.decision}` : ''}
+                  </option>
+                ))}
+              </select>
+            </Picker>
+            {detail?.state === 'running' && <Button variant="ghost-dark" size="sm" onClick={async () => { await api.stopJob(); await reload(); }}>Dừng</Button>}
+            <Button variant="signal" size="sm" disabled={busy} onClick={startRun} title={external ? `run-case ${external} đang chạy ngoài UI` : job ? 'Đang có job chạy' : 'Chạy bước 0–1 với LLM thật'}>Chạy mới</Button>
+            <label className="flex items-center gap-1.5 text-relay-ink-2" title="Dùng lại response LLM đã cache">
+              <input type="checkbox" checked={useCache} onChange={(e) => setUseCache(e.target.checked)} className="accent-lamp-yellow" />cache
             </label>
+            <div role="group" aria-label="Giao diện" className="flex rounded-full border border-relay-line p-0.5">
+              {(['light', 'dark'] as const).map((t) => (
+                <button key={t} onClick={() => setTheme(t)} aria-pressed={theme === t}
+                  className={cx('rounded-full px-2.5 py-0.5 font-display font-bold uppercase tracking-[0.12em]', theme === t ? 'bg-lamp-white text-enamel' : 'text-relay-ink-2 hover:text-white')}>
+                  {t === 'light' ? 'Sáng' : 'Tối'}
+                </button>
+              ))}
+            </div>
           </div>
-          {detail?.state === 'running' && <Button variant="ghost-dark" onClick={async () => { await api.stopJob(); await reload(); }}>Dừng</Button>}
-          <Button variant="ghost-dark" className="!px-3 !tracking-normal" onClick={() => setTheme(nextTheme)} title={`Giao diện: ${theme ?? 'theo hệ thống'}`} aria-label="Đổi giao diện sáng/tối">
-            {theme === 'dark' ? '☾' : theme === 'light' ? '☀' : '◐'}
-          </Button>
         </div>
       </header>
 
       {error && (
-        <div role="alert" className="flex items-center justify-between gap-3 bg-lamp-red px-[22px] py-2.5 text-sm text-white">
+        <div role="alert" className="flex items-center justify-between gap-3 bg-lamp-red px-[22px] py-2.5 text-meta text-white">
           {error}<Button variant="ghost-dark" size="sm" onClick={() => setError(null)}>Đóng</Button>
         </div>
       )}
-      {external && <div className="bg-lamp-yellow px-[22px] py-2.5 text-sm text-[#16201a]">run-case <code className="font-mono">{external}</code> đang chạy ngoài UI; chờ nó xong mới chạy được run mới.</div>}
+      {external && <div className="bg-lamp-yellow px-[22px] py-2.5 text-meta text-enamel">run-case <code className="font-mono">{external}</code> đang chạy ngoài UI; chờ nó xong mới chạy được run mới.</div>}
 
       {detail && route.caseName && route.run ? (
         <RunProvider caseName={route.caseName} run={route.run} detail={detail} reload={reload} go={go}>
-          <div className="grid flex-1 md:grid-cols-[272px_minmax(0,1fr)]">
-            <Rail current={route.step} {...(route.rev === undefined ? {} : { rev: route.rev })} />
-            <main key={`${route.step}-${route.rev ?? ''}`} className="grid min-w-0 max-w-[1500px] animate-enter content-start gap-5 px-4 pb-12 pt-4 sm:px-8 sm:pb-[72px] sm:pt-7">
-              <Page step={route.step} rev={route.rev} />
-            </main>
-          </div>
+          <main className="flex-1">
+            <div className={WRAP}>
+              <Hero onPick={(id) => go(id)} />
+              <TrackMap onPick={(key, rev) => go(key, rev)} />
+              <div className="grid gap-28 py-28">
+                <InputSection />
+                <ClarifySection />
+                <WorkflowsSection />
+                <ComponentsSection />
+                <MappingSection />
+              </div>
+            </div>
+            <LoopSection rev={loopRev} setRev={(r) => go('5-interactions', r)} />
+            <div className={WRAP}>
+              <div className="grid gap-28 py-28">
+                <DiagramSection />
+                <ReviewSection />
+              </div>
+            </div>
+          </main>
+          <footer className="bg-relay py-8 text-meta text-relay-ink-2">
+            <div className={cx(WRAP, 'flex flex-wrap justify-between gap-3 font-mono')}>
+              <span>runs/{route.caseName}/{route.run}/</span>
+              <span>Report docs/report.pdf · mục 4.2–4.3</span>
+            </div>
+          </footer>
         </RunProvider>
       ) : (
-        <div className="grid flex-1 place-content-center gap-2.5 p-10 text-center text-muted">
-          <h1 className={cx(DISPLAY, 'text-[56px] text-ink')}>{currentCase?.title ?? 'Component Model Studio'}</h1>
+        <div className="grid flex-1 place-content-center gap-2.5 p-10 text-center text-ink-2">
+          <h1 className={cx(DISPLAY, 'text-title text-ink')}>{currentCase?.title ?? 'Component Model Studio'}</h1>
           <p>{runs.length === 0 && currentCase ? 'Case này chưa có run. Bấm “Chạy mới” để chạy bước 0–1 với LLM thật.' : 'Đang tải…'}</p>
         </div>
       )}
@@ -210,30 +240,15 @@ export function App() {
   );
 }
 
-const SELECT = 'max-w-[230px] cursor-pointer border-0 bg-transparent px-2.5 py-1.5 font-mono text-[13px] text-white focus:outline-none';
+// Plain mono selects on the relay bar, the reference's `main @ 038867b` line; the label leads, a chevron trails.
+const SELECT = 'min-w-0 max-w-[200px] cursor-pointer appearance-none truncate border-0 bg-transparent py-1 pl-1 pr-5 font-mono text-meta text-relay-ink focus:outline-none';
 
 function Picker({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <label className="flex items-center overflow-hidden rounded-md border border-relay-line bg-socket">
-      <span className="border-r border-relay-line px-2.5 py-1.5 font-display text-[11px] font-bold uppercase tracking-[0.14em] text-lamp-yellow">{label}</span>
+    <label className="relative flex min-w-0 items-center rounded-[3px] focus-within:outline-[3px] focus-within:outline-offset-2 focus-within:outline-lamp-yellow">
+      <span className="text-relay-ink-2">{label}</span>
       {children}
+      <svg aria-hidden viewBox="0 0 12 12" className="pointer-events-none absolute right-0.5 size-3 fill-none stroke-relay-ink-2 stroke-2"><path d="M2.5 4.5 6 8l3.5-3.5" /></svg>
     </label>
   );
-}
-
-function Page({ step, rev }: { step: string; rev?: number }) {
-  const r = rev ?? 0;
-  switch (step) {
-    case '0-input': return <InputStep />;
-    case '1-clarify': return <ClarifyStep />;
-    case '2-workflows': return <WorkflowsStep />;
-    case '3-components': return <ComponentsStep />;
-    case '4-mapping': return <MappingStep />;
-    case '5-interactions': return <InteractionsStep rev={r} />;
-    case '6-characteristics': return <CharacteristicsStep rev={r} />;
-    case '7-restructure': return <RestructureStep rev={r} />;
-    case '8-render': return <RenderStep />;
-    case '9-review': return <ReviewStep />;
-    default: return <Overview />;
-  }
 }
