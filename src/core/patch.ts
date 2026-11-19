@@ -91,6 +91,12 @@ export function applyPatch(model: PatchModel, ops: readonly PatchOp[]): { model:
         relationships = relationships.filter((r) => !dropped.includes(r.id));
         return applied([target.id], dropped);
       }
+      case 'drop_relationship': {
+        const target = relationships.find((r) => r.id === op.relationshipId);
+        if (!target) return rejected('unknown_relationship');
+        relationships = relationships.filter((r) => r.id !== op.relationshipId);
+        return applied([target.id, target.from, target.to]);
+      }
       case 'add_relationship': {
         if (!find(op.from) || !find(op.to)) return rejected('unknown_component');
         if (op.from === op.to) return rejected('self_dependency');

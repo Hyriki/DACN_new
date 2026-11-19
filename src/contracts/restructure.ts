@@ -41,6 +41,8 @@ export const ChangeKind = z.enum([
   'add_relationship',
   'drop_relationship',
   'decline',
+  /** The issue needs a business fact only the BA can give; it becomes a question, not a change. */
+  'ask_ba',
 ]);
 export type ChangeKind = z.infer<typeof ChangeKind>;
 
@@ -54,13 +56,33 @@ export const ChangeRecord = z.strictObject({
 });
 export type ChangeRecord = z.infer<typeof ChangeRecord>;
 
+/** A question for the BA that a pass raised instead of changing the model (report 4.3.5: missing business facts return to step 1). */
+export const BaQuestion = z.strictObject({
+  issueId: Text,
+  /** The issue as the pass saw it; ids of issues repeat across revisions, so the text travels with the question. */
+  issueText: Text,
+  question: Text,
+});
+export type BaQuestion = z.infer<typeof BaQuestion>;
+
+/** An issue an earlier pass declined or turned into a BA question; later passes must decide it the same way. */
+export const SettledIssue = z.strictObject({
+  issueText: Text,
+  decision: z.enum(['decline', 'ask_ba']),
+  reason: Text,
+  question: Text.nullable(),
+});
+export type SettledIssue = z.infer<typeof SettledIssue>;
+
 export const RestructureOutput = z.strictObject({
   model: RestructuredModel,
   mapping: MappingOutput,
   issues: z.array(IssueRecord),
   /** In the order applied. */
   changes: z.array(ChangeRecord),
-  /** Issues no applied change answers and none declines. */
+  /** Issues no applied change answers and none declines or asks the BA about. */
   openIssueIds: z.array(z.string()),
+  /** Questions for the BA raised by this pass. */
+  questions: z.array(BaQuestion),
 });
 export type RestructureOutput = z.infer<typeof RestructureOutput>;

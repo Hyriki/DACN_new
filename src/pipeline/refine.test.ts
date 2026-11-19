@@ -31,11 +31,13 @@ interface Script {
   changes?: Record<number, boolean>;
   /** Revisions on which step 5 has a blocking finding. */
   block5?: number[];
+  /** Revisions on which step 7 asks the BA about CN1 (and changes the model only if `changes` says so). */
+  askBa?: number[];
 }
 
 /** Fake steps 5-7 recording what each call received. */
 function fakeSteps(script: Script = {}) {
-  const seen: { step: string; artefactDir: string; relationships?: unknown; components: string[]; mapping: MappingOutput }[] = [];
+  const seen: { step: string; artefactDir: string; relationships?: unknown; components: string[]; mapping: MappingOutput; settled?: unknown }[] = [];
   const steps: RefineSteps = {
     analyseInteractions: async (_i, _a, comps, map, options) => {
       seen.push({ step: '5', artefactDir: options.artefactDir, relationships: options.relationships, components: comps.components.map((c) => c.id), mapping: map });
@@ -49,13 +51,17 @@ function fakeSteps(script: Script = {}) {
     },
     collectIssues: (model) => script.issues?.[model.revision] ?? [],
     restructure: async (_i, _a, model, map, _int, _ch, options) => {
-      seen.push({ step: '7', artefactDir: options.artefactDir, components: model.components.map((c) => c.id), mapping: map });
+      seen.push({ step: '7', artefactDir: options.artefactDir, components: model.components.map((c) => c.id), mapping: map, settled: options.settled });
       const changed = script.changes?.[model.revision] ?? true;
+      const ask = (script.askBa ?? []).includes(model.revision);
       const next: RestructuredModel = changed
         ? { revision: model.revision + 1, components: [...model.components, { ...model.components[0]!, id: `C${model.components.length + 1}` }], relationships: [...model.relationships.slice(1)] }
         : model;
       const revisedMapping = { ...map, coverage: { ...map.coverage, covered: map.coverage.covered + (changed ? 1 : 0) } };
-      return { ...base, ok: true, changed, output: { model: next, mapping: revisedMapping, issues: [ISSUE], changes: [], openIssueIds: changed ? [] : ['CN1'] } } as RestructureResult;
+      const changes = ask ? [{ id: 'CHG1', kind: 'ask_ba' as const, subjectIds: ['CN1'], reason: `Input không nói (rev ${model.revision}).`, issueIds: ['CN1'] }] : [];
+      const questions = ask ? [{ issueId: 'CN1', issueText: 'concern', question: `Hỏi BA ở rev ${model.revision}?` }] : [];
+      const open = changed || ask ? [] : ['CN1'];
+      return { ...base, ok: true, changed, output: { model: next, mapping: revisedMapping, issues: [ISSUE], changes, openIssueIds: open, questions } } as RestructureResult;
     },
   };
   return { steps, seen };
@@ -107,6 +113,32 @@ describe('refine', () => {
     expect(order(seen)).toEqual(['5@rev-0', '6@rev-0', '7@rev-0']);
     expect(result).toMatchObject({ stopped: 'no_progress', openIssueIds: ['CN1'] });
     expect(result.model.revision).toBe(0);
+  });
+
+  it('every issue declined or asked about, nothing changed: settled, not no_progress; the questions come out', async () => {
+    const { result, seen } = await run({ issues: { 0: [ISSUE] }, changes: { 0: false }, askBa: [0] });
+    expect(order(seen)).toEqual(['5@rev-0', '6@rev-0', '7@rev-0']);
+    expect(result).toMatchObject({ stopped: 'settled', openIssueIds: [], questions: [{ issueId: 'CN1', question: 'Hỏi BA ở rev 0?' }] });
+  });
+
+  it('a later pass receives what earlier passes settled, and questions accumulate', async () => {
+    const { result, seen } = await run({ issues: { 0: [ISSUE], 1: [ISSUE] }, changes: { 0: true, 1: false }, askBa: [0, 1] });
+    const sevens = seen.filter((s) => s.step === '7');
+    expect(sevens[0]!.settled).toEqual([]);
+    expect(sevens[1]!.settled).toEqual([{ issueText: 'concern', decision: 'ask_ba', reason: 'Input không nói (rev 0).', question: 'Hỏi BA ở rev 0?' }]);
+    expect(result.questions.map((q) => q.question)).toEqual(['Hỏi BA ở rev 0?', 'Hỏi BA ở rev 1?']);
+    expect(result.stopped).toBe('settled');
+  });
+
+  it('a question asked again by a later pass reaches the BA once', async () => {
+    const steps = fakeSteps({ issues: { 0: [ISSUE], 1: [ISSUE] }, changes: { 0: true, 1: false }, askBa: [0, 1] }).steps;
+    const restructure = steps.restructure;
+    steps.restructure = async (...args) => {
+      const r = await restructure(...args);
+      return { ...r, output: { ...r.output, questions: r.output.questions.map((q) => ({ ...q, question: ' Hỏi  BA? ' })) } };
+    };
+    const result = await refine(input, analysis, components, mapping, { answered: [], runDir: '/run' }, steps);
+    expect(result.questions).toHaveLength(1);
   });
 
   it('a blocking recheck stops the loop and keeps the revision step 7 produced', async () => {

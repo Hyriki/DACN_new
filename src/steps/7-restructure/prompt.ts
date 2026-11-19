@@ -1,6 +1,6 @@
 import type { AnsweredClarification } from '../../contracts/clarification.js';
 import type { Constraint, Requirement, SystemInput } from '../../contracts/input.js';
-import type { RestructuredModel, IssueRecord } from '../../contracts/restructure.js';
+import type { IssueRecord, RestructuredModel, SettledIssue } from '../../contracts/restructure.js';
 import type { WorkflowAnalysis } from '../../contracts/workflows.js';
 import { BOUNDARY_CRITERIA, definitions, PIPELINE_CONTEXT } from '../../contracts/glossary.js';
 import type { ChatMessage } from '../../llm/structured.js';
@@ -18,18 +18,20 @@ ${BOUNDARY_CRITERIA}
 
 Answer with these lists; any of them may be empty:
 - \`newComponents\`: a component to add. Give it one of the keys ${NEW_KEYS.join(', ')}; the other lists of this answer refer to it by that key. A split is a new component plus the operations and responsibilities moved into it. A component left with no operation and no responsibility is removed by code, so merging two components means moving or merging everything out of one.
-- \`moveOperations\`: an operation that moves to another component.
-- \`moveResponsibilities\`: a responsibility that moves to another component. It keeps its id.
+- \`moves\`: an operation or a responsibility that moves to another component, named by its id. A responsibility keeps its id.
 - \`mergeResponsibilities\`: a responsibility that states the same obligation as another one, in the same or another component. It is removed; the one named in \`intoResponsibilityId\` stays unchanged and takes over its mappings.
-- \`addResponsibilities\`: a missing responsibility: one short sentence, the requirements it rests on, and \`basis\` as defined above.
+- \`addResponsibilities\`: a missing responsibility: one short sentence, the requirements it rests on, and \`basis\` as defined above. Only an obligation that no listed responsibility of any component states yet: check them all first.
 - \`updateRationales\`: a new boundary rationale for an existing component whose operations or responsibilities change.
-- \`addRelationships\`: a missing dependency: \`from\` needs the capability that \`to\` provides. At most one per ordered pair; never one that already exists. \`basis\` as defined above.
-- \`declined\`: an issue you decide not to act on, with the reason (for example a proposal whose trade-offs outweigh its benefit, or an issue only the BA can settle).
+- \`addRelationships\`: a missing dependency: \`from\` needs the capability that \`to\` provides. Add one only when an issue shows that a responsibility of \`from\` cannot be carried out without \`to\`. A rule about who may act or which data someone may see does not by itself make one component depend on another. At most one per ordered pair; never one that already exists. \`basis\` as defined above.
+- \`dropRelationships\`: a listed dependency the model does not need: no responsibility of \`from\` needs what \`to\` provides, or another dependency already carries it.
+- \`declined\`: an issue you do not act on, with the reason. When the issue needs a business fact that the input and the answers do not give (what happens when something fails, who may do something, which limit applies), the BA must supply it: write one question for the BA in \`question\` and change nothing for that issue. Otherwise leave \`question\` empty, for example for a proposal whose trade-offs outweigh its benefit.
 
 Rules:
 - Every change names in \`issueIds\` the issues it answers. Answer every issue with at least one change or one decline.
 - Prefer the smallest change: add a missing responsibility before moving or splitting anything.
 - When an issue says that responsibilities overlap or state one obligation more than once, merge them; moving one of them leaves the overlap in place.
+- Never answer a missing business fact with a responsibility that states it, guesses it, or says that the BA must decide it; ask the BA in \`declined\` instead.
+- \`Settled in earlier passes\` lists issues that earlier passes declined or asked the BA about. An open issue that restates one of them gets the same decision: decline it again with the same reason, or ask the same question.
 - Do not restate what the model already holds, and do not invent business facts, requirements, technologies or deployment.
 - In every text field, refer to components, operations and requirements by their names or in plain words, not by their ids.
 - Write every text in the language the requirement texts are written in. Do not translate.
@@ -151,12 +153,17 @@ export function buildPatchMessages(
   analysis: WorkflowAnalysis,
   model: RestructuredModel,
   issues: readonly IssueRecord[],
+  settled: readonly SettledIssue[] = [],
 ): ChatMessage[] {
   return messages(PATCH_SYSTEM, [
     ...inputSections(input, answered),
     operationSection(analysis),
     componentSection(model, analysis),
     dependencySection(model),
+    section(
+      'Settled in earlier passes',
+      settled.map((s) => (s.decision === 'ask_ba' ? `- (asked the BA) ${s.issueText}\n  question: ${s.question}` : `- (declined) ${s.issueText}\n  reason: ${s.reason}`)),
+    ),
     section('Open issues', issues.map((i) => `- [${i.id}] (${i.source}) ${i.text}`)),
     ...languageSection(input, 'name, purpose, rationale, responsibility, capability and reason'),
   ]);

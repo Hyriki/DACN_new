@@ -35,11 +35,12 @@ export interface KnownIds {
   componentIds: readonly string[];
   operationIds: readonly string[];
   responsibilityIds: readonly string[];
+  relationshipIds: readonly string[];
   requirementIds: readonly string[];
   issueIds: readonly string[];
 }
 
-type Kind = 'component' | 'operation' | 'responsibility' | 'issue';
+type Kind = 'component' | 'movable' | 'responsibility' | 'relationship' | 'issue';
 interface Spec {
   /** Single id fields and the catalog they are spelled against. */
   ids: Partial<Record<string, Kind>>;
@@ -52,17 +53,21 @@ interface Spec {
 const BASIS = { values: ['explicit', 'inferred', 'unknown'], fallback: 'unknown' };
 const SPECS: Record<PatchList, Spec> = {
   newComponents: { ids: { key: 'component' }, enums: { kind: { values: ['component', 'external_system'], fallback: null } }, texts: ['name', 'purpose', 'boundaryRationale', 'reason'], requirementLists: false },
-  moveOperations: { ids: { operationId: 'operation', toComponentId: 'component' }, enums: {}, texts: ['reason'], requirementLists: false },
-  moveResponsibilities: { ids: { responsibilityId: 'responsibility', toComponentId: 'component' }, enums: {}, texts: ['reason'], requirementLists: false },
+  moves: { ids: { id: 'movable', toComponentId: 'component' }, enums: {}, texts: ['reason'], requirementLists: false },
   mergeResponsibilities: { ids: { responsibilityId: 'responsibility', intoResponsibilityId: 'responsibility' }, enums: {}, texts: ['reason'], requirementLists: false },
   addResponsibilities: { ids: { componentId: 'component' }, enums: { basis: BASIS }, texts: ['text', 'reason'], requirementLists: true },
   updateRationales: { ids: { componentId: 'component' }, enums: {}, texts: ['boundaryRationale', 'reason'], requirementLists: false },
   addRelationships: { ids: { from: 'component', to: 'component' }, enums: { basis: BASIS }, texts: ['capability', 'rationale'], requirementLists: true },
-  declined: { ids: { issueId: 'issue' }, enums: {}, texts: ['reason'], requirementLists: false },
+  dropRelationships: { ids: { relationshipId: 'relationship' }, enums: {}, texts: ['reason'], requirementLists: false },
+  declined: { ids: { issueId: 'issue' }, enums: {}, texts: ['reason', 'question'], requirementLists: false },
 };
 
 function catalog(kind: Kind, known: KnownIds): readonly string[] {
-  return kind === 'component' ? known.componentIds : kind === 'operation' ? known.operationIds : kind === 'responsibility' ? known.responsibilityIds : known.issueIds;
+  if (kind === 'component') return known.componentIds;
+  if (kind === 'movable') return [...known.operationIds, ...known.responsibilityIds];
+  if (kind === 'responsibility') return known.responsibilityIds;
+  if (kind === 'relationship') return known.relationshipIds;
+  return known.issueIds;
 }
 
 /** One change record of the given list. A basis outside the three becomes unknown and is marked in `replaced`. */
@@ -85,6 +90,8 @@ export function normalizeChange(list: PatchList, raw: unknown, known: KnownIds):
   }
   if (spec.requirementLists) out.requirementIds = normalizeList(out.requirementIds, known.requirementIds);
   if (list !== 'declined') out.issueIds = normalizeList(out.issueIds, known.issueIds);
+  // A decline without a question: missing, null or 'null' is the empty string the contract asks for.
+  if (list === 'declined' && (out.question === undefined || out.question === null || (typeof out.question === 'string' && out.question.toLowerCase() === 'null'))) out.question = '';
   if (Object.keys(replaced).length > 0) out.replaced = replaced;
   return out;
 }

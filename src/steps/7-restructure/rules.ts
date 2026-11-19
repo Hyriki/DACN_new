@@ -4,10 +4,10 @@ import {
   LlmAddRelationship,
   LlmAddResponsibility,
   LlmDecline,
+  LlmDropRelationship,
   LlmMapping,
-  LlmMoveOperation,
   LlmMergeResponsibility,
-  LlmMoveResponsibility,
+  LlmMove,
   LlmNewComponent,
   LlmUpdateRationale,
   NEW_KEYS,
@@ -29,6 +29,10 @@ export const RULES = {
   UNKNOWN_OPERATION: 'STEP7-UNKNOWN-OPERATION',
   /** A responsibility that is not in the model. The change is dropped; in a mapping the id is removed. */
   UNKNOWN_RESPONSIBILITY: 'STEP7-UNKNOWN-RESPONSIBILITY',
+  /** A moved id that is neither an operation of the step 2 output nor a responsibility of the model. The change is dropped. */
+  UNKNOWN_MOVED: 'STEP7-UNKNOWN-MOVED',
+  /** A dependency that is not in the model. The change is dropped. */
+  UNKNOWN_RELATIONSHIP: 'STEP7-UNKNOWN-RELATIONSHIP',
   /** A requirement id that is not in the input. The id is removed. */
   UNKNOWN_REQUIREMENT: 'STEP7-UNKNOWN-REQUIREMENT',
   /** An issue id that is not an open issue. The id is removed; a decline of it is dropped. */
@@ -69,6 +73,8 @@ const SEVERITY: Record<RuleId, Severity> = {
   [RULES.UNKNOWN_COMPONENT]: 'warning',
   [RULES.UNKNOWN_OPERATION]: 'warning',
   [RULES.UNKNOWN_RESPONSIBILITY]: 'warning',
+  [RULES.UNKNOWN_MOVED]: 'warning',
+  [RULES.UNKNOWN_RELATIONSHIP]: 'warning',
   [RULES.UNKNOWN_REQUIREMENT]: 'warning',
   [RULES.UNKNOWN_ISSUE]: 'warning',
   [RULES.DUPLICATE_KEY]: 'warning',
@@ -115,6 +121,7 @@ const REJECTION: Record<RejectReason, string> = {
   self_dependency: 'adds a dependency of a component on itself',
   duplicate_pair: 'adds a dependency between two components that are already linked in that direction',
   same_responsibility: 'merges a responsibility into itself',
+  unknown_relationship: 'drops a dependency that is no longer in the model',
 };
 
 export function rejected(at: string, reason: RejectReason): StepFinding {
@@ -159,6 +166,7 @@ export interface PatchContext {
   componentIds: ReadonlySet<string>;
   operationIds: ReadonlySet<string>;
   responsibilityIds: ReadonlySet<string>;
+  relationshipIds: ReadonlySet<string>;
   requirementIds: ReadonlySet<string>;
   issueIds: ReadonlySet<string>;
   /** First number free for a new component id: C<n>. */
@@ -174,16 +182,18 @@ export interface PlannedChange {
   reason: string;
   /** For a decline: the issue declined. */
   declined: string | null;
+  /** For a decline that needs the BA: the question; null otherwise. */
+  question: string | null;
 }
 
 const SCHEMAS = {
   newComponents: LlmNewComponent,
-  moveOperations: LlmMoveOperation,
-  moveResponsibilities: LlmMoveResponsibility,
+  moves: LlmMove,
   mergeResponsibilities: LlmMergeResponsibility,
   addResponsibilities: LlmAddResponsibility,
   updateRationales: LlmUpdateRationale,
   addRelationships: LlmAddRelationship,
+  dropRelationships: LlmDropRelationship,
   declined: LlmDecline,
 } as const;
 
@@ -222,7 +232,7 @@ export function checkPatch(lists: Record<PatchList, unknown[]>, context: PatchCo
 
       if (list === 'declined') {
         if (!context.issueIds.has(r.issueId)) return drop(RULES.UNKNOWN_ISSUE, 'issueId', `Field 'issueId' holds ${r.issueId}, which is not an open issue, so the decline was dropped.`);
-        planned.push({ at, list, op: null, issueIds: [r.issueId], reason: r.reason, declined: r.issueId });
+        planned.push({ at, list, op: null, issueIds: [r.issueId], reason: r.reason, declined: r.issueId, question: r.question.trim() === '' ? null : r.question.trim() });
         return;
       }
 
@@ -246,20 +256,14 @@ export function checkPatch(lists: Record<PatchList, unknown[]>, context: PatchCo
           op = { op: 'add_component', id, name: r.name, kind: r.kind, purpose: r.purpose, boundaryRationale: r.boundaryRationale };
           break;
         }
-        case 'moveOperations': {
-          if (!context.operationIds.has(r.operationId)) return drop(RULES.UNKNOWN_OPERATION, 'operationId', `Field 'operationId' holds ${r.operationId}, which is not an operation of the step 2 output, so the change was dropped.`);
-          const to = component('toComponentId');
-          if (to === null) return;
-          op = { op: 'move_operation', operationId: r.operationId, to };
-          break;
-        }
-        case 'moveResponsibilities': {
-          if (!context.responsibilityIds.has(r.responsibilityId)) {
-            return drop(RULES.UNKNOWN_RESPONSIBILITY, 'responsibilityId', `Field 'responsibilityId' holds ${r.responsibilityId}, which is not a responsibility of the model, so the change was dropped.`);
+        case 'moves': {
+          const isOperation = context.operationIds.has(r.id);
+          if (!isOperation && !context.responsibilityIds.has(r.id)) {
+            return drop(RULES.UNKNOWN_MOVED, 'id', `Field 'id' holds ${r.id}, which is neither an operation of the step 2 output nor a responsibility of the model, so the change was dropped.`);
           }
           const to = component('toComponentId');
           if (to === null) return;
-          op = { op: 'move_responsibility', responsibilityId: r.responsibilityId, to };
+          op = isOperation ? { op: 'move_operation', operationId: r.id, to } : { op: 'move_responsibility', responsibilityId: r.id, to };
           break;
         }
         case 'mergeResponsibilities': {
@@ -291,9 +295,16 @@ export function checkPatch(lists: Record<PatchList, unknown[]>, context: PatchCo
           op = { op: 'add_relationship', from, to, capability: r.capability, sourceRequirementIds: requirementIds, basis: r.basis, rationale: r.rationale };
           break;
         }
+        case 'dropRelationships': {
+          if (!context.relationshipIds.has(r.relationshipId)) {
+            return drop(RULES.UNKNOWN_RELATIONSHIP, 'relationshipId', `Field 'relationshipId' holds ${r.relationshipId}, which is not a dependency of the model, so the change was dropped.`);
+          }
+          op = { op: 'drop_relationship', relationshipId: r.relationshipId };
+          break;
+        }
       }
       findings.push(...pending);
-      planned.push({ at, list, op, issueIds, reason: list === 'addRelationships' ? r.rationale : r.reason, declined: null });
+      planned.push({ at, list, op, issueIds, reason: list === 'addRelationships' ? r.rationale : r.reason, declined: null, question: null });
     });
   }
 

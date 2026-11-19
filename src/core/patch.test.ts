@@ -149,6 +149,23 @@ describe('core/patch.ts', () => {
     expect(comp(out, 'C2').responsibilities.map((r) => r.id)).toEqual(['C2.R1', 'C2.R3']);
   });
 
+  it('drop_relationship removes one dependency; an unknown or already dropped one is rejected', () => {
+    const { model: out, outcomes } = applyPatch(model, [
+      { op: 'drop_relationship', relationshipId: 'REL3' },
+      { op: 'drop_relationship', relationshipId: 'REL3' },
+      { op: 'drop_relationship', relationshipId: 'REL9' },
+    ]);
+    expect(outcomes[0]).toEqual({ status: 'applied', subjectIds: ['REL3', 'C3', 'C1'], droppedRelationshipIds: [] });
+    expect(outcomes.slice(1).map((o) => (o.status === 'rejected' ? o.reason : o.status))).toEqual(['unknown_relationship', 'unknown_relationship']);
+    expect(out.relationships.map((r) => r.id)).toEqual(['REL1', 'REL2']);
+    expect(out.components).toEqual(model.components);
+  });
+
+  it('a dropped relationship number is not reused by a later add', () => {
+    const { model: out } = applyPatch(model, [{ op: 'drop_relationship', relationshipId: 'REL3' }, rel({ from: 'C2', to: 'C3' })]);
+    expect(out.relationships.map((r) => r.id)).toEqual(['REL1', 'REL2', 'REL4']);
+  });
+
   it('every op and outcome parses', () => {
     const ops: PatchOp[] = [{ op: 'add_component', id: 'C4', name: 'n', kind: 'component', purpose: 'p', boundaryRationale: null }, rel(), { op: 'merge_responsibility', responsibilityId: 'C2.R2', into: 'C2.R1' }];
     for (const op of ops) expect(PatchOp.safeParse(op).success).toBe(true);

@@ -17,6 +17,7 @@ export const PatchOp = z.discriminatedUnion('op', [
   z.strictObject({ op: z.literal('add_responsibility'), componentId: Text, text: Text, sourceRequirementIds: z.array(z.string()), basis: Basis }),
   z.strictObject({ op: z.literal('update_rationale'), componentId: Text, boundaryRationale: Text }),
   z.strictObject({ op: z.literal('remove_component'), componentId: Text }),
+  z.strictObject({ op: z.literal('drop_relationship'), relationshipId: Text }),
   z.strictObject({
     op: z.literal('add_relationship'),
     from: Text,
@@ -29,7 +30,7 @@ export const PatchOp = z.discriminatedUnion('op', [
 ]);
 export type PatchOp = z.infer<typeof PatchOp>;
 
-export const RejectReason = z.enum(['unknown_component', 'unknown_operation', 'unknown_responsibility', 'duplicate_id', 'already_there', 'not_empty', 'self_dependency', 'duplicate_pair', 'same_responsibility']);
+export const RejectReason = z.enum(['unknown_component', 'unknown_operation', 'unknown_responsibility', 'duplicate_id', 'already_there', 'not_empty', 'self_dependency', 'duplicate_pair', 'same_responsibility', 'unknown_relationship']);
 export type RejectReason = z.infer<typeof RejectReason>;
 
 export const PatchOutcome = z.discriminatedUnion('status', [

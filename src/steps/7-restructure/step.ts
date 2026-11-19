@@ -5,7 +5,7 @@ import type { Finding } from '../../contracts/finding.js';
 import type { SystemInput } from '../../contracts/input.js';
 import type { InteractionsOutput } from '../../contracts/interactions.js';
 import type { CoverageSummary, MappingOutput, MappingRecord } from '../../contracts/mapping.js';
-import type { ChangeRecord, IssueRecord, RestructuredModel, RestructureOutput } from '../../contracts/restructure.js';
+import type { BaQuestion, ChangeRecord, IssueRecord, RestructuredModel, RestructureOutput, SettledIssue } from '../../contracts/restructure.js';
 import type { WorkflowAnalysis } from '../../contracts/workflows.js';
 import { writeArtefact } from '../../core/artefacts.js';
 import { applyPatch } from '../../core/patch.js';
@@ -21,6 +21,8 @@ const STEP = '7-restructure';
 export interface RestructureOptions {
   /** Questions the BA has already answered. */
   answered?: readonly AnsweredClarification[];
+  /** Issues earlier passes declined or turned into BA questions; an issue that restates one gets the same decision. */
+  settled?: readonly SettledIssue[];
   /** Where this step's artefacts go; every call gets its own sub-directory. */
   artefactDir: string;
   /** Distinguishes repeated runs of the same prompt in the cache. */
@@ -147,7 +149,8 @@ export async function restructure(
   const requirementIds = [...input.functional_requirements, ...input.non_functional_requirements, ...input.constraints].map((r) => r.id);
   const table = buildTargetTable(input);
   const issues = collectIssues(model, mapping, interactions, characteristics);
-  writeArtefact(artefactDir, 'input.json', { input, answered, analysis, model, mapping, interactions, characteristics });
+  const settled = options.settled ?? [];
+  writeArtefact(artefactDir, 'input.json', { input, answered, settled, analysis, model, mapping, interactions, characteristics });
 
   const call = deps.callStructured ?? callStructured;
   let usage: Usage = { promptTokens: 0, completionTokens: 0, totalTokens: 0, reasoningTokens: null, cachedTokens: null };
@@ -183,6 +186,7 @@ export async function restructure(
   let revised: RestructuredModel = model;
   let mappings: MappingRecord[] = mapping.mappings;
   const changes: ChangeRecord[] = [];
+  const questions: BaQuestion[] = [];
   let changed = false;
 
   if (model.components.length === 0) {
@@ -192,10 +196,11 @@ export async function restructure(
       componentIds: model.components.map((c) => c.id),
       operationIds: analysis.operations.map((o) => o.id),
       responsibilityIds: model.components.flatMap((c) => c.responsibilities.map((r) => r.id)),
+      relationshipIds: model.relationships.map((r) => r.id),
       requirementIds,
       issueIds: issues.map((i) => i.id),
     };
-    const first = await ask('patch', buildPatchSchema(ids), buildPatchMessages(input, answered, analysis, model, issues));
+    const first = await ask('patch', buildPatchSchema(ids), buildPatchMessages(input, answered, analysis, model, issues, settled));
     findings.push(...first.findings);
     if (first.ok) {
       const lists = normalizePatch(first.data, { ...ids, componentIds: [...ids.componentIds, ...NEW_KEYS] });
@@ -212,6 +217,7 @@ export async function restructure(
           operationIds: new Set(ids.operationIds),
           responsibilityIds: new Set(ids.responsibilityIds),
           requirementIds: new Set(requirementIds),
+          relationshipIds: new Set(ids.relationshipIds),
           issueIds: new Set(ids.issueIds),
           nextComponent: Math.max(0, ...numbers) + 1,
         });
@@ -223,7 +229,8 @@ export async function restructure(
           if (plan.op === null) {
             const id = `CHG${changes.length + 1}`;
             idByRecord.set(plan.at, id);
-            changes.push({ id, kind: 'decline', subjectIds: [plan.declined!], reason: plan.reason, issueIds: plan.issueIds });
+            changes.push({ id, kind: plan.question === null ? 'decline' : 'ask_ba', subjectIds: [plan.declined!], reason: plan.reason, issueIds: plan.issueIds });
+            if (plan.question !== null) questions.push({ issueId: plan.declined!, issueText: issues.find((i) => i.id === plan.declined)!.text, question: plan.question });
             continue;
           }
           const outcome = applied.outcomes[opIndex++]!;
@@ -257,7 +264,7 @@ export async function restructure(
         // Findings of a change that was not applied lose their record id.
         attach(checked.findings.map((f) => (f.record !== null && !idByRecord.has(f.record) ? { ...f, record: null } : f)));
         attach(late);
-        changed = changes.some((c) => c.kind !== 'decline');
+        changed = changes.some((c) => c.kind !== 'decline' && c.kind !== 'ask_ba');
         revised = { revision: model.revision + (changed ? 1 : 0), ...removal.model };
         mappings = followMerges(mappings, changes);
         for (const plan of checked.planned) {
@@ -323,6 +330,7 @@ export async function restructure(
     issues,
     changes,
     openIssueIds: model.components.length === 0 ? [] : issues.filter((i) => !answeredIssues.has(i.id)).map((i) => i.id),
+    questions,
   };
   writeArtefact(artefactDir, 'normalized.json', normalized);
   writeArtefact(artefactDir, 'output.json', { ...output, calls });

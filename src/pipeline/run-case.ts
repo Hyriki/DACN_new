@@ -142,10 +142,11 @@ async function main(): Promise<number> {
   }
   loopSummary = { stopped: loop.stopped, revision: loop.model.revision, openIssueIds: loop.openIssueIds };
   console.log(`  loop stopped: ${loop.stopped} at revision ${loop.model.revision}; open issues: ${loop.openIssueIds.join(', ') || '-'}`);
+  for (const q of loop.questions) console.log(`  question for the BA (${q.issueId}): ${q.question}`);
 
   // Step 8: no LLM.
   const model = toComponentModel(loop.model);
-  writeArtefact(runDir, 'model.json', { revision: loop.model.revision, stopped: loop.stopped, openIssueIds: loop.openIssueIds, ...model });
+  writeArtefact(runDir, 'model.json', { revision: loop.model.revision, stopped: loop.stopped, openIssueIds: loop.openIssueIds, questions: loop.questions, ...model });
   writeArtefact(dir('8-render'), 'input.json', model);
   const step8 = await renderModel(model, { title: input.title });
   writeArtefact(dir('8-render'), 'findings.json', step8.findings);
