@@ -102,6 +102,7 @@ export async function refine(
     const r5 = await s.analyseInteractions(input, analysis, { components: current }, currentMapping, {
       ...common,
       artefactDir: dir('5-interactions', revision),
+      ...(settled.length === 0 ? {} : { settled: [...settled] }),
       ...(relationships === undefined ? {} : { relationships }),
     });
     record({ step: '5-interactions', revision, result: r5 });
@@ -109,11 +110,11 @@ export async function refine(
     const done = (stopped: StopReason, openIssueIds: string[]): RefineResult => ({ stopped, model, mapping: currentMapping, openIssueIds, questions, runs });
     if (!r5.ok) return done('blocked', []);
 
-    const r6 = await s.analyseCharacteristics(input, analysis, { components: current }, r5.output, { ...common, artefactDir: dir('6-characteristics', revision) });
+    const r6 = await s.analyseCharacteristics(input, analysis, { components: current }, r5.output, { ...common, ...(settled.length === 0 ? {} : { settled: [...settled] }), artefactDir: dir('6-characteristics', revision) });
     record({ step: '6-characteristics', revision, result: r6 });
     if (!r6.ok) return done('blocked', []);
 
-    const issues = s.collectIssues(model, currentMapping, r5.output, r6.output);
+    const issues = s.collectIssues(model, currentMapping, r5.output, r6.output, settled);
     if (issues.length === 0) return done('no_issues', []);
     if (pass >= maxPasses) return done('limit', issues.map((i) => i.id));
 
@@ -124,7 +125,7 @@ export async function refine(
       if (c.kind !== 'decline' && c.kind !== 'ask_ba') continue;
       const issue = issues.find((i) => i.id === c.subjectIds[0]);
       const question = r7.output.questions.find((q) => q.issueId === c.subjectIds[0])?.question ?? null;
-      if (issue) settled.push({ issueText: issue.text, decision: c.kind, reason: c.reason, question });
+      if (issue) settled.push({ issueId: issue.id, source: issue.source, issueText: issue.text, decision: c.kind, reason: c.reason, question });
     }
     // A later pass asks a settled question again on purpose; the BA sees it once.
     const key = (q: BaQuestion) => q.question.trim().toLowerCase().replace(/\s+/g, ' ');

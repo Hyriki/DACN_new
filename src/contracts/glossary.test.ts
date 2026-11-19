@@ -18,7 +18,7 @@ describe('contracts/glossary.ts', () => {
   });
 
   it('the boundary criteria hold the report rules and the ADR 0001 additions', () => {
-    for (const phrase of ['same main data', 'Shared data alone is not a reason', 'different actors', 'one component of its own', 'does not require it', 'as a matter of taste', 'consistent with each other at once', 'Too narrow:', 'Too broad:']) {
+    for (const phrase of ['same main data', 'Shared data alone is not a reason', 'different actors', 'one component of its own', 'does not require it', 'as a matter of taste', 'consistent with each other at once', 'Too narrow:', 'Too broad:', 'logic or data of its own', 'only limits who may start an operation', 'each component for its own data']) {
       expect(BOUNDARY_CRITERIA).toContain(phrase);
     }
   });

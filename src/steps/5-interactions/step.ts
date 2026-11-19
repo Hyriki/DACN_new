@@ -5,6 +5,7 @@ import type { Finding } from '../../contracts/finding.js';
 import type { SystemInput } from '../../contracts/input.js';
 import type { ConcernRecord, InteractionRecord, InteractionsOutput, ScenarioRecord } from '../../contracts/interactions.js';
 import type { MappingOutput } from '../../contracts/mapping.js';
+import type { SettledIssue } from '../../contracts/restructure.js';
 import type { WorkflowAnalysis } from '../../contracts/workflows.js';
 import { writeArtefact } from '../../core/artefacts.js';
 import type { ReasoningEffort } from '../../llm/config.js';
@@ -25,6 +26,8 @@ export interface InteractionsOptions {
    * through these, keeping their ids. Absent on the first pass.
    */
   relationships?: readonly InteractionRecord[];
+  /** Issues earlier passes declined or asked the BA about; the scenario and concern calls do not raise them again. */
+  settled?: readonly SettledIssue[];
   /** Where this step's artefacts go; every call gets its own sub-directory. */
   artefactDir: string;
   /** Distinguishes repeated runs of the same prompt in the cache. */
@@ -91,7 +94,7 @@ export async function analyseInteractions(
   const requirementIds = [...input.functional_requirements, ...input.non_functional_requirements, ...input.constraints].map((r) => r.id);
   const responsibilityIds = components.components.flatMap((c) => c.responsibilities.map((r) => r.id));
   const sources = buildSourceTable(input);
-  writeArtefact(artefactDir, 'input.json', { input, answered, analysis, components, mapping, ...(options.relationships === undefined ? {} : { relationships: options.relationships }) });
+  writeArtefact(artefactDir, 'input.json', { input, answered, analysis, components, mapping, ...(options.relationships === undefined ? {} : { relationships: options.relationships }), ...(options.settled === undefined ? {} : { settled: options.settled }) });
 
   const call = deps.callStructured ?? callStructured;
   let usage: Usage = { promptTokens: 0, completionTokens: 0, totalTokens: 0, reasoningTokens: null, cachedTokens: null };
@@ -198,7 +201,7 @@ export async function analyseInteractions(
       const second = await round(
         'scenarios',
         buildScenariosSchema(workflowIds, sources.keys, componentIds),
-        buildScenariosMessages(input, answered, analysis, components, relationships),
+        buildScenariosMessages(input, answered, analysis, components, relationships, options.settled ?? []),
         (data) => normalizeScenarios(data, { workflowIds, sourceKeys: sources.keys, componentIds }),
         (records) => checkScenarios(records, { workflowIds: new Set(workflowIds), sourceKeys: new Set(sources.keys), componentIds: new Set(componentIds) }),
         'S',
@@ -233,7 +236,7 @@ export async function analyseInteractions(
           const third = await round(
             'concerns',
             buildConcernsSchema(componentIds, responsibilityIds, requirementIds),
-            buildConcernsMessages(input, answered, analysis, components, mapping, relationships, scenarios),
+            buildConcernsMessages(input, answered, analysis, components, mapping, relationships, scenarios, options.settled ?? []),
             (data) => normalizeConcerns(data, { componentIds, responsibilityIds, requirementIds }),
             (records) => checkConcerns(records, { componentIds: new Set(componentIds), responsibilityIds: new Set(responsibilityIds), requirementIds: new Set(requirementIds) }),
             'CN',

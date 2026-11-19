@@ -104,6 +104,17 @@ describe('collectIssues', () => {
     expect(issues[3]!.text).toContain('R2 is partial');
   });
 
+  it('a mapping issue settled earlier with the same id and text is left out; a changed one or a concern is not', () => {
+    const m4 = collectIssues(model, mapping, interactions, characteristics).find((i) => i.id === 'M4')!;
+    const settled = (o: Partial<{ issueId: string; source: 'mapping' | 'concern'; issueText: string }>) => [{ issueId: 'M4', source: 'mapping' as const, issueText: m4.text, decision: 'decline' as const, reason: 'r', question: null, ...o }];
+    expect(collectIssues(model, mapping, interactions, characteristics, settled({})).map((i) => i.id)).toEqual(['CN1', 'S3', 'S4']);
+    // Run mama-crm 04-59-49: the remap reworded the uncovered sentence of a declined mapping; it is still the same issue.
+    expect(collectIssues(model, mapping, interactions, characteristics, settled({ issueText: 'R2 is partial: câu khác.' })).map((i) => i.id)).not.toContain('M4');
+    expect(collectIssues(model, mapping, interactions, characteristics, settled({ issueText: 'R2 is not_covered: khác.' })).map((i) => i.id)).toContain('M4');
+    // Concern ids are renumbered every pass, so a settled concern is not matched by id; steps 5-6 are told instead.
+    expect(collectIssues(model, mapping, interactions, characteristics, settled({ issueId: 'CN1', source: 'concern', issueText: interactions.concerns[0] ? `${interactions.concerns[0].kind}: ${interactions.concerns[0].description}` : 'x' })).map((i) => i.id)).toContain('CN1');
+  });
+
   it('a proposal becomes an issue naming the components', () => {
     const withProposal = { ...characteristics, proposals: [{ id: 'P1', componentId: 'C3', operationIds: ['OP4'], targetComponentId: null, characteristicIds: ['CH3'], reason: 'Khác nhu cầu.', benefit: 'Tách tải.', tradeoffs: [], assumptions: [] }] };
     const issue = collectIssues(model, mapping, interactions, withProposal).find((i) => i.id === 'P1')!;
@@ -466,7 +477,7 @@ describe('rules.ts', () => {
   });
 
   it('settled issues of earlier passes reach the patch prompt', async () => {
-    const settled = [{ issueText: 'Kết quả không đạt thì xử lý ra sao.', decision: 'ask_ba' as const, reason: 'Input không nói.', question: 'Kết quả không đạt thì làm gì?' }];
+    const settled = [{ issueId: 'CN7', source: 'concern' as const, issueText: 'Kết quả không đạt thì xử lý ra sao.', decision: 'ask_ba' as const, reason: 'Input không nói.', question: 'Kết quả không đạt thì làm gì?' }];
     const fake = fakeLlm();
     await restructure(clinic, analysis, model, mapping, interactions, characteristics, { answered, settled, artefactDir: dir }, fake.deps);
     const user = fake.calls[0]!.messages[1]!.content;

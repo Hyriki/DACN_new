@@ -33,6 +33,12 @@ Tiêu chí bổ sung, ngoài report, theo nguyên tắc cohesion / coupling:
 - M2 (quá hẹp): hai component luôn đi cùng nhau, operation nào của bên này cũng cần bên kia, cùng giữ một rule → gộp.
 - B1 (quá rộng): phục vụ nhiều actor với capability không liên quan, không chung dữ liệu hay rule → tách.
 
+Bổ sung 19/11/2026, sau run mama-crm `2026-11-19T03-26-25-319Z` (14 → 10 component nhưng vẫn 30 dependency; cạnh "phải tuân luật phân quyền" từ mọi component cấu hình, và component xoá dữ liệu là hub với 4 cạnh mới):
+
+- T2 thu hẹp: rule dùng chung chỉ thành component riêng khi có logic hoặc dữ liệu riêng (ví dụ dữ liệu nào thuộc chủ sở hữu / tổ chức nào). Clinic giữ nguyên component kiểm soát truy cập.
+- T2a: điều kiện chỉ giới hạn ai được bắt đầu thao tác ("chỉ admin được cấu hình") đi theo các operation đó, không thành component, không tạo dependency.
+- D1: nghĩa vụ áp lên dữ liệu của mọi component (xoá, lưu giữ theo thời hạn) là responsibility của từng chủ sở hữu dữ liệu; một component có thể giữ chính sách chung (khi nào, cái gì) và các chủ sở hữu phụ thuộc vào nó, thay vì một component với tay vào mọi component khác.
+
 ## Hệ quả
 
 - Prompt dài thêm. Mỗi định nghĩa phải ngắn; chỉ định nghĩa khái niệm, không thêm luật cho từng domain, không thêm business fact.

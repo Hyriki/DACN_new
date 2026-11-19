@@ -5,6 +5,7 @@ import type { ComponentsOutput } from '../../contracts/components.js';
 import type { Finding } from '../../contracts/finding.js';
 import type { Priority, SystemInput } from '../../contracts/input.js';
 import type { InteractionsOutput } from '../../contracts/interactions.js';
+import type { SettledIssue } from '../../contracts/restructure.js';
 import type { WorkflowAnalysis } from '../../contracts/workflows.js';
 import { writeArtefact } from '../../core/artefacts.js';
 import type { ReasoningEffort } from '../../llm/config.js';
@@ -20,6 +21,8 @@ const PRIORITY_ORDER: readonly Priority[] = ['must', 'should', 'could'];
 export interface CharacteristicsOptions {
   /** Questions the BA has already answered. */
   answered?: readonly AnsweredClarification[];
+  /** Issues earlier passes declined or asked the BA about; the proposals call does not propose a declined move again. */
+  settled?: readonly SettledIssue[];
   /** Where this step's artefacts go; every call gets its own sub-directory. */
   artefactDir: string;
   /** Distinguishes repeated runs of the same prompt in the cache. */
@@ -82,7 +85,7 @@ export async function analyseCharacteristics(
   const requirementIds = requirements.map((r) => r.id);
   const operationIds = analysis.operations.map((o) => o.id);
   const componentIds = components.components.map((c) => c.id);
-  writeArtefact(artefactDir, 'input.json', { input, answered, analysis, components, interactions });
+  writeArtefact(artefactDir, 'input.json', { input, answered, analysis, components, interactions, ...(options.settled === undefined ? {} : { settled: options.settled }) });
 
   const call = deps.callStructured ?? callStructured;
   let usage: Usage = { promptTokens: 0, completionTokens: 0, totalTokens: 0, reasoningTokens: null, cachedTokens: null };
@@ -167,7 +170,7 @@ export async function analyseCharacteristics(
         const second = await ask(
           'proposals',
           buildProposalsSchema(componentIds, operationIds, architectural.map((c) => c.id)),
-          buildProposalsMessages(input, answered, analysis, components, interactions, architectural),
+          buildProposalsMessages(input, answered, analysis, components, interactions, architectural, options.settled ?? []),
         );
         findings.push(...second.findings);
         const proposalRecords = second.ok ? normalizeProposals(second.data, { componentIds, operationIds, characteristicIds: architectural.map((c) => c.id) }) : null;

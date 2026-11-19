@@ -3,6 +3,7 @@ import type { AnsweredClarification } from '../../contracts/clarification.js';
 import type { ComponentsOutput } from '../../contracts/components.js';
 import type { Constraint, Requirement, SystemInput } from '../../contracts/input.js';
 import type { InteractionsOutput } from '../../contracts/interactions.js';
+import type { SettledIssue } from '../../contracts/restructure.js';
 import type { OperationRecord, WorkflowAnalysis } from '../../contracts/workflows.js';
 import { definitions, PIPELINE_CONTEXT } from '../../contracts/glossary.js';
 import type { ChatMessage } from '../../llm/structured.js';
@@ -45,6 +46,7 @@ const PROPOSALS_SYSTEM = `${CONTEXT} The architectural characteristics are liste
 Rules:
 - Propose moving operations out of a component only when the listed architectural characteristics show that their needs differ from those of the operations that stay, for example different load growth, availability, security or change needs. Shared data, a long list of operations or a matter of taste is not such a reason.
 - Without such a difference, propose nothing. An empty list is a valid and common answer.
+- When the user message lists \`Settled in earlier passes\`, do not propose again a move it lists as declined.
 - \`componentId\`: the component the operations leave. \`operationIds\`: the operations that move, chosen among the operations that component holds.
 - \`targetComponentId\`: the existing component they move to, or \`none\` for a new component.
 - \`characteristicIds\`: the architectural characteristics whose differing needs justify the move, chosen from the given ids. Never empty.
@@ -175,6 +177,12 @@ const messages = (system: string, sections: string[]): ChatMessage[] => [
   { role: 'user', content: sections.join('\n\n') },
 ];
 
+/** Issues earlier passes declined or asked the BA about; shown only on a recheck. */
+function settledSection(settled: readonly SettledIssue[]): string[] {
+  if (settled.length === 0) return [];
+  return [section('Settled in earlier passes', settled.map((s) => (s.decision === 'ask_ba' ? `- (asked the BA) ${s.issueText}\n  question: ${s.question}` : `- (declined) ${s.issueText}\n  reason: ${s.reason}`)))];
+}
+
 export function buildCharacteristicsMessages(
   input: SystemInput,
   answered: readonly AnsweredClarification[],
@@ -198,6 +206,7 @@ export function buildProposalsMessages(
   components: ComponentsOutput,
   interactions: InteractionsOutput,
   characteristics: readonly CharacteristicRecord[],
+  settled: readonly SettledIssue[] = [],
 ): ChatMessage[] {
   return messages(PROPOSALS_SYSTEM, [
     ...inputSections(input, answered),
@@ -205,6 +214,7 @@ export function buildProposalsMessages(
     componentSection(components),
     dependencySection(interactions, components),
     characteristicSection(characteristics),
+    ...settledSection(settled),
     ...languageSection(input, 'reason, benefit, trade-off and assumption'),
   ]);
 }

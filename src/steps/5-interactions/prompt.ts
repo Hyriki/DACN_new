@@ -3,6 +3,7 @@ import type { ComponentsOutput } from '../../contracts/components.js';
 import type { Constraint, Requirement, SystemInput } from '../../contracts/input.js';
 import type { InteractionRecord, ScenarioRecord } from '../../contracts/interactions.js';
 import type { MappingOutput } from '../../contracts/mapping.js';
+import type { SettledIssue } from '../../contracts/restructure.js';
 import type { OperationRecord, WorkflowAnalysis } from '../../contracts/workflows.js';
 import { BOUNDARY_CRITERIA, definitions, PIPELINE_CONTEXT } from '../../contracts/glossary.js';
 import type { ChatMessage } from '../../llm/structured.js';
@@ -50,6 +51,7 @@ Rules:
 - \`status\`: \`covered\` when the listed responsibilities and dependencies handle the whole scenario; \`partial\` when they handle only part of it; \`not_covered\` when no responsibility handles it. A responsibility that cites the requirement is not by itself coverage: its text must actually handle the step.
 - \`uncovered\`: one sentence stating what no responsibility or dependency handles. Required for \`partial\` and \`not_covered\`; null for \`covered\`.
 - \`assumptions\`: each fact the walkthrough had to assume that the input and the answers do not state, one sentence each; empty when there is none. They are recorded for review, not as requirements.
+- When the user message lists \`Settled in earlier passes\`, those gaps were already declined or asked of the BA. Do not add a scenario only to show one of them again.
 ${COMMON_RULES}
 - Write \`name\`, \`walkthrough\`, \`uncovered\` and \`assumptions\` in the language the requirement texts are written in. Do not translate and do not switch to another language.
 
@@ -73,6 +75,7 @@ Rules:
 - \`componentIds\`, \`responsibilityIds\`, \`requirementIds\`: the components, responsibilities and requirements concerned, chosen from the given ids.
 - \`description\`: one or two sentences stating the problem. State the problem; do not design the new component model.
 - Do not raise a concern about technologies, deployment or runtime sizing.
+- When the user message lists \`Settled in earlier passes\`, do not raise a concern that restates one of them: an earlier pass already declined it or asked the BA about it.
 ${COMMON_RULES}
 - An empty list is a valid answer when there is nothing to raise.
 - Write \`description\` in the language the requirement texts are written in. Do not translate and do not switch to another language.
@@ -229,6 +232,12 @@ const messages = (system: string, sections: string[]): ChatMessage[] => [
   { role: 'user', content: sections.join('\n\n') },
 ];
 
+/** Issues earlier passes declined or asked the BA about; shown only on a recheck. */
+function settledSection(settled: readonly SettledIssue[]): string[] {
+  if (settled.length === 0) return [];
+  return [section('Settled in earlier passes', settled.map((s) => (s.decision === 'ask_ba' ? `- (asked the BA) ${s.issueText}\n  question: ${s.question}` : `- (declined) ${s.issueText}\n  reason: ${s.reason}`)))];
+}
+
 export function buildRelationshipsMessages(input: SystemInput, answered: readonly AnsweredClarification[], analysis: WorkflowAnalysis, components: ComponentsOutput): ChatMessage[] {
   return messages(RELATIONSHIPS_SYSTEM, [...inputSections(input, answered), ...analysisSections(analysis), componentSection(components, analysis), ...languageSection(input, 'capability and rationale')]);
 }
@@ -239,12 +248,14 @@ export function buildScenariosMessages(
   analysis: WorkflowAnalysis,
   components: ComponentsOutput,
   relationships: readonly InteractionRecord[],
+  settled: readonly SettledIssue[] = [],
 ): ChatMessage[] {
   return messages(SCENARIOS_SYSTEM, [
     ...inputSections(input, answered),
     ...analysisSections(analysis),
     componentSection(components, analysis),
     relationshipSection(relationships, components),
+    ...settledSection(settled),
     ...languageSection(input, 'name, walkthrough, uncovered sentence and assumption'),
   ]);
 }
@@ -257,6 +268,7 @@ export function buildConcernsMessages(
   mapping: MappingOutput,
   relationships: readonly InteractionRecord[],
   scenarios: readonly ScenarioRecord[],
+  settled: readonly SettledIssue[] = [],
 ): ChatMessage[] {
   return messages(CONCERNS_SYSTEM, [
     ...inputSections(input, answered),
@@ -265,6 +277,7 @@ export function buildConcernsMessages(
     relationshipSection(relationships, components),
     scenarioSection(scenarios),
     mappingSection(mapping),
+    ...settledSection(settled),
     ...languageSection(input, 'description'),
   ]);
 }

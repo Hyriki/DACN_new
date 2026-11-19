@@ -67,6 +67,9 @@ export type BaQuestion = z.infer<typeof BaQuestion>;
 
 /** An issue an earlier pass declined or turned into a BA question; later passes must decide it the same way. */
 export const SettledIssue = z.strictObject({
+  /** Id and source as the deciding pass saw them; only mapping ids stay the same across passes. */
+  issueId: Text,
+  source: IssueSource,
   issueText: Text,
   decision: z.enum(['decline', 'ask_ba']),
   reason: Text,

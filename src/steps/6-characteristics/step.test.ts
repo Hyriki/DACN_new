@@ -250,6 +250,14 @@ describe('prompt.ts', () => {
     expect(wide).toContain('operations: (the system as a whole)');
   });
 
+  it('declined moves of earlier passes reach the proposals call only on a recheck', () => {
+    const settled = [{ issueId: 'P1', source: 'proposal' as const, issueText: 'Move operations out of Tra cứu dữ liệu to a new component: khác tải.', decision: 'decline' as const, reason: 'Không đủ khác biệt.', question: null }];
+    expect(second[1]!.content).not.toContain('Settled in earlier passes');
+    const recheck = buildProposalsMessages(clinic, answered, analysis, components, interactions, gold.characteristics.filter((c) => c.architectural), settled);
+    expect(recheck[1]!.content).toContain('## Settled in earlier passes\n- (declined) Move operations out of Tra cứu dữ liệu');
+    expect(recheck[0]!.content).toContain('do not propose again a move it lists as declined');
+  });
+
   it('system prompts state each point', () => {
     const a = first[0]!.content;
     const b = second[0]!.content;

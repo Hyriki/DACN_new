@@ -40,13 +40,13 @@ function fakeSteps(script: Script = {}) {
   const seen: { step: string; artefactDir: string; relationships?: unknown; components: string[]; mapping: MappingOutput; settled?: unknown }[] = [];
   const steps: RefineSteps = {
     analyseInteractions: async (_i, _a, comps, map, options) => {
-      seen.push({ step: '5', artefactDir: options.artefactDir, relationships: options.relationships, components: comps.components.map((c) => c.id), mapping: map });
+      seen.push({ step: '5', artefactDir: options.artefactDir, relationships: options.relationships, components: comps.components.map((c) => c.id), mapping: map, settled: options.settled });
       const revision = Number(/rev-(\d+)$/.exec(options.artefactDir)![1]);
       const ok = !(script.block5 ?? []).includes(revision);
       return { ...base, ok, output: { ...interactions, relationships: options.relationships ? [...options.relationships] : interactions.relationships } } as InteractionsResult;
     },
     analyseCharacteristics: async (_i, _a, comps, _int, options) => {
-      seen.push({ step: '6', artefactDir: options.artefactDir, components: comps.components.map((c) => c.id), mapping });
+      seen.push({ step: '6', artefactDir: options.artefactDir, components: comps.components.map((c) => c.id), mapping, settled: options.settled });
       return { ...base, ok: true, output: characteristics } as CharacteristicsResult;
     },
     collectIssues: (model) => script.issues?.[model.revision] ?? [],
@@ -125,7 +125,10 @@ describe('refine', () => {
     const { result, seen } = await run({ issues: { 0: [ISSUE], 1: [ISSUE] }, changes: { 0: true, 1: false }, askBa: [0, 1] });
     const sevens = seen.filter((s) => s.step === '7');
     expect(sevens[0]!.settled).toEqual([]);
-    expect(sevens[1]!.settled).toEqual([{ issueText: 'concern', decision: 'ask_ba', reason: 'Input không nói (rev 0).', question: 'Hỏi BA ở rev 0?' }]);
+    const first = { issueId: 'CN1', source: 'concern', issueText: 'concern', decision: 'ask_ba', reason: 'Input không nói (rev 0).', question: 'Hỏi BA ở rev 0?' };
+    expect(sevens[1]!.settled).toEqual([first]);
+    // Steps 5-6 see nothing on revision 0 and the settled issues on the recheck, so they do not raise them again.
+    expect(seen.filter((s) => s.step === '5' || s.step === '6').map((s) => s.settled)).toEqual([undefined, undefined, [first], [first]]);
     expect(result.questions.map((q) => q.question)).toEqual(['Hỏi BA ở rev 0?', 'Hỏi BA ở rev 1?']);
     expect(result.stopped).toBe('settled');
   });

@@ -63,10 +63,18 @@ function addUsage(a: Usage, b: Usage): Usage {
 
 const OPEN = new Set(['partial', 'not_covered', 'unknown']);
 
-/** What earlier steps left open, with the ids of the records it comes from. */
-export function collectIssues(model: RestructuredModel, mapping: MappingOutput, interactions: InteractionsOutput, characteristics: CharacteristicsOutput): IssueRecord[] {
+/**
+ * What earlier steps left open, with the ids of the records it comes from. A
+ * mapping issue an earlier pass settled is left out while its id, target and
+ * status are unchanged: mapping ids are stable across passes, unlike the ids of concerns,
+ * scenarios and proposals, which steps 5-6 are told about instead.
+ */
+export function collectIssues(model: RestructuredModel, mapping: MappingOutput, interactions: InteractionsOutput, characteristics: CharacteristicsOutput, settled: readonly SettledIssue[] = []): IssueRecord[] {
   const name = (id: string) => model.components.find((c) => c.id === id)?.name ?? id;
-  return [
+  // The remap rewrites the uncovered sentence, so a mapping issue is the same one while its target and status are ("FR-018 is partial").
+  const head = (text: string) => text.split(':')[0]!.trim();
+  const isSettled = (i: IssueRecord) => i.source === 'mapping' && settled.some((s) => s.source === 'mapping' && s.issueId === i.id && head(s.issueText) === head(i.text));
+  const all: IssueRecord[] = [
     ...interactions.concerns.map((c): IssueRecord => ({ id: c.id, source: 'concern', text: `${c.kind}: ${c.description}` })),
     ...interactions.scenarios.filter((s) => OPEN.has(s.status)).map((s): IssueRecord => ({ id: s.id, source: 'scenario', text: `${s.name} (${s.status}): ${s.uncovered ?? '(no text)'}` })),
     ...characteristics.proposals.map(
@@ -76,6 +84,7 @@ export function collectIssues(model: RestructuredModel, mapping: MappingOutput, 
       .filter((m) => OPEN.has(m.status))
       .map((m): IssueRecord => ({ id: m.id, source: 'mapping', text: `${targetKey(m.target.requirementId, m.target.criterionIndex)} is ${m.status}: ${m.uncovered ?? '(no text)'}` })),
   ];
+  return all.filter((i) => !isSettled(i));
 }
 
 /**
@@ -148,7 +157,7 @@ export async function restructure(
   const answered = options.answered ?? [];
   const requirementIds = [...input.functional_requirements, ...input.non_functional_requirements, ...input.constraints].map((r) => r.id);
   const table = buildTargetTable(input);
-  const issues = collectIssues(model, mapping, interactions, characteristics);
+  const issues = collectIssues(model, mapping, interactions, characteristics, options.settled ?? []);
   const settled = options.settled ?? [];
   writeArtefact(artefactDir, 'input.json', { input, answered, settled, analysis, model, mapping, interactions, characteristics });
 

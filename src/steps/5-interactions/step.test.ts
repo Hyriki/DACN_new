@@ -292,6 +292,18 @@ describe('prompt.ts', () => {
     expect(user).not.toContain('## Questions already answered by the BA');
   });
 
+  it('settled issues appear for scenarios and concerns only on a recheck', () => {
+    const settled = [{ issueId: 'CN7', source: 'concern' as const, issueText: 'Kết quả không đạt.', decision: 'decline' as const, reason: 'BA chưa nói.', question: null }];
+    const plainScenarios = buildScenariosMessages(clinic, answered, analysis, components, gold.relationships);
+    const recheck = buildScenariosMessages(clinic, answered, analysis, components, gold.relationships, settled);
+    expect(plainScenarios[1]!.content).not.toContain('Settled in earlier passes');
+    expect(recheck[1]!.content).toContain('## Settled in earlier passes\n- (declined) Kết quả không đạt.\n  reason: BA chưa nói.');
+    const concerns = buildConcernsMessages(clinic, answered, analysis, components, mapping, gold.relationships, gold.scenarios, settled);
+    expect(concerns[1]!.content).toContain('## Settled in earlier passes');
+    expect(recheck[0]!.content).toContain('Do not add a scenario only to show one of them again');
+    expect(concerns[0]!.content).toContain('do not raise a concern that restates one of them');
+  });
+
   it('system prompts state each point', () => {
     const [a, b, c] = all.map((m) => m[0]!.content);
     for (const word of ['from', 'to', 'capability', 'basis', 'explicit', 'inferred', 'unknown', 'Shared data', 'At most one relationship']) expect(a).toContain(word);

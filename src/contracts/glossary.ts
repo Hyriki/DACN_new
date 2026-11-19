@@ -17,7 +17,7 @@ export const TERMS = {
   responsibility:
     'A responsibility is one obligation that a component carries out, stated in one short sentence: what it ensures or does. One obligation is one responsibility; two responsibilities never state the same obligation. A quality target (response time, load, availability) or a constraint on where or how the system runs is not a responsibility: it is a quality need.',
   dependency:
-    'A dependency means that component `from` needs a capability that component `to` provides in order to carry out one of its responsibilities. Shared data, or two operations being adjacent steps of a workflow, does not by itself establish a dependency.',
+    'A dependency means that component `from` needs a capability that component `to` provides in order to carry out one of its responsibilities. Shared data, or two operations being adjacent steps of a workflow, does not by itself establish a dependency. Components that apply a shared policy or rule depend on the component that holds it; that component does not depend on them in order to act on their data.',
   basis:
     '`basis` says how a record is supported: `explicit` when a requirement, an acceptance criterion or an answer of the BA states it in words; `inferred` when it is a design reading of what they state; `unknown` when it may hold but the input does not say whether it does, so the BA must clarify. A dependency is `explicit` only when the text names the exchange between the two parts itself; a dependency derived from a rule or an obligation (for example "a user sees only their own records") is `inferred`.',
   qualityNeed:
@@ -43,7 +43,9 @@ export const BOUNDARY_CRITERIA = `Component boundaries:
 - Keep together operations that one rule requires to stay consistent with each other at once; separating them would need coordination across a boundary.
 - Shared data alone is not a reason to merge; it is a reason to look at how the parts coordinate.
 - Separate operations of different business capabilities, or of different actors with different main data and no shared rule.
-- When operations of several groups must obey the same check or rule (for example who may see or change which data), give that rule one component of its own instead of repeating it in each group.
+- When operations of several groups must obey the same check or rule that has logic or data of its own (for example which data belongs to which owner or organisation), give that rule one component of its own instead of repeating it in each group.
+- A condition that only limits who may start an operation (for example that only administrators may configure) stays with the operations it limits; it is not a component of its own and creates no dependency.
+- An obligation that applies to the data every component holds (for example deleting or retaining data after a period) is a responsibility of each component for its own data, not a component that reaches into all the others. A component may hold the shared policy (when and what), and the owners depend on it.
 - A difference in quality needs that the input states (load growth, availability, security, change) may justify separating operations; it does not require it. The characteristics step judges it.
 - Do not separate operations only because a component holds many of them, or as a matter of taste.
 - Too narrow: a component with a single responsibility that serves exactly one other component and is not a shared rule, or two components that act together in every scenario, where every operation of one needs the other and both preserve the same rule. Such components belong together.
