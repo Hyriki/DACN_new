@@ -49,6 +49,8 @@ export interface RefineOptions {
   reasoningEffort?: ReasoningEffort;
   useCache?: boolean;
   maxPasses?: number;
+  /** Called after each step run, in order (progress for the CLI and the UI). */
+  onRun?: (run: StepRun) => void;
 }
 
 /** Test seam only. */
@@ -84,6 +86,10 @@ export async function refine(
   };
   const dir = (step: string, revision: number) => join(options.runDir, step, `rev-${revision}`);
   const runs: StepRun[] = [];
+  const record = (run: StepRun) => {
+    runs.push(run);
+    options.onRun?.(run);
+  };
 
   let revision = 0;
   let current: ComponentCandidate[] = [...components];
@@ -98,13 +104,13 @@ export async function refine(
       artefactDir: dir('5-interactions', revision),
       ...(relationships === undefined ? {} : { relationships }),
     });
-    runs.push({ step: '5-interactions', revision, result: r5 });
+    record({ step: '5-interactions', revision, result: r5 });
     const model: RestructuredModel = { revision, components: current, relationships: r5.output.relationships };
     const done = (stopped: StopReason, openIssueIds: string[]): RefineResult => ({ stopped, model, mapping: currentMapping, openIssueIds, questions, runs });
     if (!r5.ok) return done('blocked', []);
 
     const r6 = await s.analyseCharacteristics(input, analysis, { components: current }, r5.output, { ...common, artefactDir: dir('6-characteristics', revision) });
-    runs.push({ step: '6-characteristics', revision, result: r6 });
+    record({ step: '6-characteristics', revision, result: r6 });
     if (!r6.ok) return done('blocked', []);
 
     const issues = s.collectIssues(model, currentMapping, r5.output, r6.output);
@@ -112,7 +118,7 @@ export async function refine(
     if (pass >= maxPasses) return done('limit', issues.map((i) => i.id));
 
     const r7 = await s.restructure(input, analysis, model, currentMapping, r5.output, r6.output, { ...common, settled: [...settled], artefactDir: dir('7-restructure', revision) });
-    runs.push({ step: '7-restructure', revision, result: r7 });
+    record({ step: '7-restructure', revision, result: r7 });
     if (!r7.ok) return done('blocked', issues.map((i) => i.id));
     for (const c of r7.output.changes) {
       if (c.kind !== 'decline' && c.kind !== 'ask_ba') continue;
