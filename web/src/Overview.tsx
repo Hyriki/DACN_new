@@ -37,8 +37,8 @@ export function Overview() {
         <div className={PANEL_GRID} />
         <div className="relative">
           <Tag dark>{caseName} · run {run}</Tag>
-          <h1 className={cx(DISPLAY, 'my-3 text-[clamp(44px,5.4vw,80px)] text-white')}>{input?.title ?? caseName}</h1>
-          {input?.context && <p className="clamp-3 max-w-[72ch] text-base text-relay-ink-2">{input.context}</p>}
+          <h1 className={cx(DISPLAY, 'my-3 text-hero text-white')}>{input?.title ?? caseName}</h1>
+          {input?.context && <p className="clamp-3 max-w-[72ch] text-body text-relay-ink-2">{input.context}</p>}
           <div className="mt-5 flex flex-wrap gap-2">
             <StateBadge state={detail.state} />
             {detail.model && <HeroTag>Revision {detail.model.revision}</HeroTag>}
@@ -54,10 +54,11 @@ export function Overview() {
                   <span className="absolute -top-3 left-1/2 size-3 -translate-x-1/2 rounded-full bg-lamp-red ring-2 ring-relay" />
                 </span>
               )}
-              <div className={cx('grid min-w-0 content-start gap-1 rounded border-2 border-enamel px-4 py-3.5 text-enamel shadow-[0_0_0_3px_var(--color-relay)] lg:flex-1', f.hot ? 'bg-lamp-yellow' : 'bg-enamel-plate')}>
-                <b className="font-display text-[44px] font-bold leading-none tabular-nums sm:text-[52px]">{f.n}</b>
-                <span className="font-display text-sm font-bold uppercase tracking-[0.14em]">{f.l}</span>
-                {f.sub && <span className="text-sm leading-snug text-enamel-2">{f.sub}</span>}
+              {/* The component plate, the run's main output, takes step 3's phase hue; yellow stays the waiting signal. */}
+              <div className={cx('grid min-w-0 content-start gap-1 rounded border-2 border-enamel px-4 py-3.5 shadow-[0_0_0_3px_var(--color-relay)] lg:flex-1', f.hot ? cx(PH.modelling, 'bg-(--ph) text-(--ph-on)') : 'bg-enamel-plate text-enamel')}>
+                <b className="font-display text-figure font-bold leading-none tabular-nums">{f.n}</b>
+                <span className="font-display text-meta font-bold uppercase tracking-[0.14em]">{f.l}</span>
+                {f.sub && <span className={cx('text-meta leading-snug', f.hot ? 'text-(--ph-on)' : 'text-enamel-2')}>{f.sub}</span>}
               </div>
             </div>
           ))}
@@ -83,12 +84,12 @@ export function Overview() {
               return (
                 <button key={i} onClick={() => go(key!, revPart === undefined ? undefined : Number(revPart))}
                   className={cx('grid grid-cols-[150px_minmax(0,1fr)_60px] items-center gap-3 rounded px-2 py-1.5 text-left hover:bg-plate-2 sm:grid-cols-[210px_minmax(0,1fr)_70px]', meta && PH[meta.phase])}>
-                  <span className="truncate font-display text-base font-semibold uppercase tracking-[0.06em]">
-                    <b className="mr-2 inline-grid size-6 place-items-center rounded-full bg-(--ph) font-mono text-[12.5px] text-(--ph-on)">{meta?.n}</b>
-                    {meta?.short}{revPart !== undefined && <em className="ml-1.5 font-mono text-[12.5px] normal-case not-italic tracking-normal text-muted">rev {revPart}</em>}
+                  <span className="truncate font-display text-body font-semibold uppercase tracking-[0.06em]">
+                    <b className="mr-2 inline-grid size-6 place-items-center rounded-full bg-(--ph) font-mono text-meta text-(--ph-on)">{meta?.n}</b>
+                    {meta?.short}{revPart !== undefined && <em className="ml-1.5 font-mono text-meta normal-case not-italic tracking-normal text-muted">rev {revPart}</em>}
                   </span>
                   <span className="h-2 overflow-hidden bg-line-2"><i className={cx('block h-full', r.ok ? 'bg-(--ph)' : 'bg-lamp-red')} style={{ width: `${Math.max(2, (r.ms / maxMs) * 100)}%` }} /></span>
-                  <span className="text-right font-mono text-sm text-ink-2">{fmtMs(r.ms)}</span>
+                  <span className="text-right font-mono text-meta text-ink-2">{fmtMs(r.ms)}</span>
                 </button>
               );
             })}
@@ -112,23 +113,23 @@ export function Overview() {
 }
 
 const HeroTag = ({ children }: { children: ReactNode }) => (
-  <span className="rounded-full border border-relay-line bg-socket px-3 py-1 font-display text-[13px] font-bold uppercase tracking-[0.12em]">{children}</span>
+  <span className="rounded-full border border-relay-line bg-socket px-3 py-1 font-display text-meta font-bold uppercase tracking-[0.12em]">{children}</span>
 );
 
 /** A step disc in its phase colour, the rail's station mark. */
-const Disc = ({ n, className = 'size-6 font-mono text-[12.5px]' }: { n: number; className?: string }) => (
+const Disc = ({ n, className = 'size-6 font-mono text-meta' }: { n: number; className?: string }) => (
   <b className={cx('inline-grid flex-none place-items-center rounded-full bg-(--ph) text-(--ph-on)', className)}>{n}</b>
 );
 
 /** Figures from a summary line, display type; text-only parts follow as a plain line. */
-function Figures({ summary, size = 'text-[30px]' }: { summary: string; size?: string }) {
+function Figures({ summary, size = 'text-metric' }: { summary: string; size?: string }) {
   const parts = summaryParts(summary);
   return (
     <span className="flex flex-wrap gap-x-3.5 gap-y-1.5">
-      {parts.map((p, i) => p.n === null ? <span key={i} className="self-end text-sm text-muted">{p.l}</span> : (
+      {parts.map((p, i) => p.n === null ? <span key={i} className="self-end text-meta text-muted">{p.l}</span> : (
         <span key={i} className="grid">
           <b className={cx('font-display font-bold leading-none tabular-nums text-ink', size)}>{p.n}</b>
-          <span className="font-display text-[13px] font-bold uppercase tracking-[0.06em] text-muted">{p.l}</span>
+          <span className="font-display text-meta font-bold uppercase tracking-[0.06em] text-muted">{p.l}</span>
         </span>
       ))}
     </span>
@@ -154,7 +155,7 @@ function LoopTrack() {
             <div key={rev} className="contents">
               <section className="grid min-w-0 flex-1 content-start overflow-hidden rounded-lg border-2 border-ink bg-plate">
                 <header className="flex items-center justify-between gap-2 bg-enamel px-3.5 py-2">
-                  <span className="font-display text-xl font-bold uppercase tracking-[0.1em] text-white">Rev {rev}</span>
+                  <span className="font-display text-subheading font-bold uppercase tracking-[0.1em] text-white">Rev {rev}</span>
                   <Lamp color={ok ? 'green' : 'red'} className="size-3.5" />
                 </header>
                 <LoopStep n={5} name="Interactions" row={r5} onClick={() => go('5-interactions', rev)} />
@@ -162,8 +163,8 @@ function LoopTrack() {
               </section>
               {r7 ? <Connector row={r7} onClick={() => go('7-restructure', rev)} /> : i === revs.length - 1 && (
                 <div className="grid place-content-center gap-1 rounded-lg border-2 border-dashed border-line px-4 py-3 text-center lg:ml-3 lg:w-28 lg:flex-none">
-                  <span className="font-display text-sm font-bold uppercase tracking-[0.12em] text-muted">dừng</span>
-                  <span className="text-[15px] text-ink-2">{STOP_LABEL[detail.model?.stopped ?? ''] ?? '–'}</span>
+                  <span className="font-display text-meta font-bold uppercase tracking-[0.12em] text-muted">dừng</span>
+                  <span className="text-body text-ink-2">{STOP_LABEL[detail.model?.stopped ?? ''] ?? '–'}</span>
                 </div>
               )}
             </div>
@@ -177,7 +178,7 @@ function LoopTrack() {
 function LoopStep({ n, name, row, onClick }: { n: number; name: string; row: Row | undefined; onClick: () => void }) {
   return (
     <button onClick={onClick} className="grid gap-2 border-t border-line-2 px-3.5 py-3 text-left first-of-type:border-t-0 hover:bg-plate-2">
-      <span className="flex items-center gap-2 font-display text-base font-bold uppercase tracking-[0.06em]"><Disc n={n} />{name}</span>
+      <span className="flex items-center gap-2 font-display text-body font-bold uppercase tracking-[0.06em]"><Disc n={n} />{name}</span>
       {row ? <Figures summary={row.summary} /> : <span className="text-muted">–</span>}
     </button>
   );
@@ -189,17 +190,17 @@ function Connector({ row, onClick }: { row: Row; onClick: () => void }) {
   const rest = parts.filter((p) => p !== lead);
   return (
     <button onClick={onClick} className="group grid content-center gap-1.5 rounded-lg px-3 py-2 text-left hover:bg-plate-2 lg:w-40 lg:flex-none lg:justify-items-center lg:text-center">
-      <span className="flex items-center gap-2 font-display text-base font-bold uppercase tracking-[0.06em]"><Disc n={7} />Restructure</span>
+      <span className="flex items-center gap-2 font-display text-body font-bold uppercase tracking-[0.06em]"><Disc n={7} />Restructure</span>
       {lead && (
         <span className="grid lg:justify-items-center">
-          <b className="font-display text-[40px] font-bold leading-none tabular-nums">{lead.n}</b>
-          <span className="font-display text-[13px] font-bold uppercase tracking-[0.1em] text-muted">{lead.l}</span>
+          <b className="font-display text-figure font-bold leading-none tabular-nums">{lead.n}</b>
+          <span className="font-display text-meta font-bold uppercase tracking-[0.1em] text-muted">{lead.l}</span>
         </span>
       )}
       <span aria-hidden className="relative my-1 hidden h-[5px] w-full bg-ink lg:block">
         <span className="absolute -right-1 top-1/2 -translate-y-1/2 border-y-[8px] border-l-[11px] border-y-transparent border-l-ink" />
       </span>
-      <span className="text-sm leading-snug text-ink-2">{rest.map((p) => (p.n === null ? p.l : `${p.n} ${p.l}`)).join(' · ')}</span>
+      <span className="text-meta leading-snug text-ink-2">{rest.map((p) => (p.n === null ? p.l : `${p.n} ${p.l}`)).join(' · ')}</span>
     </button>
   );
 }
@@ -221,15 +222,15 @@ function StepTile({ step }: { step: StepMeta }) {
       className={cx('relative grid content-start gap-2 overflow-hidden rounded-md border border-line bg-plate px-3.5 pb-3.5 pt-4 text-left transition duration-200 ease-signal hover:-translate-y-0.5 hover:shadow-[0_18px_40px_rgba(22,32,26,0.28)]', PH[step.phase])}>
       <span aria-hidden className="absolute inset-x-0 top-0 h-1.5 bg-(--ph)" />
       <span className="flex items-center justify-between gap-2">
-        <Disc n={step.n} className="size-9 font-display text-xl" />
+        <Disc n={step.n} className="size-9 font-display text-subheading" />
         <Lamp color={STATUS_LAMP[status]} blink={status === 'running'} className="size-3.5" />
       </span>
-      <span className={cx(DISPLAY, 'text-[19px]')}>{step.title}</span>
-      <span className="text-[15px] leading-snug text-ink-2">
-        {step.loop && last && <span className="mr-1.5 font-mono text-[12.5px] text-muted">rev {revs.at(-1)}</span>}
+      <span className={cx(DISPLAY, 'text-subheading')}>{step.title}</span>
+      <span className="text-body leading-snug text-ink-2">
+        {step.loop && last && <span className="mr-1.5 font-mono text-meta text-muted">rev {revs.at(-1)}</span>}
         {summary}
       </span>
-      {ms > 0 && <span className="font-mono text-[12.5px] text-muted">{fmtMs(ms)}{rows.length > 1 ? ` · tổng ${rows.length} lượt` : ''}</span>}
+      {ms > 0 && <span className="font-mono text-meta text-muted">{fmtMs(ms)}{rows.length > 1 ? ` · tổng ${rows.length} lượt` : ''}</span>}
     </button>
   );
 }

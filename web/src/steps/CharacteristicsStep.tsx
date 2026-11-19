@@ -26,7 +26,7 @@ export function CharacteristicsStep({ rev }: { rev: number }) {
         <Card title={`Đề xuất split · ${out.proposals.length}`} sub="Bước 6 chỉ đề xuất; bước 7 quyết định và áp patch.">
           <div className="grid gap-3">
             {out.proposals.map((p) => (
-              <article key={p.id} className="grid gap-2 rounded-md border-2 border-ink bg-plate-2 px-4 py-3.5 text-[15px]">
+              <article key={p.id} className="grid gap-2 rounded-md border-2 border-ink bg-plate-2 px-4 py-3.5 text-body">
                 <header className="flex flex-wrap items-center gap-1.5">
                   <code className="font-mono font-bold">{p.id}</code>
                   <span>Tách khỏi <b>{name.get(p.componentId) ?? p.componentId}</b>{p.targetComponentId ? <> sang <b>{name.get(p.targetComponentId) ?? p.targetComponentId}</b></> : ' sang component mới'}</span>
@@ -45,18 +45,18 @@ export function CharacteristicsStep({ rev }: { rev: number }) {
         {out.characteristics.map((c) => (
           <article key={c.id} className={cx('grid content-start gap-2 rounded-lg bg-plate p-[18px]', c.architectural ? 'border-2 border-ink' : 'border border-line')}>
             <header className="flex flex-wrap items-center gap-1.5">
-              <code className="font-mono text-sm font-bold">{c.id}</code>
+              <code className="font-mono text-meta font-bold">{c.id}</code>
               <Pill t={tone('quality', c.quality)}>{label(c.quality)}</Pill>
               {c.priority && <Pill t={tone('priority', c.priority)}>{c.priority}</Pill>}
-              <span className={cx('ml-auto inline-flex items-center gap-1.5 font-display text-[13px] font-bold uppercase tracking-widest', c.architectural ? 'text-ink' : 'text-muted')}>
+              <span className={cx('ml-auto inline-flex items-center gap-1.5 font-display text-meta font-bold uppercase tracking-widest', c.architectural ? 'text-ink' : 'text-muted')}>
                 <Lamp color={c.architectural ? 'yellow' : 'off'} className="size-2.5" />{c.architectural ? 'Architectural' : 'Không đổi ranh giới'}
               </span>
             </header>
-            <h4 className={cx(DISPLAY, 'text-xl')}>{c.name}</h4>
-            <p className="text-[15px]"><Lead>Mục tiêu</Lead>{c.goal}</p>
-            <p className="text-[15px]"><Lead>Tác động</Lead>{c.effect}</p>
-            {c.verification && <p className="text-[15px] text-muted"><Lead>Kiểm chứng</Lead>{c.verification}</p>}
-            {c.question && <p className="text-[15px] text-warn"><Lead>Câu hỏi</Lead>{c.question}</p>}
+            <h4 className={cx(DISPLAY, 'text-subheading')}>{c.name}</h4>
+            <p className="text-body"><Lead>Mục tiêu</Lead>{c.goal}</p>
+            <p className="text-body"><Lead>Tác động</Lead>{c.effect}</p>
+            {c.verification && <p className="text-body text-muted"><Lead>Kiểm chứng</Lead>{c.verification}</p>}
+            {c.question && <p className="text-body text-warn"><Lead>Câu hỏi</Lead>{c.question}</p>}
             <footer className="flex flex-wrap gap-1.5 border-t-2 border-dashed border-line pt-2"><Ids ids={c.componentIds} names={name} kind="comp" /><Reqs ids={c.sourceRequirementIds} max={4} /></footer>
           </article>
         ))}

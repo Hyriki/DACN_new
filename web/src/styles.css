@@ -13,6 +13,9 @@
   --ph-analysis: #c98a0b; --ph-modelling: #1f9a55; --ph-refine: #2e6f95; --ph-output: #d23a2e;
   /* Text on a phase fill: enamel ink on the bright hues, white on the deep ones (all >= 4.5:1). */
   --on-ph-analysis: #16201a; --on-ph-modelling: #16201a; --on-ph-refine: #ffffff; --on-ph-output: #ffffff;
+  /* Frame of relay panels (heroes, diagram, JSON): enamel in light; in dark a lighter rim, >= 3:1
+     against the tile, so the dark panel still reads as a framed object. */
+  --panel-rim: #16201a;
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
@@ -24,6 +27,7 @@
     --info: #6fb3da; --info-soft: #15303f; --neutral-soft: #26312b;
     --ph-analysis: #e5a31b; --ph-modelling: #3fc07a; --ph-refine: #5fa3cf; --ph-output: #f0624f;
     --on-ph-analysis: #16201a; --on-ph-modelling: #16201a; --on-ph-refine: #16201a; --on-ph-output: #16201a;
+    --panel-rim: #66756c;
     color-scheme: dark;
   }
 }
@@ -35,6 +39,7 @@
   --info: #6fb3da; --info-soft: #15303f; --neutral-soft: #26312b;
   --ph-analysis: #e5a31b; --ph-modelling: #3fc07a; --ph-refine: #5fa3cf; --ph-output: #f0624f;
   --on-ph-analysis: #16201a; --on-ph-modelling: #16201a; --on-ph-refine: #16201a; --on-ph-output: #16201a;
+  --panel-rim: #66756c;
   color-scheme: dark;
 }
 
@@ -71,6 +76,7 @@
   --color-on-ph-modelling: var(--on-ph-modelling);
   --color-on-ph-refine: var(--on-ph-refine);
   --color-on-ph-output: var(--on-ph-output);
+  --color-panel-rim: var(--panel-rim);
 }
 
 @theme {
@@ -86,6 +92,18 @@
   --color-lamp-green: #1f9a55;
   --color-lamp-white: #fff8e4;
   --color-steel: #2e6f95;
+  /* Type scale, one role per step; sized for a projector at 1440 (nothing under 14px). */
+  --text-meta: 0.875rem;  --text-meta--line-height: 1.4;     /* ids, chips, labels, pills, mono sub-lines */
+  --text-body: 1rem;      --text-body--line-height: 1.55;    /* running text */
+  --text-lead: 1.125rem;  --text-lead--line-height: 1.45;    /* questions, hero context */
+  --text-subheading: 1.25rem; --text-subheading--line-height: 1.2; /* item titles */
+  --text-heading: 1.5rem; --text-heading--line-height: 1.15; /* card and section titles */
+  --text-metric: 1.875rem; --text-metric--line-height: 1.05; /* secondary figures */
+  --text-figure: 2.75rem; --text-figure--line-height: 1;     /* lead figures */
+  --text-title: clamp(2.25rem, 4vw, 3.625rem); --text-title--line-height: 1.02;
+  --text-hero: clamp(2.75rem, 5.4vw, 5rem); --text-hero--line-height: 1.02;
+  /* Height of the sticky top bar at lg and up; the rail's sticky offset reads the same token. */
+  --spacing-header: 4rem;
   --font-display: "Barlow Condensed", "Arial Narrow", "Roboto Condensed", sans-serif;
   --font-sans: "Atkinson Hyperlegible", "Segoe UI", system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;

@@ -18,10 +18,12 @@ export const PH: Record<Phase, string> = {
 };
 
 export const DISPLAY = 'font-display font-bold uppercase leading-[1.02] tracking-[0.01em]';
-export const LABEL = 'font-display text-[13px] font-bold uppercase tracking-[0.14em] text-muted';
+export const LABEL = 'font-display text-meta font-bold uppercase tracking-[0.14em] text-muted';
 export const CARD = 'min-w-0 rounded-lg border border-line bg-plate p-5';
-export const PANEL = 'relative overflow-hidden rounded-[10px] border-[3px] border-enamel bg-relay text-relay-ink shadow-[0_18px_40px_rgba(22,32,26,0.28)]';
+export const PANEL = 'relative overflow-hidden rounded-[10px] border-[3px] border-panel-rim bg-relay text-relay-ink shadow-[0_18px_40px_rgba(22,32,26,0.28)]';
 export const PANEL_GRID = 'pointer-events-none absolute inset-2 rounded bg-grid-sm';
+/** Text fields (BA answers, review comment, search): an ink-2 boundary clears 3:1 on the plate in both themes. */
+export const INPUT = 'w-full rounded-md border-2 border-ink-2 bg-plate px-3 py-2.5 text-body text-ink placeholder:text-muted focus:border-ink focus:outline-none focus:ring-[3px] focus:ring-lamp-yellow/45';
 
 // ------------------------------------------------------------------ tones
 
@@ -94,7 +96,7 @@ export function Button({ variant = 'ghost', size = 'md', className, children, ..
       {...rest}
       className={cx(
         'inline-flex items-center gap-2 whitespace-nowrap rounded-full border-2 font-display font-bold uppercase leading-[1.25] tracking-[0.12em] no-underline transition-colors',
-        size === 'sm' ? 'px-2.5 py-0.5 text-[12.5px]' : 'px-4 py-2 text-[14px]',
+        size === 'sm' ? 'px-2.5 py-0.5 text-meta' : 'px-4 py-2 text-meta',
         VARIANT[variant],
         className,
       )}
@@ -107,7 +109,7 @@ export function Button({ variant = 'ghost', size = 'md', className, children, ..
 }
 
 export const linkButton = (dark = false) =>
-  cx('inline-flex items-center gap-2 whitespace-nowrap rounded-full border-2 px-4 py-2 font-display text-[14px] font-bold uppercase leading-[1.25] tracking-[0.12em] no-underline transition-colors',
+  cx('inline-flex items-center gap-2 whitespace-nowrap rounded-full border-2 px-4 py-2 font-display text-meta font-bold uppercase leading-[1.25] tracking-[0.12em] no-underline transition-colors',
     dark ? VARIANT['ghost-dark'] : VARIANT.ghost);
 
 const STATE: Record<RunState, { text: string; lamp: LampColor }> = {
@@ -121,7 +123,7 @@ const STATE: Record<RunState, { text: string; lamp: LampColor }> = {
 export function StateBadge({ state }: { state: RunState }) {
   const s = STATE[state];
   return (
-    <span className="inline-flex items-center gap-2 rounded-full bg-socket py-1 pl-1.5 pr-3 font-display text-[13px] font-bold uppercase tracking-[0.12em] text-relay-ink">
+    <span className="inline-flex flex-none items-center gap-2 whitespace-nowrap rounded-full bg-socket py-1 pl-1.5 pr-3 font-display text-meta font-bold uppercase tracking-[0.12em] text-relay-ink">
       <Lamp color={s.lamp} blink={state === 'running'} className="size-3" />
       {s.text}
     </span>
@@ -132,7 +134,7 @@ export const Spinner = () => <span aria-hidden className="inline-block size-3 fl
 
 /** Mono tag on ink, the reference's `/ba-ticket` label. */
 export const Tag = ({ children, dark }: { children: ReactNode; dark?: boolean }) => (
-  <span className={cx('inline-block rounded-[3px] px-2 py-0.5 font-mono text-[12.5px] text-lamp-yellow', dark ? 'bg-socket' : 'bg-enamel')}>{children}</span>
+  <span className={cx('inline-block rounded-[3px] px-2 py-0.5 font-mono text-meta text-lamp-yellow', dark ? 'bg-socket' : 'bg-enamel')}>{children}</span>
 );
 
 // ------------------------------------------------------------------ containers
@@ -143,13 +145,13 @@ export function Card({ title, sub, right, children, className }: { title?: React
       {(title || right) && (
         <header className="mb-3.5 flex flex-wrap items-start justify-between gap-3.5">
           <div>
-            {title && <h3 className={cx(DISPLAY, 'text-2xl')}>{title}</h3>}
-            {sub && <p className="mt-1 text-[15px] text-muted">{sub}</p>}
+            {title && <h3 className={cx(DISPLAY, 'text-heading')}>{title}</h3>}
+            {sub && <p className="mt-1 text-body text-muted">{sub}</p>}
           </div>
           {right}
         </header>
       )}
-      {!title && !right && sub && <p className="mb-3 text-[15px] text-muted">{sub}</p>}
+      {!title && !right && sub && <p className="mb-3 text-body text-muted">{sub}</p>}
       {children}
     </section>
   );
@@ -157,7 +159,7 @@ export function Card({ title, sub, right, children, className }: { title?: React
 
 export function Pill({ t = 'neutral', children, title, className }: { t?: Tone; children: ReactNode; title?: string; className?: string }) {
   return (
-    <span title={title} className={cx('inline-flex items-center whitespace-nowrap rounded px-2 font-display text-[13px] font-bold uppercase leading-[1.6] tracking-[0.08em]', TONE[t], className)}>
+    <span title={title} className={cx('inline-flex items-center whitespace-nowrap min-h-6 rounded px-2 font-display text-meta font-bold uppercase leading-[1.6] tracking-[0.08em]', TONE[t], className)}>
       {children}
     </span>
   );
@@ -177,10 +179,10 @@ export function Req({ id, index }: { id: string; index?: number | null }) {
   const text = r ? (hasIndex ? `AC${index + 1}: ${r.acceptance_criteria[index] ?? ''}` : r.text) : 'Không có trong input';
   const place = (e: MouseEvent<HTMLElement> | FocusEvent<HTMLElement>) => setRight(e.currentTarget.getBoundingClientRect().left > window.innerWidth / 2);
   return (
-    <span tabIndex={0} onMouseEnter={place} onFocus={place} className="group relative inline-flex cursor-help whitespace-nowrap rounded bg-enamel px-1.5 font-mono text-[12.5px] font-bold text-lamp-yellow">
+    <span tabIndex={0} onMouseEnter={place} onFocus={place} className="group relative inline-flex min-h-6 cursor-help items-center whitespace-nowrap rounded bg-enamel px-1.5 font-mono text-meta font-bold text-lamp-white">
       {id}{hasIndex ? `·AC${index + 1}` : ''}
-      <span role="tooltip" className={cx('pointer-events-none absolute top-[calc(100%+6px)] z-40 hidden w-max max-w-[min(380px,calc(100vw-32px))] animate-enter whitespace-normal rounded-md border border-relay-line bg-relay px-3 py-2.5 font-sans text-[15px] font-normal leading-normal text-relay-ink shadow-[0_18px_40px_rgba(22,32,26,0.28)] group-hover:block group-focus:block', right ? 'right-0' : 'left-0')}>
-        <b className="font-mono text-lamp-yellow">{id}</b> {r?.title ? `— ${r.title}` : ''}<br />{text}
+      <span role="tooltip" className={cx('pointer-events-none absolute top-[calc(100%+6px)] z-40 hidden w-max max-w-[min(380px,calc(100vw-32px))] animate-enter whitespace-normal rounded-md border border-relay-line bg-relay px-3 py-2.5 font-sans text-body font-normal leading-normal text-relay-ink shadow-[0_18px_40px_rgba(22,32,26,0.28)] group-hover:block group-focus:block', right ? 'right-0' : 'left-0')}>
+        <b className="font-mono text-lamp-white">{id}</b> {r?.title ? `— ${r.title}` : ''}<br />{text}
       </span>
     </span>
   );
@@ -192,10 +194,10 @@ export function Reqs({ ids, sources, max = 8 }: { ids?: string[]; sources?: Sour
   if (items.length === 0) return <span className="text-muted">–</span>;
   const shown = all ? items : items.slice(0, max);
   return (
-    <span className="inline-flex flex-wrap items-center gap-1">
+    <span className="inline-flex flex-wrap items-center gap-1.5">
       {shown.map((s, i) => <Req key={`${s.id}-${s.index}-${i}`} id={s.id} index={s.index} />)}
       {items.length > max && (
-        <button onClick={() => setAll(!all)} className="px-1 font-display text-[13px] font-bold uppercase tracking-[0.08em] text-info">{all ? 'thu gọn' : `+${items.length - max}`}</button>
+        <button onClick={() => setAll(!all)} className="px-1 font-display text-meta font-bold uppercase tracking-[0.08em] text-info">{all ? 'thu gọn' : `+${items.length - max}`}</button>
       )}
     </span>
   );
@@ -208,11 +210,11 @@ const CHIP: Record<ChipKind, string> = {
   rule: 'border border-line bg-plate-2 text-warn font-mono font-medium',
   rel: 'border border-line bg-plate-2 text-ink-2 font-mono font-medium',
   resp: 'border border-line bg-plate-2 text-ink-2 font-mono font-medium',
-  comp: 'border-2 border-ink bg-plate text-ink font-display font-bold uppercase tracking-[0.06em] text-[13.5px]',
+  comp: 'border-2 border-ink bg-plate text-ink font-display font-bold uppercase tracking-[0.06em] text-meta',
   data: 'bg-info-soft text-info font-mono font-medium',
   'data-w': 'bg-warn-soft text-warn font-mono font-medium',
-  issue: 'bg-enamel text-lamp-yellow font-mono font-medium',
-  change: 'bg-enamel text-lamp-yellow font-mono font-medium',
+  issue: 'bg-enamel text-lamp-white font-mono font-medium',
+  change: 'bg-enamel text-lamp-white font-mono font-medium',
 };
 
 /** Id chips (operations, data, components) with an optional name lookup. A named chip shows the
@@ -220,9 +222,9 @@ const CHIP: Record<ChipKind, string> = {
 export function Ids({ ids, names, kind = 'id' }: { ids: string[]; names?: Map<string, string>; kind?: ChipKind }) {
   if (ids.length === 0) return <span className="text-muted">–</span>;
   return (
-    <span className="inline-flex flex-wrap items-center gap-1">
+    <span className="inline-flex flex-wrap items-center gap-1.5">
       {ids.map((id) => (
-        <span key={id} className={cx('inline-flex max-w-full items-baseline gap-1 rounded px-1.5 text-[12.5px]', names?.get(id) ? 'whitespace-normal' : 'whitespace-nowrap', CHIP[kind])}>
+        <span key={id} className={cx('inline-flex max-w-full items-baseline gap-1 rounded px-1.5 py-0.5 text-meta leading-5', names?.get(id) ? 'whitespace-normal' : 'whitespace-nowrap', CHIP[kind])}>
           {names?.get(id) ? <><b className="whitespace-nowrap">{id}</b> <span className="min-w-0">{names.get(id)}</span></> : id}
         </span>
       ))}
@@ -236,8 +238,8 @@ export function Stat({ label: l, value, sub, lamp }: { label: string; value: Rea
     <div className="relative grid min-w-0 content-start gap-0.5 rounded-lg border border-line bg-plate px-4 py-4 sm:px-[18px]">
       {lamp && <Lamp color={lamp} className="absolute right-3.5 top-4 size-3.5" />}
       <span className={cx(LABEL, lamp && 'pr-6')}>{l}</span>
-      <span className="my-1 font-display text-[40px] font-bold leading-none tabular-nums sm:text-[46px]">{value}</span>
-      {sub && <span className="text-sm text-muted">{sub}</span>}
+      <span className="my-1 font-display text-figure font-bold leading-none tabular-nums">{value}</span>
+      {sub && <span className="text-meta text-muted">{sub}</span>}
     </div>
   );
 }
@@ -249,9 +251,9 @@ export function Tabs<T extends string>({ tabs, value, onChange }: { tabs: { key:
         const on = t.key === value;
         return (
           <button key={t.key} role="tab" aria-selected={on} onClick={() => onChange(t.key)}
-            className={cx('inline-flex items-center gap-2 whitespace-nowrap rounded-full border-2 border-ink px-3.5 py-1.5 font-display text-sm font-bold uppercase tracking-widest', on ? 'bg-ink text-plate' : 'bg-plate text-ink')}>
+            className={cx('inline-flex items-center gap-2 whitespace-nowrap rounded-full border-2 border-ink px-3.5 py-1.5 font-display text-meta font-bold uppercase tracking-widest', on ? 'bg-ink text-plate' : 'bg-plate text-ink')}>
             {t.label}
-            {t.count !== undefined && <span className={cx('rounded-full px-1.5 font-mono text-[12.5px] tracking-normal', on ? 'bg-lamp-yellow text-enamel' : 'bg-neutral-soft text-ink-2')}>{t.count}</span>}
+            {t.count !== undefined && <span className={cx('rounded-full px-1.5 font-mono text-meta tracking-normal', on ? 'bg-lamp-yellow text-enamel' : 'bg-neutral-soft text-ink-2')}>{t.count}</span>}
           </button>
         );
       })}
@@ -264,8 +266,8 @@ export function Segmented({ options, value, onChange }: { options: { key: string
     <div className="flex flex-wrap gap-1">
       {options.map((o) => (
         <button key={o.key} onClick={() => onChange(o.key)} aria-pressed={o.key === value}
-          className={cx('rounded-full border-2 border-ink px-3 py-0.5 font-display text-[13px] font-bold uppercase tracking-[0.08em]', o.key === value ? 'bg-ink text-plate' : 'bg-plate text-ink')}>
-          {o.label} <span className={cx('ml-0.5 font-mono text-[12.5px]', o.key === value ? 'text-plate' : 'text-muted')}>{o.count}</span>
+          className={cx('rounded-full border-2 border-ink px-3 py-0.5 font-display text-meta font-bold uppercase tracking-[0.08em]', o.key === value ? 'bg-ink text-plate' : 'bg-plate text-ink')}>
+          {o.label} <span className={cx('ml-0.5 font-mono text-meta', o.key === value ? 'text-plate' : 'text-muted')}>{o.count}</span>
         </button>
       ))}
     </div>
@@ -283,8 +285,8 @@ export function CountStrip({ items, dark, compact }: { items: { label: string; v
     <div className={cx('flex flex-wrap', compact ? 'gap-1.5' : 'gap-2.5')}>
       {items.map((i) => (
         <div key={i.label} className={cx('grid rounded-md border', compact ? 'px-2.5 py-1.5' : 'min-w-28 px-3.5 py-2.5', dark ? 'border-relay-line bg-socket' : 'border-line bg-plate')}>
-          <b className={cx('font-display font-bold leading-none tabular-nums', compact ? 'text-[22px]' : 'text-[34px]', dark ? 'text-white' : TONE_TEXT[i.t ?? 'neutral'])}>{i.value}</b>
-          <span className={cx('mt-1 font-display text-[13px] font-bold uppercase tracking-widest', dark ? 'text-relay-ink-2' : 'text-muted')}>{i.label}</span>
+          <b className={cx('font-display font-bold leading-none tabular-nums', compact ? 'text-heading' : 'text-metric', dark ? 'text-white' : TONE_TEXT[i.t ?? 'neutral'])}>{i.value}</b>
+          <span className={cx('mt-1 font-display text-meta font-bold uppercase tracking-widest', dark ? 'text-relay-ink-2' : 'text-muted')}>{i.label}</span>
         </div>
       ))}
     </div>
@@ -297,10 +299,10 @@ export function FindingList({ findings }: { findings: Finding[] }) {
   return (
     <ul className="grid gap-1.5">
       {findings.map((f, i) => (
-        <li key={i} className={cx('flex flex-wrap items-baseline gap-2 rounded-md px-3 py-2.5 text-[15px]', sev[f.severity])}>
-          <span className={cx('rounded-[3px] px-2 font-display text-[13px] font-bold uppercase tracking-widest', tag[f.severity])}>{f.severity}</span>
-          <code className="font-mono text-sm">{f.ruleId}</code>
-          {f.recordId && <code className="font-mono text-sm text-muted">{f.recordId}</code>}
+        <li key={i} className={cx('flex flex-wrap items-baseline gap-2 rounded-md px-3 py-2.5 text-body', sev[f.severity])}>
+          <span className={cx('rounded-[3px] px-2 font-display text-meta font-bold uppercase tracking-widest', tag[f.severity])}>{f.severity}</span>
+          <code className="font-mono text-meta">{f.ruleId}</code>
+          {f.recordId && <code className="font-mono text-meta text-muted">{f.recordId}</code>}
           <span className="flex-[1_1_320px] text-ink-2">{f.message}</span>
         </li>
       ))}
@@ -311,12 +313,12 @@ export function FindingList({ findings }: { findings: Finding[] }) {
 export function JsonView({ value }: { value: unknown }) {
   const text = JSON.stringify(value, null, 2);
   return (
-    <div className="overflow-hidden rounded-lg border-[3px] border-enamel">
-      <div className="flex items-center justify-between bg-enamel px-2.5 py-1.5 font-mono text-[12.5px] text-lamp-yellow">
+    <div className="overflow-hidden rounded-lg border-[3px] border-panel-rim">
+      <div className="flex items-center justify-between bg-enamel px-2.5 py-1.5 font-mono text-meta text-lamp-yellow">
         <span>{(text.length / 1024).toFixed(1)} KB</span>
         <Button variant="ghost-dark" size="sm" onClick={() => void navigator.clipboard?.writeText(text)}>Copy</Button>
       </div>
-      <pre className="m-0 max-h-[70vh] overflow-auto bg-relay p-4 font-mono text-[13.5px] leading-relaxed text-relay-ink">{text}</pre>
+      <pre className="m-0 max-h-[70vh] overflow-auto bg-relay p-4 font-mono text-meta leading-relaxed text-relay-ink">{text}</pre>
     </div>
   );
 }
@@ -340,7 +342,7 @@ export function StackBar({ parts }: { parts: { label: string; value: number; t: 
           <span key={p.label} title={`${p.label}: ${p.value}`} className={cx('block h-full', SEG[p.t])} style={{ width: `${(p.value / total) * 100}%` }} />
         ))}
       </div>
-      <div className="flex flex-wrap gap-4 font-display text-sm font-semibold uppercase tracking-[0.06em] text-ink-2">
+      <div className="flex flex-wrap gap-4 font-display text-meta font-semibold uppercase tracking-[0.06em] text-ink-2">
         {parts.map((p) => (
           <span key={p.label} className="inline-flex items-center gap-1.5">
             <i className={cx('inline-block size-3 rounded-full', SEG[p.t])} />{p.label} <b className="text-ink tabular-nums">{p.value}</b>
@@ -353,5 +355,5 @@ export function StackBar({ parts }: { parts: { label: string; value: number; t: 
 
 /** Small uppercase lead-in inside running text ("Mục tiêu", "Lý do"). */
 export const Lead = ({ children }: { children: ReactNode }) => (
-  <span className="mr-1.5 font-display text-[13px] font-bold uppercase tracking-[0.12em] text-ink">{children}</span>
+  <span className="mr-1.5 font-display text-meta font-bold uppercase tracking-[0.12em] text-ink">{children}</span>
 );
