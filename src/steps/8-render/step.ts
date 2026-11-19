@@ -1,10 +1,11 @@
 import type { Finding } from '../../contracts/finding.js';
 import { generate, type Layout } from './generate.js';
-import { renderSvg } from './render.js';
-import { checkRendered, type Displayed } from './rules.js';
+import { graphvizAvailable, renderSvg } from './render.js';
+import { checkRendered, layoutFallback, type Displayed } from './rules.js';
 
 export interface RenderModelOptions {
   title: string;
+  /** Default: 'dot' when Graphviz is installed, else 'smetana' with an info finding. */
   layout?: Layout;
 }
 
@@ -24,7 +25,9 @@ export interface RenderModelResult {
  * Invalid records are dropped with findings; the rest is drawn.
  */
 export async function renderModel(rawModel: unknown, options: RenderModelOptions): Promise<RenderModelResult> {
-  const { puml, displayed, findings } = generate(rawModel, options);
+  const layout = options.layout ?? (graphvizAvailable() ? 'dot' : 'smetana');
+  const { puml, displayed, findings } = generate(rawModel, { ...options, layout });
+  if (options.layout === undefined && layout === 'smetana' && puml !== '') findings.push(layoutFallback());
   if (findings.some((f) => f.severity === 'blocking')) return { ok: false, displayed, findings };
 
   const rendered = await renderSvg(puml);

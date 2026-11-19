@@ -83,7 +83,7 @@ describe('8-render generate (pure)', () => {
     expect(lines).toContain('n1 .[#888888].> n2 : xác định người thực hiện\\nthao tác');
     expect(lines).toContain('n3 .[#D9480F].> n1 : đọc lịch hẹn để hiển thị (?)');
     expect(puml).toMatch(/legend[\s\S]*explicit[\s\S]*inferred[\s\S]*unknown[\s\S]*endlegend\n@enduml\n$/);
-    expect(displayed).toEqual({ componentIds: ['C1', 'C2', 'C3'], relationshipIds: ['REL1', 'REL2', 'REL3'] });
+    expect(displayed).toEqual({ componentIds: ['C1', 'C2', 'C3'], relationshipIds: ['REL1', 'REL2', 'REL3'], foldedRelationshipIds: [] });
     // Neither rationale nor responsibilities leak into the diagram.
     expect(puml).not.toContain('R4 yêu cầu');
     expect(puml).not.toContain('Chặn bệnh nhân');
@@ -91,10 +91,28 @@ describe('8-render generate (pure)', () => {
 
   it('1b. explicit arrows are plain, layout other than smetana omits the pragma', () => {
     const model = { components: [component('a'), component('b')], relationships: [relationship('r', 'a', 'b')] };
-    const { puml } = generate(model, { title: 'T', layout: 'dot' });
-    expect(puml).toContain('n1 ..> n2 : uses');
-    expect(puml).not.toContain('!pragma');
-    expect(generate(model, { title: 'T' }).puml).toContain('!pragma layout smetana');
+    const smetana = generate(model, { title: 'T' }).puml;
+    expect(smetana).toContain('!pragma layout smetana');
+    expect(smetana).toContain('n1 ..> n2 : uses');
+    expect(smetana).not.toContain('linetype ortho');
+    const dot = generate(model, { title: 'T', layout: 'dot' }).puml;
+    expect(dot).not.toContain('!pragma');
+    expect(dot).toContain('skinparam linetype ortho');
+  });
+
+  it('1c. dot: ball-and-socket between internal components (socket on the consumer), dashed arrow to an external system', () => {
+    const model = {
+      components: [component('a', 'Orders'), component('b', 'Stock'), component('c', 'Audit'), component('x', 'Bank', 'external_system')],
+      relationships: [relationship('r1', 'a', 'b'), relationship('r2', 'a', 'c', 'inferred'), relationship('r3', 'b', 'c', 'unknown'), relationship('r4', 'a', 'x')],
+    };
+    const lines = generate(model, { title: 'T', layout: 'dot' }).puml.split('\n');
+    // dot always numbers the connections and lists the capabilities under the diagram.
+    expect(lines).toContain('n1 -(0- n2 : 1');
+    expect(lines).toContain('n1 -[#888888](0- n3 : 2');
+    expect(lines).toContain('n2 -[#D9480F](0- n3 : 3 (?)');
+    expect(lines).toContain('n1 ..> n4 : 4');
+    expect(lines).toContain('  | <color:#000000>4</color> | Orders → Bank | uses |');
+    expect(lines.some((l) => l.includes('Ball-and-socket'))).toBe(true);
   });
 
   it('2. same model gives byte-identical puml', () => {
@@ -126,7 +144,7 @@ describe('8-render generate (pure)', () => {
     ]);
     expect(puml).toContain('"First"');
     expect(puml).not.toContain('"Second"');
-    expect(displayed).toEqual({ componentIds: ['a', 'b'], relationshipIds: ['r'] });
+    expect(displayed).toEqual({ componentIds: ['a', 'b'], relationshipIds: ['r'], foldedRelationshipIds: [] });
   });
 
   it('5. dangling reference drops only that relationship', () => {
@@ -179,7 +197,7 @@ describe('8-render generate (pure)', () => {
       expect.objectContaining({ ruleId: 'STEP8-SCHEMA', severity: 'warning', path: '/components/1/name', recordId: 'b' }),
       expect.objectContaining({ ruleId: 'STEP8-DANGLING-REF', path: '/relationships/0/to', recordId: 'r1' }),
     ]);
-    expect(displayed).toEqual({ componentIds: ['a', 'c'], relationshipIds: ['r2'] });
+    expect(displayed).toEqual({ componentIds: ['a', 'c'], relationshipIds: ['r2'], foldedRelationshipIds: [] });
   });
 
   it('9b. schema findings point at the exact field, including unknown and nested ones', () => {
@@ -200,7 +218,7 @@ describe('8-render generate (pure)', () => {
       '/components/1/responsibilities/0/text',
       '/relationships/0/basis',
     ]);
-    expect(displayed).toEqual({ componentIds: ['c', 'd'], relationshipIds: ['r2'] });
+    expect(displayed).toEqual({ componentIds: ['c', 'd'], relationshipIds: ['r2'], foldedRelationshipIds: [] });
   });
 
   it('10. displayed matches exactly what the puml declares', () => {
@@ -235,6 +253,42 @@ describe('8-render generate (pure)', () => {
     expect(puml).toContain('n1 ..> n2 : sends the nightly export of\\nall campaign results');
   });
 
+  it('16. above FULL_LABELS_MAX relationships, arrows carry numbers and the capabilities go into a table', () => {
+    const comps = ['a', 'b', 'c', 'd'].map((id) => component(id, `Comp ${id}`));
+    const rels = [['a', 'b'], ['b', 'c'], ['c', 'd'], ['a', 'c'], ['b', 'd'], ['d', 'a'], ['c', 'a'], ['d', 'b'], ['a', 'd']]
+      .map(([f, t], i) => relationship(`r${i + 1}`, f!, t!, i === 8 ? 'unknown' : 'inferred', `capability number ${i + 1}`));
+    const { puml, displayed } = generate({ components: comps, relationships: rels }, { title: 'T' });
+    const lines = puml.split('\n');
+    expect(lines).toContain('n1 .[#888888].> n2 : 1');
+    expect(lines).toContain('n1 .[#D9480F].> n4 : 9 (?)');
+    expect(lines).toContain('legend bottom');
+    expect(lines).toContain('  | <color:#888888>1</color> | Comp a → Comp b | capability number 1 |');
+    expect(lines).toContain('  | <color:#D9480F>9 (?)</color> | Comp a → Comp d | capability number 9 |');
+    // Four internal components: too few for a shared one.
+    expect(puml).not.toContain('used by');
+    expect(displayed.relationshipIds).toHaveLength(9);
+    expect(displayed.foldedRelationshipIds).toEqual([]);
+  });
+
+  it('16b. arrows into a component most others depend on are folded into its «used by N» and kept in the table', () => {
+    const comps = [...['a', 'b', 'c', 'd', 'e'].map((id) => component(id, `Comp ${id}`)), component('s', 'Policy'), component('x', 'Partner', 'external_system')];
+    const rels = [
+      relationship('r1', 'a', 'b'), relationship('r2', 'b', 'c'), relationship('r3', 'c', 'd'), relationship('r4', 'd', 'e'),
+      relationship('r5', 'a', 's'), relationship('r6', 'b', 's'), relationship('r7', 'c', 's'), relationship('r8', 'd', 's'),
+      relationship('r9', 's', 'e'), relationship('r10', 'x', 's'),
+    ];
+    const { puml, displayed } = generate({ components: comps, relationships: rels }, { title: 'T' });
+    const lines = puml.split('\n');
+    expect(lines).toContain('  component "Policy" <<used by 4>> as n6 #E7F0F5');
+    expect(displayed.foldedRelationshipIds).toEqual(['r5', 'r6', 'r7', 'r8']);
+    expect(displayed.relationshipIds).toEqual(['r1', 'r2', 'r3', 'r4', 'r9', 'r10']);
+    // The shared component's own dependency and an external caller still get arrows.
+    expect(lines).toContain('n6 ..> n5 : 9');
+    expect(lines).toContain('n7 ..> n6 : 10');
+    expect(lines.filter((l) => /^n\d+ /.test(l))).toHaveLength(6);
+    expect(lines).toContain('  | <color:#000000>5</color> | Comp a → Policy | uses (folded) |');
+  });
+
   it('non-object model yields schema + no-components findings without throwing', () => {
     for (const raw of [null, 'x', 42, [], {}]) {
       const result = generate(raw, { title: 'T' });
@@ -251,7 +305,7 @@ describe('8-render renderModel (pure paths)', () => {
     expect(result.ok).toBe(false);
     expect(result.puml).toBeUndefined();
     expect(result.svg).toBeUndefined();
-    expect(result.displayed).toEqual({ componentIds: [], relationshipIds: [] });
+    expect(result.displayed).toEqual({ componentIds: [], relationshipIds: [], foldedRelationshipIds: [] });
     expect(result.findings).toEqual([
       expect.objectContaining({ ruleId: 'STEP8-NO-COMPONENTS', severity: 'blocking' }),
     ]);
@@ -312,6 +366,17 @@ describe('8-render with the real plantuml.jar', { timeout: 120_000 }, () => {
     expect(result.displayed.relationshipIds).toHaveLength(18);
   });
 
+  it('13b. a compact model with a shared component renders without mismatch', async () => {
+    const comps = [...['a', 'b', 'c', 'd', 'e'].map((id) => component(id, `Comp ${id}`)), component('s', 'Policy')];
+    const rels = [...['a', 'b', 'c', 'd'].map((f, i) => relationship(`f${i}`, f, 's')), relationship('r1', 'a', 'b'), relationship('r2', 'b', 'c'),
+      relationship('r3', 'c', 'd'), relationship('r4', 'd', 'e'), relationship('r5', 'e', 'a')];
+    const result = await renderModel({ components: comps, relationships: rels }, { title: 'T' });
+    expect(result.ok).toBe(true);
+    expect(result.findings.filter((f) => f.severity !== 'info')).toEqual([]);
+    expect(countLinks(result.svg!)).toBe(5);
+    expect(result.svg).toContain('used by 4');
+  });
+
   it('14. names with quotes, tags, creole and newlines still render', async () => {
     const model = {
       components: [
@@ -339,7 +404,7 @@ describe('8-render with the real plantuml.jar', { timeout: 120_000 }, () => {
       components: [component('a', 'Import/Export & Sync: A+B; C'), component('b', 'a//b &lt; c')],
       relationships: [relationship('r', 'a', 'b', 'explicit', 'read/write & check')],
     };
-    const result = await renderModel(model, { title: 'T' });
+    const result = await renderModel(model, { title: 'T', layout: 'smetana' });
     expect(result.findings).toEqual([]);
     expect(result.ok).toBe(true);
     // The name is 28 characters, so it wraps at 22; apart from the \n it is verbatim.

@@ -23,11 +23,16 @@ export const RULES = {
   RENDER_FAILED: 'STEP8-RENDER-FAILED',
   /** The SVG shows a different number of entities/links than `displayed`. */
   RENDER_MISMATCH: 'STEP8-RENDER-MISMATCH',
+  /** Graphviz is not installed: drawn with smetana (curved arrows, no ball-and-socket). */
+  LAYOUT_FALLBACK: 'STEP8-LAYOUT-FALLBACK',
 } as const;
 
 export interface Displayed {
   componentIds: string[];
+  /** Relationships drawn as arrows. */
   relationshipIds: string[];
+  /** Relationships into a shared component: listed in the table and counted in its «used by N», no arrow. */
+  foldedRelationshipIds: string[];
 }
 
 type Path = readonly PropertyKey[];
@@ -208,4 +213,13 @@ export function checkRendered(svg: string, displayed: Displayed): Finding[] {
       `The SVG shows ${seen.size} of ${expectedEntities} components and ${links} of ${expectedLinks} relationships declared in the PlantUML source.`,
     ),
   ];
+}
+
+export function layoutFallback(): Finding {
+  return finding(
+    RULES.LAYOUT_FALLBACK,
+    'info',
+    [],
+    'Graphviz (dot) was not found, so the diagram uses the smetana layout: curved arrows instead of orthogonal lines and ball-and-socket connectors. Install Graphviz (README) for the UML 2 style.',
+  );
 }

@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import type { Finding } from '../../contracts/finding.js';
@@ -68,4 +68,12 @@ export function renderSvg(puml: string, options: RenderOptions = {}): Promise<Re
     child.stdin.on('error', () => {});
     child.stdin.end(puml, 'utf8');
   });
+}
+
+let graphviz: boolean | undefined;
+
+/** True when Graphviz `dot` runs, so PlantUML can use its default engine (orthogonal lines, ball-and-socket). Checked once. */
+export function graphvizAvailable(): boolean {
+  graphviz ??= spawnSync('dot', ['-V'], { stdio: 'ignore' }).status === 0;
+  return graphviz;
 }

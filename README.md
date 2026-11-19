@@ -93,7 +93,7 @@ Bước `8-render` không có `contract.ts` (dùng `contracts/model.ts`) và có
 
 | File | Trách nhiệm duy nhất |
 |---|---|
-| `generate.ts` | Hàm thuần: model → PlantUML source + danh sách id thực sự được vẽ (`displayed`) |
+| `generate.ts` | Hàm thuần: model → PlantUML source + danh sách id thực sự được vẽ (`displayed`). Layout `dot` (có Graphviz), hoặc `smetana` khi quá 8 dependency, cho diagram dạng gọn: liên kết mang số, capability nằm trong bảng dưới diagram, mũi tên vào component bị ≥ 2/3 component khác phụ thuộc được gộp vào nhãn «used by N» (`foldedRelationshipIds`) |
 | `render.ts` | File duy nhất gọi ra ngoài: puml → svg qua `tools/plantuml.jar` |
 
 Model đúng mà diagram sai: xem `diagram.puml`. Puml sai thì sửa `generate.ts`; puml đúng mà SVG sai thì sửa `render.ts`.
@@ -206,3 +206,7 @@ curl -fsSL -o tools/plantuml.jar https://repo1.maven.org/maven2/net/sourceforge/
 ```
 
 Kiểm tra `STEP8-RENDER-MISMATCH` đếm phần tử trong SVG theo cấu trúc của đúng bản này.
+
+Graphviz (`brew install graphviz`, kiểm tra bằng `dot -V`): bước 8 dùng layout `dot` để vẽ kiểu UML 2, gồm đường vuông góc,
+ball-and-socket giữa hai component nội bộ và mũi tên nét đứt tới external system. Không có Graphviz thì bước 8 tự lùi về
+`smetana` (đường cong, không có ball-and-socket) và ghi finding `STEP8-LAYOUT-FALLBACK`.
