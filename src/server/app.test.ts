@@ -1,0 +1,153 @@
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { createApp } from './app.js';
+import { BusyError, type ActiveJob, type JobRunner, type JobSpec } from './jobs.js';
+
+// The API on a temporary root: cases/clinic/input.json copied from the repo, run directories
+// written by hand, and a fake job runner instead of child processes. No LLM, no PlantUML.
+
+const REPO = new URL('../../', import.meta.url).pathname;
+
+class FakeJobs implements JobRunner {
+  started: JobSpec[] = [];
+  current: ActiveJob | null = null;
+  active = () => this.current;
+  start(spec: JobSpec) {
+    if (this.current) throw new BusyError(this.current);
+    this.started.push(spec);
+    mkdirSync(join(root, 'runs', spec.caseName, spec.runId), { recursive: true }); // as jobs.ts does before spawning
+    this.current = { ...spec, startedAt: 'now' };
+    return this.current;
+  }
+  stop() {
+    const had = this.current !== null;
+    this.current = null;
+    return had;
+  }
+}
+
+let root: string;
+let jobs: FakeJobs;
+const write = (path: string, value: unknown) => {
+  mkdirSync(join(root, path, '..'), { recursive: true });
+  writeFileSync(join(root, path), typeof value === 'string' ? value : JSON.stringify(value));
+};
+const call = (path: string, init?: { method?: string; body?: unknown }) =>
+  createApp(root, jobs).request(path, init?.body === undefined
+    ? { method: init?.method ?? 'GET' }
+    : { method: init.method ?? 'POST', body: JSON.stringify(init.body), headers: { 'Content-Type': 'application/json' } });
+
+const ISSUES = [
+  { id: 'I1', kind: 'business_gap', requirementIds: ['R2'], summary: 's', affects: 'a', question: 'Ai được hủy lịch?', neededBy: 'component_modelling', raisedBy: '1-clarify', status: 'open', answer: null },
+  { id: 'I2', kind: 'design_alternative', requirementIds: [], summary: 's', affects: 'a', question: null, neededBy: 'later', raisedBy: '1-clarify', status: 'open', answer: null },
+];
+const clarifiedRun = (id: string) => {
+  write(`runs/clinic/${id}/0-input/output.json`, {});
+  write(`runs/clinic/${id}/1-clarify/output.json`, { issues: ISSUES });
+  write(`runs/clinic/${id}/1-clarify/findings.json`, [{ ruleId: 'STEP1-NO-SOURCE', severity: 'info', path: '/issues/1', message: 'm' }]);
+  write(`runs/clinic/${id}/summary.json`, { phase: 'clarify', status: 'done', rows: [] });
+};
+const builtRun = (id: string) => {
+  clarifiedRun(id);
+  write(`runs/clinic/${id}/summary.json`, { phase: 'build', status: 'done', rows: [] });
+  write(`runs/clinic/${id}/model.json`, { revision: 1, stopped: 'limit', openIssueIds: ['CN1'], components: [], relationships: [] });
+  write(`runs/clinic/${id}/diagram.svg`, '<svg/>');
+};
+
+beforeEach(() => {
+  root = mkdtempSync(join(tmpdir(), 'dacn-ui-'));
+  cpSync(join(REPO, 'cases/clinic/input.json'), join(root, 'cases/clinic/input.json'), { recursive: true });
+  jobs = new FakeJobs();
+});
+afterEach(() => rmSync(root, { recursive: true, force: true }));
+
+describe('server API', () => {
+  it('lists cases and starts the clarify phase of a new run', async () => {
+    const list = await (await call('/api/cases')).json();
+    expect(list.cases).toEqual([expect.objectContaining({ name: 'clinic', runs: 0 })]);
+
+    const res = await call('/api/cases/clinic/runs', { body: { useCache: true } });
+    expect(res.status).toBe(201);
+    expect(jobs.started).toEqual([expect.objectContaining({ caseName: 'clinic', phase: 'clarify', useCache: true })]);
+
+    // The run is visible before run-case has written anything into it.
+    const { run } = await res.json();
+    expect((await (await call(`/api/cases/clinic/runs/${run}`)).json()).state).toBe('running');
+    expect((await (await call('/api/cases/clinic/runs')).json()).runs.map((r: { run: string }) => r.run)).toEqual([run]);
+
+    const busy = await call('/api/cases/clinic/runs', { body: {} });
+    expect(busy.status).toBe(409);
+  });
+
+  it('serves a JSON artefact of a run and nothing outside it', async () => {
+    builtRun('r2');
+    write('runs/clinic/r2/5-interactions/rev-1/output.json', { relationships: [] });
+    const res = await call('/api/cases/clinic/runs/r2/files/5-interactions/rev-1/output.json');
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ relationships: [] });
+    expect((await call('/api/cases/clinic/runs/r2/files/nope/output.json')).status).toBe(404);
+    expect((await call('/api/cases/clinic/runs/r2/files/..%2F..%2Finput.json')).status).toBe(400);
+    expect((await call('/api/cases/clinic/runs/r2/files/diagram.svg')).status).toBe(404);
+  });
+
+  it('refuses names that are not plain directory names, and unknown cases', async () => {
+    expect((await call('/api/cases/..%2F..%2Fetc/runs')).status).toBe(400);
+    expect((await call('/api/cases/clinic/runs/a.b')).status).toBe(400);
+    expect((await call('/api/cases/nope/runs')).status).toBe(404);
+  });
+
+  it('shows a clarified run as awaiting answers, with its questions and findings', async () => {
+    clarifiedRun('r1');
+    const run = await (await call('/api/cases/clinic/runs/r1')).json();
+    expect(run.state).toBe('awaiting_answers');
+    expect(run.issues.map((i: { id: string }) => i.id)).toEqual(['I1', 'I2']);
+    expect(run.findings).toEqual([{ step: '1-clarify', findings: [expect.objectContaining({ ruleId: 'STEP1-NO-SOURCE' })] }]);
+  });
+
+  it('writes the answers file from asked questions only, then starts the build phase', async () => {
+    clarifiedRun('r1');
+    const res = await call('/api/cases/clinic/runs/r1/answers', {
+      body: { answers: [{ issueId: 'I1', answer: ' Chỉ bệnh nhân. ' }, { issueId: 'I2', answer: 'not asked' }, { issueId: 'I9', answer: 'x' }] },
+    });
+    expect(res.status).toBe(202);
+    const file = join(root, 'runs/clinic/r1/answers.json');
+    expect(JSON.parse(readFileSync(file, 'utf8')).answers).toEqual([{ question: 'Ai được hủy lịch?', requirementIds: ['R2'], answer: 'Chỉ bệnh nhân.' }]);
+    expect(jobs.started).toEqual([expect.objectContaining({ phase: 'build', runId: 'r1', answersFile: file })]);
+  });
+
+  it('refuses answers on a finished run and reports a run whose process is gone as interrupted', async () => {
+    builtRun('r2');
+    expect((await call('/api/cases/clinic/runs/r2/answers', { body: { answers: [] } })).status).toBe(409);
+    write('runs/clinic/r3/0-input/output.json', {});
+    write('runs/clinic/r3/summary.json', { phase: 'clarify', status: 'running', rows: [] });
+    expect((await (await call('/api/cases/clinic/runs/r3')).json()).state).toBe('interrupted');
+  });
+
+  it('treats a CLI run whose process lives as running and starts no job beside it', async () => {
+    write('runs/clinic/cli/0-input/output.json', {});
+    write('runs/clinic/cli/summary.json', { phase: 'all', status: 'running', pid: process.pid, rows: [] });
+    expect((await (await call('/api/cases/clinic/runs/cli')).json()).state).toBe('running');
+    expect((await (await call('/api/cases')).json()).external).toBe('clinic/cli');
+    expect((await call('/api/cases/clinic/runs', { body: {} })).status).toBe(409);
+    expect(jobs.started).toEqual([]);
+  });
+
+  it('records review decisions of the drawn revision through step 9, appending', async () => {
+    builtRun('r2');
+    const wrong = await call('/api/cases/clinic/runs/r2/reviews', { body: { revision: 0, decision: 'accept', comment: '' } });
+    expect(wrong.status).toBe(422);
+    expect(existsSync(join(root, 'runs/clinic/r2/9-review/reviews.json'))).toBe(false);
+
+    const reject = await call('/api/cases/clinic/runs/r2/reviews', { body: { revision: 1, decision: 'reject', comment: 'Tách thanh toán' } });
+    expect(reject.status).toBe(201);
+    await call('/api/cases/clinic/runs/r2/reviews', { body: { revision: 1, decision: 'accept', comment: '' } });
+
+    const run = await (await call('/api/cases/clinic/runs/r2')).json();
+    expect(run.reviews.map((r: { id: string; decision: string }) => `${r.id}:${r.decision}`)).toEqual(['V1:reject', 'V2:accept']);
+    expect(run.decision).toBe('accept');
+    expect(run.findings.some((f: { step: string }) => f.step.startsWith('9-review'))).toBe(false);
+    expect(await (await call('/api/cases/clinic/runs/r2/diagram.svg')).text()).toBe('<svg/>');
+  });
+});

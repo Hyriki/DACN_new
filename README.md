@@ -24,7 +24,13 @@ src/
     7-restructure/      Patch operations lên component model
     8-render/           Model → PlantUML → SVG (không LLM)
     9-review/           Accept / reject theo revision
-  pipeline/             Nơi duy nhất biết thứ tự các bước. CLI.
+  pipeline/             Nơi duy nhất biết thứ tự các bước. CLI (run-case, render-case) và
+                        review-run.ts (bước 9 trên thư mục run)
+  server/               API Hono mỏng cho UI: đọc artefact của run, ghi answers.json, chạy
+                        run-case trong child process (jobs.ts, một job một lúc). Chỉ import pipeline/
+web/                    UI React (Vite + Tailwind v4): mỗi bước một trang hiển thị output thật của bước
+                        đó (src/steps/), rail pipeline, chạy run, trả lời câu hỏi bước 1, accept/reject.
+                        Chỉ gọi API (artefact qua /api/.../files/<bước>/output.json), không đọc file
 cases/<case>/           input.json, answers.json, gold/<bước>.json (viết tay),
                         source.json (nguồn gốc và quy tắc chuyển đổi, nếu case lấy từ ngoài)
   answers.json          Các câu BA đã trả lời (contracts/clarification.ts, AnsweredClarification):
@@ -108,7 +114,16 @@ runs/clinic/<run>/
   model.json               component model hiện tại
   diagram.puml
   diagram.svg
+  summary.json             các dòng của bảng tiến độ; ghi lại sau mỗi bước, kèm phase, status
+                           (running / done / failed) và pid của process run-case
+  answers.json             câu trả lời BA nhập trên UI (cùng dạng cases/<case>/answers.json)
+  console.log              stdout/stderr của run-case khi chạy từ UI
+  9-review/reviews.json    các quyết định accept/reject, chỉ thêm, không sửa (V1, V2, ...)
+  9-review/<thời điểm>/    input.json, output.json, findings.json của từng lần gửi review
 ```
+
+Chạy từ UI, một run có hai pha cùng thư mục: `--phase clarify` (bước 0–1, rồi chờ câu trả lời) và
+`--phase build --answers <run>/answers.json` (bước 0, 2–8). Chạy CLI không có `--phase` thì như cũ: 0–8 liền.
 
 Đọc các file của một bước theo đúng thứ tự trên. **File đầu tiên sai chỉ ra chỗ sửa.**
 
@@ -132,6 +147,9 @@ Bước gọi LLM nhiều lần (như `2-workflows`) cho mỗi call một thư m
 | Model đúng, diagram sai | `diagram.puml` | `steps/8-render/` |
 | Sai thứ tự bước, chạy lại sai phần | `run.json` | `pipeline/` |
 | Timeout, retry, lỗi provider | `request.json` | `llm/` |
+| Accept/reject bị chặn hoặc ghi sai | `9-review/<thời điểm>/findings.json` | `steps/9-review/rules.ts` |
+| UI hiện sai mà artefact đúng | response của `/api/...` | đúng response: `web/src/`; sai response: `server/app.ts` |
+| UI kẹt "đang chạy", run không tiến | `console.log` của run | `server/jobs.ts` (spawn), rồi `pipeline/run-case.ts` |
 
 Rule ID bắt đầu bằng `STEP<n>-`, nên một finding luôn dẫn về đúng một file `rules.ts`.
 Rule ID bắt đầu bằng `LLM-` đến từ wrapper, định nghĩa trong `src/llm/rules.ts`.
@@ -159,6 +177,7 @@ theo hash của model, messages, schema, tham số và `sample`.
 - `llm/` chỉ import `contracts/` và `core/`.
 - `steps/<n>/` import `contracts/`, `core/`, `llm/`. **Các bước không import lẫn nhau.**
 - Chỉ `pipeline/` import `steps/`.
+- `server/` chỉ import `pipeline/` (và `contracts/`). `web/` chỉ nói chuyện với `server/` qua HTTP.
 
 Hai bước chỉ nói chuyện với nhau qua file JSON, nên thay một bước không làm hỏng bước khác.
 
@@ -171,6 +190,9 @@ pnpm add -D typescript tsx vitest @types/node
 pnpm test         # test code, không gọi LLM
 pnpm test:live    # chỉ chạy *.live.test.ts, gọi LLM thật (cần .env)
 pnpm typecheck
+pnpm ui           # build web/ rồi mở UI + API tại http://127.0.0.1:8787
+pnpm server       # chỉ API (dev: chạy thêm `pnpm web`, Vite ở :5173 proxy /api sang :8787)
+pnpm run-case <case> [--cache] [--phase all|clarify|build] [--run <id>] [--answers <file>]
 pnpm render <case> [gold|reference]   # chỉ chạy 8-render trên cases/<case>/<gold|reference>/model.json,
                                       # ghi runs/<case>/render-only/diagram.puml, diagram.svg, findings.json
 ```

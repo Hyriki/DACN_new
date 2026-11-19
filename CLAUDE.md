@@ -98,6 +98,8 @@ Số đo nền ngày 12/11/2026 (phân loại 51 requirement của `mama-crm`, 6
 
 Tài khoản Moonshot giới hạn 3 request mỗi phút và một request tại một thời điểm (đo 15/11/2026: call thứ tư trong một phút nhận HTTP 429). Wrapper chờ 20 giây rồi 40 giây khi gặp 429; bước nhiều call phải gọi tuần tự.
 
+UI (chốt 19/11/2026): Vite + React + Tailwind CSS v4 trong `web/` (token màu ở `web/src/styles.css`, component chỉ dùng utility class), API Hono trong `src/server/`; pipeline chạy trong child process `run-case --phase clarify|build`, một job một lúc. `pnpm ui` mở tại http://127.0.0.1:8787.
+
 Không thêm: NestJS, Next.js, ORM, database, queue, monorepo nhiều package.
 
 ## Cấu trúc thư mục
@@ -122,7 +124,7 @@ Bản đồ đầy đủ và bảng "lỗi ở đâu, sửa ở đó" nằm tron
 - [x] `6-characteristics` — Architectural characteristics ở mức action (không có source thì không đề xuất split)
 - [x] `7-restructure` — Patch ops, tối đa 2 vòng 7 → 5–6 (bước: một lượt; vòng lặp ở `pipeline/refine.ts`)
 - [x] `8-render` — Validate model → PlantUML → SVG (code cố định, không LLM)
-- [ ] `9-review` — User review, accept/reject theo revision
+- [x] `9-review` — User review, accept/reject theo revision (code, không LLM; ghi từ UI qua `pipeline/review-run.ts`)
 
 Thứ tự build: `8-render` và `0-input` trước (deterministic), sau đó 1–6 chạy một lượt bằng CLI, rồi mới đến vòng lặp, revision và UI.
 
@@ -178,7 +180,6 @@ Nếu cuối tuần 2 diagram của clinic chưa hợp lý: cắt UI còn trang 
 ## Chưa chốt
 
 - Có cần model thứ hai để so sánh với Kimi K3 hay không (quyết sau khi `2-workflows` chạy thật).
-- UI tuần 3: Vite + React, API mỏng (Hono hoặc Fastify).
 - Lưu revision sau mốc tuần 2 (tiếp tục file, hay SQLite / PostgreSQL).
 - Cách chạy PlantUML (jar local hay container).
 - Bộ 5–8 case đánh giá và ngưỡng "đạt" cho từng bước.
