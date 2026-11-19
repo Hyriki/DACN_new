@@ -17,6 +17,7 @@ Each issue has exactly one kind:
 Rules:
 - Before raising an issue, check the whole input: the context, the actors, every requirement with its acceptance criteria, the constraints, the metric priorities, the operating conditions and the questions already answered by the BA. If the information is already there, do not ask for it again.
 - For every requirement, check three things: who may perform the action (which actor, with which permission), under which conditions it is allowed, and which limits apply. When one of them is missing and a decision depends on it, raise it.
+- Compare every person, role or organisation that a requirement or acceptance criterion names as performing an action with the listed actors. When one is not listed (and is not an external system named in the project details), raise a conflict for that requirement, with \`neededBy\` "component_modelling", and ask the BA whether it is a new actor or which listed actor it means.
 - Never ask again about something covered by the already answered questions. Treat those answers as part of the input.
 - \`requirementIds\`: the requirements the issue is about. Leave it empty only when the issue concerns the system as a whole.
 - \`summary\`: one sentence saying what is unclear.
