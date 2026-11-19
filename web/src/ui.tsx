@@ -1,45 +1,19 @@
 import { useState, type ButtonHTMLAttributes, type FocusEvent, type MouseEvent, type ReactNode } from 'react';
 import type { Finding, RunState, Source } from './api';
 import { useRun } from './context';
-import { label, type Phase, type StepStatus } from './meta';
 
 // Shared pieces, styled with Tailwind utilities only. The palette tokens (tile, plate, ink, relay,
-// lamp-*, ok/warn/bad/info) come from styles.css; `--ph` carries the phase hue of a step.
+// enamel, lamp-*, ok/warn/bad/info) come from styles.css.
 
 export const cx = (...parts: (string | false | null | undefined)[]) => parts.filter(Boolean).join(' ');
 
-/** Sets `--ph` to the phase hue and `--ph-on` to the text colour that reads on it; use with
- *  `bg-(--ph) text-(--ph-on)` and `border-(--ph)`. Never put `text-(--ph)` on a plate: too faint. */
-export const PH: Record<Phase, string> = {
-  analysis: '[--ph:var(--ph-analysis)] [--ph-on:var(--on-ph-analysis)]',
-  modelling: '[--ph:var(--ph-modelling)] [--ph-on:var(--on-ph-modelling)]',
-  refine: '[--ph:var(--ph-refine)] [--ph-on:var(--on-ph-refine)]',
-  output: '[--ph:var(--ph-output)] [--ph-on:var(--on-ph-output)]',
-};
-
 export const DISPLAY = 'font-display font-bold uppercase leading-[1.02] tracking-[0.01em]';
-export const LABEL = 'font-display text-meta font-bold uppercase tracking-[0.14em] text-muted';
-export const CARD = 'min-w-0 rounded-lg border border-line bg-plate p-5';
-export const PANEL = 'relative overflow-hidden rounded-[10px] border-[3px] border-panel-rim bg-relay text-relay-ink shadow-[0_18px_40px_rgba(22,32,26,0.28)]';
-/** A record card in a step's grid (issue, scenario, concern): one plain plate; tone shows once, in its Pill. */
-export const ITEM = 'grid content-start gap-2.5 rounded-lg border border-line bg-plate p-[18px]';
-export const PANEL_GRID = 'pointer-events-none absolute inset-2 rounded bg-grid-sm';
 /** Text fields (BA answers, review comment, search): an ink-2 boundary clears 3:1 on the plate in both themes. */
 export const INPUT = 'w-full rounded-md border-2 border-ink-2 bg-plate px-3 py-2.5 text-body text-ink placeholder:text-muted focus:border-ink focus:outline-none focus:ring-[3px] focus:ring-lamp-yellow/45';
 
 // ------------------------------------------------------------------ tones
 
 export type Tone = 'ok' | 'warn' | 'bad' | 'info' | 'neutral' | 'ink' | 'must';
-const TONE: Record<Tone, string> = {
-  ok: 'bg-ok-soft text-ok',
-  warn: 'bg-warn-soft text-warn',
-  bad: 'bg-bad-soft text-bad',
-  info: 'bg-info-soft text-info',
-  neutral: 'bg-neutral-soft text-ink-2',
-  ink: 'bg-enamel text-relay-ink',
-  must: 'bg-enamel text-lamp-yellow',
-};
-
 /** The tone of a domain value, e.g. tone('basis', 'inferred') = 'warn'. */
 export function tone(kind: 'basis' | 'status' | 'kind' | 'scenario' | 'source' | 'change' | 'quality' | 'priority' | 'concern', value: string): Tone {
   switch (kind) {
@@ -63,8 +37,6 @@ export function tone(kind: 'basis' | 'status' | 'kind' | 'scenario' | 'source' |
     case 'concern': return 'bad';
   }
 }
-
-export const TONE_TEXT: Record<Tone, string> = { ok: 'text-ok', warn: 'text-warn', bad: 'text-bad', info: 'text-info', neutral: 'text-ink', ink: 'text-ink', must: 'text-ink' };
 
 // ------------------------------------------------------------------ lamps, buttons, badges
 
@@ -124,9 +96,6 @@ const STATE: Record<RunState, { text: string; lamp: LampColor }> = {
   interrupted: { text: 'Bị dừng', lamp: 'red' },
 };
 
-/** What a step's lamp means, in words (rail stations, step tiles). */
-export const STATUS_TEXT: Record<StepStatus, string> = { done: 'Hoàn tất', running: 'Đang chạy', waiting: 'Chờ BA', failed: 'Lỗi', idle: 'Chưa chạy' };
-
 export function StateBadge({ state }: { state: RunState }) {
   const s = STATE[state];
   return (
@@ -138,42 +107,6 @@ export function StateBadge({ state }: { state: RunState }) {
 }
 
 export const Spinner = () => <span aria-hidden className="inline-block size-3 flex-none animate-spin rounded-full border-2 border-current border-r-transparent" />;
-
-/** Mono tag on ink, the reference's `/ba-ticket` label. */
-export const Tag = ({ children, dark }: { children: ReactNode; dark?: boolean }) => (
-  <span className={cx('inline-block rounded-[3px] px-2 py-0.5 font-mono text-meta text-lamp-yellow', dark ? 'bg-socket' : 'bg-enamel')}>{children}</span>
-);
-
-// ------------------------------------------------------------------ containers
-
-export function Card({ title, sub, right, children, className }: { title?: ReactNode; sub?: ReactNode; right?: ReactNode; children: ReactNode; className?: string }) {
-  return (
-    <section className={cx(CARD, className)}>
-      {(title || right) && (
-        <header className="mb-3.5 flex flex-wrap items-start justify-between gap-3.5">
-          <div>
-            {title && <h3 className={cx(DISPLAY, 'text-heading')}>{title}</h3>}
-            {sub && <p className="mt-1 text-body text-muted">{sub}</p>}
-          </div>
-          {right}
-        </header>
-      )}
-      {!title && !right && sub && <p className="mb-3 text-body text-muted">{sub}</p>}
-      {children}
-    </section>
-  );
-}
-
-export function Pill({ t = 'neutral', children, title, className }: { t?: Tone; children: ReactNode; title?: string; className?: string }) {
-  return (
-    <span title={title} className={cx('inline-flex items-center whitespace-nowrap min-h-6 rounded px-2 font-display text-meta font-bold uppercase leading-[1.6] tracking-[0.08em]', TONE[t], className)}>
-      {children}
-    </span>
-  );
-}
-
-export const BasisPill = ({ basis }: { basis: string }) => <Pill t={tone('basis', basis)}>{basis}</Pill>;
-export const StatusPill = ({ status }: { status: string }) => <Pill t={tone('status', status)}>{label(status)}</Pill>;
 
 /** A requirement id; hovering or focusing shows its text from the step 0 snapshot. The tooltip is
  *  out of layout (display: none) until shown, so it never widens the page, and it opens towards
@@ -240,76 +173,10 @@ export function Ids({ ids, names, kind = 'id' }: { ids: string[]; names?: Map<st
 }
 
 /** A figure plate. `lamp` only when the figure carries a state (waiting, complete, open issues). */
-export function Stat({ label: l, value, sub, lamp, lampLabel, className }: { label: string; value: ReactNode; sub?: ReactNode; lamp?: LampColor; lampLabel?: string; className?: string }) {
-  return (
-    <div className={cx('relative grid min-w-0 content-start gap-0.5 rounded-lg border border-line bg-plate px-4 py-4 sm:px-[18px]', className)}>
-      {lamp && <Lamp color={lamp} className="absolute right-3.5 top-4 size-3.5" {...(lampLabel ? { label: lampLabel } : {})} />}
-      <span className={cx(LABEL, lamp && 'pr-6')}>{l}</span>
-      <span className="my-1 font-display text-figure font-bold leading-none tabular-nums">{value}</span>
-      {sub && <span className="text-meta text-muted">{sub}</span>}
-    </div>
-  );
-}
-
-export function Tabs<T extends string>({ tabs, value, onChange }: { tabs: { key: T; label: string; count?: number }[]; value: T; onChange: (t: T) => void }) {
-  return (
-    <div role="tablist" className="flex gap-1.5 overflow-x-auto pb-0.5">
-      {tabs.map((t) => {
-        const on = t.key === value;
-        return (
-          <button key={t.key} role="tab" aria-selected={on} onClick={() => onChange(t.key)}
-            className={cx('inline-flex items-center gap-2 whitespace-nowrap rounded-full border-2 border-ink px-3.5 py-1.5 font-display text-meta font-bold uppercase tracking-widest', on ? 'bg-ink text-plate' : 'bg-plate text-ink')}>
-            {t.label}
-            {t.count !== undefined && <span className={cx('rounded-full px-1.5 font-mono text-meta tracking-normal', on ? 'bg-lamp-yellow text-enamel' : 'bg-neutral-soft text-ink-2')}>{t.count}</span>}
-          </button>
-        );
-      })}
-    </div>
-  );
-}
-
-export function Segmented({ options, value, onChange }: { options: { key: string; label: string; count: number }[]; value: string; onChange: (k: string) => void }) {
-  return (
-    <div className="flex flex-wrap gap-1">
-      {options.map((o) => (
-        <button key={o.key} onClick={() => onChange(o.key)} aria-pressed={o.key === value}
-          className={cx('rounded-full border-2 border-ink px-3 py-0.5 font-display text-meta font-bold uppercase tracking-[0.08em]', o.key === value ? 'bg-ink text-plate' : 'bg-plate text-ink')}>
-          {o.label} <span className={cx('ml-0.5 font-mono text-meta', o.key === value ? 'text-plate' : 'text-muted')}>{o.count}</span>
-        </button>
-      ))}
-    </div>
-  );
-}
-
-/** A notice the presenter must not miss (BA must answer, issues left open): a plate with a leading
- *  lamp that carries the tone, instead of a coloured side stripe. */
-export function Callout({ lamp, label: l, children }: { lamp: LampColor; label: string; children: ReactNode }) {
-  return (
-    <div className="flex items-start gap-3 rounded-md border-2 border-ink bg-plate px-4 py-3.5 text-ink-2">
-      <Lamp color={lamp} label={l} className="mt-1.5 size-3.5" />
-      <div className="min-w-0">{children}</div>
-    </div>
-  );
-}
-
 export const Empty = ({ children }: { children: ReactNode }) => (
   <div className="flex items-center justify-center gap-2.5 rounded-lg border-2 border-dashed border-line bg-plate p-8 text-center text-muted">{children}</div>
 );
 export const Loading = () => <Empty><Spinner /> Đang tải artefact…</Empty>;
-
-/** Big numbers in a row, e.g. issues per kind. */
-export function CountStrip({ items, dark, compact }: { items: { label: string; value: number; t?: Tone }[]; dark?: boolean; compact?: boolean }) {
-  return (
-    <div className={cx('flex flex-wrap', compact ? 'gap-1.5' : 'gap-2.5')}>
-      {items.map((i) => (
-        <div key={i.label} className={cx('grid rounded-md border', compact ? 'px-2.5 py-1.5' : 'min-w-28 px-3.5 py-2.5', dark ? 'border-relay-line bg-socket' : 'border-line bg-plate')}>
-          <b className={cx('font-display font-bold leading-none tabular-nums', compact ? 'text-heading' : 'text-metric', dark ? 'text-white' : TONE_TEXT[i.t ?? 'neutral'])}>{i.value}</b>
-          <span className={cx('mt-1 font-display text-meta font-bold uppercase tracking-widest', dark ? 'text-relay-ink-2' : 'text-muted')}>{i.label}</span>
-        </div>
-      ))}
-    </div>
-  );
-}
 
 export function FindingList({ findings }: { findings: Finding[] }) {
   const sev: Record<string, string> = { blocking: 'bg-bad-soft', warning: 'bg-warn-soft', info: 'bg-plate-2' };
@@ -341,13 +208,6 @@ export function JsonView({ value }: { value: unknown }) {
   );
 }
 
-/** Count of values per key, most frequent first. */
-export function countBy<T>(items: T[], key: (t: T) => string): [string, number][] {
-  const counts = new Map<string, number>();
-  for (const item of items) counts.set(key(item), (counts.get(key(item)) ?? 0) + 1);
-  return [...counts.entries()].sort((a, b) => b[1] - a[1]);
-}
-
 const SEG: Record<string, string> = { ok: 'bg-lamp-green', warn: 'bg-lamp-yellow', bad: 'bg-lamp-red', info: 'bg-steel', muted: 'bg-line' };
 
 /** Horizontal stacked bar with a legend: one segment per part. */
@@ -370,8 +230,3 @@ export function StackBar({ parts }: { parts: { label: string; value: number; t: 
     </div>
   );
 }
-
-/** Small uppercase lead-in inside running text ("Mục tiêu", "Lý do"). */
-export const Lead = ({ children }: { children: ReactNode }) => (
-  <span className="mr-1.5 font-display text-meta font-bold uppercase tracking-[0.12em] text-ink">{children}</span>
-);
