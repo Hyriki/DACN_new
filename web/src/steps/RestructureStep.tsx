@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import type { RestructureOutput } from '../api';
 import { useComponentsAt, useFile } from '../context';
 import { label } from '../meta';
-import { Card, CountStrip, countBy, cx, Empty, Ids, Loading, PANEL, Pill, tone } from '../ui';
+import { Card, CountStrip, countBy, cx, Empty, Ids, Loading, PANEL_LIGHT, Pill, tone } from '../ui';
 import { StepPage } from './StepPage';
 
 export function RestructureStep({ rev }: { rev: number }) {
@@ -20,16 +20,16 @@ export function RestructureStep({ rev }: { rev: number }) {
 
   return (
     <StepPage step="7-restructure" rev={rev}>
-      <section className={cx(PANEL, 'flex flex-wrap items-center gap-4 px-[22px] py-5')}>
+      <section className={cx(PANEL_LIGHT, 'flex flex-wrap items-center gap-4 px-[22px] py-5')}>
         <RevBox label={`Revision ${rev}`} value={before?.length ?? '–'} sub="component" />
-        <div className="relative grid min-w-[120px] justify-items-center font-mono text-[12.5px] text-lamp-yellow">
+        <div className="relative grid min-w-[120px] justify-items-center font-mono text-[12.5px] font-bold text-ink">
           {out.changes.length} patch
-          <span aria-hidden className="mt-2 block h-[5px] w-full bg-relay-ink" />
-          <span aria-hidden className="absolute -right-1 bottom-[-6px] border-y-8 border-l-[11px] border-y-transparent border-l-relay-ink" />
+          <span aria-hidden className="mt-2 block h-[5px] w-full bg-ink" />
+          <span aria-hidden className="absolute -right-1 bottom-[-6px] border-y-8 border-l-[11px] border-y-transparent border-l-ink" />
         </div>
         <RevBox label={`Revision ${out.model.revision}`} value={out.model.components.length} sub={`component (${delta === 0 ? '±0' : delta > 0 ? `+${delta}` : delta}) · ${out.model.relationships.length} dependency`} highlight />
         <div className="lg:ml-auto">
-          <CountStrip dark compact items={countBy(out.changes, (c) => c.kind).map(([k, v]) => ({ label: label(k), value: v }))} />
+          <CountStrip compact items={countBy(out.changes, (c) => c.kind).map(([k, v]) => ({ label: label(k), value: v }))} />
         </div>
       </section>
 
@@ -71,10 +71,10 @@ export function RestructureStep({ rev }: { rev: number }) {
 
 function RevBox({ label: l, value, sub, highlight }: { label: string; value: ReactNode; sub: string; highlight?: boolean }) {
   return (
-    <div className={cx('grid min-w-[140px] justify-items-center rounded border-2 border-ink px-5 py-3 text-[#16201a] shadow-[0_0_0_3px_var(--color-relay)]', highlight ? 'bg-lamp-yellow' : 'bg-[#eef1ea]')}>
-      <span className="font-display text-xs font-bold uppercase tracking-[0.14em] text-[#364239]">{l}</span>
+    <div className={cx('grid min-w-[140px] justify-items-center rounded border-2 border-ink px-5 py-3', highlight ? 'bg-lamp-yellow text-[#16201a]' : 'bg-plate-2 text-ink')}>
+      <span className={cx('font-display text-xs font-bold uppercase tracking-[0.14em]', highlight ? 'text-[#364239]' : 'text-ink-2')}>{l}</span>
       <b className="font-display text-[44px] font-bold leading-tight">{value}</b>
-      <small className="text-center text-xs text-[#364239]">{sub}</small>
+      <small className={cx('text-center text-xs', highlight ? 'text-[#364239]' : 'text-ink-2')}>{sub}</small>
     </div>
   );
 }

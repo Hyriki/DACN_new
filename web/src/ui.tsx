@@ -20,7 +20,9 @@ export const DISPLAY = 'font-display font-bold uppercase leading-[1.02] tracking
 export const LABEL = 'font-display text-[12.5px] font-bold uppercase tracking-[0.14em] text-muted';
 export const CARD = 'min-w-0 rounded-lg border border-line bg-plate p-5';
 export const PANEL = 'relative overflow-hidden rounded-[10px] border-[3px] border-ink bg-relay text-relay-ink shadow-[0_18px_40px_rgba(22,32,26,0.28)]';
-export const PANEL_GRID = 'pointer-events-none absolute inset-2 rounded bg-grid-sm';
+/** The same frame on an enamel plate, used by the loop steps (5–7). */
+export const PANEL_LIGHT = 'relative overflow-hidden rounded-[10px] border-[3px] border-ink bg-plate text-ink shadow-[0_18px_40px_rgba(22,32,26,0.16)]';
+export const PANEL_GRID ='pointer-events-none absolute inset-2 rounded bg-grid-sm';
 
 // ------------------------------------------------------------------ tones
 
