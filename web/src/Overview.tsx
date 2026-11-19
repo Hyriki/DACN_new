@@ -1,6 +1,7 @@
 import type { MappingOutput, WorkflowAnalysis } from './api';
 import { useFile, useRun } from './context';
 import { fmtMs, fmtNum, revisionsOf, rowOf, STEPS, stepMeta, STOP_LABEL } from './meta';
+import { ComponentMap } from './ComponentMap';
 import { DiagramViewer } from './steps/RenderStep';
 import { Button, Card, cx, DISPLAY, PANEL, PANEL_GRID, PH, Stat, StateBadge, Tag } from './ui';
 
@@ -93,7 +94,7 @@ export function Overview() {
         <div className="grid gap-5">
           {detail.hasSvg && (
             <Card title="Component diagram" right={<Button onClick={() => go('8-render')}>Mở diagram →</Button>}>
-              <DiagramViewer compact />
+              {detail.model ? <ComponentMap compact maxHeight={320} components={detail.model.components} relationships={detail.model.relationships} /> : <DiagramViewer compact />}
             </Card>
           )}
           {revs.length > 0 && (

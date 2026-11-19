@@ -3,6 +3,7 @@ import { api, type Finding } from '../api';
 import { useRun } from '../context';
 import { STOP_LABEL } from '../meta';
 import { Button, Card, cx, Empty, FindingList, Ids, Lamp, Pill, tone } from '../ui';
+import { ComponentMap } from '../ComponentMap';
 import { DiagramViewer } from './RenderStep';
 import { StepPage } from './StepPage';
 
@@ -35,7 +36,7 @@ export function ReviewStep() {
   return (
     <StepPage step="9-review" rawPath={detail.reviews.length ? '9-review/reviews.json' : null}>
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.5fr)_minmax(330px,1fr)]">
-        <DiagramViewer compact tall />
+        {detail.model ? <Card><ComponentMap compact maxHeight={480} components={detail.model.components} relationships={detail.model.relationships} /></Card> : <DiagramViewer compact tall />}
         <Card title={`Package revision ${pkg.revision}`} sub={`Vòng lặp dừng: ${STOP_LABEL[pkg.stopped] ?? pkg.stopped}`} className="grid gap-3">
           <div className={cx('flex items-center justify-center gap-2.5 rounded-md bg-relay p-4 font-display text-xl font-bold uppercase tracking-[0.08em]', latest ? 'text-white' : 'text-relay-ink-2')}>
             <Lamp color={latest ? (latest.decision === 'accept' ? 'green' : 'red') : 'off'} className="size-4" />

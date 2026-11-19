@@ -30,6 +30,8 @@ src/
                         run-case trong child process (jobs.ts, một job một lúc). Chỉ import pipeline/
 web/                    UI React (Vite + Tailwind v4): mỗi bước một trang hiển thị output thật của bước
                         đó (src/steps/), rail pipeline, chạy run, trả lời câu hỏi bước 1, accept/reject.
+                        ComponentMap.tsx: sơ đồ tương tác của model (layout thuần trong diagram-layout.ts,
+                        có test); SVG PlantUML của bước 8 vẫn là artefact export.
                         Chỉ gọi API (artefact qua /api/.../files/<bước>/output.json), không đọc file
 cases/<case>/           input.json, answers.json, gold/<bước>.json (viết tay),
                         source.json (nguồn gốc và quy tắc chuyển đổi, nếu case lấy từ ngoài)

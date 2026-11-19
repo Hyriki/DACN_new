@@ -1,28 +1,43 @@
 import { useRef, useState, type PointerEvent, type WheelEvent } from 'react';
 import { api } from '../api';
+import { ComponentMap } from '../ComponentMap';
 import { useRun } from '../context';
 import { STOP_LABEL } from '../meta';
-import { Button, Card, cx, DISPLAY, Empty, linkButton } from '../ui';
+import { Button, Card, cx, DISPLAY, Empty, linkButton, Tabs } from '../ui';
 import { ComponentGrid } from './ComponentsStep';
 import { StepPage } from './StepPage';
 
 export function RenderStep() {
   const { detail } = useRun();
   const model = detail.model;
+  const [view, setView] = useState<'map' | 'uml'>('map');
+  const showMap = view === 'map' && model !== null;
   return (
     <StepPage step="8-render" rawPath={model ? '8-render/input.json' : null}>
-      {!detail.hasSvg ? <Empty>Chưa có diagram: bước 8 chưa chạy trong run này.</Empty> : <DiagramViewer />}
-      {model && (
+      {!detail.hasSvg ? <Empty>Chưa có diagram: bước 8 chưa chạy trong run này.</Empty> : (
         <>
-          {model.openIssueIds.length > 0 && (
-            <div className="rounded-md border-2 border-l-[10px] border-ink border-l-lamp-red bg-plate px-4 py-3.5 text-ink-2">
-              Vòng 7 → 5–6 dừng vì <b>{STOP_LABEL[model.stopped] ?? model.stopped}</b>; còn {model.openIssueIds.length} issue mở (<code className="font-mono text-sm">{model.openIssueIds.join(', ')}</code>). Theo report, điều này không có nghĩa là model đã hoàn chỉnh; các issue đi cùng revision sang review.
-            </div>
+          {model && (
+            <Tabs tabs={[{ key: 'map', label: 'Sơ đồ tương tác' }, { key: 'uml', label: 'UML (PlantUML SVG)' }]} value={view} onChange={setView} />
           )}
-          <Card title={`Model revision ${model.revision}`} sub={`${model.components.length} component · ${model.relationships.length} dependency`}>
-            <ComponentGrid components={model.components} />
-          </Card>
+          {showMap
+            ? (
+              <Card title={`Component diagram · revision ${model.revision}`}
+                sub={`${model.components.filter((c) => c.kind !== 'external_system').length} component · ${model.components.filter((c) => c.kind === 'external_system').length} external · ${model.relationships.length} dependency`}>
+                <ComponentMap components={model.components} relationships={model.relationships} />
+              </Card>
+            )
+            : <DiagramViewer />}
         </>
+      )}
+      {model && model.openIssueIds.length > 0 && (
+        <div className="rounded-md border-2 border-l-[10px] border-ink border-l-lamp-red bg-plate px-4 py-3.5 text-ink-2">
+          Vòng 7 → 5–6 dừng vì <b>{STOP_LABEL[model.stopped] ?? model.stopped}</b>; còn {model.openIssueIds.length} issue mở (<code className="font-mono text-sm">{model.openIssueIds.join(', ')}</code>). Theo report, điều này không có nghĩa là model đã hoàn chỉnh; các issue đi cùng revision sang review.
+        </div>
+      )}
+      {model && !showMap && (
+        <Card title={`Model revision ${model.revision}`} sub={`${model.components.length} component · ${model.relationships.length} dependency`}>
+          <ComponentGrid components={model.components} />
+        </Card>
       )}
     </StepPage>
   );
