@@ -55,7 +55,7 @@ export function DiagramViewer({ compact = false, tall = false }: { compact?: boo
   };
 
   return (
-    <div className={cx('overflow-hidden rounded-[10px] bg-relay', compact ? 'border-2 border-ink' : 'border-[3px] border-ink shadow-[0_18px_40px_rgba(22,32,26,0.28)]')}>
+    <div className={cx('overflow-hidden rounded-[10px] bg-relay', compact ? 'border-2 border-enamel' : 'border-[3px] border-enamel shadow-[0_18px_40px_rgba(22,32,26,0.28)]')}>
       {!compact && (
         <div className="flex flex-wrap items-center justify-between gap-3 px-3.5 py-2.5 text-relay-ink">
           <span className={cx(DISPLAY, 'text-[22px] text-white')}>Component diagram · revision {detail.model?.revision ?? '?'}</span>
@@ -75,7 +75,7 @@ export function DiagramViewer({ compact = false, tall = false }: { compact?: boo
       >
         <img src={src} alt="Component diagram" draggable={false} className="max-h-full max-w-full origin-center select-none transition-transform duration-75" style={{ transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})` }} />
       </div>
-      {!compact && <p className="px-3.5 py-2 font-mono text-xs text-relay-ink-2">Kéo để di chuyển · Ctrl/⌘ + cuộn để zoom · nhấp đúp để về vừa khung</p>}
+      {!compact && <p className="px-3.5 py-2 font-mono text-[12.5px] text-relay-ink-2">Kéo để di chuyển · Ctrl/⌘ + cuộn để zoom · nhấp đúp để về vừa khung</p>}
     </div>
   );
 }

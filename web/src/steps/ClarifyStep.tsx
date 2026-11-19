@@ -56,15 +56,15 @@ export function ClarifyStep() {
                 <Reqs ids={i.requirementIds} />
               </header>
               <p className="text-[17px] font-bold leading-snug">{i.question}</p>
-              <p className="text-[13.5px] text-ink-2"><Lead>Chưa rõ</Lead>{i.summary}</p>
-              <p className="text-[13.5px] text-ink-2"><Lead>Ảnh hưởng</Lead>{i.affects}</p>
+              <p className="text-[15px] text-ink-2"><Lead>Chưa rõ</Lead>{i.summary}</p>
+              <p className="text-[15px] text-ink-2"><Lead>Ảnh hưởng</Lead>{i.affects}</p>
               {editable ? (
-                <textarea rows={2} placeholder="Câu trả lời của BA…" value={valueOf(i.id, i.question)} onChange={(e) => setDraft({ ...draft, [i.id]: e.target.value })}
+                <textarea rows={2} aria-label={`Câu trả lời của BA cho ${i.id}`} placeholder="Câu trả lời của BA…" value={valueOf(i.id, i.question)} onChange={(e) => setDraft({ ...draft, [i.id]: e.target.value })}
                   className="w-full resize-y rounded-md border-2 border-line bg-plate px-3 py-2.5 text-ink focus:border-ink focus:outline-none focus:ring-[3px] focus:ring-lamp-yellow/45" />
               ) : given.has(i.question ?? '') ? (
                 <p className="rounded-md bg-ok-soft px-3 py-2.5 font-bold text-ok">{given.get(i.question ?? '')}</p>
               ) : (
-                <p className="rounded-md bg-plate-2 px-3 py-2 text-[13.5px] text-muted">Chưa trả lời: bước 2–7 coi đây là điểm chưa biết.</p>
+                <p className="rounded-md bg-plate-2 px-3 py-2 text-[15px] text-muted">Chưa trả lời: bước 2–7 coi đây là điểm chưa biết.</p>
               )}
             </article>
           ))}

@@ -93,3 +93,13 @@ export const STOP_LABEL: Record<string, string> = {
 export const fmtMs = (ms: number) => (ms >= 60_000 ? `${Math.floor(ms / 60_000)}m ${Math.round((ms % 60_000) / 1000)}s` : ms ? `${(ms / 1000).toFixed(1)}s` : '–');
 export const fmtNum = (n: number) => (n >= 10_000 ? `${(n / 1000).toFixed(n >= 100_000 ? 0 : 1)}k` : n.toLocaleString('en-US'));
 export const label = (s: string) => s.replace(/_/g, ' ');
+
+/** Splits a summary.json line into figures, e.g. '23 ops, 6 wf' -> [{n:'23',l:'ops'},{n:'6',l:'wf'}].
+ *  'AC 0/0 covered' -> {n:'0/0', l:'AC covered'}; a part with no figure ('-> rev 1') keeps its text. */
+export function summaryParts(summary: string): { n: string | null; l: string }[] {
+  return summary.split(/,\s*/).filter(Boolean).map((part) => {
+    const m = /^(.*?)\s*(\d+(?:\/\d+)?)\s+(.+)$/.exec(part.trim());
+    if (!m || m[1]!.includes('->')) return { n: null, l: part.trim().replace(/^->\s*/, '→ ') };
+    return { n: m[2]!, l: [m[1], m[3]].filter(Boolean).join(' ') };
+  });
+}

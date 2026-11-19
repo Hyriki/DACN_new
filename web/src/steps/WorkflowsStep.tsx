@@ -6,7 +6,7 @@ import { StepPage } from './StepPage';
 
 type Tab = 'workflows' | 'operations' | 'data' | 'rules';
 
-const TH = 'sticky top-0 whitespace-nowrap bg-ink px-2.5 py-2 text-left font-display text-[12.5px] font-bold uppercase tracking-[0.12em] text-relay-ink first:rounded-l last:rounded-r';
+const TH = 'sticky top-0 whitespace-nowrap bg-enamel px-2.5 py-2 text-left font-display text-[13px] font-bold uppercase tracking-[0.12em] text-relay-ink first:rounded-l last:rounded-r';
 const TD = 'border-b border-line-2 px-2.5 py-3 align-top';
 
 export function WorkflowsStep() {
@@ -33,8 +33,8 @@ export function WorkflowsStep() {
             <Card key={w.id} title={<><code className="font-mono text-base text-muted">{w.id}</code> {w.name}</>} sub={<Reqs sources={w.sources} max={6} />}>
               <ol className="mb-3.5 grid">
                 {w.steps.map((s, i) => (
-                  <li key={i} className="relative pb-3.5 pl-11 text-sm text-ink-2 last:pb-2">
-                    <span className="absolute left-0 top-[-2px] grid size-7 place-items-center rounded-full border-[3px] border-ph-analysis bg-ink font-display text-[13px] font-bold text-white">{i + 1}</span>
+                  <li key={i} className="relative pb-3.5 pl-11 text-[15px] text-ink-2 last:pb-2">
+                    <span className="absolute left-0 top-[-2px] grid size-7 place-items-center rounded-full border-[3px] border-ph-analysis bg-enamel font-display text-sm font-bold text-white">{i + 1}</span>
                     {i < w.steps.length - 1 && <span aria-hidden className="absolute bottom-0 left-3 top-7 w-1 bg-ink" />}
                     {s}
                   </li>
@@ -51,12 +51,12 @@ export function WorkflowsStep() {
       {tab === 'operations' && (
         <Card>
           <div className="-m-1 overflow-x-auto p-1">
-            <table className="w-full border-collapse text-sm">
+            <table className="w-full border-collapse text-[15px]">
               <thead><tr>{['ID', 'Operation', 'Actor', 'Đọc', 'Ghi', 'Rules', 'Basis', 'Nguồn'].map((h) => <th key={h} className={TH}>{h}</th>)}</tr></thead>
               <tbody>
                 {a.operations.map((o) => (
                   <tr key={o.id} className="hover:bg-plate-2">
-                    <td className={TD}><code className="font-mono text-[13px]">{o.id}</code></td>
+                    <td className={TD}><code className="font-mono text-sm">{o.id}</code></td>
                     <td className={cx(TD, 'font-bold')}>{o.name}</td>
                     <td className={TD}><span className="flex flex-wrap gap-1">{o.actors.map((x) => <Pill key={x} t="ink">{x}</Pill>)}</span></td>
                     <td className={TD}><Ids ids={o.reads} names={dataName} kind="data" /></td>
@@ -76,7 +76,7 @@ export function WorkflowsStep() {
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {a.data.map((d) => (
             <div key={d.id} className="grid gap-2 rounded-md border border-line bg-plate p-3.5">
-              <header className="flex items-baseline gap-2"><code className="font-mono text-[13px] font-bold text-info">{d.id}</code><b className={cx(DISPLAY, 'text-lg')}>{d.name}</b></header>
+              <header className="flex items-baseline gap-2"><code className="font-mono text-sm font-bold text-info">{d.id}</code><b className={cx(DISPLAY, 'text-lg')}>{d.name}</b></header>
               <div className="flex flex-wrap items-baseline gap-1.5"><span className={LABEL}>Ghi bởi</span><Ids ids={d.writtenBy} names={opName} kind="op" /></div>
               <div className="flex flex-wrap items-baseline gap-1.5"><span className={LABEL}>Đọc bởi</span><Ids ids={d.readBy} names={opName} kind="op" /></div>
             </div>
@@ -88,8 +88,8 @@ export function WorkflowsStep() {
         <Card>
           <ul>
             {a.rules.map((r) => (
-              <li key={r.id} className="grid gap-3 border-b border-line-2 px-0.5 py-3 text-sm sm:grid-cols-[60px_minmax(0,1fr)_auto] sm:items-start">
-                <code className="font-mono text-[13px] font-bold text-warn">{r.id}</code><span>{r.text}</span><Ids ids={r.operationIds} kind="op" />
+              <li key={r.id} className="grid gap-3 border-b border-line-2 px-0.5 py-3 text-[15px] sm:grid-cols-[60px_minmax(0,1fr)_auto] sm:items-start">
+                <code className="font-mono text-sm font-bold text-warn">{r.id}</code><span>{r.text}</span><Ids ids={r.operationIds} kind="op" />
               </li>
             ))}
           </ul>
@@ -101,8 +101,8 @@ export function WorkflowsStep() {
 
 function Block({ title, items, className }: { title: string; items: string[]; className: string }) {
   return (
-    <div className={cx('mb-2 rounded-md px-3 py-2.5 text-[13.5px]', className)}>
-      <h5 className="mb-1 font-display text-[13px] font-bold uppercase tracking-[0.14em]">{title}</h5>
+    <div className={cx('mb-2 rounded-md px-3 py-2.5 text-[15px]', className)}>
+      <h5 className="mb-1 font-display text-sm font-bold uppercase tracking-[0.14em]">{title}</h5>
       <ul className="grid list-disc gap-1 pl-4 text-ink-2">{items.map((c, i) => <li key={i}>{c}</li>)}</ul>
     </div>
   );

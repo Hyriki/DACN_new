@@ -41,16 +41,16 @@ export function ReviewStep() {
             <Lamp color={latest ? (latest.decision === 'accept' ? 'green' : 'red') : 'off'} className="size-4" />
             {latest ? `${latest.decision === 'accept' ? 'Accepted' : 'Rejected'} (${latest.id})` : 'Chưa có quyết định'}
           </div>
-          {pkg.openIssueIds.length > 0 && <p className="text-[13px]">Issue còn mở đi kèm revision: <Ids ids={pkg.openIssueIds} kind="issue" /></p>}
-          <textarea rows={3} placeholder="Comment (khi reject: cần đổi gì)" value={comment} onChange={(e) => setComment(e.target.value)}
+          {pkg.openIssueIds.length > 0 && <p className="text-[15px]">Issue còn mở đi kèm revision: <Ids ids={pkg.openIssueIds} kind="issue" /></p>}
+          <textarea rows={3} aria-label="Comment cho quyết định review" placeholder="Comment (khi reject: cần đổi gì)" value={comment} onChange={(e) => setComment(e.target.value)}
             className="w-full resize-y rounded-md border-2 border-line bg-plate px-3 py-2.5 text-ink focus:border-ink focus:outline-none focus:ring-[3px] focus:ring-lamp-yellow/45" />
           <div className="flex flex-wrap gap-2.5">
             <Button variant="accept" disabled={busy || detail.state === 'running'} onClick={() => send('accept')}>Accept revision {pkg.revision}</Button>
             <Button variant="reject" disabled={busy || detail.state === 'running'} onClick={() => send('reject')}>Reject</Button>
           </div>
-          {error && <p className="text-[13px] text-bad">{error}</p>}
+          {error && <p className="text-[15px] text-bad">{error}</p>}
           {findings.length > 0 && <FindingList findings={findings} />}
-          <p className="text-[13px] text-muted">Quyết định chỉ áp dụng cho revision đang vẽ (report 4.3.6). Mỗi lần gửi thêm một record; record cũ được giữ.</p>
+          <p className="text-[15px] text-muted">Quyết định chỉ áp dụng cho revision đang vẽ (report 4.3.6). Mỗi lần gửi thêm một record; record cũ được giữ.</p>
         </Card>
       </div>
 
@@ -61,7 +61,7 @@ export function ReviewStep() {
               <li key={r.id} className={cx('grid gap-1 rounded-md border-l-[6px] bg-plate-2 px-3 py-2.5', r.decision === 'accept' ? 'border-l-lamp-green' : 'border-l-lamp-red')}>
                 <header className="flex flex-wrap items-center gap-2">
                   <code className="font-mono text-sm font-bold">{r.id}</code><Pill t={tone('status', r.decision)}>{r.decision}</Pill>
-                  <span className="text-[13px] text-muted">rev {r.revision} · {new Date(r.reviewedAt).toLocaleString('vi-VN')}</span>
+                  <span className="text-sm text-muted">rev {r.revision} · {new Date(r.reviewedAt).toLocaleString('vi-VN')}</span>
                 </header>
                 {r.comment && <p>{r.comment}</p>}
               </li>

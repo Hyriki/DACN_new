@@ -144,14 +144,14 @@ export function App() {
 
   return (
     <div className="flex min-h-screen flex-col">
-      <header className="sticky top-0 z-30 flex flex-wrap items-center justify-between gap-4 border-b-[3px] border-ink bg-relay px-4 py-2.5 text-relay-ink sm:px-[22px]">
+      <header className="sticky top-0 z-30 flex flex-wrap items-center justify-between gap-4 border-b-[3px] border-enamel bg-relay px-4 py-2.5 text-relay-ink sm:px-[22px]">
         <div className="flex items-center gap-3">
-          <span aria-hidden className="grid size-10 place-items-center rounded-lg border-2 border-[#3d4943] bg-socket">
+          <span aria-hidden className="grid size-10 place-items-center rounded-lg border-2 border-enamel-track bg-socket">
             <svg viewBox="0 0 32 32" className="size-7 fill-none stroke-lamp-yellow stroke-[1.8]"><rect x="3" y="5" width="11" height="9" rx="2" className="fill-lamp-yellow/20" /><rect x="18" y="5" width="11" height="9" rx="2" className="fill-lamp-yellow/20" /><rect x="10.5" y="19" width="11" height="9" rx="2" className="fill-lamp-yellow/20" /><path d="M8.5 14v3h15v-3M16 17v2" /></svg>
           </span>
           <div>
             <b className="block font-display text-xl font-bold uppercase leading-none tracking-[0.14em] text-white">Component Model Studio</b>
-            <span className="mt-1 hidden font-display text-[11.5px] font-semibold uppercase tracking-[0.14em] text-relay-ink-2 sm:block">BA requirements → UML component diagram</span>
+            <span className="mt-1 hidden font-display text-[12.5px] font-semibold uppercase tracking-[0.14em] text-relay-ink-2 sm:block">BA requirements → UML component diagram</span>
           </div>
         </div>
 
@@ -173,7 +173,7 @@ export function App() {
           {detail && <StateBadge state={detail.state} />}
           <div className="flex items-center gap-2">
             <Button variant="signal" disabled={busy} onClick={startRun} title={external ? `run-case ${external} đang chạy ngoài UI` : job ? 'Đang có job chạy' : 'Chạy bước 0–1 với LLM thật'}>Chạy mới</Button>
-            <label className="flex items-center gap-1.5 font-display text-[11.5px] font-semibold uppercase tracking-[0.12em] text-relay-ink-2">
+            <label className="flex items-center gap-1.5 font-display text-[12.5px] font-semibold uppercase tracking-[0.12em] text-relay-ink-2">
               <input type="checkbox" checked={useCache} onChange={(e) => setUseCache(e.target.checked)} className="accent-lamp-yellow" /> cache
             </label>
           </div>
@@ -189,11 +189,11 @@ export function App() {
           {error}<Button variant="ghost-dark" size="sm" onClick={() => setError(null)}>Đóng</Button>
         </div>
       )}
-      {external && <div className="bg-lamp-yellow px-[22px] py-2.5 text-sm text-[#16201a]">run-case <code className="font-mono">{external}</code> đang chạy ngoài UI; chờ nó xong mới chạy được run mới.</div>}
+      {external && <div className="bg-lamp-yellow px-[22px] py-2.5 text-sm text-enamel">run-case <code className="font-mono">{external}</code> đang chạy ngoài UI; chờ nó xong mới chạy được run mới.</div>}
 
       {detail && route.caseName && route.run ? (
         <RunProvider caseName={route.caseName} run={route.run} detail={detail} reload={reload} go={go}>
-          <div className="grid flex-1 md:grid-cols-[272px_minmax(0,1fr)]">
+          <div className="grid flex-1 md:grid-cols-[292px_minmax(0,1fr)]">
             <Rail current={route.step} {...(route.rev === undefined ? {} : { rev: route.rev })} />
             <main key={`${route.step}-${route.rev ?? ''}`} className="grid min-w-0 max-w-[1500px] animate-enter content-start gap-5 px-4 pb-12 pt-4 sm:px-8 sm:pb-[72px] sm:pt-7">
               <Page step={route.step} rev={route.rev} />
@@ -210,12 +210,13 @@ export function App() {
   );
 }
 
-const SELECT = 'max-w-[230px] cursor-pointer border-0 bg-transparent px-2.5 py-1.5 font-mono text-[13px] text-white focus:outline-none';
+// The select drops its own outline; the Picker around it shows the focus ring instead.
+const SELECT = 'max-w-[230px] cursor-pointer border-0 bg-transparent px-2.5 py-1.5 font-mono text-sm text-white focus:outline-none';
 
 function Picker({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <label className="flex items-center overflow-hidden rounded-md border border-relay-line bg-socket">
-      <span className="border-r border-relay-line px-2.5 py-1.5 font-display text-[11px] font-bold uppercase tracking-[0.14em] text-lamp-yellow">{label}</span>
+    <label className="flex items-center overflow-hidden rounded-md border border-relay-line bg-socket focus-within:outline-[3px] focus-within:outline-offset-2 focus-within:outline-lamp-yellow">
+      <span className="border-r border-relay-line px-2.5 py-1.5 font-display text-[12.5px] font-bold uppercase tracking-[0.14em] text-lamp-yellow">{label}</span>
       {children}
     </label>
   );

@@ -22,7 +22,7 @@ export function RestructureStep({ rev }: { rev: number }) {
     <StepPage step="7-restructure" rev={rev}>
       <section className={cx(PANEL, 'flex flex-wrap items-center gap-4 px-[22px] py-5')}>
         <RevBox label={`Revision ${rev}`} value={before?.length ?? '–'} sub="component" />
-        <div className="relative grid min-w-[120px] justify-items-center font-mono text-[12.5px] text-lamp-yellow">
+        <div className="relative grid min-w-[120px] justify-items-center font-mono text-sm text-lamp-yellow">
           {out.changes.length} patch
           <span aria-hidden className="mt-2 block h-[5px] w-full bg-relay-ink" />
           <span aria-hidden className="absolute -right-1 bottom-[-6px] border-y-8 border-l-[11px] border-y-transparent border-l-relay-ink" />
@@ -37,9 +37,9 @@ export function RestructureStep({ rev }: { rev: number }) {
         <Card title={`Issue đầu vào · ${out.issues.length}`} sub={`${out.issues.length - open.size} đã có change trả lời, ${open.size} còn mở`}>
           <ul className="grid gap-2">
             {out.issues.map((i) => (
-              <li key={i.id} className={cx('grid gap-1.5 rounded-md px-3 py-3 text-[13.5px]', open.has(i.id) ? 'border-2 border-lamp-red bg-bad-soft' : 'border border-line-2 bg-plate-2')}>
+              <li key={i.id} className={cx('grid gap-1.5 rounded-md px-3 py-3 text-[15px]', open.has(i.id) ? 'border-2 border-lamp-red bg-bad-soft' : 'border border-line-2 bg-plate-2')}>
                 <header className="flex flex-wrap items-center gap-1.5">
-                  <code className="font-mono text-[13px] font-bold">{i.id}</code><Pill t={tone('source', i.source)}>{i.source}</Pill>
+                  <code className="font-mono text-sm font-bold">{i.id}</code><Pill t={tone('source', i.source)}>{i.source}</Pill>
                   {open.has(i.id) ? <Pill t="bad">mở</Pill> : <Ids ids={answeredBy.get(i.id) ?? []} kind="change" />}
                 </header>
                 <p className="text-ink-2">{i.text}</p>
@@ -50,10 +50,10 @@ export function RestructureStep({ rev }: { rev: number }) {
         <Card title={`Change log · ${out.changes.length}`} sub="LLM đề xuất patch; code kiểm tham chiếu, cấp ID và áp theo thứ tự.">
           <ol className="grid gap-2">
             {out.changes.map((c) => (
-              <li key={c.id} className="grid gap-1.5 rounded-md border border-l-[6px] border-line-2 border-l-ph-refine bg-plate-2 px-3 py-3 text-[13.5px]">
-                <header className="flex flex-wrap items-center gap-1.5"><code className="font-mono text-[13px] font-bold">{c.id}</code><Pill t={tone('change', c.kind)}>{label(c.kind)}</Pill><Ids ids={c.subjectIds} names={name} kind="comp" /></header>
+              <li key={c.id} className="grid gap-1.5 rounded-md border border-l-[6px] border-line-2 border-l-ph-refine bg-plate-2 px-3 py-3 text-[15px]">
+                <header className="flex flex-wrap items-center gap-1.5"><code className="font-mono text-sm font-bold">{c.id}</code><Pill t={tone('change', c.kind)}>{label(c.kind)}</Pill><Ids ids={c.subjectIds} names={name} kind="comp" /></header>
                 <p className="text-ink-2">{c.reason}</p>
-                <footer className="flex items-center gap-1.5 font-display text-xs font-bold uppercase tracking-widest text-muted">trả lời <Ids ids={c.issueIds} kind="issue" /></footer>
+                <footer className="flex items-center gap-1.5 font-display text-[13px] font-bold uppercase tracking-widest text-muted">trả lời <Ids ids={c.issueIds} kind="issue" /></footer>
               </li>
             ))}
           </ol>
@@ -71,10 +71,10 @@ export function RestructureStep({ rev }: { rev: number }) {
 
 function RevBox({ label: l, value, sub, highlight }: { label: string; value: ReactNode; sub: string; highlight?: boolean }) {
   return (
-    <div className={cx('grid min-w-[140px] justify-items-center rounded border-2 border-ink px-5 py-3 text-[#16201a] shadow-[0_0_0_3px_var(--color-relay)]', highlight ? 'bg-lamp-yellow' : 'bg-[#eef1ea]')}>
-      <span className="font-display text-xs font-bold uppercase tracking-[0.14em] text-[#364239]">{l}</span>
+    <div className={cx('grid min-w-[140px] justify-items-center rounded border-2 border-enamel px-5 py-3 text-enamel shadow-[0_0_0_3px_var(--color-relay)]', highlight ? 'bg-lamp-yellow' : 'bg-enamel-plate')}>
+      <span className="font-display text-[13px] font-bold uppercase tracking-[0.14em] text-enamel-2">{l}</span>
       <b className="font-display text-[44px] font-bold leading-tight">{value}</b>
-      <small className="text-center text-xs text-[#364239]">{sub}</small>
+      <small className="text-center text-sm text-enamel-2">{sub}</small>
     </div>
   );
 }

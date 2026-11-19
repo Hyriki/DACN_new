@@ -8,9 +8,11 @@
   --tile: #c5cdbf; --tile-line: #aeb8a8; --plate: #eef1ea; --plate-2: #e2e7dd;
   --ink: #16201a; --ink-2: #364239; --muted: #59655d; --line: #98a393; --line-2: #cbd3c5;
   --relay: #1f2924; --relay-2: #26312b; --relay-ink: #e6ece3; --relay-ink-2: #aebbb1; --relay-line: rgba(230, 236, 227, 0.14); --socket: #2b3530;
-  --ok: #17804a; --ok-soft: #d5eadb; --warn: #8a5b00; --warn-soft: #f5e4bb; --bad: #b3291f; --bad-soft: #f4d6d1;
+  --ok: #0f6b3c; --ok-soft: #d5eadb; --warn: #8a5b00; --warn-soft: #f5e4bb; --bad: #b3291f; --bad-soft: #f4d6d1;
   --info: #255d7e; --info-soft: #d3e2ea; --neutral-soft: #dde3d8;
   --ph-analysis: #c98a0b; --ph-modelling: #1f9a55; --ph-refine: #2e6f95; --ph-output: #d23a2e;
+  /* Text on a phase fill: enamel ink on the bright hues, white on the deep ones (all >= 4.5:1). */
+  --on-ph-analysis: #16201a; --on-ph-modelling: #16201a; --on-ph-refine: #ffffff; --on-ph-output: #ffffff;
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
@@ -21,6 +23,7 @@
     --ok: #4cc785; --ok-soft: #173525; --warn: #f0b743; --warn-soft: #3a2e12; --bad: #ff7b6e; --bad-soft: #3d1c18;
     --info: #6fb3da; --info-soft: #15303f; --neutral-soft: #26312b;
     --ph-analysis: #e5a31b; --ph-modelling: #3fc07a; --ph-refine: #5fa3cf; --ph-output: #f0624f;
+    --on-ph-analysis: #16201a; --on-ph-modelling: #16201a; --on-ph-refine: #16201a; --on-ph-output: #16201a;
     color-scheme: dark;
   }
 }
@@ -31,6 +34,7 @@
   --ok: #4cc785; --ok-soft: #173525; --warn: #f0b743; --warn-soft: #3a2e12; --bad: #ff7b6e; --bad-soft: #3d1c18;
   --info: #6fb3da; --info-soft: #15303f; --neutral-soft: #26312b;
   --ph-analysis: #e5a31b; --ph-modelling: #3fc07a; --ph-refine: #5fa3cf; --ph-output: #f0624f;
+  --on-ph-analysis: #16201a; --on-ph-modelling: #16201a; --on-ph-refine: #16201a; --on-ph-output: #16201a;
   color-scheme: dark;
 }
 
@@ -63,9 +67,20 @@
   --color-ph-modelling: var(--ph-modelling);
   --color-ph-refine: var(--ph-refine);
   --color-ph-output: var(--ph-output);
+  --color-on-ph-analysis: var(--on-ph-analysis);
+  --color-on-ph-modelling: var(--on-ph-modelling);
+  --color-on-ph-refine: var(--on-ph-refine);
+  --color-on-ph-output: var(--on-ph-output);
 }
 
 @theme {
+  /* Enamel: fixed, never flips with the theme. For surfaces that stay dark (chips, discs, table and
+     card headers, tags, frames) and for text on lamp or plate fills. `ink` is text only. */
+  --color-enamel: #16201a;
+  --color-enamel-2: #364239;
+  --color-enamel-plate: #eef1ea;
+  --color-enamel-track: #3d4943;
+  --color-enamel-rim: #0f1512;
   --color-lamp-red: #d23a2e;
   --color-lamp-yellow: #e5a31b;
   --color-lamp-green: #1f9a55;
@@ -100,11 +115,11 @@
 }
 
 @layer base {
-  body { @apply bg-tile bg-tiles text-ink font-sans antialiased; font-size: 15px; line-height: 1.55; }
+  body { @apply bg-tile bg-tiles text-ink font-sans antialiased; font-size: 16px; line-height: 1.55; }
   button { cursor: pointer; }
   button:disabled { cursor: not-allowed; opacity: 0.45; }
   :focus-visible { outline: 3px solid var(--color-lamp-yellow); outline-offset: 2px; }
-  select option { color: #16201a; }
+  select option { color: var(--color-enamel); }
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation: none !important; transition: none !important; }
   }

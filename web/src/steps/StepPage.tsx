@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { useFile, useRun } from '../context';
-import { fmtMs, fmtNum, revisionsOf, rowOf, stepMeta, type StepKey } from '../meta';
+import { fmtMs, fmtNum, revisionsOf, rowOf, stepMeta, summaryParts, type StepKey } from '../meta';
 import { Card, cx, DISPLAY, FindingList, JsonView, LABEL, Loading, PANEL, PANEL_GRID, PH, Tag } from '../ui';
 
 // Frame of every step page: what the step does (report section), its numbers from summary.json,
@@ -23,21 +23,21 @@ export function StepPage({ step, rev, children, rawPath }: { step: StepKey; rev?
       <header className={cx(PANEL, 'grid grid-cols-[auto_minmax(0,1fr)] items-center gap-6 px-7 py-6 lg:grid-cols-[auto_minmax(0,1fr)_auto]')}>
         <div className={PANEL_GRID} />
         <div className="absolute inset-x-0 bottom-0 h-1.5 bg-(--ph)" />
-        <div className="relative grid size-16 place-items-center rounded-full border-[5px] border-socket bg-(--ph) font-display text-4xl font-bold text-white shadow-[0_0_0_3px_var(--color-relay),0_0_26px_var(--ph)] lg:size-[84px] lg:text-[46px]">
+        <div className="relative grid size-16 place-items-center rounded-full border-[5px] border-socket bg-(--ph) font-display text-4xl font-bold text-(--ph-on) shadow-[0_0_0_3px_var(--color-relay),0_0_26px_var(--ph)] lg:size-[84px] lg:text-[46px]">
           {meta.n}
         </div>
         <div className="relative min-w-0">
           <Tag dark>bước {meta.n} · report {meta.report} · {meta.llm ? 'LLM + code' : 'chỉ code, không LLM'}</Tag>
-          <h2 className={cx(DISPLAY, 'mb-2 mt-2.5 text-[clamp(36px,4vw,58px)] text-white')}>{meta.title}</h2>
-          <p className="max-w-[88ch] text-[15.5px] text-relay-ink-2">{meta.what}</p>
+          <h1 className={cx(DISPLAY, 'mb-2 mt-2.5 text-[clamp(36px,4vw,58px)] text-white')}>{meta.title}</h1>
+          <p className="max-w-[88ch] text-base text-relay-ink-2">{meta.what}</p>
         </div>
         {path && (
           <div role="group" aria-label="Chế độ xem" className="relative col-span-full inline-flex justify-self-start rounded-full border border-relay-line bg-socket p-[3px] lg:col-span-1">
             {(['Trực quan', 'JSON'] as const).map((l, i) => {
               const on = raw === (i === 1);
               return (
-                <button key={l} onClick={() => setRaw(i === 1)}
-                  className={cx('rounded-full px-4 py-1.5 font-display text-[13px] font-bold uppercase tracking-[0.12em]', on ? 'bg-lamp-white text-[#16201a]' : 'text-relay-ink-2')}>
+                <button key={l} onClick={() => setRaw(i === 1)} aria-pressed={on}
+                  className={cx('rounded-full px-4 py-1.5 font-display text-sm font-bold uppercase tracking-[0.12em]', on ? 'bg-lamp-white text-enamel' : 'text-relay-ink-2')}>
                   {l}
                 </button>
               );
@@ -50,23 +50,25 @@ export function StepPage({ step, rev, children, rawPath }: { step: StepKey; rev?
         <div className="flex flex-wrap items-center gap-2 rounded-md border-2 border-ink bg-plate px-3.5 py-2.5">
           <span className={cx(LABEL, 'mr-1 text-ink')}>Revision model</span>
           {revs.map((r) => (
-            <button key={r} onClick={() => go(step, r)}
-              className={cx('rounded border-2 px-3 py-0.5 font-mono text-[12.5px] font-bold', r === rev ? 'border-ph-refine bg-ph-refine text-white' : 'border-ink bg-plate text-ink')}>
+            <button key={r} onClick={() => go(step, r)} aria-pressed={r === rev}
+              className={cx('rounded border-2 px-3 py-0.5 font-mono text-sm font-bold', r === rev ? 'border-(--ph) bg-(--ph) text-(--ph-on)' : 'border-ink bg-plate text-ink')}>
               rev {r}
             </button>
           ))}
-          <span className="ml-auto text-[13px] text-muted">mỗi lượt bước 7 tạo một revision mới; bước 5–6 kiểm lại trên revision đó</span>
+          <span className="ml-auto text-sm text-muted">mỗi lượt bước 7 tạo một revision mới; bước 5–6 kiểm lại trên revision đó</span>
         </div>
       )}
 
       {row && (
-        <div className="grid grid-cols-2 gap-3 xl:grid-cols-[2.2fr_repeat(4,minmax(0,1fr))]">
-          <Metric label="Kết quả" value={row.summary} wide />
-          <Metric label="LLM call" value={String(row.calls)} />
-          <Metric label="Token" value={fmtNum(row.prompt + row.completion)} sub={`${fmtNum(row.prompt)} in · ${fmtNum(row.completion)} out`} />
-          <Metric label="Thời gian" value={fmtMs(row.ms)} />
-          <Metric label="Findings" value={String(findings.length)} sub={findings.length ? `${blocking} blocking · ${warnings} warning` : 'không có'}
-            className={blocking ? 'text-bad' : warnings ? 'text-warn' : 'text-ok'} />
+        <div className="grid gap-3 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+          <Result summary={row.summary} />
+          <div className="grid grid-cols-2 gap-3">
+            <Metric label="LLM call" value={String(row.calls)} />
+            <Metric label="Token" value={fmtNum(row.prompt + row.completion)} sub={`${fmtNum(row.prompt)} in · ${fmtNum(row.completion)} out`} />
+            <Metric label="Thời gian" value={fmtMs(row.ms)} />
+            <Metric label="Findings" value={String(findings.length)} sub={findings.length ? `${blocking} blocking · ${warnings} warning` : 'không có'}
+              className={blocking ? 'text-bad' : warnings ? 'text-warn' : 'text-ok'} />
+          </div>
         </div>
       )}
 
@@ -81,12 +83,32 @@ export function StepPage({ step, rev, children, rawPath }: { step: StepKey; rev?
   );
 }
 
-function Metric({ label, value, sub, className, wide }: { label: string; value: string; sub?: string; className?: string; wide?: boolean }) {
+/** The step's output, split into its own counts, as the strip's lead figures. */
+function Result({ summary }: { summary: string }) {
+  const parts = summaryParts(summary);
   return (
-    <div className={cx('grid min-w-0 gap-px rounded-md border border-line bg-plate px-4 py-3', wide && 'col-span-full xl:col-span-1')}>
+    <div className="grid content-start gap-2 rounded-md border-2 border-(--ph) bg-plate px-5 py-4">
+      <span className={cx(LABEL, 'text-ink')}>Kết quả</span>
+      <div className="flex flex-wrap items-end gap-x-7 gap-y-3">
+        {parts.map((p, i) => p.n === null ? (
+          <span key={i} className="self-center font-display text-xl font-bold uppercase tracking-[0.06em] text-ink-2">{p.l}</span>
+        ) : (
+          <span key={i} className="grid">
+            <b className="font-display text-[44px] font-bold leading-none tabular-nums text-ink">{p.n}</b>
+            <span className="mt-1 font-display text-sm font-bold uppercase tracking-[0.1em] text-muted">{p.l}</span>
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function Metric({ label, value, sub, className }: { label: string; value: string; sub?: string; className?: string }) {
+  return (
+    <div className="grid min-w-0 content-start gap-px rounded-md border border-line bg-plate px-4 py-3">
       <span className={LABEL}>{label}</span>
-      <span className={cx(wide ? 'text-base font-bold leading-snug' : 'font-display text-[30px] font-bold leading-tight tabular-nums', className)}>{value}</span>
-      {sub && <span className="font-mono text-xs text-muted">{sub}</span>}
+      <span className={cx('font-display text-[28px] font-bold leading-tight tabular-nums', className)}>{value}</span>
+      {sub && <span className="font-mono text-[12.5px] text-muted">{sub}</span>}
     </div>
   );
 }

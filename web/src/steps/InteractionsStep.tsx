@@ -15,7 +15,7 @@ export function InteractionsStep({ rev }: { rev: number }) {
   if (out === null) return <StepPage step="5-interactions" rev={rev}><Empty>Bước 5 chưa chạy trên revision {rev}.</Empty></StepPage>;
   const name = new Map((comps ?? []).map((c) => [c.id, c.name]));
   const relName = new Map(out.relationships.map((r) => [r.id, `${name.get(r.from) ?? r.from} → ${name.get(r.to) ?? r.to}`]));
-  const node = 'min-w-0 flex-1 rounded border-2 border-ink bg-plate px-2.5 py-1.5 font-display text-[13.5px] font-bold uppercase leading-tight tracking-[0.04em] text-ink';
+  const node = 'min-w-0 flex-1 rounded border-2 border-ink bg-plate px-2.5 py-1.5 font-display text-[15px] font-bold uppercase leading-tight tracking-[0.04em] text-ink';
 
   return (
     <StepPage step="5-interactions" rev={rev}>
@@ -35,9 +35,9 @@ export function InteractionsStep({ rev }: { rev: number }) {
                   <svg aria-hidden viewBox="0 0 60 12" className="h-3 w-14 flex-none fill-none stroke-ink stroke-[3]"><path d="M0 6h52" /><path d="M48 1l8 5-8 5" /></svg>
                   <span className={node}>{name.get(r.to) ?? r.to}</span>
                 </div>
-                <div className="grid min-w-0 gap-1 text-sm">
-                  <p><code className="font-mono text-xs text-muted">{r.id}</code> <b>{r.capability}</b></p>
-                  {r.rationale && <p className="text-[13px] text-muted">{r.rationale}</p>}
+                <div className="grid min-w-0 gap-1 text-[15px]">
+                  <p><code className="font-mono text-[12.5px] text-muted">{r.id}</code> <b>{r.capability}</b></p>
+                  {r.rationale && <p className="text-[15px] text-muted">{r.rationale}</p>}
                 </div>
                 <div className="flex flex-wrap items-center gap-1.5 2xl:justify-end"><BasisPill basis={r.basis} /><Reqs ids={r.sourceRequirementIds} max={3} /></div>
               </article>
@@ -58,12 +58,12 @@ export function InteractionsStep({ rev }: { rev: number }) {
                 <Lamp color={toneLamp(tone('status', s.status))} className="absolute right-4 top-[18px] size-3.5" />
                 <header className="flex flex-wrap items-center gap-1.5 pr-6">
                   <code className="font-mono text-sm font-bold">{s.id}</code><Pill t={tone('scenario', s.kind)}>{s.kind}</Pill><StatusPill status={s.status} />
-                  {s.workflowId && <code className="font-mono text-xs text-muted">{s.workflowId}</code>}
+                  {s.workflowId && <code className="font-mono text-[12.5px] text-muted">{s.workflowId}</code>}
                 </header>
                 <h4 className={cx(DISPLAY, 'text-xl')}>{s.name}</h4>
-                <p className="text-[13.5px]">{s.walkthrough}</p>
-                {s.uncovered && <p className="rounded-md bg-warn-soft px-3 py-2 text-[13.5px] text-warn"><Lead>Chưa cover</Lead>{s.uncovered}</p>}
-                {s.assumptions.length > 0 && <ul className="list-disc pl-[18px] text-[13px] text-muted">{s.assumptions.map((x, i) => <li key={i}>{x}</li>)}</ul>}
+                <p className="text-[15px]">{s.walkthrough}</p>
+                {s.uncovered && <p className="rounded-md bg-warn-soft px-3 py-2 text-[15px] text-warn"><Lead>Chưa cover</Lead>{s.uncovered}</p>}
+                {s.assumptions.length > 0 && <ul className="list-disc pl-[18px] text-[15px] text-muted">{s.assumptions.map((x, i) => <li key={i}>{x}</li>)}</ul>}
                 <footer className="flex flex-wrap gap-1.5 border-t-2 border-dashed border-line pt-2">
                   <Ids ids={s.componentIds} names={name} kind="comp" />
                   {s.relationshipIds.length > 0 && <Ids ids={s.relationshipIds} names={relName} kind="rel" />}
@@ -80,7 +80,7 @@ export function InteractionsStep({ rev }: { rev: number }) {
             {out.concerns.map((c) => (
               <article key={c.id} className="grid gap-2.5 rounded-lg border border-l-8 border-line border-l-lamp-red bg-plate p-[18px]">
                 <header className="flex flex-wrap items-center gap-1.5"><code className="font-mono text-sm font-bold">{c.id}</code><Pill t="bad">{label(c.kind)}</Pill></header>
-                <p className="text-sm text-ink-2">{c.description}</p>
+                <p className="text-[15px] text-ink-2">{c.description}</p>
                 <footer className="flex flex-wrap gap-1.5 border-t-2 border-dashed border-line pt-2">
                   <Ids ids={c.componentIds} names={name} kind="comp" /><Ids ids={c.responsibilityIds} kind="resp" /><Reqs ids={c.sourceRequirementIds} max={4} />
                 </footer>
