@@ -68,7 +68,7 @@ export function TrackMap({ onPick }: { onPick: (key: StepKey, rev?: number) => v
 
   return (
     <figure className="m-0 overflow-hidden rounded-[10px] border-[10px] border-enamel bg-enamel shadow-[0_24px_50px_rgba(22,32,26,0.3)]">
-      <div className="overflow-x-auto rounded-[3px] bg-[#c5cdbf] bg-[linear-gradient(#aeb8a8_1px,transparent_1px),linear-gradient(90deg,#aeb8a8_1px,transparent_1px)] bg-[length:26px_26px]">
+      <div className="overflow-x-auto rounded-[3px] bg-[#c5cdbf] bg-[linear-gradient(#bac3b3_1px,transparent_1px),linear-gradient(90deg,#bac3b3_1px,transparent_1px)] bg-[length:44px_44px]">
         <svg viewBox={`0 0 ${W} 372`} className="block w-full min-w-[900px]" role="img" aria-label="Tiến độ của run trên tuyến 10 bước">
           {/* main line, split around the passing loop */}
           <line x1={34} y1={Y} x2={LOOP.x0} y2={Y} stroke="#16201a" strokeWidth={7} />

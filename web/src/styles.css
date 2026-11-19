@@ -5,7 +5,7 @@
 @import "tailwindcss";
 
 :root {
-  --tile: #c5cdbf; --tile-line: #aeb8a8; --plate: #eef1ea; --plate-2: #e2e7dd;
+  --tile: #c5cdbf; --tile-line: #bec7b8; --plate: #eef1ea; --plate-2: #e2e7dd;
   --ink: #16201a; --ink-2: #364239; --muted: #59655d; --line: #98a393; --line-2: #cbd3c5;
   --relay: #1f2924; --relay-2: #26312b; --relay-ink: #e6ece3; --relay-ink-2: #aebbb1; --relay-line: rgba(230, 236, 227, 0.14); --socket: #2b3530;
   --ok: #0f6b3c; --ok-soft: #d5eadb; --warn: #8a5b00; --warn-soft: #f5e4bb; --bad: #b3291f; --bad-soft: #f4d6d1;
@@ -22,7 +22,7 @@
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --tile: #121915; --tile-line: #1b241f; --plate: #1c2520; --plate-2: #232e28;
+    --tile: #121915; --tile-line: #171f1a; --plate: #1c2520; --plate-2: #232e28;
     --ink: #e6ece3; --ink-2: #c3cec5; --muted: #8e9c92; --line: #3a4740; --line-2: #2b3630;
     --relay: #0c110e; --relay-2: #151d18;
     --ok: #4cc785; --ok-soft: #173525; --warn: #f0b743; --warn-soft: #3a2e12; --bad: #ff7b6e; --bad-soft: #3d1c18;
@@ -34,7 +34,7 @@
   }
 }
 :root[data-theme="dark"] {
-  --tile: #121915; --tile-line: #1b241f; --plate: #1c2520; --plate-2: #232e28;
+  --tile: #121915; --tile-line: #171f1a; --plate: #1c2520; --plate-2: #232e28;
   --ink: #e6ece3; --ink-2: #c3cec5; --muted: #8e9c92; --line: #3a4740; --line-2: #2b3630;
   --relay: #0c110e; --relay-2: #151d18;
   --ok: #4cc785; --ok-soft: #173525; --warn: #f0b743; --warn-soft: #3a2e12; --bad: #ff7b6e; --bad-soft: #3d1c18;
@@ -116,10 +116,11 @@
   @keyframes enter { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 }
 
-/* 44px tile grid, the reference's floor; `bg-grid-sm` is the finer grid inside relay panels. */
+/* The tile grid, the reference's floor: faint and wide (88px) so it reads as texture, never as lines
+   competing with text; `bg-grid-sm` is the finer grid inside relay panels. */
 @utility bg-tiles {
   background-image: linear-gradient(var(--tile-line) 1px, transparent 1px), linear-gradient(90deg, var(--tile-line) 1px, transparent 1px);
-  background-size: 44px 44px;
+  background-size: 88px 88px;
 }
 @utility bg-grid-sm {
   background-image: linear-gradient(rgba(230, 236, 227, 0.06) 1px, transparent 1px), linear-gradient(90deg, rgba(230, 236, 227, 0.06) 1px, transparent 1px);
