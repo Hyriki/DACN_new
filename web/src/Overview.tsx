@@ -3,7 +3,7 @@ import type { MappingOutput, Row, WorkflowAnalysis } from './api';
 import { useFile, useRun } from './context';
 import { fmtMs, fmtNum, revisionsOf, rowOf, statusOf, STEPS, stepMeta, STOP_LABEL, summaryParts, type StepMeta, type StepStatus } from './meta';
 import { DiagramViewer } from './steps/RenderStep';
-import { Button, Card, cx, DISPLAY, Lamp, PANEL, PANEL_GRID, PH, Stat, StateBadge, Tag, type LampColor } from './ui';
+import { Button, Card, cx, DISPLAY, Lamp, PANEL, PANEL_GRID, PH, Stat, StateBadge, STATUS_TEXT, Tag, type LampColor } from './ui';
 
 // The landing page of a run: what went in, what came out, how the 7 -> 5-6 loop moved the model,
 // what it cost, and where each step stands. Every figure appears once.
@@ -66,11 +66,11 @@ export function Overview() {
       </section>
 
       <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-5">
-        <Stat label="Câu hỏi cho BA" value={questions} sub={`${detail.issues.length} issue · ${answered} đã trả lời`} lamp={answered < questions ? 'yellow' : 'green'} />
-        <Stat label="Coverage" value={cov ? `${cov.mapped}/${cov.targets}` : '–'} sub={cov ? `${cov.covered} covered · ${cov.partial} partial · ${cov.systemWide} system-wide` : undefined} {...(cov ? { lamp: cov.mapped === cov.targets ? 'green' as const : 'yellow' as const } : {})} />
+        <Stat label="Câu hỏi cho BA" value={questions} sub={`${detail.issues.length} issue · ${answered} đã trả lời`} lamp={answered < questions ? 'yellow' : 'green'} lampLabel={answered < questions ? 'Còn câu chưa trả lời' : 'Đã trả lời đủ'} />
+        <Stat label="Coverage" value={cov ? `${cov.mapped}/${cov.targets}` : '–'} sub={cov ? `${cov.covered} covered · ${cov.partial} partial · ${cov.systemWide} system-wide` : undefined} {...(cov ? { lamp: cov.mapped === cov.targets ? 'green' as const : 'yellow' as const, lampLabel: cov.mapped === cov.targets ? 'Đã map đủ' : 'Chưa map đủ' } : {})} />
         <Stat label="LLM calls" value={total.calls} sub={`${fmtNum(total.tokens)} token`} />
         <Stat label="Thời gian LLM" value={fmtMs(total.ms)} sub={`${rows.length} lượt bước`} />
-        <Stat label="Issue còn mở" value={open ?? '–'} sub={detail.model ? STOP_LABEL[detail.model.stopped] ?? detail.model.stopped : undefined} {...(open === undefined ? {} : { lamp: open ? 'red' as const : 'green' as const })} />
+        <Stat className="col-span-2 lg:col-span-1" label="Issue còn mở" value={open ?? '–'} sub={detail.model ? STOP_LABEL[detail.model.stopped] ?? detail.model.stopped : undefined} {...(open === undefined ? {} : { lamp: open ? 'red' as const : 'green' as const, lampLabel: open ? 'Còn issue mở' : 'Không còn issue mở' })} />
       </div>
 
       <LoopTrack />
@@ -156,7 +156,7 @@ function LoopTrack() {
               <section className="grid min-w-0 flex-1 content-start overflow-hidden rounded-lg border-2 border-ink bg-plate">
                 <header className="flex items-center justify-between gap-2 bg-enamel px-3.5 py-2">
                   <span className="font-display text-subheading font-bold uppercase tracking-[0.1em] text-white">Rev {rev}</span>
-                  <Lamp color={ok ? 'green' : 'red'} className="size-3.5" />
+                  <Lamp color={ok ? 'green' : 'red'} label={ok ? STATUS_TEXT.done : STATUS_TEXT.failed} className="size-3.5" />
                 </header>
                 <LoopStep n={5} name="Interactions" row={r5} onClick={() => go('5-interactions', rev)} />
                 <LoopStep n={6} name="Characteristics" row={r6} onClick={() => go('6-characteristics', rev)} />
@@ -223,7 +223,7 @@ function StepTile({ step }: { step: StepMeta }) {
       <span aria-hidden className="absolute inset-x-0 top-0 h-1.5 bg-(--ph)" />
       <span className="flex items-center justify-between gap-2">
         <Disc n={step.n} className="size-9 font-display text-subheading" />
-        <Lamp color={STATUS_LAMP[status]} blink={status === 'running'} className="size-3.5" />
+        <Lamp color={STATUS_LAMP[status]} label={STATUS_TEXT[status]} blink={status === 'running'} className="size-3.5" />
       </span>
       <span className={cx(DISPLAY, 'text-subheading')}>{step.title}</span>
       <span className="text-body leading-snug text-ink-2">

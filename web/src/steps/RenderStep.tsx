@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import { api } from '../api';
 import { useRun } from '../context';
 import { STOP_LABEL } from '../meta';
-import { Button, Card, cx, DISPLAY, Empty, linkButton } from '../ui';
+import { Button, Callout, Card, cx, DISPLAY, Empty, linkButton } from '../ui';
 import { ComponentGrid } from './ComponentsStep';
 import { StepPage } from './StepPage';
 
@@ -15,9 +15,9 @@ export function RenderStep() {
       {model && (
         <>
           {model.openIssueIds.length > 0 && (
-            <div className="rounded-md border-2 border-l-[10px] border-ink border-l-lamp-red bg-plate px-4 py-3.5 text-ink-2">
+            <Callout lamp="red" label="Còn issue mở">
               Vòng 7 → 5–6 dừng vì <b>{STOP_LABEL[model.stopped] ?? model.stopped}</b>; còn {model.openIssueIds.length} issue mở (<code className="font-mono text-meta">{model.openIssueIds.join(', ')}</code>). Theo report, điều này không có nghĩa là model đã hoàn chỉnh; các issue đi cùng revision sang review.
-            </div>
+            </Callout>
           )}
           <Card title={`Model revision ${model.revision}`} sub={`${model.components.length} component · ${model.relationships.length} dependency`}>
             <ComponentGrid components={model.components} />

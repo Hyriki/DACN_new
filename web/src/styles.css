@@ -10,9 +10,11 @@
   --relay: #1f2924; --relay-2: #26312b; --relay-ink: #e6ece3; --relay-ink-2: #aebbb1; --relay-line: rgba(230, 236, 227, 0.14); --socket: #2b3530;
   --ok: #0f6b3c; --ok-soft: #d5eadb; --warn: #8a5b00; --warn-soft: #f5e4bb; --bad: #b3291f; --bad-soft: #f4d6d1;
   --info: #255d7e; --info-soft: #d3e2ea; --neutral-soft: #dde3d8;
-  --ph-analysis: #c98a0b; --ph-modelling: #1f9a55; --ph-refine: #2e6f95; --ph-output: #d23a2e;
+  /* Phase hues mark where a step sits in Figure 4.3, never its status: red, yellow and green belong
+     to the lamps, so modelling is a teal and output a violet, both off every lamp value. */
+  --ph-analysis: #c98a0b; --ph-modelling: #0d7a6b; --ph-refine: #2e6f95; --ph-output: #7a5bb0;
   /* Text on a phase fill: enamel ink on the bright hues, white on the deep ones (all >= 4.5:1). */
-  --on-ph-analysis: #16201a; --on-ph-modelling: #16201a; --on-ph-refine: #ffffff; --on-ph-output: #ffffff;
+  --on-ph-analysis: #16201a; --on-ph-modelling: #ffffff; --on-ph-refine: #ffffff; --on-ph-output: #ffffff;
   /* Frame of relay panels (heroes, diagram, JSON): enamel in light; in dark a lighter rim, >= 3:1
      against the tile, so the dark panel still reads as a framed object. */
   --panel-rim: #16201a;
@@ -25,7 +27,7 @@
     --relay: #0c110e; --relay-2: #151d18;
     --ok: #4cc785; --ok-soft: #173525; --warn: #f0b743; --warn-soft: #3a2e12; --bad: #ff7b6e; --bad-soft: #3d1c18;
     --info: #6fb3da; --info-soft: #15303f; --neutral-soft: #26312b;
-    --ph-analysis: #e5a31b; --ph-modelling: #3fc07a; --ph-refine: #5fa3cf; --ph-output: #f0624f;
+    --ph-analysis: #e5a31b; --ph-modelling: #3cbfa8; --ph-refine: #5fa3cf; --ph-output: #b49be6;
     --on-ph-analysis: #16201a; --on-ph-modelling: #16201a; --on-ph-refine: #16201a; --on-ph-output: #16201a;
     --panel-rim: #66756c;
     color-scheme: dark;
@@ -37,7 +39,7 @@
   --relay: #0c110e; --relay-2: #151d18;
   --ok: #4cc785; --ok-soft: #173525; --warn: #f0b743; --warn-soft: #3a2e12; --bad: #ff7b6e; --bad-soft: #3d1c18;
   --info: #6fb3da; --info-soft: #15303f; --neutral-soft: #26312b;
-  --ph-analysis: #e5a31b; --ph-modelling: #3fc07a; --ph-refine: #5fa3cf; --ph-output: #f0624f;
+  --ph-analysis: #e5a31b; --ph-modelling: #3cbfa8; --ph-refine: #5fa3cf; --ph-output: #b49be6;
   --on-ph-analysis: #16201a; --on-ph-modelling: #16201a; --on-ph-refine: #16201a; --on-ph-output: #16201a;
   --panel-rim: #66756c;
   color-scheme: dark;

@@ -2,10 +2,8 @@ import { useState } from 'react';
 import { api } from '../api';
 import { useRun } from '../context';
 import { label } from '../meta';
-import { Button, Card, CountStrip, countBy, cx, Empty, INPUT, Lead, PANEL, Pill, Reqs, tone } from '../ui';
+import { Button, Callout, Card, CountStrip, countBy, cx, Empty, INPUT, ITEM, Lead, PANEL, Pill, Reqs, tone } from '../ui';
 import { StepPage } from './StepPage';
-
-const KIND_BORDER: Record<string, string> = { business_gap: 'border-l-lamp-yellow', conflict: 'border-l-lamp-red', design_alternative: 'border-l-steel' };
 
 export function ClarifyStep() {
   const { detail, caseName, run, reload } = useRun();
@@ -40,15 +38,15 @@ export function ClarifyStep() {
       ]} />
 
       {editable && (
-        <div className="rounded-md border-2 border-l-[10px] border-ink border-l-lamp-yellow bg-plate px-4 py-3.5 text-ink-2">
+        <Callout lamp="yellow" label="Chờ BA">
           <b>BA cần trả lời trước khi chạy bước 2–8.</b> Trả lời câu nào biết chắc; câu để trống được coi là chưa trả lời. Không bịa business fact.
-        </div>
+        </Callout>
       )}
 
       {detail.issues.length === 0 ? <Empty>Bước 1 chưa có issue nào.</Empty> : (
         <div className="grid gap-4 lg:grid-cols-2">
           {asked.map((i) => (
-            <article key={i.id} className={cx('grid content-start gap-2.5 rounded-lg border border-l-8 border-line bg-plate p-[18px]', KIND_BORDER[i.kind] ?? 'border-l-socket')}>
+            <article key={i.id} className={ITEM}>
               <header className="flex flex-wrap items-center gap-1.5">
                 <code className="font-mono text-meta font-bold">{i.id}</code>
                 <Pill t={tone('kind', i.kind)}>{label(i.kind)}</Pill>

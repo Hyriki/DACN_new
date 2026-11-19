@@ -28,9 +28,9 @@ export function WorkflowsStep() {
       ]} />
 
       {tab === 'workflows' && (
-        <div className="grid items-start gap-[18px] lg:grid-cols-2">
+        <div className="gap-[18px] lg:columns-2">
           {a.workflows.map((w) => (
-            <Card key={w.id} title={<><code className="font-mono text-body text-muted">{w.id}</code> {w.name}</>} sub={<Reqs sources={w.sources} max={6} />}>
+            <Card key={w.id} className="mb-[18px] break-inside-avoid last:mb-0" title={<><code className="font-mono text-body text-muted">{w.id}</code> {w.name}</>} sub={<Reqs sources={w.sources} max={6} />}>
               <ol className="mb-3.5 grid">
                 {w.steps.map((s, i) => (
                   <li key={i} className="relative pb-3.5 pl-11 text-body text-ink-2 last:pb-2">

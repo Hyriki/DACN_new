@@ -34,7 +34,7 @@ export function ComponentGrid({ components, opName }: { components: Component[];
         return (
           <article key={c.id} className="grid content-start gap-2.5 overflow-hidden rounded-lg border-2 border-ink bg-plate px-[18px] pb-[18px]">
             <header className={cx('-mx-[18px] flex items-center gap-2.5 px-[18px] py-3 text-relay-ink', external ? 'bg-socket' : 'bg-enamel')}>
-              <span className="flex-none rounded-[3px] bg-ph-modelling px-2 py-0.5 font-mono text-meta font-bold text-enamel">{c.id}</span>
+              <span className="flex-none rounded-[3px] bg-ph-modelling px-2 py-0.5 font-mono text-meta font-bold text-on-ph-modelling">{c.id}</span>
               <h4 className={cx(DISPLAY, 'text-subheading text-white')}>{c.name}</h4>
               {external && <Pill t="neutral" className="ml-auto">external</Pill>}
             </header>

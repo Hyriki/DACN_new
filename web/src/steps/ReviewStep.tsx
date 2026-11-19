@@ -58,7 +58,7 @@ export function ReviewStep() {
         <Card title={`Lịch sử review · ${detail.reviews.length}`}>
           <ol className="grid gap-2">
             {[...detail.reviews].reverse().map((r) => (
-              <li key={r.id} className={cx('grid gap-1 rounded-md border-l-[6px] bg-plate-2 px-3 py-2.5', r.decision === 'accept' ? 'border-l-lamp-green' : 'border-l-lamp-red')}>
+              <li key={r.id} className="grid gap-1 rounded-md border border-line-2 bg-plate-2 px-3 py-2.5">
                 <header className="flex flex-wrap items-center gap-2">
                   <code className="font-mono text-meta font-bold">{r.id}</code><Pill t={tone('status', r.decision)}>{r.decision}</Pill>
                   <span className="text-meta text-muted">rev {r.revision} · {new Date(r.reviewedAt).toLocaleString('vi-VN')}</span>

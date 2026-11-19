@@ -20,7 +20,8 @@ export function RestructureStep({ rev }: { rev: number }) {
 
   return (
     <StepPage step="7-restructure" rev={rev}>
-      <section className={cx(PANEL, 'flex flex-wrap items-center gap-4 px-[22px] py-5')}>
+      {/* One line at lg: before, patch, after, then the patch's breakdown filling the last cell. */}
+      <section className={cx(PANEL, 'flex flex-wrap items-center gap-4 px-[22px] py-5 lg:grid lg:grid-cols-[auto_auto_auto_minmax(0,1fr)]')}>
         <RevBox label={`Revision ${rev}`} value={before?.length ?? '–'} sub="component" />
         <div className="relative grid min-w-[120px] justify-items-center font-mono text-meta text-lamp-yellow">
           {out.changes.length} patch
@@ -28,7 +29,7 @@ export function RestructureStep({ rev }: { rev: number }) {
           <span aria-hidden className="absolute -right-1 bottom-[-6px] border-y-8 border-l-[11px] border-y-transparent border-l-relay-ink" />
         </div>
         <RevBox label={`Revision ${out.model.revision}`} value={out.model.components.length} sub={`component (${delta === 0 ? '±0' : delta > 0 ? `+${delta}` : delta}) · ${out.model.relationships.length} dependency`} highlight />
-        <div className="lg:ml-auto">
+        <div className="relative min-w-0 lg:justify-self-end">
           <CountStrip dark compact items={countBy(out.changes, (c) => c.kind).map(([k, v]) => ({ label: label(k), value: v }))} />
         </div>
       </section>
@@ -50,7 +51,7 @@ export function RestructureStep({ rev }: { rev: number }) {
         <Card title={`Change log · ${out.changes.length}`} sub="LLM đề xuất patch; code kiểm tham chiếu, cấp ID và áp theo thứ tự.">
           <ol className="grid gap-2">
             {out.changes.map((c) => (
-              <li key={c.id} className="grid gap-1.5 rounded-md border border-l-[6px] border-line-2 border-l-ph-refine bg-plate-2 px-3 py-3 text-body">
+              <li key={c.id} className="grid gap-1.5 rounded-md border border-line-2 bg-plate-2 px-3 py-3 text-body">
                 <header className="flex flex-wrap items-center gap-1.5"><code className="font-mono text-meta font-bold">{c.id}</code><Pill t={tone('change', c.kind)}>{label(c.kind)}</Pill><Ids ids={c.subjectIds} names={name} kind="comp" /></header>
                 <p className="text-ink-2">{c.reason}</p>
                 <footer className="flex items-center gap-1.5 font-display text-meta font-bold uppercase tracking-widest text-muted">trả lời <Ids ids={c.issueIds} kind="issue" /></footer>

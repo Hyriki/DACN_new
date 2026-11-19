@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { InteractionsOutput } from '../api';
 import { useComponentsAt, useFile } from '../context';
 import { label } from '../meta';
-import { BasisPill, Card, CountStrip, countBy, cx, DISPLAY, Empty, Ids, Lamp, Lead, Loading, Pill, Reqs, StatusPill, Tabs, tone, toneLamp } from '../ui';
+import { BasisPill, Card, CountStrip, countBy, cx, DISPLAY, Empty, Ids, ITEM, Lamp, Lead, Loading, Pill, Reqs, StatusPill, Tabs, tone, toneLamp } from '../ui';
 import { StepPage } from './StepPage';
 
 type Tab = 'relationships' | 'scenarios' | 'concerns';
@@ -57,7 +57,7 @@ export function InteractionsStep({ rev }: { rev: number }) {
           ]} />
           <div className="grid gap-4 lg:grid-cols-2">
             {out.scenarios.map((s) => (
-              <article key={s.id} className="relative grid content-start gap-2.5 rounded-lg border border-line bg-plate p-[18px]">
+              <article key={s.id} className={cx(ITEM, 'relative')}>
                 <Lamp color={toneLamp(tone('status', s.status))} className="absolute right-4 top-[18px] size-3.5" />
                 <header className="flex flex-wrap items-center gap-1.5 pr-6">
                   <code className="font-mono text-meta font-bold">{s.id}</code><Pill t={tone('scenario', s.kind)}>{s.kind}</Pill><StatusPill status={s.status} />
@@ -81,7 +81,7 @@ export function InteractionsStep({ rev }: { rev: number }) {
         out.concerns.length === 0 ? <Empty>Không còn concern nào ở revision này.</Empty> : (
           <div className="grid gap-4 lg:grid-cols-2">
             {out.concerns.map((c) => (
-              <article key={c.id} className="grid gap-2.5 rounded-lg border border-l-8 border-line border-l-lamp-red bg-plate p-[18px]">
+              <article key={c.id} className={ITEM}>
                 <header className="flex flex-wrap items-center gap-1.5"><code className="font-mono text-meta font-bold">{c.id}</code><Pill t="bad">{label(c.kind)}</Pill></header>
                 <p className="text-body text-ink-2">{c.description}</p>
                 <footer className="flex flex-wrap gap-1.5 border-t-2 border-dashed border-line pt-2">

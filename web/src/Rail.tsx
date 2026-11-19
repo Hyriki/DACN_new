@@ -1,16 +1,17 @@
 import { useRun } from './context';
 import { PHASES, revisionsOf, rowOf, statusOf, STEPS, type Phase, type StepStatus } from './meta';
-import { cx, PH, Spinner } from './ui';
+import { cx, PH, Spinner, STATUS_TEXT } from './ui';
 
 // The pipeline as a signalled line, grouped like report Figure 4.3: each step is a station with a
 // lamp (green done, yellow running or waiting, red failed, dark idle). The loop group has a passing
 // loop drawn beside it. Loop steps list their revisions.
 
+// Only a station that needs attention glows (same token form as the shared Lamp); done stays flat.
 const NODE: Record<StepStatus, string> = {
-  done: 'bg-lamp-green text-enamel shadow-[0_0_12px_rgba(31,154,85,0.7)]',
-  running: 'bg-lamp-yellow text-enamel shadow-[0_0_12px_rgba(229,163,27,0.8)] animate-blink',
-  waiting: 'bg-lamp-yellow text-enamel shadow-[0_0_12px_rgba(229,163,27,0.7)]',
-  failed: 'bg-lamp-red text-white shadow-[0_0_12px_rgba(210,58,46,0.8)]',
+  done: 'bg-lamp-green text-enamel',
+  running: 'bg-lamp-yellow text-enamel shadow-[0_0_10px_var(--color-lamp-yellow)] animate-blink',
+  waiting: 'bg-lamp-yellow text-enamel shadow-[0_0_10px_var(--color-lamp-yellow)]',
+  failed: 'bg-lamp-red text-white shadow-[0_0_10px_var(--color-lamp-red)]',
   idle: 'bg-socket text-relay-ink-2',
 };
 const ICON: Record<StepStatus, string> = { done: '✓', failed: '!', running: '', waiting: '?', idle: '' };
@@ -46,9 +47,10 @@ export function Rail({ current, rev }: { current: string; rev?: number }) {
                 <button onClick={() => go(s.key, s.loop ? (revs.includes(rev ?? -1) ? rev : revs[0]) : undefined)} aria-current={active ? 'page' : undefined}
                   className={cx('relative my-[3px] flex items-center gap-3 rounded-md px-2 py-[7px] text-left md:w-[calc(100%-22px)]',
                     active ? 'bg-relay-2 shadow-[inset_0_0_0_2px_var(--ph)]' : 'hover:bg-relay-2')}>
-                  <span className={cx('relative z-[1] grid size-[30px] flex-none place-items-center rounded-full border-[3px] border-enamel-rim font-mono text-meta font-bold', NODE[status])}>
+                  <span aria-hidden className={cx('relative z-[1] grid size-[30px] flex-none place-items-center rounded-full border-[3px] border-enamel-rim font-mono text-meta font-bold', NODE[status])}>
                     {status === 'running' ? <Spinner /> : ICON[status] || s.n}
                   </span>
+                  <span className="sr-only">Bước {s.n}, {STATUS_TEXT[status]}:</span>
                   <span className="grid min-w-0">
                     <span className="font-display text-body font-bold uppercase leading-[1.1] tracking-[0.06em] text-white">{s.short}</span>
                     <span className="mt-0.5 hidden font-mono text-meta leading-snug text-relay-ink-2 md:line-clamp-2">{row?.summary ?? (revs.length ? `${revs.length} revision` : s.llm ? 'LLM' : 'code')}</span>

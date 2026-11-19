@@ -20,15 +20,15 @@ export function StepPage({ step, rev, children, rawPath }: { step: StepKey; rev?
 
   return (
     <div className={cx('grid gap-5', PH[meta.phase])}>
-      <header className={cx(PANEL, 'grid grid-cols-[auto_minmax(0,1fr)] items-center gap-6 px-7 py-6 lg:grid-cols-[auto_minmax(0,1fr)_auto]')}>
+      <header className={cx(PANEL, 'grid grid-cols-[auto_minmax(0,1fr)] items-center gap-4 px-4 py-5 sm:gap-6 sm:px-7 sm:py-6 lg:grid-cols-[auto_minmax(0,1fr)_auto]')}>
         <div className={PANEL_GRID} />
         <div className="absolute inset-x-0 bottom-0 h-1.5 bg-(--ph)" />
-        <div className="relative grid size-16 place-items-center rounded-full border-[5px] border-socket bg-(--ph) font-display text-metric font-bold text-(--ph-on) shadow-[0_0_0_3px_var(--color-relay),0_0_26px_var(--ph)] lg:size-[84px] lg:text-figure">
+        <div className="relative grid size-12 place-items-center self-start rounded-full border-4 border-socket bg-(--ph) font-display text-heading font-bold text-(--ph-on) shadow-[0_0_0_3px_var(--color-relay)] sm:size-16 sm:self-center sm:border-[5px] sm:text-metric lg:size-[84px] lg:text-figure">
           {meta.n}
         </div>
         <div className="relative min-w-0">
           <Tag dark>bước {meta.n} · report {meta.report} · {meta.llm ? 'LLM + code' : 'chỉ code, không LLM'}</Tag>
-          <h1 className={cx(DISPLAY, 'mb-2 mt-2.5 text-title text-white')}>{meta.title}</h1>
+          <h1 className={cx(DISPLAY, 'mb-2 mt-2.5 break-words text-title text-white')}>{meta.title}</h1>
           <p className="max-w-[88ch] text-body text-relay-ink-2">{meta.what}</p>
         </div>
         {path && (

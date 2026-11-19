@@ -1,7 +1,7 @@
 import { useState, type ButtonHTMLAttributes, type FocusEvent, type MouseEvent, type ReactNode } from 'react';
 import type { Finding, RunState, Source } from './api';
 import { useRun } from './context';
-import { label, type Phase } from './meta';
+import { label, type Phase, type StepStatus } from './meta';
 
 // Shared pieces, styled with Tailwind utilities only. The palette tokens (tile, plate, ink, relay,
 // lamp-*, ok/warn/bad/info) come from styles.css; `--ph` carries the phase hue of a step.
@@ -21,6 +21,8 @@ export const DISPLAY = 'font-display font-bold uppercase leading-[1.02] tracking
 export const LABEL = 'font-display text-meta font-bold uppercase tracking-[0.14em] text-muted';
 export const CARD = 'min-w-0 rounded-lg border border-line bg-plate p-5';
 export const PANEL = 'relative overflow-hidden rounded-[10px] border-[3px] border-panel-rim bg-relay text-relay-ink shadow-[0_18px_40px_rgba(22,32,26,0.28)]';
+/** A record card in a step's grid (issue, scenario, concern): one plain plate; tone shows once, in its Pill. */
+export const ITEM = 'grid content-start gap-2.5 rounded-lg border border-line bg-plate p-[18px]';
 export const PANEL_GRID = 'pointer-events-none absolute inset-2 rounded bg-grid-sm';
 /** Text fields (BA answers, review comment, search): an ink-2 boundary clears 3:1 on the plate in both themes. */
 export const INPUT = 'w-full rounded-md border-2 border-ink-2 bg-plate px-3 py-2.5 text-body text-ink placeholder:text-muted focus:border-ink focus:outline-none focus:ring-[3px] focus:ring-lamp-yellow/45';
@@ -74,8 +76,10 @@ const LAMP: Record<LampColor, string> = {
   white: 'bg-lamp-white shadow-[0_0_8px_var(--color-lamp-white)]',
   off: 'bg-socket ring-2 ring-inset ring-enamel-rim',
 };
-export const Lamp = ({ color, className = 'size-3', blink }: { color: LampColor; className?: string; blink?: boolean }) => (
-  <span aria-hidden className={cx('inline-block flex-none rounded-full', LAMP[color], className, blink && 'animate-blink')} />
+/** A signal lamp. Decorative by default; pass `label` when the lamp is the only mark of a state,
+ *  so the state also reaches screen readers (colour alone never carries it). */
+export const Lamp = ({ color, className = 'size-3', blink, label: l }: { color: LampColor; className?: string; blink?: boolean; label?: string }) => (
+  <span {...(l ? { role: 'img', 'aria-label': l, title: l } : { 'aria-hidden': true })} className={cx('inline-block flex-none rounded-full', LAMP[color], className, blink && 'animate-blink')} />
 );
 export const toneLamp = (t: Tone): LampColor => (t === 'ok' ? 'green' : t === 'warn' ? 'yellow' : t === 'bad' ? 'red' : 'off');
 
@@ -119,6 +123,9 @@ const STATE: Record<RunState, { text: string; lamp: LampColor }> = {
   failed: { text: 'Lỗi', lamp: 'red' },
   interrupted: { text: 'Bị dừng', lamp: 'red' },
 };
+
+/** What a step's lamp means, in words (rail stations, step tiles). */
+export const STATUS_TEXT: Record<StepStatus, string> = { done: 'Hoàn tất', running: 'Đang chạy', waiting: 'Chờ BA', failed: 'Lỗi', idle: 'Chưa chạy' };
 
 export function StateBadge({ state }: { state: RunState }) {
   const s = STATE[state];
@@ -233,10 +240,10 @@ export function Ids({ ids, names, kind = 'id' }: { ids: string[]; names?: Map<st
 }
 
 /** A figure plate. `lamp` only when the figure carries a state (waiting, complete, open issues). */
-export function Stat({ label: l, value, sub, lamp }: { label: string; value: ReactNode; sub?: ReactNode; lamp?: LampColor }) {
+export function Stat({ label: l, value, sub, lamp, lampLabel, className }: { label: string; value: ReactNode; sub?: ReactNode; lamp?: LampColor; lampLabel?: string; className?: string }) {
   return (
-    <div className="relative grid min-w-0 content-start gap-0.5 rounded-lg border border-line bg-plate px-4 py-4 sm:px-[18px]">
-      {lamp && <Lamp color={lamp} className="absolute right-3.5 top-4 size-3.5" />}
+    <div className={cx('relative grid min-w-0 content-start gap-0.5 rounded-lg border border-line bg-plate px-4 py-4 sm:px-[18px]', className)}>
+      {lamp && <Lamp color={lamp} className="absolute right-3.5 top-4 size-3.5" {...(lampLabel ? { label: lampLabel } : {})} />}
       <span className={cx(LABEL, lamp && 'pr-6')}>{l}</span>
       <span className="my-1 font-display text-figure font-bold leading-none tabular-nums">{value}</span>
       {sub && <span className="text-meta text-muted">{sub}</span>}
@@ -270,6 +277,17 @@ export function Segmented({ options, value, onChange }: { options: { key: string
           {o.label} <span className={cx('ml-0.5 font-mono text-meta', o.key === value ? 'text-plate' : 'text-muted')}>{o.count}</span>
         </button>
       ))}
+    </div>
+  );
+}
+
+/** A notice the presenter must not miss (BA must answer, issues left open): a plate with a leading
+ *  lamp that carries the tone, instead of a coloured side stripe. */
+export function Callout({ lamp, label: l, children }: { lamp: LampColor; label: string; children: ReactNode }) {
+  return (
+    <div className="flex items-start gap-3 rounded-md border-2 border-ink bg-plate px-4 py-3.5 text-ink-2">
+      <Lamp color={lamp} label={l} className="mt-1.5 size-3.5" />
+      <div className="min-w-0">{children}</div>
     </div>
   );
 }

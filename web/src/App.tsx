@@ -202,7 +202,7 @@ export function App() {
           </div>
         </RunProvider>
       ) : (
-        <div className="grid flex-1 place-content-center gap-2.5 p-10 text-center text-muted">
+        <div className="grid flex-1 place-content-center gap-2.5 p-10 text-center text-ink-2">
           <h1 className={cx(DISPLAY, 'text-title text-ink')}>{currentCase?.title ?? 'Component Model Studio'}</h1>
           <p>{runs.length === 0 && currentCase ? 'Case này chưa có run. Bấm “Chạy mới” để chạy bước 0–1 với LLM thật.' : 'Đang tải…'}</p>
         </div>
@@ -211,14 +211,16 @@ export function App() {
   );
 }
 
-// The select drops its own outline; the Picker around it shows the focus ring instead.
-const SELECT = 'min-w-0 max-w-[230px] cursor-pointer border-0 bg-transparent px-2.5 py-1.5 font-mono text-meta text-white focus:outline-none';
+// The select drops its own outline and arrow; the Picker around it shows the focus ring and a
+// chevron in reserved right padding, so a long value is cut before the arrow, never under it.
+const SELECT = 'min-w-0 max-w-[230px] cursor-pointer appearance-none truncate border-0 bg-transparent py-1.5 pl-2.5 pr-8 font-mono text-meta text-white focus:outline-none';
 
 function Picker({ label, children, className }: { label: string; children: React.ReactNode; className?: string }) {
   return (
-    <label className={cx('flex min-w-0 items-center overflow-hidden rounded-md border border-relay-line bg-socket focus-within:outline-[3px] focus-within:outline-offset-2 focus-within:outline-lamp-yellow', className)}>
+    <label className={cx('relative flex min-w-0 items-center overflow-hidden rounded-md border border-relay-line bg-socket focus-within:outline-[3px] focus-within:outline-offset-2 focus-within:outline-lamp-yellow', className)}>
       <span className="flex-none border-r border-relay-line px-2.5 py-1.5 font-display text-meta font-bold uppercase tracking-[0.14em] text-lamp-yellow">{label}</span>
       {children}
+      <svg aria-hidden viewBox="0 0 12 12" className="pointer-events-none absolute right-2.5 size-3 fill-none stroke-relay-ink-2 stroke-2"><path d="M2.5 4.5 6 8l3.5-3.5" /></svg>
     </label>
   );
 }
