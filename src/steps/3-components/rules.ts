@@ -2,9 +2,9 @@ import type { Finding, Severity } from '../../contracts/finding.js';
 import { LlmComponent, LlmResponsibility } from './contract.js';
 import { fold } from './normalize.js';
 
-// Rules of step 3. Per-record rules never block: a bad record is dropped or
-// fixed and the rest goes on. Blocking cases: a response without its list, a
-// run that keeps no component, and an analysis with no operation.
+// Rules of step 3. Most per-record issues do not block: a bad record is dropped
+// or fixed and the rest goes on. Blocking cases also include operation
+// assignments that do not form an exact partition of the analysis operations.
 
 export const RULES = {
   /** The record does not fit the contract: the record is dropped. Or `components` / `responsibilities` is not an array: blocking. */
@@ -13,7 +13,7 @@ export const RULES = {
   UNKNOWN_VALUE: 'STEP3-UNKNOWN-VALUE',
   /** A component names an operation id that is not in the analysis. The id is removed, the record stays. */
   UNKNOWN_OPERATION: 'STEP3-UNKNOWN-OPERATION',
-  /** An operation already listed by an earlier kept component. Kept in both. */
+  /** An operation already listed by an earlier kept component. Kept in both for diagnosis, but blocks the step. */
   SHARED_OPERATION: 'STEP3-SHARED-OPERATION',
   /** Same name as an earlier kept component. The later one is dropped. */
   DUPLICATE_COMPONENT: 'STEP3-DUPLICATE-COMPONENT',
@@ -21,7 +21,7 @@ export const RULES = {
   NO_RATIONALE: 'STEP3-NO-RATIONALE',
   /** A kept component with no operation id left. The record stays. */
   NO_OPERATION: 'STEP3-NO-OPERATION',
-  /** An operation of the analysis that no kept component lists. */
+  /** An operation of the analysis that no kept component lists. Blocks the step. */
   UNASSIGNED_OPERATION: 'STEP3-UNASSIGNED-OPERATION',
   /** The components call was usable but no component is kept. Blocking: nothing to build on. */
   EMPTY_RESULT: 'STEP3-EMPTY-RESULT',
@@ -45,11 +45,11 @@ const SEVERITY: Record<RuleId, Severity> = {
   [RULES.SCHEMA]: 'warning',
   [RULES.UNKNOWN_VALUE]: 'warning',
   [RULES.UNKNOWN_OPERATION]: 'warning',
-  [RULES.SHARED_OPERATION]: 'info',
+  [RULES.SHARED_OPERATION]: 'blocking',
   [RULES.DUPLICATE_COMPONENT]: 'info',
   [RULES.NO_RATIONALE]: 'warning',
   [RULES.NO_OPERATION]: 'info',
-  [RULES.UNASSIGNED_OPERATION]: 'warning',
+  [RULES.UNASSIGNED_OPERATION]: 'blocking',
   [RULES.EMPTY_RESULT]: 'blocking',
   [RULES.EMPTY_INPUT]: 'blocking',
   [RULES.UNKNOWN_COMPONENT]: 'warning',

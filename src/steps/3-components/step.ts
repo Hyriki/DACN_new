@@ -136,7 +136,7 @@ export async function identifyComponents(
       }
     }
 
-    if (kept.length > 0) {
+    if (kept.length > 0 && !findings.some((f) => f.severity === 'blocking')) {
       const componentIds = kept.map((c) => c.id);
       const second = await ask('responsibilities', buildResponsibilitiesSchema(componentIds, requirementIds), buildResponsibilitiesMessages(input, answered, analysis, kept));
       findings.push(...second.findings);

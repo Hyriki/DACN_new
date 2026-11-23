@@ -549,12 +549,14 @@ describe('rules', () => {
     ]);
   });
 
-  it('SHARED-OPERATION keeps the operation in both components', async () => {
-    const { result } = await run([comps(comp(), comp({ name: 'Other', operationIds: ['OP3', 'OP1'] })), resps()]);
+  it('SHARED-OPERATION blocks when an operation is assigned to multiple components', async () => {
+    const { result, calls } = await run([comps(comp(), comp({ name: 'Other', operationIds: ['OP3', 'OP1'] })), resps()]);
     expect(result.output.components.map((c) => c.operationIds)).toEqual([['OP1', 'OP2'], ['OP3', 'OP1']]);
     expect(find(result.findings, RULES.SHARED_OPERATION)).toEqual([
-      { ruleId: RULES.SHARED_OPERATION, severity: 'info', path: '/components/1/operationIds/1', message: expect.stringContaining('OP1'), recordId: 'C2' },
+      { ruleId: RULES.SHARED_OPERATION, severity: 'blocking', path: '/components/1/operationIds/1', message: expect.stringContaining('OP1'), recordId: 'C2' },
     ]);
+    expect(calls).toHaveLength(1);
+    expect(result.ok).toBe(false);
   });
 
   it('DUPLICATE-COMPONENT drops the later record with exactly one finding', async () => {
@@ -590,12 +592,14 @@ describe('rules', () => {
     expect(order).toEqual([RULES.UNKNOWN_OPERATION, RULES.NO_OPERATION]);
   });
 
-  it('UNASSIGNED-OPERATION: one warning per operation in analysis order; none on a full cover', async () => {
-    const { result } = await run([comps(comp()), resps()]);
+  it('UNASSIGNED-OPERATION: blocks once per missing operation in analysis order; none on a full cover', async () => {
+    const { result, calls } = await run([comps(comp()), resps()]);
     const f = find(result.findings, RULES.UNASSIGNED_OPERATION);
-    expect(f.map((x) => [x.path, x.severity, 'recordId' in x])).toEqual([['/components', 'warning', false], ['/components', 'warning', false]]);
+    expect(f.map((x) => [x.path, x.severity, 'recordId' in x])).toEqual([['/components', 'blocking', false], ['/components', 'blocking', false]]);
     expect(f[0]!.message).toContain('OP3');
     expect(f[1]!.message).toContain('OP4');
+    expect(calls).toHaveLength(1);
+    expect(result.ok).toBe(false);
     const { result: full } = await run(CLEAN);
     expect(find(full.findings, RULES.UNASSIGNED_OPERATION)).toEqual([]);
   });
@@ -670,10 +674,10 @@ describe('rules', () => {
     ]);
   });
 
-  it('a mixed run stays ok, only uses known rule ids and well-formed findings', async () => {
+  it('a mixed run blocks invalid operation assignments and keeps findings well-formed', async () => {
     const { result } = await run([comps(comp({ kind: 'x', operationIds: ['OP1', 'OP9'] }), 'bad', comp({ name: 'B', operationIds: ['OP1'], boundaryRationale: '' })), resps(resp({ requirementIds: ['R9'], basis: 'q' }), resp({ componentId: 'C7' }))]);
-    expect(result.ok).toBe(true);
-    expect(result.findings.some((f) => f.severity === 'blocking')).toBe(false);
+    expect(result.ok).toBe(false);
+    expect(result.findings.some((f) => f.severity === 'blocking')).toBe(true);
     expect(result.findings.length).toBeGreaterThan(5);
     for (const f of result.findings) {
       expect(Object.values(RULES)).toContain(f.ruleId);
