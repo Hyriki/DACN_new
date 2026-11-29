@@ -1,0 +1,42 @@
+import type { ReactNode } from 'react';
+import { StepPage } from '../layout/StepPage';
+import { revisionsOf } from '../pipeline/status';
+import type { StepKey } from '../pipeline/steps';
+import { useRun } from '../run/context';
+import { Empty, Segments } from '../ui';
+
+// Steps 5-7 run once per revision of the model. Each has its own screen; this is what the three
+// share: which revision is on screen (kept in the address) and the control that changes it.
+
+export type LoopStep = Extract<StepKey, '5-interactions' | '6-characteristics' | '7-restructure'>;
+
+/** Props of a loop step screen: the revision the address asks for, if any. */
+export interface LoopScreenProps { rev: number | undefined }
+
+interface LoopRevision {
+  /** The revision on screen: the one asked for when the loop ran on it, else the latest. Undefined before the loop ran. */
+  rev: number | undefined;
+  /** The control for the head of the screen. */
+  picker: ReactNode;
+}
+
+export function useLoopRevision(step: LoopStep, asked: number | undefined): LoopRevision {
+  const { detail, go } = useRun();
+  const revs = revisionsOf(detail, '5-interactions');
+  const rev = asked !== undefined && revs.includes(asked) ? asked : revs.at(-1);
+  if (rev === undefined) return { rev, picker: null };
+  const picker = revs.length > 1
+    ? <Segments label="Revision" value={rev} options={revs.map((r) => ({ id: r, text: `rev ${r}` }))} onPick={(r) => go(step, r)} />
+    : <span className="font-mono text-meta text-ink-2">rev {rev}</span>;
+  return { rev, picker };
+}
+
+/** A loop step screen before the loop has run on any revision. */
+export function LoopNotRun({ step }: { step: LoopStep }) {
+  const { detail } = useRun();
+  return (
+    <StepPage step={step} rawPath={null} title="Vòng lặp 5–7 chưa chạy">
+      <Empty>{detail.state === 'running' ? 'Pipeline chưa tới vòng lặp.' : 'Run này chưa có revision nào.'}</Empty>
+    </StepPage>
+  );
+}

@@ -1,0 +1,46 @@
+import type { Relationship } from '../api/types';
+import { useRun } from '../run/context';
+import { BasisMark, cx, Reqs, useMore } from '../ui';
+import { HEAD, NONE, ROW } from './table';
+
+const COLS = 'grid-cols-[56px_minmax(0,5fr)_minmax(0,7fr)_minmax(64px,auto)]';
+
+interface DependencyTableProps {
+  relationships: Relationship[];
+  /** Component names by id. */
+  names: Map<string, string>;
+  /** Rows before the rest folds behind a switch. */
+  limit?: number;
+}
+
+/** Dependencies between components: who needs whom, for what, and where that comes from. */
+export function DependencyTable({ relationships, names, limit = 12 }: DependencyTableProps) {
+  const { requirement } = useRun();
+  const { shown, more } = useMore(relationships, limit);
+  if (relationships.length === 0) return <p className={NONE}>Chưa có dependency nào.</p>;
+  return (
+    <div className="overflow-x-auto">
+      <div role="table" aria-label="Dependency giữa các component" className="min-w-[640px]">
+        <div role="row" className={cx(HEAD, COLS)}>
+          <span role="columnheader">ID</span>
+          <span role="columnheader">BÊN CẦN → BÊN CUNG CẤP</span>
+          <span role="columnheader">CAPABILITY</span>
+          <span role="columnheader">NGUỒN</span>
+        </div>
+        {shown.map((r) => (
+          <div role="row" key={r.id} className={cx(ROW, COLS)}>
+            <span role="cell" className="inline-flex items-center gap-1.5 font-mono text-tag font-medium">
+              <BasisMark basis={r.basis} />{r.id.replace(/^REL/, '')}
+            </span>
+            <span role="cell" className="font-semibold">
+              {names.get(r.from) ?? r.from} <span aria-hidden className="text-accent">→</span> {names.get(r.to) ?? r.to}
+            </span>
+            <span role="cell" className="text-ink-2">{r.capability}</span>
+            <span role="cell"><Reqs ids={r.sourceRequirementIds} max={3} requirement={requirement} /></span>
+          </div>
+        ))}
+        {more}
+      </div>
+    </div>
+  );
+}

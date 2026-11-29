@@ -1,0 +1,62 @@
+import { useState } from 'react';
+import { api } from '../../api/client';
+import type { Issue } from '../../api/types';
+import { useRun } from '../../run/context';
+
+// The BA's answers to step 1: what was asked, what has been typed or already sent, whether the run
+// still takes answers, and sending them (which starts steps 2-9).
+
+export interface Answers {
+  /** Issues with a question for the BA. */
+  asked: Issue[];
+  /** Design alternatives: noted by step 1, never asked. */
+  recorded: Issue[];
+  /** True while the run takes answers: after step 1, or after a build that failed. */
+  editable: boolean;
+  /** The answer of an issue: the draft, else what was sent, else ''. */
+  valueOf: (issue: Issue) => string;
+  isAnswered: (issue: Issue) => boolean;
+  type: (issue: Issue, text: string) => void;
+  submit: () => Promise<void>;
+  sending: boolean;
+  error: string | null;
+}
+
+export function useAnswers(): Answers {
+  const { detail, caseName, run, reload, go, drafts, setDrafts } = useRun();
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const asked = detail.issues.filter((i) => i.question !== null);
+  const recorded = detail.issues.filter((i) => i.question === null);
+  const stoppedInBuild = detail.phase === 'build' && (detail.state === 'failed' || detail.state === 'interrupted');
+  const editable = detail.state === 'awaiting_answers' || stoppedInBuild;
+  const sent = new Map((detail.answers ?? []).map((a) => [a.question, a.answer]));
+  const valueOf = (issue: Issue) => drafts.answers[issue.id] ?? sent.get(issue.question ?? '') ?? '';
+
+  const submit = async () => {
+    setSending(true);
+    try {
+      await api.answer(caseName, run, asked.map((i) => ({ issueId: i.id, answer: valueOf(i) })));
+      setError(null);
+      await reload();
+      go('overview'); // follow the build phase instead of staying on the questions
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setSending(false);
+    }
+  };
+
+  return {
+    asked,
+    recorded,
+    editable,
+    valueOf,
+    isAnswered: (issue) => valueOf(issue).trim() !== '',
+    type: (issue, text) => setDrafts((d) => ({ ...d, answers: { ...d.answers, [issue.id]: text } })),
+    submit,
+    sending,
+    error,
+  };
+}

@@ -1,0 +1,96 @@
+// What src/server/app.ts returns about cases and runs. The server hands out what the pipeline
+// stored, so screens read every field defensively. The records of the steps are in records.ts.
+
+import type { Answer, Component, Issue, Relationship } from './records';
+
+export * from './records';
+
+export type RunState = 'running' | 'awaiting_answers' | 'done' | 'failed' | 'interrupted';
+export type Severity = 'blocking' | 'warning' | 'info';
+
+export interface Job {
+  caseName: string;
+  runId: string;
+  phase: 'clarify' | 'build';
+  startedAt: string;
+}
+export interface CaseBrief { name: string; title: string; requirements: number; runs: number }
+export interface RunBrief {
+  run: string;
+  state: RunState;
+  phase: string;
+  startedAt: string | null;
+  revision: number | null;
+  stopped: string | null;
+  decision: 'accept' | 'reject' | null;
+}
+
+export interface Row {
+  step: string;
+  ok: boolean;
+  summary: string;
+  calls: number;
+  findings: string;
+  prompt: number;
+  completion: number;
+  reasoning: number | null;
+  ms: number;
+}
+export interface Finding {
+  ruleId: string;
+  severity: Severity;
+  path: string;
+  message: string;
+  recordId?: string;
+}
+
+export interface OpenQuestion {
+  id: string;
+  requirementIds: string[];
+  question: string;
+  neededBy: string;
+  componentIds: string[];
+  responsibilityIds: string[];
+  relationshipIds: string[];
+}
+/** openQuestions is absent from runs made before it was written. */
+export interface Model {
+  revision: number;
+  stopped: string;
+  openIssueIds: string[];
+  openQuestions?: OpenQuestion[];
+  components: Component[];
+  relationships: Relationship[];
+}
+export interface Review {
+  id: string;
+  revision: number;
+  decision: 'accept' | 'reject';
+  comment: string | null;
+  reviewedAt: string;
+  stopped: string;
+  openIssueIds: string[];
+}
+
+/** The progress of a run, rewritten by run-case after every step. */
+export interface RunSummary {
+  phase?: string;
+  status?: string;
+  useCache?: boolean;
+  rows: Row[];
+  loop: { stopped: string; revision: number; openIssueIds: string[] } | null;
+}
+
+/** Everything one run screen reads. */
+export interface RunDetail extends RunBrief {
+  summary: RunSummary | null;
+  issues: Issue[];
+  answers: Answer[] | null;
+  model: Model | null;
+  hasSvg: boolean;
+  findings: { step: string; findings: Finding[] }[];
+  package: { revision: number; rendered: boolean; stopped: string; openIssueIds: string[] } | null;
+  reviews: Review[];
+  log: string;
+  job: Job | null;
+}

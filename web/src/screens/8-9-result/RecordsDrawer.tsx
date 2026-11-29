@@ -1,0 +1,65 @@
+import type { Finding, InteractionsOutput, MappingOutput, Model } from '../../api/types';
+import { BottomBar, Loading } from '../../layout/Page';
+import { ComponentsBrowser } from '../../records/ComponentsBrowser';
+import { DependencyTable } from '../../records/DependencyTable';
+import { MappingTable } from '../../records/MappingTable';
+import { ScenarioTable } from '../../records/ScenarioTable';
+import { NONE } from '../../records/table';
+import { Button, Chevron, cx, FindingList } from '../../ui';
+
+// The records behind the drawn model, opened from the bar under the diagram: one table at a time
+// in a drawer that takes room from the diagram instead of covering it.
+
+export type RecordTab = 'components' | 'dependencies' | 'mapping' | 'scenarios' | 'findings';
+
+interface RecordsDrawerProps {
+  model: Model;
+  /** Mapping and step 5 output of the drawn revision; undefined while they load. */
+  mapping: MappingOutput | null | undefined;
+  interactions: InteractionsOutput | null | undefined;
+  findings: Finding[];
+  /** Open questions per component id. */
+  counts: Map<string, number>;
+  /** The open table; null when the drawer is closed. */
+  tab: RecordTab | null;
+  onTab: (tab: RecordTab | null) => void;
+  focus: string | null;
+  onFocus: (id: string | null) => void;
+}
+
+export function RecordsDrawer({ model, mapping, interactions, findings, counts, tab, onTab, focus, onFocus }: RecordsDrawerProps) {
+  const names = new Map(model.components.map((c) => [c.id, c.name]));
+  const tabs: { id: RecordTab; label: string; count: string | number }[] = [
+    { id: 'components', label: 'Components', count: model.components.length },
+    { id: 'dependencies', label: 'Dependencies', count: model.relationships.length },
+    { id: 'mapping', label: 'Mapping', count: mapping ? `${mapping.coverage.mapped}/${mapping.coverage.targets}` : '…' },
+    { id: 'scenarios', label: 'Scenarios', count: interactions ? interactions.scenarios.length : '…' },
+    { id: 'findings', label: 'Findings', count: findings.length },
+  ];
+
+  return (
+    <>
+      {tab && (
+        <section aria-label="Bản ghi của model" className="max-h-[52vh] flex-none overflow-auto border-t-[1.5px] border-ink bg-sheet">
+          {tab === 'components' && <ComponentsBrowser components={model.components} picked={focus} onPick={onFocus} counts={counts} />}
+          {tab === 'dependencies' && <DependencyTable relationships={model.relationships} names={names} limit={40} />}
+          {tab === 'mapping' && (mapping ? <MappingTable mappings={mapping.mappings} names={names} limit={40} /> : <Loading />)}
+          {tab === 'scenarios' && (interactions ? <ScenarioTable scenarios={interactions.scenarios} limit={30} /> : <Loading />)}
+          {tab === 'findings' && (findings.length ? <FindingList findings={findings} /> : <p className={NONE}>Không có finding.</p>)}
+        </section>
+      )}
+      <BottomBar>
+        <span className="font-mono text-tag tracking-[0.08em] text-muted">BẢN GHI REV {model.revision}</span>
+        {tabs.map((t) => (
+          <button key={t.id} type="button" aria-pressed={tab === t.id} onClick={() => onTab(tab === t.id ? null : t.id)}
+            className={cx('border-0 border-b-2 bg-transparent px-0.5 py-1 font-medium', tab === t.id ? 'border-accent text-accent' : 'border-transparent text-ink hover:border-rule')}>
+            {t.label} <span className="font-mono text-meta text-muted">{t.count}</span>
+          </button>
+        ))}
+        <Button size="sm" className="ml-auto" aria-expanded={tab !== null} onClick={() => onTab(tab ? null : 'components')}>
+          {tab ? 'Đóng bảng' : 'Mở bảng'}<Chevron up={!tab} />
+        </Button>
+      </BottomBar>
+    </>
+  );
+}
