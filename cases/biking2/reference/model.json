@@ -1,0 +1,284 @@
+{
+  "components": [
+    {
+      "id": "cmp_browser",
+      "name": "Web Browser",
+      "kind": "component",
+      "purpose": "KB reference element of kind \"client_application\"; the KB records no description for it.",
+      "responsibilities": [],
+      "boundaryRationale": null
+    },
+    {
+      "id": "ext_mqtt_compatible_tracker",
+      "name": "MQTT-compatible Tracker",
+      "kind": "external_system",
+      "purpose": "KB reference element of kind \"external_system\"; the KB records no description for it.",
+      "responsibilities": [],
+      "boundaryRationale": null
+    },
+    {
+      "id": "ext_gpsbabel",
+      "name": "GPSBabel",
+      "kind": "external_system",
+      "purpose": "KB reference element of kind \"external_system\"; the KB records no description for it.",
+      "responsibilities": [],
+      "boundaryRationale": null
+    },
+    {
+      "id": "ext_dailyfratze_de",
+      "name": "dailyfratze.de",
+      "kind": "external_system",
+      "purpose": "KB reference element of kind \"external_system\"; the KB records no description for it.",
+      "responsibilities": [],
+      "boundaryRationale": null
+    },
+    {
+      "id": "ext_arbitrary_websites",
+      "name": "Arbitrary Websites",
+      "kind": "external_system",
+      "purpose": "KB reference element of kind \"external_system\"; the KB records no description for it.",
+      "responsibilities": [],
+      "boundaryRationale": null
+    },
+    {
+      "id": "cmp_bikes",
+      "name": "bikes",
+      "kind": "component",
+      "purpose": "KB reference element of kind \"component\"; the KB records no description for it.",
+      "responsibilities": [
+        {
+          "id": "cmp_bikes.R1",
+          "text": "Realises FR-001 (KB traceability TR-0001).",
+          "sourceRequirementIds": [
+            "FR-001"
+          ],
+          "basis": "explicit"
+        },
+        {
+          "id": "cmp_bikes.R2",
+          "text": "Realises FR-002 (KB traceability TR-0002).",
+          "sourceRequirementIds": [
+            "FR-002"
+          ],
+          "basis": "explicit"
+        },
+        {
+          "id": "cmp_bikes.R3",
+          "text": "Motivated by NFR-USA-001 (KB traceability TR-0010).",
+          "sourceRequirementIds": [
+            "NFR-USA-001"
+          ],
+          "basis": "inferred"
+        }
+      ],
+      "boundaryRationale": null
+    },
+    {
+      "id": "cmp_tracks",
+      "name": "tracks",
+      "kind": "component",
+      "purpose": "KB reference element of kind \"component\"; the KB records no description for it.",
+      "responsibilities": [
+        {
+          "id": "cmp_tracks.R1",
+          "text": "Realises FR-003 (KB traceability TR-0003).",
+          "sourceRequirementIds": [
+            "FR-003"
+          ],
+          "basis": "explicit"
+        },
+        {
+          "id": "cmp_tracks.R2",
+          "text": "Realises FR-004 (KB traceability TR-0004).",
+          "sourceRequirementIds": [
+            "FR-004"
+          ],
+          "basis": "explicit"
+        }
+      ],
+      "boundaryRationale": null
+    },
+    {
+      "id": "cmp_trips",
+      "name": "trips",
+      "kind": "component",
+      "purpose": "KB reference element of kind \"component\"; the KB records no description for it.",
+      "responsibilities": [],
+      "boundaryRationale": null
+    },
+    {
+      "id": "cmp_locations",
+      "name": "locations",
+      "kind": "component",
+      "purpose": "KB reference element of kind \"component\"; the KB records no description for it.",
+      "responsibilities": [
+        {
+          "id": "cmp_locations.R1",
+          "text": "Realises FR-009 (KB traceability TR-0009).",
+          "sourceRequirementIds": [
+            "FR-009"
+          ],
+          "basis": "explicit"
+        }
+      ],
+      "boundaryRationale": null
+    },
+    {
+      "id": "cmp_bikingpictures",
+      "name": "bikingPictures",
+      "kind": "component",
+      "purpose": "KB reference element of kind \"component\"; the KB records no description for it.",
+      "responsibilities": [
+        {
+          "id": "cmp_bikingpictures.R1",
+          "text": "Realises FR-007 (KB traceability TR-0007).",
+          "sourceRequirementIds": [
+            "FR-007"
+          ],
+          "basis": "explicit"
+        },
+        {
+          "id": "cmp_bikingpictures.R2",
+          "text": "Motivated by NFR-TST-002 (KB traceability TR-0015).",
+          "sourceRequirementIds": [
+            "NFR-TST-002"
+          ],
+          "basis": "inferred"
+        }
+      ],
+      "boundaryRationale": null
+    },
+    {
+      "id": "cmp_gallerypictures",
+      "name": "galleryPictures",
+      "kind": "component",
+      "purpose": "KB reference element of kind \"component\"; the KB records no description for it.",
+      "responsibilities": [
+        {
+          "id": "cmp_gallerypictures.R1",
+          "text": "Realises FR-008 (KB traceability TR-0008).",
+          "sourceRequirementIds": [
+            "FR-008"
+          ],
+          "basis": "explicit"
+        }
+      ],
+      "boundaryRationale": null
+    },
+    {
+      "id": "cmp_statistics",
+      "name": "statistics",
+      "kind": "component",
+      "purpose": "KB reference element of kind \"component\"; the KB records no description for it.",
+      "responsibilities": [
+        {
+          "id": "cmp_statistics.R1",
+          "text": "Motivated by NFR-USA-002 (KB traceability TR-0011).",
+          "sourceRequirementIds": [
+            "NFR-USA-002"
+          ],
+          "basis": "inferred"
+        }
+      ],
+      "boundaryRationale": null
+    },
+    {
+      "id": "cmp_entitymanager",
+      "name": "EntityManager",
+      "kind": "component",
+      "purpose": "KB reference element of kind \"component\"; the KB records no description for it.",
+      "responsibilities": [],
+      "boundaryRationale": null
+    },
+    {
+      "id": "cmp_spa",
+      "name": "spa",
+      "kind": "component",
+      "purpose": "KB reference element of kind \"client_application\"; the KB records no description for it.",
+      "responsibilities": [
+        {
+          "id": "cmp_spa.R1",
+          "text": "Realises FR-006 (KB traceability TR-0006).",
+          "sourceRequirementIds": [
+            "FR-006"
+          ],
+          "basis": "explicit"
+        }
+      ],
+      "boundaryRationale": null
+    },
+    {
+      "id": "cmp_bikingfx",
+      "name": "bikingFX",
+      "kind": "component",
+      "purpose": "KB reference element of kind \"client_application\"; the KB records no description for it.",
+      "responsibilities": [],
+      "boundaryRationale": null
+    }
+  ],
+  "relationships": [
+    {
+      "id": "rel_cmp_browser_uses_cmp_spa_01",
+      "from": "cmp_browser",
+      "to": "cmp_spa",
+      "capability": "uses",
+      "sourceRequirementIds": [],
+      "basis": "inferred",
+      "rationale": null
+    },
+    {
+      "id": "rel_eaid_6bc5a8af_6e61_496f_a32a_6bd9e4995dc8",
+      "from": "cmp_bikes",
+      "to": "cmp_entitymanager",
+      "capability": "uses",
+      "sourceRequirementIds": [],
+      "basis": "inferred",
+      "rationale": null
+    },
+    {
+      "id": "rel_eaid_e0023332_b64f_4e2f_a786_a537f3c0f07f",
+      "from": "cmp_tracks",
+      "to": "cmp_entitymanager",
+      "capability": "uses",
+      "sourceRequirementIds": [],
+      "basis": "inferred",
+      "rationale": null
+    },
+    {
+      "id": "rel_eaid_5610cd8e_bcf4_4c39_bc33_31c8ec3397de",
+      "from": "cmp_trips",
+      "to": "cmp_entitymanager",
+      "capability": "uses",
+      "sourceRequirementIds": [],
+      "basis": "inferred",
+      "rationale": null
+    },
+    {
+      "id": "rel_eaid_0aa99fc0_4f4d_4b9f_9821_571b11c86272",
+      "from": "cmp_locations",
+      "to": "cmp_entitymanager",
+      "capability": "uses",
+      "sourceRequirementIds": [],
+      "basis": "inferred",
+      "rationale": null
+    },
+    {
+      "id": "rel_eaid_9ba0e172_eda8_4e0b_878d_aeba7a71d6a9",
+      "from": "cmp_bikingpictures",
+      "to": "cmp_entitymanager",
+      "capability": "uses",
+      "sourceRequirementIds": [],
+      "basis": "inferred",
+      "rationale": null
+    },
+    {
+      "id": "rel_eaid_6f92ba2d_608d_4fcd_80bc_c1816fa950fc",
+      "from": "cmp_gallerypictures",
+      "to": "cmp_entitymanager",
+      "capability": "uses",
+      "sourceRequirementIds": [],
+      "basis": "inferred",
+      "rationale": null
+    }
+  ]
+}

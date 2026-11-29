@@ -1,0 +1,234 @@
+{
+  "schema_version": "1.0.0",
+  "title": "biking2",
+  "context": "A self-hosting bicycle enthusiast needs a simple system for recording bicycles and mileage, converting and organizing GPS tracks, presenting rides visually, and optionally sharing a rider's recent location.",
+  "actors": [
+    "Biker"
+  ],
+  "functional_requirements": [
+    {
+      "id": "FR-001",
+      "text": "The biker shall be able to store and manage records for between two and ten bicycles.",
+      "priority": "should",
+      "acceptance_criteria": []
+    },
+    {
+      "id": "FR-002",
+      "text": "For each bicycle and month, the biker shall be able to enter one cumulative odometer reading, from which monthly, annual and other mileage metrics are derived.",
+      "priority": "should",
+      "acceptance_criteria": []
+    },
+    {
+      "id": "FR-003",
+      "text": "The system shall convert Training Center XML track files to GPS Exchange Format files and store the results in an accessible track library.",
+      "priority": "must",
+      "acceptance_criteria": []
+    },
+    {
+      "id": "FR-004",
+      "text": "The biker shall be able to visualize stored tracks on an interactive map.",
+      "priority": null,
+      "acceptance_criteria": []
+    },
+    {
+      "id": "FR-005",
+      "text": "The system shall let the biker share a track link that compatible external websites can use to embed an interactive map of that track.",
+      "priority": null,
+      "acceptance_criteria": []
+    },
+    {
+      "id": "FR-006",
+      "text": "The biker shall be able to visualize biking activities together with images from those activities.",
+      "priority": null,
+      "acceptance_criteria": []
+    },
+    {
+      "id": "FR-007",
+      "text": "The system shall collect the biker's images tagged with the configured cycling topic from the Daily Fratze service.",
+      "priority": "should",
+      "acceptance_criteria": []
+    },
+    {
+      "id": "FR-008",
+      "text": "The biker shall be able to add gallery pictures with a date and a short description.",
+      "priority": "should",
+      "acceptance_criteria": []
+    },
+    {
+      "id": "FR-009",
+      "text": "The system should optionally support near-real-time tracking of a biker.",
+      "priority": "could",
+      "acceptance_criteria": []
+    }
+  ],
+  "non_functional_requirements": [
+    {
+      "id": "NFR-USA-001",
+      "text": "Entering mileage shall require only reading a bicycle's odometer and submitting that value.",
+      "priority": null,
+      "acceptance_criteria": []
+    },
+    {
+      "id": "NFR-USA-002",
+      "text": "Collected mileage shall be presented in easy-to-understand charts.",
+      "priority": null,
+      "acceptance_criteria": []
+    },
+    {
+      "id": "NFR-MNT-001",
+      "text": "The solution shall remain simple and understandable enough for developers and architects to study its main design and implementation concepts.",
+      "priority": null,
+      "acceptance_criteria": []
+    },
+    {
+      "id": "NFR-INT-001",
+      "text": "The system shall provide a simple API that can be consumed by clients implemented with different languages and frameworks.",
+      "priority": null,
+      "acceptance_criteria": []
+    },
+    {
+      "id": "NFR-TST-001",
+      "text": "All main building blocks shall be easy to test.",
+      "priority": null,
+      "acceptance_criteria": []
+    },
+    {
+      "id": "NFR-TST-002",
+      "text": "Algorithms that depend on external services shall be testable while those external services are unavailable.",
+      "priority": "must",
+      "acceptance_criteria": []
+    },
+    {
+      "id": "NFR-TST-003",
+      "text": "Automated tests shall achieve at least 90 percent code coverage.",
+      "priority": "must",
+      "acceptance_criteria": []
+    },
+    {
+      "id": "NFR-TST-004",
+      "text": "Automated tests shall achieve at least 95 percent code coverage.",
+      "priority": "must",
+      "acceptance_criteria": []
+    },
+    {
+      "id": "NFR-REL-001",
+      "text": "Persistent application data shall be recoverable from regular backups after an unexpected host shutdown.",
+      "priority": "should",
+      "acceptance_criteria": []
+    }
+  ],
+  "constraints": [
+    {
+      "id": "CON-001",
+      "text": "The application shall be implemented in Java 8 and serve as a Spring Boot showcase, while its API remains independent of client language and framework choices.",
+      "priority": "must",
+      "acceptance_criteria": []
+    },
+    {
+      "id": "CON-002",
+      "text": "Third-party software shall use compatible open-source licenses and be installable through a package manager or an installer.",
+      "priority": "must",
+      "acceptance_criteria": []
+    },
+    {
+      "id": "CON-003",
+      "text": "The project shall compile on macOS, Linux and Windows.",
+      "priority": "must",
+      "acceptance_criteria": []
+    },
+    {
+      "id": "CON-004",
+      "text": "The application shall be deployable through standard means on a Linux-based server.",
+      "priority": "must",
+      "acceptance_criteria": []
+    },
+    {
+      "id": "CON-005",
+      "text": "The application shall remain suitable for a memory-constrained shared or cloud host, but the source provides no numeric memory limit.",
+      "priority": "must",
+      "acceptance_criteria": []
+    },
+    {
+      "id": "CON-006",
+      "text": "The project shall be maintainable by one developer.",
+      "priority": "must",
+      "acceptance_criteria": []
+    },
+    {
+      "id": "CON-007",
+      "text": "The historical delivery plan targeted an initial release in March 2014 and a later upgrade from beta to a final Spring Boot release.",
+      "priority": "must",
+      "acceptance_criteria": []
+    },
+    {
+      "id": "CON-008",
+      "text": "The project shall be IDE-independent and compilable from the command line with standard build tools.",
+      "priority": "must",
+      "acceptance_criteria": []
+    },
+    {
+      "id": "CON-009",
+      "text": "The project shall keep complete version-control history, expose a public primary branch on GitHub and link it to the project blog.",
+      "priority": "must",
+      "acceptance_criteria": []
+    },
+    {
+      "id": "CON-010",
+      "text": "Functional correctness and integration behavior shall be tested with JUnit, and code coverage shall be measured with JaCoCo.",
+      "priority": "must",
+      "acceptance_criteria": []
+    },
+    {
+      "id": "CON-011",
+      "text": "The software and its documentation shall be published as open source under the Apache License 2.0.",
+      "priority": "must",
+      "acceptance_criteria": []
+    },
+    {
+      "id": "CON-012",
+      "text": "Architecture documentation shall follow the English arc42 template version 6.5.",
+      "priority": "must",
+      "acceptance_criteria": []
+    },
+    {
+      "id": "CON-013",
+      "text": "Java source code shall follow the Java programming conventions enforced by Checkstyle.",
+      "priority": "must",
+      "acceptance_criteria": []
+    },
+    {
+      "id": "CON-014",
+      "text": "Project artifacts and the associated blog shall use English.",
+      "priority": "must",
+      "acceptance_criteria": []
+    },
+    {
+      "id": "CON-015",
+      "text": "Project naming conventions shall be checked automatically with jQAssistant.",
+      "priority": "must",
+      "acceptance_criteria": []
+    },
+    {
+      "id": "CON-016",
+      "text": "The application shall support exactly one user with write permissions.",
+      "priority": "must",
+      "acceptance_criteria": []
+    }
+  ],
+  "design_preferences": {
+    "metric_priorities": [
+      "response_time_p95",
+      "cpu_utilisation",
+      "sustainable_throughput",
+      "scaling_gain"
+    ]
+  },
+  "operating_conditions": {
+    "critical_scenarios": null,
+    "expected_load": null,
+    "peak_load": null,
+    "data_volume": null,
+    "growth": null,
+    "resource_budget": null
+  }
+}
