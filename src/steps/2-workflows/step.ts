@@ -6,17 +6,19 @@ import type { DataRecord, OperationRecord, RuleRecord, SourceRef, WorkflowAnalys
 import { writeArtefact } from '../../core/artefacts.js';
 import type { ReasoningEffort } from '../../llm/config.js';
 import { callStructured, type StructuredCall, type StructuredResult, type Usage } from '../../llm/structured.js';
-import { buildOperationsSchema, buildSourceTable, buildWorkflowsSchema, type KeptOperation, type LlmWorkflow, type SourceTable } from './contract.js';
+import { buildOperationsSchema, buildSourceTable, buildWorkflowsSchema, functionalKeys, type KeptOperation, type LlmWorkflow, type SourceTable } from './contract.js';
 import { fold, normalizeOperations, normalizeWorkflows } from './normalize.js';
-import { buildOperationsMessages, buildWorkflowsMessages } from './prompt.js';
+import { type Answers, buildOperationsMessages, buildWorkflowsMessages, type Described, type OperationsScope } from './prompt.js';
 import { checkOperations, checkWorkflows, emptyResult, notAList, orphanOperation, type StepFinding, uncoveredRequirement } from './rules.js';
 
 const STEP = '2-workflows';
 const DEFAULT_BATCH_SIZE = 20;
 
 export interface WorkflowsOptions {
-  /** Questions the BA has already answered. */
+  /** Questions the BA has answered, in the BA's own words. */
   answered?: readonly AnsweredClarification[];
+  /** Answers the pipeline assumed (the recommended option) for questions the BA has not answered yet. */
+  assumed?: readonly AnsweredClarification[];
   /** Where this step's artefacts go; every call gets its own sub-directory. */
   artefactDir: string;
   /** Distinguishes repeated runs of the same prompt in the cache. */
@@ -24,7 +26,7 @@ export interface WorkflowsOptions {
   reasoningEffort?: ReasoningEffort;
   /** Passed to the wrapper; false forces new calls (measurements). */
   useCache?: boolean;
-  /** Requirements per operations call. Default 20. */
+  /** Functional requirements per operations call. Default 20. Non-functional requirements and constraints always go in one call. */
   batchSize?: number;
 }
 
@@ -63,6 +65,37 @@ const unique = <T>(items: T[]): T[] => [...new Set(items)];
 interface KeptWorkflow {
   id: string;
   record: LlmWorkflow;
+}
+
+/** Data names and rule texts of the kept operations, each once (first spelling wins), for the next call. */
+function describedSoFar(operations: readonly KeptOperation[]): Described {
+  const once = (texts: string[]) => {
+    const seen = new Map<string, string>();
+    for (const text of texts) if (!seen.has(fold(text))) seen.set(fold(text), text);
+    return [...seen.values()];
+  };
+  return { operations, dataNames: once(operations.flatMap((op) => [...op.reads, ...op.writes])), ruleTexts: once(operations.flatMap((op) => op.rules)) };
+}
+
+/** One operations call: which requirements it describes and which source keys it may cite. */
+interface OperationsCall {
+  name: string;
+  scope: OperationsScope;
+  batch: string[];
+  keys: string[];
+}
+
+/** Functional requirements in batches, then one call for all non-functional requirements and constraints. */
+function planOperationsCalls(input: SystemInput, table: SourceTable, batchSize: number): OperationsCall[] {
+  const plan: OperationsCall[] = [];
+  const functional = input.functional_requirements.map((r) => r.id);
+  const keys = functionalKeys(input, table);
+  for (let start = 0, n = 1; start < functional.length; start += batchSize, n++) {
+    plan.push({ name: `operations-${n}`, scope: 'functional', batch: functional.slice(start, start + batchSize), keys });
+  }
+  const other = [...input.non_functional_requirements, ...input.constraints].map((r) => r.id);
+  if (other.length > 0) plan.push({ name: 'operations-nfr', scope: 'non-functional', batch: other, keys: table.keys });
+  return plan;
 }
 
 /** Catalogs and reverse relations from the kept records; pure. */
@@ -108,21 +141,20 @@ function derive(operations: readonly KeptOperation[], workflows: readonly KeptWo
 }
 
 /**
- * Step 2 (report 4.3.2): operations in batches, then one call for light
- * workflows, from the validated input plus the answered questions. Code assigns
- * every id and derives every reverse relation. Does not mutate its arguments.
+ * Step 2 (report 4.3.2): operations for the functional requirements in batches,
+ * one operations call for the non-functional requirements and constraints, then
+ * one call for light workflows, from the validated input plus the answers. Code
+ * assigns every id and derives every reverse relation. Does not mutate its arguments.
  */
 export async function analyseWorkflows(input: SystemInput, options: WorkflowsOptions, deps: Partial<WorkflowsDeps> = {}): Promise<WorkflowsResult> {
   const { artefactDir } = options;
-  const answered = options.answered ?? [];
+  const answers: Answers = { answered: options.answered ?? [], assumed: options.assumed ?? [] };
   const batchSize = options.batchSize ?? DEFAULT_BATCH_SIZE;
   if (!Number.isInteger(batchSize) || batchSize < 1) throw new Error(`batchSize must be a positive integer, got ${batchSize}`);
 
   const table = buildSourceTable(input);
   const sourceKeys = new Set(table.keys);
-  const requirementIds = [...input.functional_requirements, ...input.non_functional_requirements, ...input.constraints].map((r) => r.id);
-  const operationsSchema = buildOperationsSchema(input.actors, table.keys);
-  writeArtefact(artefactDir, 'input.json', { input, answered });
+  writeArtefact(artefactDir, 'input.json', { input, answered: answers.answered, assumed: answers.assumed });
 
   const call = deps.callStructured ?? callStructured;
   let usage: Usage = { promptTokens: 0, completionTokens: 0, totalTokens: 0, reasoningTokens: null, cachedTokens: null };
@@ -162,9 +194,9 @@ export async function analyseWorkflows(input: SystemInput, options: WorkflowsOpt
   let keptWorkflows: KeptWorkflow[] = [];
   let aborted = false;
 
-  for (let start = 0, n = 1; start < requirementIds.length; start += batchSize, n++) {
-    const batch = requirementIds.slice(start, start + batchSize);
-    const response = await ask(`operations-${n}`, operationsSchema, buildOperationsMessages(input, answered, batch, keptOperations));
+  for (const plan of planOperationsCalls(input, table, batchSize)) {
+    const messages = buildOperationsMessages(input, answers, plan.batch, describedSoFar(keptOperations), plan.scope);
+    const response = await ask(plan.name, buildOperationsSchema(input.actors, plan.keys), messages);
     findings.push(...response.findings);
     if (!response.ok) {
       aborted = true;
@@ -176,7 +208,7 @@ export async function analyseWorkflows(input: SystemInput, options: WorkflowsOpt
       aborted = true;
       break;
     }
-    const checked = checkOperations(normalized, { offset: normalizedOperations.length, actors: input.actors, sourceKeys, keptNames });
+    const checked = checkOperations(normalized, { offset: normalizedOperations.length, actors: input.actors, sourceKeys: new Set(plan.keys), keptNames });
     normalizedOperations.push(...normalized);
     for (const { index, record } of checked.kept) {
       const id = `OP${keptOperations.length + 1}`;
@@ -197,7 +229,7 @@ export async function analyseWorkflows(input: SystemInput, options: WorkflowsOpt
       attach([...coverage(), emptyResult()]);
     } else {
       const ids = keptOperations.map((op) => op.id);
-      const response = await ask('workflows', buildWorkflowsSchema(ids, table.keys), buildWorkflowsMessages(input, answered, keptOperations));
+      const response = await ask('workflows', buildWorkflowsSchema(ids, table.keys), buildWorkflowsMessages(input, answers, keptOperations));
       findings.push(...response.findings);
       let listed = false;
       if (response.ok) {

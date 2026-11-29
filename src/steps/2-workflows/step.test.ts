@@ -8,9 +8,9 @@ import { SystemInput } from '../../contracts/input.js';
 import { DataRecord, OperationRecord, RuleRecord, SourceRef, SYSTEM_ACTOR, WorkflowAnalysis, WorkflowRecord } from '../../contracts/workflows.js';
 import { toProviderSchema } from '../../llm/schema.js';
 import type { StructuredCall, StructuredResult } from '../../llm/structured.js';
-import { buildOperationsSchema, buildSourceTable, buildWorkflowsSchema, type KeptOperation, sourceKey } from './contract.js';
+import { buildOperationsSchema, buildSourceTable, buildWorkflowsSchema, functionalKeys, type KeptOperation, sourceKey } from './contract.js';
 import { normalizeOperation, normalizeOperations, normalizeWorkflow, normalizeWorkflows } from './normalize.js';
-import { buildOperationsMessages, buildWorkflowsMessages } from './prompt.js';
+import { buildOperationsMessages, buildWorkflowsMessages, type Described } from './prompt.js';
 import { RULES } from './rules.js';
 import { analyseWorkflows } from './step.js';
 
@@ -45,6 +45,8 @@ const wfs = (...records: unknown[]) => ({ workflows: records });
 
 type Script = Array<Record<string, unknown> | 'fail'>;
 interface FakeOptions {
+  /** Answer of the operations-nfr call; it does not take a script entry. Default: no operation. */
+  nfr?: Record<string, unknown> | 'fail';
   /** Wrapper findings added to every ok answer. */
   findings?: Finding[];
   writeFiles?: boolean;
@@ -52,11 +54,15 @@ interface FakeOptions {
   track?: { inFlight: number; max: number };
 }
 
-/** Fake callStructured: call n gets script[n] (the last entry repeats); 'fail' is a timeout. */
+/**
+ * Fake callStructured: the n-th call other than operations-nfr gets script[n] (the last entry
+ * repeats); operations-nfr gets options.nfr. 'fail' is a timeout.
+ */
 function fakeLlm(script: Script, options: FakeOptions = {}) {
   const calls: StructuredCall[] = [];
+  let scripted = 0;
   const callStructured = async (call: StructuredCall): Promise<StructuredResult> => {
-    const entry = script[Math.min(calls.length, script.length - 1)]!;
+    const entry = call.name === 'operations-nfr' ? (options.nfr ?? ops()) : script[Math.min(scripted++, script.length - 1)]!;
     calls.push(call);
     if (options.track) {
       options.track.inFlight++;
@@ -179,7 +185,7 @@ describe('contract.ts', () => {
       expect([...item.required].sort()).toEqual(['actors', 'basis', 'name', 'reads', 'rules', 'sources', 'writes']);
       expect(item.properties.actors.items.enum).toEqual([...input.actors, 'system']);
       expect(item.properties.sources.items.enum).toEqual(keys);
-      expect(item.properties.basis.enum).toEqual(['explicit', 'inferred']);
+      expect(item.properties.basis.enum).toEqual(['explicit', 'inferred', 'unknown']);
     });
     it('workflows schema', () => {
       const json: any = toProviderSchema(buildWorkflowsSchema(['OP1', 'OP2'], keys));
@@ -202,8 +208,11 @@ describe('contract.ts', () => {
       expect(wfSchema.safeParse(wfs(wf({ operationIds: ['OP1', 'OP2'] }))).success).toBe(true);
       expect(wfSchema.safeParse({ workflows: [] }).success).toBe(true);
     });
+    it('accepts basis unknown (an operation resting on an assumed answer)', () => {
+      expect(opsSchema.safeParse(ops(op({ basis: 'unknown' }))).success).toBe(true);
+    });
     it('rejects values outside the enums', () => {
-      expect(opsSchema.safeParse(ops(op({ basis: 'unknown' }))).success).toBe(false);
+      expect(opsSchema.safeParse(ops(op({ basis: 'maybe' }))).success).toBe(false);
       expect(opsSchema.safeParse(ops(op({ actors: ['Bác sĩ'] }))).success).toBe(false);
       expect(opsSchema.safeParse(ops(op({ sources: ['R9'] }))).success).toBe(false);
       expect(wfSchema.safeParse(wfs(wf({ operationIds: ['OP9'] }))).success).toBe(false);
@@ -213,12 +222,18 @@ describe('contract.ts', () => {
 
 // ---------------------------------------------------------------------------
 describe('prompt.ts', () => {
-  const batch = ['R1', 'R2', 'R3', 'R4', 'R5'];
+  const batch = ['R1', 'R2'];
   const kept: KeptOperation[] = [
     { id: 'OP1', name: 'Xác nhận đặt lịch', actors: ['Bệnh nhân'], sources: ['R1', 'R1#2'], reads: ['Slot'], writes: ['Lịch hẹn'], rules: ['Tối đa một lịch cho một slot.'], basis: 'explicit' },
     { id: 'OP2', name: 'Hủy lịch hẹn', actors: ['system'], sources: ['R2#1'], reads: ['Lịch hẹn'], writes: ['Lịch sử hủy'], rules: ['Hủy lịch giải phóng slot.'], basis: 'inferred' },
   ];
+  const nothing: Described = { operations: [], dataNames: [], ruleTexts: [] };
+  const described: Described = { operations: kept, dataNames: ['Slot', 'Lịch hẹn', 'Lịch sử hủy'], ruleTexts: ['Tối đa một lịch cho một slot.', 'Hủy lịch giải phóng slot.'] };
+  const baOnly = { answered, assumed: [] };
+  const assumedOnly = { answered: [], assumed: answered };
+  const none = { answered: [], assumed: [] };
   const user = (messages: { content: string }[]) => messages[1]!.content;
+  const sectionOf = (text: string, title: string) => text.split(`## ${title}\n`)[1]!.split('\n\n## ')[0]!;
 
   function expectWholeInput(text: string, input: SystemInput) {
     expect(text).toContain(input.title);
@@ -236,7 +251,7 @@ describe('prompt.ts', () => {
   }
 
   it('operations message holds the whole clinic input and the answers', () => {
-    const messages = buildOperationsMessages(clinic, answered, batch, []);
+    const messages = buildOperationsMessages(clinic, baOnly, batch, nothing, 'functional');
     expect(messages.map((m) => m.role)).toEqual(['system', 'user']);
     expectWholeInput(user(messages), clinic);
     expect(user(messages)).toContain(answered[0]!.question);
@@ -244,36 +259,57 @@ describe('prompt.ts', () => {
   });
 
   it('operations message holds the whole mama-crm input', () => {
-    expectWholeInput(user(buildOperationsMessages(mamaCrm, [], ['FR-001'], [])), mamaCrm);
+    expectWholeInput(user(buildOperationsMessages(mamaCrm, none, ['FR-001'], nothing, 'functional')), mamaCrm);
   });
 
-  it('no answer text without answers', () => {
-    const text = user(buildOperationsMessages(clinic, [], batch, []));
+  it('no answer text and no answer sections without answers', () => {
+    const text = user(buildOperationsMessages(clinic, none, batch, nothing, 'functional'));
     expect(text).not.toContain(answered[0]!.answer);
     expect(text).not.toContain(answered[0]!.question);
+    expect(text).not.toContain('## Questions already answered by the BA');
+    expect(text).not.toContain('## Assumed answers (not confirmed by the BA)');
+  });
+
+  it('assumed answers: own section right after the BA answers, same line format', () => {
+    const both = { answered, assumed: [{ question: 'Q2?', requirementIds: ['R1', 'R4'], answer: 'A2.' }] };
+    for (const text of [user(buildOperationsMessages(clinic, both, batch, nothing, 'functional')), user(buildWorkflowsMessages(clinic, both, kept))]) {
+      const titles = text.split('\n').filter((l) => l.startsWith('## '));
+      expect(titles.indexOf('## Assumed answers (not confirmed by the BA)')).toBe(titles.indexOf('## Questions already answered by the BA') + 1);
+      expect(sectionOf(text, 'Assumed answers (not confirmed by the BA)')).toBe('1. [R1, R4] Question: Q2?\n   Answer: A2.');
+      expect(sectionOf(text, 'Questions already answered by the BA')).toBe(`1. [R2] Question: ${answered[0]!.question}\n   Answer: ${answered[0]!.answer}`);
+    }
+  });
+
+  it('assumed answers without BA answers: only the assumed section', () => {
+    const text = user(buildOperationsMessages(clinic, assumedOnly, batch, nothing, 'functional'));
+    expect(text).not.toContain('## Questions already answered by the BA');
+    expect(sectionOf(text, 'Assumed answers (not confirmed by the BA)')).toContain(answered[0]!.answer);
   });
 
   it('batch section is last, one id per line, in order', () => {
-    const text = user(buildOperationsMessages(clinic, answered, ['R4', 'R1'], []));
+    const text = user(buildOperationsMessages(clinic, baOnly, ['R4', 'R1'], nothing, 'functional'));
     const lines = text.split('\n');
     const at = lines.indexOf('## Requirements to describe now');
     expect(at).toBeGreaterThan(0);
     expect(lines.slice(at + 1)).toEqual(['- R4', '- R1']);
-    expect(text).not.toContain('## Operations already described');
+    for (const title of ['Operations already described', 'Data already named', 'Rules already worded']) expect(text).not.toContain(`## ${title}`);
   });
 
-  it('lists kept operations before the batch section', () => {
-    const text = user(buildOperationsMessages(clinic, answered, batch, kept));
+  it('lists kept operations, data names and rule texts, in that order, before the batch section', () => {
+    const text = user(buildOperationsMessages(clinic, baOnly, ['R3', 'R4', 'R5'], described, 'non-functional'));
     const lines = text.split('\n');
-    const kAt = lines.indexOf('## Operations already described');
-    expect(kAt).toBeGreaterThan(0);
-    expect(kAt).toBeLessThan(lines.indexOf('## Requirements to describe now'));
-    expect(lines).toContain('- OP1: Xác nhận đặt lịch');
-    expect(lines).toContain('- OP2: Hủy lịch hẹn');
+    const at = (title: string) => lines.indexOf(`## ${title}`);
+    expect(at('Operations already described')).toBeGreaterThan(0);
+    expect(at('Data already named')).toBeGreaterThan(at('Operations already described'));
+    expect(at('Rules already worded')).toBeGreaterThan(at('Data already named'));
+    expect(at('Requirements to describe now')).toBeGreaterThan(at('Rules already worded'));
+    expect(sectionOf(text, 'Operations already described')).toBe('- OP1: Xác nhận đặt lịch\n- OP2: Hủy lịch hẹn');
+    expect(sectionOf(text, 'Data already named')).toBe('- Slot\n- Lịch hẹn\n- Lịch sử hủy');
+    expect(sectionOf(text, 'Rules already worded')).toBe('- Tối đa một lịch cho một slot.\n- Hủy lịch giải phóng slot.');
   });
 
   it('workflows message holds the input and every kept operation in full', () => {
-    const messages = buildWorkflowsMessages(clinic, answered, kept);
+    const messages = buildWorkflowsMessages(clinic, baOnly, kept);
     expect(messages.map((m) => m.role)).toEqual(['system', 'user']);
     expectWholeInput(user(messages), clinic);
     expect(user(messages)).toContain(answered[0]!.answer);
@@ -284,18 +320,33 @@ describe('prompt.ts', () => {
 
   it('workflows message ends by anchoring the output language on the first operation name', () => {
     // Live run of 15/11/2026: mama-crm workflows came back in German although input and operations are English.
-    const lines = user(buildWorkflowsMessages(clinic, answered, kept)).split('\n');
+    const lines = user(buildWorkflowsMessages(clinic, baOnly, kept)).split('\n');
     const at = lines.indexOf('## Output language');
     expect(at).toBeGreaterThan(lines.indexOf('## Operations'));
     expect(lines.slice(at + 1).join('\n')).toContain(`"${kept[0]!.name}"`);
     expect(lines.slice(at + 1).some((l) => l.startsWith('## '))).toBe(false);
   });
 
-  it('system prompts name the fields and forbid inventing', () => {
-    const o = buildOperationsMessages(clinic, [], batch, [])[0]!.content;
-    for (const word of ['name', 'actors', 'sources', 'reads', 'writes', 'rules', 'basis', 'explicit', 'inferred', 'system', 'Do not invent']) expect(o).toContain(word);
-    const w = buildWorkflowsMessages(clinic, [], kept)[0]!.content;
-    for (const word of ['operationIds', 'steps', 'conditions', 'exceptions', 'sources', 'Do not invent']) expect(w).toContain(word);
+  it('system prompts name the fields, forbid inventing and explain assumed answers', () => {
+    const assumedRule =
+      'The section `Assumed answers (not confirmed by the BA)` holds answers the pipeline assumed because the BA has not answered yet. Build on them where needed, but a record that exists, or holds a detail, only because of an assumed answer has `basis` `unknown`, never `explicit`; cite the requirement the question was about.';
+    for (const scope of ['functional', 'non-functional'] as const) {
+      const o = buildOperationsMessages(clinic, none, batch, nothing, scope)[0]!.content;
+      for (const word of ['name', 'actors', 'sources', 'reads', 'writes', 'rules', 'basis', 'explicit', 'inferred', 'unknown', 'system', 'Do not invent', 'Data already named', 'Rules already worded', assumedRule]) expect(o).toContain(word);
+      // Live runs before 29/11/2026: whether an NFR was cited depended on the batch it fell into.
+      expect(o).not.toContain('restricts an operation');
+    }
+    const w = buildWorkflowsMessages(clinic, none, kept)[0]!.content;
+    for (const word of ['operationIds', 'steps', 'conditions', 'exceptions', 'sources', 'Do not invent', 'Assumed answers (not confirmed by the BA)']) expect(w).toContain(word);
+  });
+
+  it('the two operations scopes ask for different things', () => {
+    const functional = buildOperationsMessages(clinic, none, batch, nothing, 'functional')[0]!.content;
+    const other = buildOperationsMessages(clinic, none, ['R3'], nothing, 'non-functional')[0]!.content;
+    expect(functional).not.toBe(other);
+    expect(functional).toContain('functional requirements');
+    expect(other).toContain('non-functional requirements and constraints');
+    expect(other).toContain('Never repeat or restate a listed operation');
   });
 });
 
@@ -329,12 +380,14 @@ describe('normalize.ts', () => {
   it('actors: canonical spelling for case and whitespace variants, repeats removed, unknown passed on trimmed', () => {
     expect(norm(op({ actors: ['  bệnh   NHÂN ', 'SYSTEM', 'Bệnh nhân', ' Bác sĩ '] })).actors).toEqual(['Bệnh nhân', 'system', 'Bác sĩ']);
   });
-  it('basis folding', () => {
+  it('basis folding; a value outside the list is marked as replaced, a chosen unknown is not', () => {
     expect(norm(op({ basis: ' Explicit ' })).basis).toBe('explicit');
     expect(norm(op({ basis: 'INFERRED' })).basis).toBe('inferred');
-    expect(norm(op({ basis: 'maybe' })).basis).toBe('unknown');
-    expect(norm(op({ basis: 'unknown' })).basis).toBe('unknown');
+    expect(norm(op({ basis: ' maybe ' }))).toMatchObject({ basis: 'unknown', replaced: { basis: 'maybe' } });
+    expect(norm(op({ basis: 'Unknown' }))).toMatchObject({ basis: 'unknown' });
+    expect(norm(op({ basis: 'unknown' }))).not.toHaveProperty('replaced');
     expect(norm(op({ basis: 5 })).basis).toBe(5);
+    expect(norm(op({ replaced: { basis: 'x' } }))).not.toHaveProperty('replaced');
   });
   it('anything else is returned unchanged and nothing throws', () => {
     for (const raw of ['x', null, undefined, 7, []]) {
@@ -365,44 +418,89 @@ describe('normalize.ts', () => {
 
 // ---------------------------------------------------------------------------
 describe('calls', () => {
-  it('clinic: operations-1 then workflows, all with step 2-workflows', async () => {
+  const batchOf = (c: StructuredCall) => c.messages[1]!.content.split('## Requirements to describe now\n')[1]!.split('\n').map((l) => l.slice(2));
+  const text = (c: StructuredCall) => c.messages[1]!.content;
+
+  it('clinic: operations-1 (R1, R2), operations-nfr (R3, R4, R5), then workflows, all with step 2-workflows', async () => {
     const llm = fakeLlm([ops(op()), wfs(wf())]);
     await analyseWorkflows(clinic, { artefactDir: dir, answered }, llm.deps);
-    expect(llm.calls.map((c) => c.name)).toEqual(['operations-1', 'workflows']);
+    expect(llm.calls.map((c) => c.name)).toEqual(['operations-1', 'operations-nfr', 'workflows']);
+    expect(batchOf(llm.calls[0]!)).toEqual(['R1', 'R2']);
+    expect(batchOf(llm.calls[1]!)).toEqual(['R3', 'R4', 'R5']);
     for (const c of llm.calls) expect(c.step).toBe('2-workflows');
+    expect(llm.calls[0]!.messages[0]!.content).not.toBe(llm.calls[1]!.messages[0]!.content);
   });
 
-  it('mama-crm: three batches of 20, 20 and 11, then workflows', async () => {
-    const script: Script = [ops(op({ name: 'Op 1', sources: ['FR-001'] })), ops(op({ name: 'Op 2', sources: ['FR-001'] })), ops(op({ name: 'Op 3', sources: ['FR-001'] })), wfs(wf())];
-    const llm = fakeLlm(script);
+  it('mama-crm: the 19 functional requirements in one batch, the 32 others in one call, then workflows', async () => {
+    const llm = fakeLlm([ops(op({ name: 'Op 1', sources: ['FR-001'] })), wfs(wf())], { nfr: ops(op({ name: 'Op 2', sources: ['NFR-SEC-002'] })) });
     await analyseWorkflows(mamaCrm, { artefactDir: dir }, llm.deps);
-    expect(llm.calls.map((c) => c.name)).toEqual(['operations-1', 'operations-2', 'operations-3', 'workflows']);
-    const ids = requirementsOf(mamaCrm).map((r) => r.id);
-    const batchOf = (c: StructuredCall) => c.messages[1]!.content.split('## Requirements to describe now\n')[1]!.split('\n').map((l) => l.slice(2));
-    expect(batchOf(llm.calls[0]!)).toEqual(ids.slice(0, 20));
-    expect(batchOf(llm.calls[1]!)).toEqual(ids.slice(20, 40));
-    expect(batchOf(llm.calls[2]!)).toEqual(ids.slice(40));
-    const text = (n: number) => llm.calls[n]!.messages[1]!.content;
-    expect(text(0)).not.toContain('## Operations already described');
-    expect(text(1)).toContain('- OP1: Op 1');
-    expect(text(2)).toContain('- OP1: Op 1');
-    expect(text(2)).toContain('- OP2: Op 2');
-    for (const n of [0, 1, 2]) for (const r of requirementsOf(mamaCrm)) expect(text(n)).toContain(r.text);
+    expect(llm.calls.map((c) => c.name)).toEqual(['operations-1', 'operations-nfr', 'workflows']);
+    expect(batchOf(llm.calls[0]!)).toEqual(mamaCrm.functional_requirements.map((r) => r.id));
+    expect(batchOf(llm.calls[1]!)).toEqual([...mamaCrm.non_functional_requirements, ...mamaCrm.constraints].map((r) => r.id));
+    expect(batchOf(llm.calls[1]!)).toHaveLength(32);
+    expect(text(llm.calls[0]!)).not.toContain('## Operations already described');
+    expect(text(llm.calls[1]!)).toContain('- OP1: Op 1');
+    for (const n of [0, 1]) for (const r of requirementsOf(mamaCrm)) expect(text(llm.calls[n]!)).toContain(r.text);
+    expect(text(llm.calls[2]!)).toContain('[OP2] Op 2');
   });
 
-  it('batchSize 2 on clinic gives three operations calls', async () => {
-    const llm = fakeLlm([ops(op()), ops(op({ name: 'B' })), ops(op({ name: 'C' })), wfs(wf())]);
-    await analyseWorkflows(clinic, { artefactDir: dir, batchSize: 2 }, llm.deps);
-    expect(llm.calls.map((c) => c.name)).toEqual(['operations-1', 'operations-2', 'operations-3', 'workflows']);
+  it('batchSize splits only the functional requirements: mama-crm at 10 gives 10 + 9, then one call for the rest', async () => {
+    const script: Script = [ops(op({ name: 'Op 1', sources: ['FR-001'] })), ops(op({ name: 'Op 2', sources: ['FR-011'] })), wfs(wf())];
+    const llm = fakeLlm(script);
+    await analyseWorkflows(mamaCrm, { artefactDir: dir, batchSize: 10 }, llm.deps);
+    expect(llm.calls.map((c) => c.name)).toEqual(['operations-1', 'operations-2', 'operations-nfr', 'workflows']);
+    const fr = mamaCrm.functional_requirements.map((r) => r.id);
+    expect(batchOf(llm.calls[0]!)).toEqual(fr.slice(0, 10));
+    expect(batchOf(llm.calls[1]!)).toEqual(fr.slice(10));
+    expect(batchOf(llm.calls[2]!)).toHaveLength(32);
+    expect(text(llm.calls[2]!)).toContain('- OP1: Op 1\n- OP2: Op 2');
   });
 
-  it('schemas: operations calls use the operations schema, workflows call the kept ids', async () => {
+  it('batchSize 1 on clinic gives two functional calls and one non-functional call', async () => {
+    const llm = fakeLlm([ops(op()), ops(op({ name: 'B' })), wfs(wf())]);
+    await analyseWorkflows(clinic, { artefactDir: dir, batchSize: 1 }, llm.deps);
+    expect(llm.calls.map((c) => c.name)).toEqual(['operations-1', 'operations-2', 'operations-nfr', 'workflows']);
+  });
+
+  it('no non-functional call when there is no non-functional requirement or constraint', async () => {
+    const input = { ...structuredClone(clinic), non_functional_requirements: [], constraints: [] };
+    const llm = fakeLlm([ops(op()), wfs(wf())]);
+    await analyseWorkflows(input, { artefactDir: dir }, llm.deps);
+    expect(llm.calls.map((c) => c.name)).toEqual(['operations-1', 'workflows']);
+  });
+
+  it('later calls get the data names and rule texts already used, each once', async () => {
+    const first = op({ name: 'A', sources: ['R1'], reads: ['Slot'], writes: ['Lịch hẹn', ' slot'], rules: ['Một slot.'] });
+    const second = op({ name: 'B', sources: ['R2'], reads: ['LỊCH HẸN'], writes: ['Lịch sử hủy'], rules: ['một  SLOT.', 'Khác.'] });
+    const llm = fakeLlm([ops(first), ops(second), wfs(wf())]);
+    await analyseWorkflows(clinic, { artefactDir: dir, batchSize: 1 }, llm.deps);
+    expect(text(llm.calls[0]!)).not.toContain('## Data already named');
+    expect(text(llm.calls[1]!)).toContain('## Data already named\n- Slot\n- Lịch hẹn\n\n');
+    expect(text(llm.calls[1]!)).toContain('## Rules already worded\n- Một slot.\n\n');
+    expect(text(llm.calls[2]!)).toContain('## Data already named\n- Slot\n- Lịch hẹn\n- Lịch sử hủy\n\n');
+    expect(text(llm.calls[2]!)).toContain('## Rules already worded\n- Một slot.\n- Khác.\n\n');
+  });
+
+  it('assumed answers reach every call and input.json, apart from the BA answers', async () => {
+    const assumed: AnsweredClarification[] = [{ question: 'Ai xác nhận lịch?', requirementIds: ['R1'], answer: 'Hệ thống tự xác nhận.' }];
+    const llm = fakeLlm([ops(op()), wfs(wf())]);
+    await analyseWorkflows(clinic, { artefactDir: dir, answered, assumed }, llm.deps);
+    for (const c of llm.calls) {
+      expect(text(c)).toContain('## Assumed answers (not confirmed by the BA)\n1. [R1] Question: Ai xác nhận lịch?\n   Answer: Hệ thống tự xác nhận.');
+      expect(text(c)).toContain(answered[0]!.answer);
+    }
+    expect(readOut('input.json')).toEqual({ input: clinic, answered, assumed });
+  });
+
+  it('schemas: functional calls offer only functional keys, the non-functional call every key, workflows call the kept ids', async () => {
     const llm = fakeLlm([ops(...FIRST_AND_SECOND), wfs(wf())]);
     await analyseWorkflows(clinic, { artefactDir: dir }, llm.deps);
-    const keys = buildSourceTable(clinic).keys;
-    expect(toProviderSchema(llm.calls[0]!.schema)).toEqual(toProviderSchema(buildOperationsSchema(clinic.actors, keys)));
-    expect(toProviderSchema(llm.calls[1]!.schema)).toEqual(toProviderSchema(buildWorkflowsSchema(['OP1', 'OP2'], keys)));
-    const text = llm.calls[1]!.messages[1]!.content;
+    const table = buildSourceTable(clinic);
+    expect(functionalKeys(clinic, table)).toEqual(['R1', 'R1#1', 'R1#2', 'R2', 'R2#1', 'R2#2']);
+    expect(toProviderSchema(llm.calls[0]!.schema)).toEqual(toProviderSchema(buildOperationsSchema(clinic.actors, functionalKeys(clinic, table))));
+    expect(toProviderSchema(llm.calls[1]!.schema)).toEqual(toProviderSchema(buildOperationsSchema(clinic.actors, table.keys)));
+    expect(toProviderSchema(llm.calls[2]!.schema)).toEqual(toProviderSchema(buildWorkflowsSchema(['OP1', 'OP2'], table.keys)));
+    const text = llm.calls[2]!.messages[1]!.content;
     expect(text).toContain('OP1');
     expect(text).toContain('Xác nhận đặt lịch');
     expect(text).toContain('OP2');
@@ -420,9 +518,9 @@ describe('calls', () => {
 
   it('calls are strictly sequential', async () => {
     const track = { inFlight: 0, max: 0 };
-    const llm = fakeLlm([ops(op()), ops(op({ name: 'B' })), wfs(wf())], { track });
-    await analyseWorkflows(clinic, { artefactDir: dir, batchSize: 3 }, llm.deps);
-    expect(llm.calls).toHaveLength(3);
+    const llm = fakeLlm([ops(op()), ops(op({ name: 'B' })), wfs(wf())], { track, nfr: ops(op({ name: 'C' })) });
+    await analyseWorkflows(clinic, { artefactDir: dir, batchSize: 1 }, llm.deps);
+    expect(llm.calls).toHaveLength(4);
     expect(track.max).toBe(1);
   });
 
@@ -432,10 +530,10 @@ describe('calls', () => {
     expect(llm.calls).toHaveLength(0);
   });
 
-  it('does not mutate frozen input, answered or options', async () => {
+  it('does not mutate frozen input, answered, assumed or options', async () => {
     const input = deepFreeze(structuredClone(clinic));
     const frozenAnswers = deepFreeze(structuredClone(answered));
-    const options = deepFreeze({ artefactDir: dir, answered: frozenAnswers });
+    const options = deepFreeze({ artefactDir: dir, answered: frozenAnswers, assumed: frozenAnswers });
     const llm = fakeLlm([ops(op()), wfs(wf())]);
     const result = await analyseWorkflows(input, options, llm.deps);
     expect(result.ok).toBe(true);
@@ -446,9 +544,10 @@ describe('calls', () => {
 
 // ---------------------------------------------------------------------------
 describe('rules', () => {
-  const run = async (script: Script, options: Partial<Parameters<typeof analyseWorkflows>[1]> = {}) => {
-    const llm = fakeLlm(script);
-    const result = await analyseWorkflows(clinic, { artefactDir: dir, ...options }, llm.deps);
+  const run = async (script: Script, options: Partial<Parameters<typeof analyseWorkflows>[1]> & { nfr?: FakeOptions['nfr'] } = {}) => {
+    const { nfr, ...rest } = options;
+    const llm = fakeLlm(script, nfr === undefined ? {} : { nfr });
+    const result = await analyseWorkflows(clinic, { artefactDir: dir, ...rest }, llm.deps);
     return { ...result, llm };
   };
   const covering = [op({ sources: ['R1'] }), op({ name: 'Xem hồ sơ', sources: ['R2'] })];
@@ -504,6 +603,15 @@ describe('rules', () => {
     const r = await run([ops(op({ basis: 'maybe' }), ...covering.slice(1)), wfs(wf())]);
     expect(r.output.operations[0]!.basis).toBe('unknown');
     expect(byRule(r.findings, RULES.UNKNOWN_VALUE)).toEqual([{ ruleId: RULES.UNKNOWN_VALUE, severity: 'warning', path: '/operations/0/basis', message: expect.any(String), recordId: 'OP1' }]);
+    expect(byRule(r.findings, RULES.UNKNOWN_VALUE)[0]!.message).toContain('maybe');
+    expect(readOut('normalized.json').operations[0]).toMatchObject({ basis: 'unknown', replaced: { basis: 'maybe' } });
+  });
+
+  it('basis unknown chosen by the LLM (assumed answer) is kept without a finding', async () => {
+    const r = await run([ops(op({ basis: 'unknown' }), ...covering.slice(1)), wfs(wf())]);
+    expect(r.output.operations[0]!.basis).toBe('unknown');
+    expect(byRule(r.findings, RULES.UNKNOWN_VALUE)).toEqual([]);
+    expect(r.findings.filter((f) => f.recordId === 'OP1' && f.ruleId !== RULES.ORPHAN_OPERATION)).toEqual([]);
   });
 
   it('UNKNOWN-ACTOR: removed, record kept', async () => {
@@ -525,6 +633,16 @@ describe('rules', () => {
       ['/workflows/0/sources/1', 'W1', 'warning'],
     ]);
     for (const x of f) expect(x.message).toContain('R9#1');
+  });
+
+  it('UNKNOWN-SOURCE: a non-functional key in a functional call is removed; the non-functional call may cite every key', async () => {
+    const r = await run([ops(op({ sources: ['R2', 'R3', 'R5#1'] })), wfs(wf())], { nfr: ops(op({ name: 'Xem hồ sơ', sources: ['R4', 'R4#1', 'R1'] })) });
+    expect(r.output.operations[0]!.sources).toEqual([{ requirementId: 'R2', criterionIndex: null }]);
+    expect(r.output.operations[1]!.sources.map((s) => s.requirementId)).toEqual(['R4', 'R4', 'R1']);
+    expect(byRule(r.findings, RULES.UNKNOWN_SOURCE).map((x) => [x.path, x.recordId])).toEqual([
+      ['/operations/0/sources/1', 'OP1'],
+      ['/operations/0/sources/2', 'OP1'],
+    ]);
   });
 
   it('UNKNOWN-OPERATION: removed from the workflow', async () => {
@@ -564,10 +682,11 @@ describe('rules', () => {
     expect(dup).toEqual([{ ruleId: RULES.DUPLICATE_OPERATION, severity: 'info', path: '/operations/1', message: expect.any(String) }]);
   });
 
-  it('DUPLICATE-OPERATION: across batches, global index in the path', async () => {
-    const r = await run([ops(op()), ops(op({ name: 'HỦY lịch hẹn' })), ops(op({ name: 'C' })), wfs(wf())], { batchSize: 2 });
+  it('DUPLICATE-OPERATION: across batches and in the non-functional call, global index in the path', async () => {
+    const r = await run([ops(op()), ops(op({ name: 'HỦY lịch hẹn' })), wfs(wf())], { batchSize: 1, nfr: ops(op({ name: 'C', sources: ['R4'] }), op({ name: 'hủy lịch HẸN', sources: ['R4'] })) });
     expect(r.output.operations.map((o) => o.id)).toEqual(['OP1', 'OP2']);
-    expect(byRule(r.findings, RULES.DUPLICATE_OPERATION).map((f) => f.path)).toEqual(['/operations/1']);
+    expect(r.output.operations.map((o) => o.name)).toEqual(['Hủy lịch hẹn', 'C']);
+    expect(byRule(r.findings, RULES.DUPLICATE_OPERATION).map((f) => f.path)).toEqual(['/operations/1', '/operations/3']);
   });
 
   it('DUPLICATE-WORKFLOW', async () => {
@@ -607,7 +726,7 @@ describe('rules', () => {
       const llm = fakeLlm([{ operations }]);
       const r = await analyseWorkflows(clinic, { artefactDir: dir }, llm.deps);
       expect(r.ok).toBe(false);
-      expect(llm.calls.map((c) => c.name)).toEqual(['operations-1']);
+      expect(llm.calls.map((c) => c.name)).toEqual(['operations-1', 'operations-nfr']);
       const f = byRule(r.findings, RULES.EMPTY_RESULT);
       expect(f).toEqual([{ ruleId: RULES.EMPTY_RESULT, severity: 'blocking', path: '/operations', message: expect.any(String) }]);
       expect(byRule(r.findings, RULES.UNCOVERED_REQUIREMENT)).toHaveLength(2);
@@ -625,8 +744,8 @@ describe('rules', () => {
     expect(w.map((f) => f.ruleId)).toEqual([RULES.UNKNOWN_OPERATION, RULES.UNKNOWN_OPERATION, RULES.UNKNOWN_SOURCE, RULES.NO_SOURCE]);
   });
 
-  it('QA: ORPHAN path uses the global index across batches and a dropped record; set-level order is ORPHAN then UNCOVERED', async () => {
-    const r = await run([ops(op({ sources: ['R1'] })), ops('junk', op({ name: 'Khác', sources: ['R1'] })), wfs(wf())], { batchSize: 3 });
+  it('QA: ORPHAN path uses the global index across calls and a dropped record; set-level order is ORPHAN then UNCOVERED', async () => {
+    const r = await run([ops(op({ sources: ['R1'] })), wfs(wf())], { nfr: ops('junk', op({ name: 'Khác', sources: ['R1'] })) });
     const orphan = byRule(r.findings, RULES.ORPHAN_OPERATION);
     expect(orphan).toHaveLength(1);
     expect(orphan[0]).toMatchObject({ path: '/operations/2', recordId: 'OP2' });
@@ -701,7 +820,7 @@ describe('result and failure paths', () => {
   it('clean run sums usage and latency', async () => {
     const llm = fakeLlm([ops(op()), wfs(wf())]);
     const r = await analyseWorkflows(clinic, { artefactDir: dir }, llm.deps);
-    expect(r).toMatchObject({ ok: true, calls: 2, latencyMs: 10, usage: { promptTokens: 200, completionTokens: 80, totalTokens: 280, reasoningTokens: 50, cachedTokens: null } });
+    expect(r).toMatchObject({ ok: true, calls: 3, latencyMs: 15, usage: { promptTokens: 300, completionTokens: 120, totalTokens: 420, reasoningTokens: 75, cachedTokens: null } });
     expect(r.ok).toBe(!r.findings.some((f) => f.severity === 'blocking'));
   });
 
@@ -712,7 +831,7 @@ describe('result and failure paths', () => {
     expect(r.ok).toBe(true);
     expect(r.findings[0]).toEqual(wrapper);
     expect(r.findings[1]!.ruleId).toBe(RULES.UNKNOWN_ACTOR);
-    expect(r.findings.filter((f) => f.ruleId === 'LLM-FENCED-JSON')).toHaveLength(2);
+    expect(r.findings.filter((f) => f.ruleId === 'LLM-FENCED-JSON')).toHaveLength(3);
   });
 
   it('first operations call fails: its findings only, no further call', async () => {
@@ -726,7 +845,7 @@ describe('result and failure paths', () => {
 
   it('second operations call fails: batch 1 is kept, no third call', async () => {
     const llm = fakeLlm([ops(op()), 'fail']);
-    const r = await analyseWorkflows(clinic, { artefactDir: dir, batchSize: 2 }, llm.deps);
+    const r = await analyseWorkflows(clinic, { artefactDir: dir, batchSize: 1 }, llm.deps);
     expect(r.ok).toBe(false);
     expect(r.calls).toBe(2);
     expect(llm.calls).toHaveLength(2);
@@ -737,6 +856,15 @@ describe('result and failure paths', () => {
     expect(r.findings.some((f) => f.ruleId === 'LLM-TIMEOUT')).toBe(true);
     expect(byRule(r.findings, RULES.UNCOVERED_REQUIREMENT)).toEqual([]);
     expect(byRule(r.findings, RULES.EMPTY_RESULT)).toEqual([]);
+  });
+
+  it('non-functional call fails: the functional operations are kept, no workflows call', async () => {
+    const llm = fakeLlm([ops(...FIRST_AND_SECOND), wfs(wf())], { nfr: 'fail' });
+    const r = await analyseWorkflows(clinic, { artefactDir: dir }, llm.deps);
+    expect(r.ok).toBe(false);
+    expect(llm.calls.map((c) => c.name)).toEqual(['operations-1', 'operations-nfr']);
+    expect(r.output.operations).toHaveLength(2);
+    expect(r.findings.some((f) => f.ruleId === 'LLM-TIMEOUT')).toBe(true);
   });
 
   it('no operation kept: no workflows call', async () => {
@@ -752,7 +880,7 @@ describe('result and failure paths', () => {
     const llm = fakeLlm([ops(...FIRST_AND_SECOND), 'fail']);
     const r = await analyseWorkflows(clinic, { artefactDir: dir }, llm.deps);
     expect(r.ok).toBe(false);
-    expect(r.calls).toBe(2);
+    expect(r.calls).toBe(3);
     expect(r.output.operations).toHaveLength(2);
     expect(r.output.data.length).toBeGreaterThan(0);
     expect(r.output.rules.length).toBeGreaterThan(0);
@@ -767,14 +895,14 @@ describe('result and failure paths', () => {
 // ---------------------------------------------------------------------------
 describe('artefacts', () => {
   it('clean run: step files at the top, one sub-directory per call', async () => {
-    const llm = fakeLlm([ops(op({ name: '  Xác nhận ', sources: ['R1'] })), ops(op({ name: ' B ', sources: ['R2'] })), wfs(wf())], { writeFiles: true });
-    const result = await analyseWorkflows(clinic, { artefactDir: dir, answered, batchSize: 3 }, llm.deps);
-    expect(llm.calls.map((c) => c.artefactDir)).toEqual([join(dir, 'operations-1'), join(dir, 'operations-2'), join(dir, 'workflows')]);
+    const llm = fakeLlm([ops(op({ name: '  Xác nhận ', sources: ['R1'] })), ops(op({ name: ' B ', sources: ['R2'] })), wfs(wf())], { writeFiles: true, nfr: ops(op({ name: 'C ', sources: ['R4'] })) });
+    const result = await analyseWorkflows(clinic, { artefactDir: dir, answered, batchSize: 1 }, llm.deps);
+    expect(llm.calls.map((c) => c.artefactDir)).toEqual([join(dir, 'operations-1'), join(dir, 'operations-2'), join(dir, 'operations-nfr'), join(dir, 'workflows')]);
     for (const c of llm.calls) expect(existsSync(join(c.artefactDir, 'raw.json'))).toBe(true);
     expect(readOut('operations-1/raw.json')).toEqual(ops(op({ name: '  Xác nhận ', sources: ['R1'] })));
-    expect(readOut('input.json')).toEqual({ input: clinic, answered });
+    expect(readOut('input.json')).toEqual({ input: clinic, answered, assumed: [] });
     expect(readOut('normalized.json')).toEqual({
-      operations: [op({ name: 'Xác nhận', sources: ['R1'] }), op({ name: 'B', sources: ['R2'] })],
+      operations: [op({ name: 'Xác nhận', sources: ['R1'] }), op({ name: 'B', sources: ['R2'] }), op({ name: 'C', sources: ['R4'] })],
       workflows: [wf()],
     });
     expect(readOut('output.json')).toEqual({ ...result.output, calls: result.calls });
@@ -794,7 +922,7 @@ describe('artefacts', () => {
     ['operations not a list', [{ operations: 1 }] as Script],
   ])('all four step files are written when %s', async (_label, script) => {
     const result = await analyseWorkflows(clinic, { artefactDir: dir }, fakeLlm(script).deps);
-    expect(readOut('input.json')).toEqual({ input: clinic, answered: [] });
+    expect(readOut('input.json')).toEqual({ input: clinic, answered: [], assumed: [] });
     expect(readOut('normalized.json')).toHaveProperty('operations');
     expect(readOut('normalized.json')).toHaveProperty('workflows');
     expect(readOut('output.json')).toEqual({ ...result.output, calls: result.calls });
@@ -871,7 +999,12 @@ describe('gold fixture', () => {
       basis: x.basis,
     }));
     const workflows = analysis.workflows.map((w) => ({ name: w.name, operationIds: w.operationIds, steps: w.steps, conditions: w.conditions, exceptions: w.exceptions, sources: w.sources.map(keyOf) }));
-    const result = await analyseWorkflows(clinic, { artefactDir: dir, answered }, fakeLlm([{ operations }, { workflows }]).deps);
+    const functional = new Set(clinic.functional_requirements.map((r) => r.id));
+    const isFunctional = (o: { sources: string[] }) => o.sources.every((key) => functional.has(table.refs.get(key)!.requirementId));
+    // Kept order is functional calls first, so the gold must list its functional operations first.
+    expect(operations.map(isFunctional)).toEqual([...operations.filter(isFunctional), ...operations.filter((o) => !isFunctional(o))].map(isFunctional));
+    const llm = fakeLlm([{ operations: operations.filter(isFunctional) }, { workflows }], { nfr: { operations: operations.filter((o) => !isFunctional(o)) } });
+    const result = await analyseWorkflows(clinic, { artefactDir: dir, answered }, llm.deps);
     expect(result.output).toEqual(analysis);
     expect(result.ok).toBe(true);
     expect(result.findings.filter((f) => f.severity !== 'info')).toEqual([]);

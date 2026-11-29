@@ -4,8 +4,9 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { SystemInput } from '../../contracts/input.js';
 import { analyseWorkflows, type WorkflowsOptions, type WorkflowsResult } from './step.js';
 
-// Step 2 against the real provider: 4 runs (clinic with the BA answers × 3, mama-crm × 1).
-// 10 LLM calls when nothing is retried (2 per clinic run, 4 for mama-crm), below the default LLM_MAX_CALLS of 20.
+// Step 2 against the real provider: 5 runs (clinic with the BA answers × 3, clinic with the same
+// answer given as an assumed one × 1, mama-crm × 1). 15 LLM calls when nothing is retried (3 per run:
+// functional operations, non-functional operations, workflows), below the default LLM_MAX_CALLS of 40.
 // Run with `LIVE_LLM=1 pnpm vitest run src/steps/2-workflows`.
 // Artefacts go to out/live/2-workflows/<timestamp>/<run name>/.
 // Runs are made one after the other: the provider account allows one request at a time.
@@ -28,7 +29,7 @@ const fresh = process.env.LIVE_FRESH === '1' ? { useCache: false } : {};
 // effort is part of the cache key, so a different value in .env would silently measure something else.
 const REASONING_EFFORT = 'low' as const;
 
-const runs: { name: string; result: WorkflowsResult }[] = [];
+const runs: { name: string; input: SystemInput; result: WorkflowsResult }[] = [];
 
 function count<T>(items: T[], key: (item: T) => string): string {
   const counts: Record<string, number> = {};
@@ -36,15 +37,16 @@ function count<T>(items: T[], key: (item: T) => string): string {
   return Object.entries(counts).map(([k, n]) => `${k}=${n}`).join(' ') || '-';
 }
 
-async function run(name: string, input: SystemInput, extra: { answered?: WorkflowsOptions['answered']; sample: number }): Promise<WorkflowsResult> {
+async function run(name: string, input: SystemInput, extra: { answered?: WorkflowsOptions['answered']; assumed?: WorkflowsOptions['assumed']; sample: number }): Promise<WorkflowsResult> {
   const result = await analyseWorkflows(input, {
     artefactDir: artefactDir(name),
     sample: extra.sample,
     reasoningEffort: REASONING_EFFORT,
     ...(extra.answered === undefined ? {} : { answered: extra.answered }),
+    ...(extra.assumed === undefined ? {} : { assumed: extra.assumed }),
     ...fresh,
   });
-  runs.push({ name, result });
+  runs.push({ name, input, result });
   return result;
 }
 
@@ -55,15 +57,26 @@ function check(result: WorkflowsResult, expectation: { minOperations: number; mi
   expect(result.output.workflows.length).toBeGreaterThanOrEqual(expectation.minWorkflows);
 }
 
+/** Requirements cited by some operation: all, and how many of them are not functional. */
+function cited(input: SystemInput, result: WorkflowsResult): string {
+  const ids = new Set(result.output.operations.flatMap((op) => op.sources.map((s) => s.requirementId)));
+  const functional = new Set(input.functional_requirements.map((r) => r.id));
+  const total = input.functional_requirements.length + input.non_functional_requirements.length + input.constraints.length;
+  return `${ids.size}/${total} (non-FR ${[...ids].filter((id) => !functional.has(id)).length})`;
+}
+
 afterAll(() => {
   console.table(
-    runs.map(({ name, result }) => ({
+    runs.map(({ name, input, result }) => ({
       run: name,
       ok: result.ok,
       operations: result.output.operations.length,
       workflows: result.output.workflows.length,
       data: result.output.data.length,
+      singleUseData: result.output.data.filter((d) => new Set([...d.readBy, ...d.writtenBy]).size === 1).length,
       rules: result.output.rules.length,
+      basis: count(result.output.operations, (op) => op.basis),
+      cited: cited(input, result),
       calls: result.calls,
       findings: count(result.findings, (f) => f.ruleId),
       prompt: result.usage.promptTokens,
@@ -94,6 +107,14 @@ describe('2-workflows (live)', { timeout: 15 * 60_000 }, () => {
           `${id} is cited by an operation`,
         ).toBe(true);
       }
+    }
+  });
+
+  it('C. clinic x 1 with the BA answer given as an assumed one: ok, minimum counts, R1/R2/R4 cited', async () => {
+    const result = await run('clinic-assumed-0', clinic, { assumed: answers.answers, sample: 0 });
+    check(result, clinicExpect);
+    for (const id of clinicExpect.mustCoverRequirementIds as string[]) {
+      expect(result.output.operations.some((operation) => operation.sources.some((s) => s.requirementId === id))).toBe(true);
     }
   });
 

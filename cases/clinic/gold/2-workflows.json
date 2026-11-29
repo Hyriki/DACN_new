@@ -1,5 +1,5 @@
 {
-  "note": "Output mong muốn của bước 2-workflows cho case clinic, viết tay từ cases/clinic/input.json và cases/clinic/answers.json (không phải kết quả chạy LLM). Đây là kỳ vọng viết tay, cần chủ đồ án review trước khi dùng làm chuẩn. Không thêm business fact nào ngoài input và câu trả lời của BA. OP1 có basis inferred vì R1 chỉ nói hai người đặt, không nói rõ actor nào đặt lịch. ID và các quan hệ ngược (readBy, writtenBy, operationIds của rule, workflowIds) theo đúng cách code của bước này cấp và suy ra.",
+  "note": "Output mong muốn của bước 2-workflows cho case clinic, viết tay từ cases/clinic/input.json và cases/clinic/answers.json (không phải kết quả chạy LLM). Đây là kỳ vọng viết tay, cần chủ đồ án review trước khi dùng làm chuẩn. Không thêm business fact nào ngoài input và câu trả lời của BA. basis chỉ xét hành động: explicit khi requirement, acceptance criterion hoặc câu trả lời của BA gọi tên chính hành động đó (người thực hiện được theo dõi riêng qua actors). Cả bốn operation đều explicit: R1 và tiêu chí của nó gọi tên việc xác nhận lịch cho một slot, R2 gọi tên việc hủy lịch, R4 gọi tên việc xem hồ sơ và xem dữ liệu phòng khám. R3 (hiệu năng) và R5 (triển khai local) không là nguồn của operation nào: bước 4 và bước 6 xét riêng từng requirement này. ID và các quan hệ ngược (readBy, writtenBy, operationIds của rule, workflowIds) theo đúng cách code của bước này cấp và suy ra.",
   "analysis": {
     "operations": [
       {
@@ -36,7 +36,7 @@
         "workflowIds": [
           "W1"
         ],
-        "basis": "inferred"
+        "basis": "explicit"
       },
       {
         "id": "OP2",
