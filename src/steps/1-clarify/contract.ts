@@ -7,6 +7,10 @@ const Text = z.string().regex(/\S/, { error: 'must not be empty or whitespace-on
 /** What the LLM may choose from. `unknown` is not offered; normalize maps any other value to it. */
 export const LlmKind = ClarificationKind.exclude(['unknown']);
 export const LlmNeededBy = NeededBy.exclude(['unknown']);
+/** How many options a question for the BA carries. */
+export const OPTION_COUNT = 3;
+/** Position of the recommended option, counted from 1 as the LLM reads the list; "none" when nothing is asked. */
+export const LlmRecommended = z.enum(['1', '2', '3', 'none']);
 
 /**
  * One issue as the LLM proposes it, checked per record after normalize.
@@ -19,6 +23,10 @@ export const LlmIssue = z.strictObject({
   summary: Text,
   affects: Text,
   question: Text.nullable(),
+  /** Possible answers to `question`; step 1 asks the LLM for exactly three. */
+  options: z.array(Text),
+  /** Index into `options` (0-based; the LLM answers "1".."3" or "none", normalize converts). */
+  recommended: z.number().int().min(0).nullable(),
   neededBy: NeededBy,
 });
 export type LlmIssue = z.infer<typeof LlmIssue>;
@@ -36,6 +44,8 @@ export function buildLlmSchema(requirementIds: readonly string[]) {
         summary: z.string(),
         affects: z.string(),
         question: z.string().nullable(),
+        options: z.array(z.string()),
+        recommended: LlmRecommended,
         neededBy: LlmNeededBy,
       }),
     ),

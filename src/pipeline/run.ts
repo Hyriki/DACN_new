@@ -12,6 +12,7 @@ import { mapRequirements } from '../steps/4-mapping/step.js';
 import { renderModel } from '../steps/8-render/step.js';
 import type { RunHandle } from '../store/run-store.js';
 import type { Scratch } from '../store/scratch.js';
+import { resolveAnswers } from './answers.js';
 import { openQuestions } from './open-questions.js';
 import { RunProgress, type Phase } from './progress.js';
 import { refine, type StepRun } from './refine.js';
@@ -22,8 +23,10 @@ import { toComponentModel } from './to-model.js';
 //
 // Phases. `all`: steps 0-8. `clarify`: steps 0-1 only, so the BA can answer step 1's questions
 // (the UI does this). `build`: steps 0 and 2-8 in the same run, with those answers.
-// Answers for steps 2-7: the file of `answersFile`, else the run's own answers.json (written by
-// the UI), else cases/<case>/answers.json. Step 1 always runs without answers.
+// Answers for steps 2-7: the BA's (the file of `answersFile`, else the run's own answers.json
+// written by the UI, else cases/<case>/answers.json), plus, for every step 1 question the BA
+// left unanswered, its recommended option as an assumption (answers.ts). Step 1 always runs
+// without answers.
 // Steps 5-7 loop (refine.ts): at most 2 restructure passes, each followed by steps 5-6 on the new
 // revision. Step 8 draws the latest revision.
 //
@@ -68,7 +71,7 @@ export async function runCase(options: RunCaseOptions, run: RunHandle, scratch: 
   const input = step0.input;
 
   const given = await readAnswers(options, run, caseFile('answers.json'));
-  const answered = given ? AnsweredClarification.array().parse(given.answers) : [];
+  const fromBa = given ? AnsweredClarification.array().parse(given.answers) : [];
 
   // Step 1: what the platform would ask the BA before any answer. The build phase reuses the
   // clarify phase's step 1 in the same run instead of asking again. Its issues are kept so that
@@ -86,7 +89,9 @@ export async function runCase(options: RunCaseOptions, run: RunHandle, scratch: 
     const asked = await run.json('1-clarify/output.json');
     if (asked) issues = ClarificationRecord.array().parse(asked.issues);
   }
-  console.log(`  answers given to steps 2-7: ${answered.length} (${given?.from ?? 'none'})`);
+  // A question the BA left unanswered goes on with its recommended option, as an assumption.
+  const { answered, assumed } = resolveAnswers(issues, fromBa);
+  console.log(`  answers given to steps 2-7: ${fromBa.length} from the BA (${given?.from ?? 'none'}), ${assumed.size} assumed from the recommended option (${[...assumed.keys()].join(', ') || '-'})`);
 
   // Step 2
   const step2 = await analyseWorkflows(input, { artefactDir: scratch.dir('2-workflows'), answered, ...common });
@@ -119,8 +124,8 @@ export async function runCase(options: RunCaseOptions, run: RunHandle, scratch: 
 
   // Step 8: no LLM.
   const model = toComponentModel(loop.model);
-  const open = openQuestions(issues, answered, model, loop.questions);
-  console.log(`  open questions for the BA: ${open.map((q) => q.id).join(', ') || '-'}`);
+  const open = openQuestions(issues, fromBa, model, loop.questions, assumed);
+  console.log(`  open questions for the BA: ${open.map((q) => (q.assumedAnswer === null ? q.id : `${q.id} (assumed)`)).join(', ') || '-'}`);
   writeArtefact(scratch.root, 'model.json', { revision: loop.model.revision, stopped: loop.stopped, openIssueIds: loop.openIssueIds, questions: loop.questions, openQuestions: open, ...model });
   const step8 = await draw(input, model, open.length, scratch);
   await progress.add({ step: '8-render', ok: step8.ok, summary: `${step8.displayed.componentIds.length} comps, ${step8.displayed.relationshipIds.length} rel drawn`, findings: step8.findings });

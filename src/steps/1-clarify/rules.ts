@@ -1,5 +1,5 @@
 import type { Finding, Severity } from '../../contracts/finding.js';
-import { LlmIssue } from './contract.js';
+import { LlmIssue, OPTION_COUNT } from './contract.js';
 
 // Rules of step 1. Per-record rules never block: a bad record is dropped or
 // fixed and the rest goes on. The only blocking case is a response without an
@@ -16,6 +16,15 @@ export const RULES = {
   NO_QUESTION: 'STEP1-NO-QUESTION',
   /** design_alternative with a question. The question is set to null. */
   QUESTION_ON_DESIGN: 'STEP1-QUESTION-ON-DESIGN',
+  /**
+   * A question for the BA without exactly OPTION_COUNT options. Fewer than two: the options are
+   * removed and the question is asked as an open one. More: the first OPTION_COUNT are kept.
+   */
+  OPTIONS: 'STEP1-OPTIONS',
+  /** A question with options but no recommended one among them: nothing is assumed when the BA does not answer. */
+  NO_RECOMMENDATION: 'STEP1-NO-RECOMMENDATION',
+  /** Options or a recommendation on an issue that asks nothing. They are removed. */
+  OPTIONS_WITHOUT_QUESTION: 'STEP1-OPTIONS-WITHOUT-QUESTION',
   /** requirementIds is empty (after unknown ids were removed). The record stays. */
   NO_SOURCE: 'STEP1-NO-SOURCE',
   /** Same kind, same set of requirement ids and same question as an earlier record. The later one is dropped. */
@@ -32,6 +41,9 @@ const SEVERITY: Record<(typeof RULES)[keyof typeof RULES], Severity> = {
   [RULES.UNKNOWN_REQ]: 'warning',
   [RULES.NO_QUESTION]: 'warning',
   [RULES.QUESTION_ON_DESIGN]: 'info',
+  [RULES.OPTIONS]: 'warning',
+  [RULES.NO_RECOMMENDATION]: 'warning',
+  [RULES.OPTIONS_WITHOUT_QUESTION]: 'info',
   [RULES.NO_SOURCE]: 'info',
   [RULES.DUPLICATE_ISSUE]: 'info',
   [RULES.EMPTY_RESULT]: 'warning',
@@ -63,6 +75,38 @@ export function retried(keptIn: string): IssueFinding {
 
 export function emptyResult(requirementCount: number): IssueFinding {
   return finding(RULES.EMPTY_RESULT, null, '', `Field '/issues' holds no usable issue although the input has ${requirementCount} requirements.`);
+}
+
+/**
+ * The options of one issue, fixed in place: a question for the BA carries exactly OPTION_COUNT
+ * options and names one of them as recommended; an issue that asks nothing carries none.
+ */
+function checkOptions(issue: LlmIssue, index: number): IssueFinding[] {
+  const findings: IssueFinding[] = [];
+  if (issue.question === null) {
+    if (issue.options.length > 0 || issue.recommended !== null) {
+      issue.options = [];
+      issue.recommended = null;
+      findings.push(finding(RULES.OPTIONS_WITHOUT_QUESTION, index, '/options', "Fields 'options' and 'recommended' were cleared because the issue asks the BA nothing."));
+    }
+    return findings;
+  }
+  const given = issue.options.length;
+  if (given !== OPTION_COUNT) {
+    if (given < 2) {
+      issue.options = [];
+      issue.recommended = null;
+      findings.push(finding(RULES.OPTIONS, index, '/options', `Field 'options' holds ${given} answer(s) instead of ${OPTION_COUNT}, so the question is asked as an open one and nothing is assumed.`));
+      return findings;
+    }
+    issue.options = issue.options.slice(0, OPTION_COUNT);
+    findings.push(finding(RULES.OPTIONS, index, '/options', `Field 'options' holds ${given} answers instead of ${OPTION_COUNT}; ${given > OPTION_COUNT ? `the first ${OPTION_COUNT} were kept` : 'they were kept as they are'}.`));
+  }
+  if (issue.recommended === null || issue.recommended >= issue.options.length) {
+    issue.recommended = null;
+    findings.push(finding(RULES.NO_RECOMMENDATION, index, '/recommended', "Field 'recommended' names none of the options, so nothing is assumed when the BA does not answer this question."));
+  }
+  return findings;
 }
 
 /**
@@ -102,6 +146,7 @@ export function checkIssues(records: readonly unknown[], requirementIds: readonl
     if ((issue.kind === 'business_gap' || issue.kind === 'conflict') && issue.question === null) {
       findings.push(finding(RULES.NO_QUESTION, index, '/question', `Field 'question' is null on a ${issue.kind}, so there is nothing to ask the BA.`));
     }
+    findings.push(...checkOptions(issue, index));
     if (issue.requirementIds.length === 0) {
       findings.push(finding(RULES.NO_SOURCE, index, '/requirementIds', "Field 'requirementIds' is empty, so the issue has no source requirement."));
     }

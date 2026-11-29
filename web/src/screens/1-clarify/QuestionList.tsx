@@ -7,17 +7,25 @@ interface QuestionListProps {
   /** Id of the question open on the right. */
   currentId: string;
   isAnswered: (issue: Issue) => boolean;
+  /** The option assumed for a question without a BA answer; null when there is none. */
+  assumedFor: (issue: Issue) => string | null;
   onPick: (id: string) => void;
 }
 
-/** Every question of step 1 on one line each; the box is filled once it has an answer. */
-export function QuestionList({ asked, recorded, currentId, isAnswered, onPick }: QuestionListProps) {
+type Mark = 'answered' | 'assumed' | 'open';
+const MARK_TEXT: Record<Mark, string> = { answered: 'BA đã trả lời', assumed: 'dùng option đề xuất làm giả định', open: 'chưa trả lời' };
+
+/**
+ * Every question of step 1 on one line each. The box is filled once the BA has answered, dashed
+ * with a dot while the recommended option would be assumed, and empty when nothing can be.
+ */
+export function QuestionList({ asked, recorded, currentId, isAnswered, assumedFor, onPick }: QuestionListProps) {
   return (
     <Sheet>
       <ul className="m-0 max-h-[52vh] list-none overflow-auto p-0">
         {asked.map((i) => (
           <li key={i.id} className="border-b border-line-2">
-            <QuestionRow issue={i} on={i.id === currentId} done={isAnswered(i)} onPick={() => onPick(i.id)} />
+            <QuestionRow issue={i} on={i.id === currentId} mark={isAnswered(i) ? 'answered' : assumedFor(i) ? 'assumed' : 'open'} onPick={() => onPick(i.id)} />
           </li>
         ))}
       </ul>
@@ -26,13 +34,16 @@ export function QuestionList({ asked, recorded, currentId, isAnswered, onPick }:
   );
 }
 
-function QuestionRow({ issue, on, done, onPick }: { issue: Issue; on: boolean; done: boolean; onPick: () => void }) {
-  const box = done ? (on ? 'border-accent bg-accent' : 'border-ink bg-ink') : on ? 'border-accent' : 'border-ink';
+function QuestionRow({ issue, on, mark, onPick }: { issue: Issue; on: boolean; mark: Mark; onPick: () => void }) {
+  const tone = on ? 'border-accent' : 'border-ink';
+  const box = mark === 'answered' ? cx(tone, on ? 'bg-accent' : 'bg-ink') : mark === 'assumed' ? cx(tone, 'border-dashed') : tone;
   const sources = issue.requirementIds;
   return (
     <button type="button" aria-current={on} onClick={onPick}
       className={cx('grid h-[39px] w-full grid-cols-[18px_30px_minmax(0,1fr)_auto] items-center gap-2.5 border-0 px-3.5 text-left', on ? 'bg-accent-soft' : 'bg-sheet hover:bg-wash')}>
-      <span role="img" aria-label={done ? 'đã trả lời' : 'chưa trả lời'} className={cx('size-3.5 rounded-[2px] border-[1.5px]', box)} />
+      <span role="img" aria-label={MARK_TEXT[mark]} title={MARK_TEXT[mark]} className={cx('grid size-3.5 place-items-center rounded-[2px] border-[1.5px]', box)}>
+        {mark === 'assumed' && <span className={cx('size-1 rounded-full', on ? 'bg-accent' : 'bg-ink')} />}
+      </span>
       <span className={cx('font-mono text-meta font-semibold', on && 'text-accent')}>{issue.id}</span>
       <span className={cx('truncate', on && 'font-semibold')}>{issue.question}</span>
       <span className="font-mono text-tag text-muted">

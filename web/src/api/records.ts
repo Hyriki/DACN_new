@@ -39,6 +39,10 @@ export interface Issue {
   summary: string;
   affects: string;
   question: string | null;
+  /** Answers proposed with the question (three); absent on runs made before options existed. */
+  options?: string[];
+  /** Index into `options` of the answer the pipeline assumes when the BA gives none. */
+  recommended?: number | null;
   neededBy: string;
 }
 export interface Answer { question: string; requirementIds: string[]; answer: string }

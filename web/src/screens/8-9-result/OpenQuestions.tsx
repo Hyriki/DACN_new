@@ -2,7 +2,8 @@ import type { OpenQuestion } from '../../api/types';
 import { useRun } from '../../run/context';
 import { Sheet } from '../../ui';
 
-// The BA questions that are still unanswered and so may change the model. Focusing a component in
+// The BA questions that are still unanswered and so may change the model. A question the pipeline
+// went on with by assuming its recommended option shows that assumption. Focusing a component in
 // the diagram narrows the list to the questions that touch it.
 
 interface OpenQuestionsProps {
@@ -21,6 +22,7 @@ export function OpenQuestions({ names, focus, onFocus }: OpenQuestionsProps) {
   const recorded = detail.model?.openQuestions !== undefined;
   const open = detail.model?.openQuestions ?? [];
   const shown = focus ? open.filter((q) => q.componentIds.includes(focus)) : open;
+  const assumedCount = open.filter((q) => q.assumedAnswer).length;
   const nothing = !recorded ? 'Run này được tạo trước khi model.json ghi open question, nên không biết còn câu nào mở. Xem các câu hỏi ở Clarify.'
     : open.length === 0 ? 'Không còn câu hỏi nào; diagram không chờ thêm thông tin từ BA.'
     : 'Không có câu hỏi nào chạm vào component này.';
@@ -30,6 +32,7 @@ export function OpenQuestions({ names, focus, onFocus }: OpenQuestionsProps) {
       <div className="flex flex-none flex-wrap items-baseline justify-between gap-x-2.5 gap-y-1 border-b border-line px-3.5 pb-2 pt-2.5">
         <h2 className="m-0 text-lead font-semibold">
           {recorded ? <><span className={open.length ? 'text-wait' : ''}>{open.length}</span> câu hỏi mở cho BA</> : 'Câu hỏi mở cho BA'}
+          {assumedCount > 0 && <span className="ml-2 font-mono text-tag font-normal text-wait">{assumedCount} đang dùng giả định</span>}
         </h2>
         <button type="button" onClick={() => go('1-clarify')} className={`${LINK} text-meta`}>Xem ở Clarify</button>
       </div>
@@ -56,6 +59,7 @@ function QuestionItem({ question: q }: { question: OpenQuestion }) {
       <span className="h-[22px] self-start rounded-[2px] border-[1.5px] border-wait text-center font-mono text-meta font-semibold leading-[19px] text-wait">{q.id}</span>
       <span className="min-w-0">
         <span className="clamp-2" title={q.question}>{q.question}</span>
+        {q.assumedAnswer && <span className="mt-0.5 block text-meta text-wait" title={q.assumedAnswer}>Giả định: {q.assumedAnswer}</span>}
         <span className="mt-px block font-mono text-tag text-muted">{from}{touches}</span>
       </span>
     </li>

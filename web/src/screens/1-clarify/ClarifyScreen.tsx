@@ -6,8 +6,10 @@ import { QuestionCard } from './QuestionCard';
 import { QuestionList, Recorded } from './QuestionList';
 import { useAnswers, type Answers } from './useAnswers';
 
-// Step 1: the questions the LLM asks the BA instead of guessing. The list is on the left, one
-// question at a time on the right, and the bar at the bottom sends the answers and starts steps 2-9.
+// Step 1: the questions the LLM asks the BA. The list is on the left, one question at a time on
+// the right with three proposed answers and "Khác", and the bar at the bottom sends the answers
+// and starts steps 2-9. A question left unanswered goes on with its recommended option, marked
+// as an assumption.
 
 export function ClarifyScreen() {
   const { detail } = useRun();
@@ -22,8 +24,8 @@ export function ClarifyScreen() {
     <PageHead tag="Bước 1 · Clarify · report 4.2"
       title={asked.length ? `${asked.length} câu hỏi cho BA` : ran ? 'Không có câu hỏi cho BA' : 'Clarify chưa chạy'}
       lead={editable
-        ? 'LLM hỏi chỗ thiếu business fact thay vì đoán. Pipeline dừng ở đây cho tới khi bạn gửi.'
-        : 'LLM hỏi chỗ thiếu business fact thay vì đoán. Câu chưa trả lời đi tiếp thành open question của model.'} />
+        ? 'LLM hỏi chỗ thiếu business fact và đề xuất ba câu trả lời cho mỗi câu. Pipeline dừng ở đây cho tới khi bạn gửi.'
+        : 'LLM hỏi chỗ thiếu business fact và đề xuất ba câu trả lời cho mỗi câu. Câu BA chưa trả lời vẫn là open question của model, kể cả khi pipeline đã đi tiếp bằng một giả định.'} />
   );
 
   if (!current) {
@@ -44,9 +46,9 @@ export function ClarifyScreen() {
       <Scroll className="lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-start lg:gap-x-6">
         <div className="grid min-w-0 gap-3">
           {head}
-          <QuestionList asked={asked} recorded={recorded} currentId={current.id} isAnswered={answers.isAnswered} onPick={setPicked} />
+          <QuestionList asked={asked} recorded={recorded} currentId={current.id} isAnswered={answers.isAnswered} assumedFor={answers.assumedFor} onPick={setPicked} />
         </div>
-        <QuestionCard issue={current} index={index} total={asked.length} value={answers.valueOf(current)} editable={editable}
+        <QuestionCard issue={current} index={index} total={asked.length} value={answers.valueOf(current)} editable={editable} assumed={answers.assumedFor(current)}
           onType={(text) => answers.type(current, text)} prev={asked[index - 1]} next={asked[index + 1]} onPick={setPicked} />
       </Scroll>
       <AnswerBar answers={answers} />
@@ -56,18 +58,22 @@ export function ClarifyScreen() {
 
 /** Under the questions: how many are answered, and the button that sends them. */
 function AnswerBar({ answers }: { answers: Answers }) {
-  const { asked, editable, isAnswered, error } = answers;
+  const { asked, editable, isAnswered, assumedFor, error } = answers;
   const count = asked.filter(isAnswered).length;
+  const assumed = asked.filter((i) => assumedFor(i) !== null).length;
+  const rest = editable
+    ? assumed > 0 ? `${assumed} câu chưa chọn sẽ dùng option LLM đề xuất làm giả định, chưa được BA xác nhận.` : 'Gửi lúc nào cũng được; câu bỏ trống thành open question.'
+    : assumed > 0 ? `${assumed} câu đang dùng option LLM đề xuất làm giả định. Muốn trả lời thêm thì tạo run mới.` : 'Run này đã qua bước trả lời; muốn trả lời thêm thì tạo run mới.';
   return (
     <BottomBar>
-      <div role="img" aria-label={`${count} trên ${asked.length} câu đã trả lời`} className="flex flex-wrap gap-[3px]">
-        {asked.map((i) => <span key={i.id} className={cx('h-2.5 w-[22px] border-[1.5px]', isAnswered(i) ? 'border-accent bg-accent' : 'border-rule bg-sheet')} />)}
+      <div role="img" aria-label={`BA đã trả lời ${count} trên ${asked.length} câu; ${assumed} câu dùng giả định`} className="flex flex-wrap gap-[3px]">
+        {asked.map((i) => (
+          <span key={i.id} className={cx('h-2.5 w-[22px] border-[1.5px]', isAnswered(i) ? 'border-accent bg-accent' : assumedFor(i) ? 'border-dashed border-accent bg-accent-soft' : 'border-rule bg-sheet')} />
+        ))}
       </div>
       <span>
-        <b className="font-semibold">{count}/{asked.length} đã trả lời.</b>{' '}
-        <span className="text-ink-2">
-          {editable ? 'Gửi lúc nào cũng được; câu bỏ trống thành open question.' : 'Run này đã qua bước trả lời; muốn trả lời thêm thì tạo run mới.'}
-        </span>
+        <b className="font-semibold">BA đã trả lời {count}/{asked.length}.</b>{' '}
+        <span className="text-ink-2">{rest}</span>
       </span>
       {error && <span role="alert" className="text-bad">{error}</span>}
       {editable && <SendButton answers={answers} text="Gửi và chạy bước 2–9" />}

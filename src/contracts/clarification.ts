@@ -28,6 +28,18 @@ export const ClarificationRecord = z.strictObject({
   affects: Text,
   /** null for design_alternative: recorded, not asked. */
   question: Text.nullable(),
+  /**
+   * Answers the BA can pick from, proposed with the question (step 1 asks for three). The BA may
+   * always answer in their own words instead. Empty when nothing is asked, and on records made
+   * before options existed.
+   */
+  options: z.array(Text).default([]),
+  /**
+   * Index into `options` of the answer the pipeline goes on with when the BA gives none. That
+   * answer is an assumption, never a BA answer: the question stays open (OpenQuestion.assumedAnswer).
+   * null: nothing is assumed.
+   */
+  recommended: z.number().int().min(0).nullable().default(null),
   neededBy: NeededBy,
   /** Step directory name, e.g. '1-clarify'. */
   raisedBy: Text,
@@ -45,7 +57,7 @@ export const AnsweredClarification = z.strictObject({
 export type AnsweredClarification = z.infer<typeof AnsweredClarification>;
 
 /**
- * A question still unanswered when the model is drawn (model.json `openQuestions`),
+ * A question the BA has not answered when the model is drawn (model.json `openQuestions`),
  * with the records that may change once it is answered. Built by code (pipeline/).
  */
 export const OpenQuestion = z.strictObject({
@@ -53,6 +65,11 @@ export const OpenQuestion = z.strictObject({
   id: Text,
   requirementIds: z.array(z.string()),
   question: Text,
+  /**
+   * The recommended option the pipeline went on with because the BA gave no answer: an
+   * assumption the BA has not confirmed. null when nothing was assumed.
+   */
+  assumedAnswer: Text.nullable().default(null),
   neededBy: NeededBy,
   componentIds: z.array(z.string()),
   responsibilityIds: z.array(z.string()),

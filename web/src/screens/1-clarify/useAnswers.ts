@@ -3,8 +3,10 @@ import { api } from '../../api/client';
 import type { Issue } from '../../api/types';
 import { useRun } from '../../run/context';
 
-// The BA's answers to step 1: what was asked, what has been typed or already sent, whether the run
-// still takes answers, and sending them (which starts steps 2-9).
+// The BA's answers to step 1: what was asked, what has been chosen, typed or already sent, whether
+// the run still takes answers, and sending them (which starts steps 2-9). An answer is always
+// text: the option the BA picked, or their own words. A question left unanswered goes on with
+// its recommended option as an assumption (src/pipeline/answers.ts).
 
 export interface Answers {
   /** Issues with a question for the BA. */
@@ -16,11 +18,20 @@ export interface Answers {
   /** The answer of an issue: the draft, else what was sent, else ''. */
   valueOf: (issue: Issue) => string;
   isAnswered: (issue: Issue) => boolean;
+  /**
+   * The option assumed for a question without a BA answer; null when there is none. Before the
+   * build it is the recommended option; once the run has a model it is what the pipeline did.
+   */
+  assumedFor: (issue: Issue) => string | null;
   type: (issue: Issue, text: string) => void;
   submit: () => Promise<void>;
   sending: boolean;
   error: string | null;
 }
+
+/** The option step 1 recommended for a question, when it named one of its options. */
+export const recommendedOf = (issue: Issue): string | null =>
+  issue.recommended === null || issue.recommended === undefined ? null : issue.options?.[issue.recommended] ?? null;
 
 export function useAnswers(): Answers {
   const { detail, caseName, run, reload, go, drafts, setDrafts } = useRun();
@@ -33,6 +44,8 @@ export function useAnswers(): Answers {
   const editable = detail.state === 'awaiting_answers' || stoppedInBuild;
   const sent = new Map((detail.answers ?? []).map((a) => [a.question, a.answer]));
   const valueOf = (issue: Issue) => drafts.answers[issue.id] ?? sent.get(issue.question ?? '') ?? '';
+  /** The open questions of the built model: which unanswered questions went on with an assumption. */
+  const decided = detail.model?.openQuestions;
 
   const submit = async () => {
     setSending(true);
@@ -54,6 +67,12 @@ export function useAnswers(): Answers {
     editable,
     valueOf,
     isAnswered: (issue) => valueOf(issue).trim() !== '',
+    assumedFor: (issue) => {
+      if (valueOf(issue).trim() !== '') return null;
+      // The pipeline may have assumed nothing for a question that has a recommendation (src/pipeline/answers.ts).
+      if (!editable && decided) return decided.find((q) => q.id === issue.id)?.assumedAnswer ?? null;
+      return recommendedOf(issue);
+    },
     type: (issue, text) => setDrafts((d) => ({ ...d, answers: { ...d.answers, [issue.id]: text } })),
     submit,
     sending,

@@ -5,6 +5,7 @@ import { openQuestions } from './open-questions.js';
 
 const issue = (id: string, o: Partial<ClarificationRecord> = {}): ClarificationRecord => ({
   id, kind: 'business_gap', requirementIds: ['R1'], summary: 's', affects: 'a', question: `Question ${id}?`,
+  options: ['first', 'second', 'third'], recommended: 0,
   neededBy: 'component_modelling', raisedBy: '1-clarify', status: 'open', answer: null, ...o,
 });
 const resp = (id: string, sourceRequirementIds: string[]) => ({ id, text: 't', sourceRequirementIds, basis: 'explicit' as const });
@@ -17,8 +18,14 @@ const model: ComponentModel = {
 describe('openQuestions', () => {
   it('lists an unanswered question with the records resting on its requirements', () => {
     expect(openQuestions([issue('I1')], [], model, [])).toEqual([
-      { id: 'I1', requirementIds: ['R1'], question: 'Question I1?', neededBy: 'component_modelling', componentIds: ['C1'], responsibilityIds: ['C1.R1'], relationshipIds: ['REL1'] },
+      { id: 'I1', requirementIds: ['R1'], question: 'Question I1?', assumedAnswer: null, neededBy: 'component_modelling', componentIds: ['C1'], responsibilityIds: ['C1.R1'], relationshipIds: ['REL1'] },
     ]);
+  });
+
+  it('keeps a question open when its answer was only assumed, and carries the assumption', () => {
+    const [q, other] = openQuestions([issue('I1'), issue('I2')], [], model, [], new Map([['I1', 'first']]));
+    expect(q).toMatchObject({ id: 'I1', assumedAnswer: 'first', componentIds: ['C1'] });
+    expect(other).toMatchObject({ id: 'I2', assumedAnswer: null });
   });
 
   it('leaves out answered questions (same text up to case and spacing) and issues that ask nothing', () => {
@@ -33,6 +40,6 @@ describe('openQuestions', () => {
 
   it('adds the questions step 7 raised as Q1, Q2, ...', () => {
     const [q] = openQuestions([], [], model, [{ issueId: 'S3', issueText: 'gap', question: 'What then?' }]);
-    expect(q).toEqual({ id: 'Q1', requirementIds: [], question: 'What then?', neededBy: 'unknown', componentIds: [], responsibilityIds: [], relationshipIds: [] });
+    expect(q).toEqual({ id: 'Q1', requirementIds: [], question: 'What then?', assumedAnswer: null, neededBy: 'unknown', componentIds: [], responsibilityIds: [], relationshipIds: [] });
   });
 });

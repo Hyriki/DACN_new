@@ -1,0 +1,42 @@
+import type { AnsweredClarification, ClarificationRecord } from '../contracts/clarification.js';
+
+// Which answers steps 2-7 work with. The BA's answers come first. A question of step 1 the BA
+// did not answer is not left blank: the pipeline goes on with the option step 1 recommended, as
+// an assumption. An assumption is never recorded as a BA answer; the question stays open on the
+// model with the assumed answer beside it (open-questions.ts, docs/adr/0003).
+
+/** Two questions are the same when they differ only in case and spacing (the UI sends the issue's own text). */
+export const questionKey = (question: string) => question.trim().toLowerCase().replace(/\s+/g, ' ');
+
+export interface ResolvedAnswers {
+  /** What steps 2-7 are given: the BA's answers as they are, then the assumed ones in issue order. */
+  answered: AnsweredClarification[];
+  /** Issue id → the recommended option the pipeline assumed for it. */
+  assumed: Map<string, string>;
+}
+
+/**
+ * `issues` are step 1's; `fromBa` is what the BA answered (the UI's answers of the run, or a
+ * file of earlier answers). Nothing is assumed for a question
+ * - the BA answered,
+ * - without a recommended option,
+ * - or about a requirement the BA has already spoken on in an answer worded differently from
+ *   any question: that answer may well be the answer to this one.
+ */
+export function resolveAnswers(issues: readonly ClarificationRecord[], fromBa: readonly AnsweredClarification[]): ResolvedAnswers {
+  const asked = issues.filter((i): i is ClarificationRecord & { question: string } => i.question !== null);
+  const askedKeys = new Set(asked.map((i) => questionKey(i.question)));
+  const answeredKeys = new Set(fromBa.map((a) => questionKey(a.question)));
+  const spokenOn = new Set(fromBa.filter((a) => !askedKeys.has(questionKey(a.question))).flatMap((a) => a.requirementIds));
+
+  const assumed = new Map<string, string>();
+  const answered: AnsweredClarification[] = [...fromBa];
+  for (const issue of asked) {
+    const option = issue.recommended === null ? undefined : issue.options[issue.recommended];
+    if (option === undefined || answeredKeys.has(questionKey(issue.question))) continue;
+    if (issue.requirementIds.some((id) => spokenOn.has(id))) continue;
+    assumed.set(issue.id, option);
+    answered.push({ question: issue.question, requirementIds: issue.requirementIds, answer: option });
+  }
+  return { answered, assumed };
+}

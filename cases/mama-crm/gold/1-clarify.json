@@ -1,4 +1,5 @@
 {
-  "note": "Kỳ vọng tối thiểu cho bước 1-clarify trên case mama-crm. Case này chưa có gold về nội dung (không có mustRaise / alreadyInInput); live test chỉ kiểm ok và số issue tối thiểu của mỗi lần chạy.",
-  "minIssues": 5
+  "note": "Kỳ vọng tối thiểu cho bước 1-clarify trên case mama-crm. Case này chưa có gold về nội dung (không có mustRaise / alreadyInInput); live test chỉ kiểm ok, số issue tối thiểu của mỗi lần chạy, và tỉ lệ tối thiểu câu hỏi có đủ 3 option và recommended (minOptionShare, ADR 0003).",
+  "minIssues": 5,
+  "minOptionShare": 0.9
 }
