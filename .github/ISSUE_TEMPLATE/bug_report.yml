@@ -1,0 +1,32 @@
+name: Bug report
+description: Something in the pipeline, the API or the UI does not work as expected
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what you saw instead.
+    validations:
+      required: true
+  - type: input
+    id: run
+    attributes:
+      label: Case and run
+      description: The case and run ID, if the problem is in a run (e.g. `clinic / 2026-11-29T11-46-41-207Z`).
+  - type: input
+    id: artefact
+    attributes:
+      label: First wrong artefact
+      description: The first artefact of the run that is wrong (see README → Developer guide → Where to fix what), e.g. `2-workflows/normalized.json`.
+  - type: textarea
+    id: details
+    attributes:
+      label: Findings, logs or screenshots
+      description: Relevant findings with their rule IDs, console output or screenshots. Remove any API keys.
+      render: text
+  - type: input
+    id: env
+    attributes:
+      label: Environment
+      description: OS, Node version, LLM model.

@@ -1,7 +1,18 @@
 {
   "name": "dacn",
+  "description": "Generates a traceable initial UML component model from structured business-analyst requirements, with LLM steps checked by code and a human review.",
   "private": true,
+  "license": "MIT",
+  "author": "Truong Xuan Sang",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/XuanSang2005/DACN_new.git"
+  },
   "type": "module",
+  "packageManager": "pnpm@10.34.9",
+  "engines": {
+    "node": ">=24"
+  },
   "scripts": {
     "test": "vitest run",
     "test:live": "LIVE_LLM=1 vitest run",
