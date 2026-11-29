@@ -48,6 +48,8 @@ export interface OpenQuestion {
   id: string;
   requirementIds: string[];
   question: string;
+  /** The recommended option the pipeline went on with, not confirmed by the BA; null or absent when nothing was assumed. */
+  assumedAnswer?: string | null;
   neededBy: string;
   componentIds: string[];
   responsibilityIds: string[];

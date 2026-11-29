@@ -1,7 +1,8 @@
 import type { Issue } from '../../api/types';
 import { label } from '../../pipeline/format';
 import { useRun } from '../../run/context';
-import { Button, cx, INPUT, Req, Sheet, TAG } from '../../ui';
+import { Button, Req, Sheet, TAG } from '../../ui';
+import { AnswerChoice } from './AnswerChoice';
 
 interface QuestionCardProps {
   issue: Issue;
@@ -11,6 +12,8 @@ interface QuestionCardProps {
   value: string;
   /** False once the run no longer takes answers: the answer is shown, not edited. */
   editable: boolean;
+  /** The option the run goes on with when the BA gives no answer; null when nothing is assumed. */
+  assumed: string | null;
   onType: (text: string) => void;
   /** The neighbours, for the two buttons; undefined at either end. */
   prev?: Issue;
@@ -18,8 +21,8 @@ interface QuestionCardProps {
   onPick: (id: string) => void;
 }
 
-/** One question with why it is asked, the requirement it comes from, and the BA's answer. */
-export function QuestionCard({ issue, index, total, value, editable, onType, prev, next, onPick }: QuestionCardProps) {
+/** One question with why it is asked, the requirement it comes from, and the choice of answers. */
+export function QuestionCard({ issue, index, total, value, editable, assumed, onType, prev, next, onPick }: QuestionCardProps) {
   const sources = issue.requirementIds;
   return (
     <Sheet strip={[`${issue.id} · ${label(issue.kind)} · cần cho ${label(issue.neededBy)}`, `${index + 1} / ${total}`]}>
@@ -29,21 +32,7 @@ export function QuestionCard({ issue, index, total, value, editable, onType, pre
         {sources.slice(0, 2).map((id) => <SourceRequirement key={id} id={id} />)}
         {sources.length > 2 && <OtherSources ids={sources.slice(2)} />}
 
-        {editable ? (
-          <>
-            <label htmlFor="answer" className="text-meta font-semibold">Câu trả lời của BA</label>
-            <textarea id="answer" key={issue.id} rows={3} value={value} onChange={(e) => onType(e.target.value)}
-              placeholder="Để trống nếu chưa biết: câu này thành open question và được đánh dấu trên diagram."
-              className={cx(INPUT, '-mt-1.5 resize-none !border-accent')} />
-          </>
-        ) : (
-          <div>
-            <div className="text-meta font-semibold">Câu trả lời của BA</div>
-            {value
-              ? <p className="m-0 mt-1 border-[1.5px] border-ink bg-sheet px-3 py-2 font-medium">{value}</p>
-              : <p className="m-0 mt-1 font-mono text-meta text-wait">chưa trả lời · đang là open question</p>}
-          </div>
-        )}
+        <AnswerChoice key={issue.id} issue={issue} value={value} editable={editable} assumed={assumed} onType={onType} />
 
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
           <Button disabled={!prev} onClick={() => prev && onPick(prev.id)}><span aria-hidden>←</span> {prev?.id ?? 'Trước'}</Button>

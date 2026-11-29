@@ -1,0 +1,128 @@
+import { useState } from 'react';
+import type { Issue } from '../../api/types';
+import { cx, INPUT } from '../../ui';
+import { recommendedOf } from './useAnswers';
+
+// The answer to one question: three options proposed with it, or the BA's own words ("Khác").
+// Nothing chosen means the pipeline goes on with the recommended option as an assumption.
+
+interface AnswerChoiceProps {
+  issue: Issue;
+  /** The answer so far: the text of the chosen option, the BA's own words, or '' for none. */
+  value: string;
+  /** False once the run no longer takes answers: the outcome is shown, not edited. */
+  editable: boolean;
+  /** The option the run goes on with when the BA gives no answer; null when nothing is assumed. */
+  assumed: string | null;
+  onType: (text: string) => void;
+}
+
+const ROW = 'grid w-full grid-cols-[18px_minmax(0,1fr)_auto] items-start gap-2.5 rounded-[2px] px-3 py-2 text-left';
+const TAG = 'whitespace-nowrap font-mono text-tag';
+
+export function AnswerChoice({ issue, value, editable, assumed, onType }: AnswerChoiceProps) {
+  const options = issue.options ?? [];
+  const recommended = recommendedOf(issue);
+  const custom = value !== '' && !options.includes(value);
+  // "Khác" stays open while its text is still empty.
+  const [other, setOther] = useState(custom);
+  if (options.length === 0) return <OpenAnswer value={value} editable={editable} onType={onType} />;
+  if (!editable) return <Outcome options={options} assumed={assumed} value={value} custom={custom} />;
+
+  const pick = (option: string) => {
+    setOther(false);
+    onType(value === option ? '' : option); // a second click takes the choice back
+  };
+  const pickOther = () => {
+    setOther(true);
+    if (!custom) onType('');
+  };
+  const nothingChosen = value === '' && !other;
+
+  return (
+    <div className="grid gap-1.5">
+      <div className="text-meta font-semibold">Câu trả lời của BA</div>
+      <div role="radiogroup" aria-label="Chọn một câu trả lời" className="grid gap-1.5">
+        {options.map((option) => (
+          <Choice key={option} on={!other && value === option} onPick={() => pick(option)} tag={option === recommended ? 'LLM đề xuất' : null}>{option}</Choice>
+        ))}
+        <Choice on={other} onPick={pickOther} tag={null}>Khác: tự trả lời</Choice>
+      </div>
+      {other && (
+        <textarea aria-label="Câu trả lời khác" key={issue.id} rows={2} autoFocus placeholder="Câu trả lời của BA" value={custom ? value : ''}
+          onChange={(e) => onType(e.target.value)} className={cx(INPUT, 'resize-none !border-accent')} />
+      )}
+      {nothingChosen && (
+        <p className="m-0 text-meta text-ink-2">
+          {recommended
+            ? 'Chưa chọn: pipeline đi tiếp với option LLM đề xuất và ghi đó là giả định, chưa được BA xác nhận.'
+            : 'Chưa chọn: câu này thành open question và được đánh dấu trên diagram.'}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function Choice({ on, onPick, tag, children }: { on: boolean; onPick: () => void; tag: string | null; children: string }) {
+  return (
+    <button type="button" role="radio" aria-checked={on} onClick={onPick}
+      className={cx(ROW, on ? 'border-2 border-accent bg-accent-soft' : 'border border-rule bg-sheet hover:border-ink')}>
+      <span aria-hidden className={cx('mt-[3px] size-3.5 rounded-full bg-sheet', on ? 'border-4 border-accent' : 'border-[1.5px] border-ink')} />
+      <span className={cx(on && 'font-semibold')}>{children}</span>
+      {tag && <span className={cx(TAG, 'text-accent')}>{tag}</span>}
+    </button>
+  );
+}
+
+/** After the answers were sent: which answer the run works with, and whether the BA gave it. */
+function Outcome({ options, assumed, value, custom }: { options: string[]; assumed: string | null; value: string; custom: boolean }) {
+  return (
+    <div className="grid gap-1.5">
+      <div className="text-meta font-semibold">Câu trả lời của BA</div>
+      <ul className="m-0 grid list-none gap-1.5 p-0">
+        {options.map((option) => {
+          const chosen = value === option;
+          const isAssumed = assumed === option;
+          return (
+            <li key={option} className={cx(ROW, chosen ? 'border-2 border-ink' : isAssumed ? 'border-2 border-dashed border-wait' : 'border border-line text-ink-2')}>
+              <span aria-hidden className={cx('mt-[3px] size-3.5 rounded-full', chosen ? 'bg-ink' : isAssumed ? 'border-2 border-wait' : 'border border-rule')} />
+              <span className={cx((chosen || isAssumed) && 'font-semibold text-ink')}>{option}</span>
+              {chosen && <span className={TAG}>BA chọn</span>}
+              {isAssumed && <span className={cx(TAG, 'text-wait')}>giả định · chưa xác nhận</span>}
+            </li>
+          );
+        })}
+        {custom && (
+          <li className={cx(ROW, 'border-2 border-ink')}>
+            <span aria-hidden className="mt-[3px] size-3.5 rounded-full bg-ink" />
+            <span className="font-semibold">{value}</span>
+            <span className={TAG}>BA tự trả lời</span>
+          </li>
+        )}
+      </ul>
+      {value === '' && !assumed && <p className="m-0 font-mono text-meta text-wait">chưa trả lời · đang là open question</p>}
+    </div>
+  );
+}
+
+/** A question without options (older runs, or step 1 could not propose any): the BA's own words only. */
+function OpenAnswer({ value, editable, onType }: { value: string; editable: boolean; onType: (text: string) => void }) {
+  if (editable) {
+    return (
+      <div className="grid gap-1.5">
+        <label htmlFor="answer" className="text-meta font-semibold">Câu trả lời của BA</label>
+        <textarea id="answer" rows={3} value={value} onChange={(e) => onType(e.target.value)}
+          placeholder="Để trống nếu chưa biết: câu này thành open question và được đánh dấu trên diagram."
+          className={cx(INPUT, 'resize-none !border-accent')} />
+      </div>
+    );
+  }
+  return (
+    <div>
+      <div className="text-meta font-semibold">Câu trả lời của BA</div>
+      {value
+        ? <p className="m-0 mt-1 border-[1.5px] border-ink bg-sheet px-3 py-2 font-medium">{value}</p>
+        : <p className="m-0 mt-1 font-mono text-meta text-wait">chưa trả lời · đang là open question</p>}
+    </div>
+  );
+}
