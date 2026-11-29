@@ -1,47 +1,47 @@
-# ADR 0001: Định nghĩa dùng chung và tiêu chí ranh giới component trong prompt
+# ADR 0001: Shared definitions and component boundary criteria in the prompts
 
-Ngày: 19/11/2026. Trạng thái: chấp nhận.
+Status: Accepted · Date: 2026-11-19
 
-## Bối cảnh
+## Context
 
-Đánh giá 7 run clinic ngày 18–19/11/2026 (Kimi K3 và Claude Opus 5.5) cho thấy phần lớn lỗi chính xác đến từ khái niệm chưa được định nghĩa thống nhất giữa các bước:
+A review of 7 clinic runs on 2026-11-18 and 2026-11-19 (Kimi K3 and Claude Opus 5.5) showed that most accuracy errors came from concepts that were not defined consistently across steps:
 
-- Dependency bị gán `explicit` ở 3/4 run trọn vẹn; gold không có dependency `explicit` nào.
-- NFR R3 (p95 ≤ 2 giây) thành responsibility của từng component ở 3/4 run Claude.
-- Responsibility trùng nghĩa vụ; một câu hỏi cho BA gộp 3–4 câu con.
-- "Responsibility" chỉ được định nghĩa ở bước 3, trong khi bước 4, 5, 7 cũng dùng hoặc tạo responsibility. `too_broad` / `too_narrow` ở bước 5 không có định nghĩa.
+- Dependencies were labelled `explicit` in 3 of 4 complete runs; the gold has no `explicit` dependency.
+- NFR R3 (p95 ≤ 2 seconds) became a responsibility of every component in 3 of 4 Claude runs.
+- Responsibilities duplicated obligations; a single question to the BA bundled 3–4 sub-questions.
+- "Responsibility" was defined only in step 3, while steps 4, 5 and 7 also use or create responsibilities. `too_broad` / `too_narrow` in step 5 had no definition.
 
-Report 4.3 có tiêu chí gom và tách (4.3.2, 4.3.5), nói bước 5 kiểm "overly broad or narrow boundaries" và bước 7 làm split / merge, nhưng không có tiêu chí gộp hay định nghĩa quá rộng / quá hẹp.
+Report 4.3 has grouping and splitting criteria (4.3.2, 4.3.5), says that step 5 checks "overly broad or narrow boundaries" and that step 7 performs split / merge, but gives no merge criteria and no definition of too broad / too narrow.
 
-## Quyết định
+## Decision
 
-Một file `src/contracts/glossary.ts`, chỉ có text, gồm: một đoạn ngữ cảnh pipeline, định nghĩa các khái niệm, và tiêu chí ranh giới component. Mỗi bước chèn đúng các mục nó dùng vào system prompt và bỏ các câu cũ nói lại cùng ý.
+One file, `src/contracts/glossary.ts`, text only, containing: a paragraph of pipeline context, definitions of the concepts, and the component boundary criteria. Each step inserts exactly the sections it uses into its system prompt and drops the older sentences that restated the same idea.
 
-Tiêu chí lấy từ report:
+Criteria taken from the report:
 
-- G1 (4.3.2): gom operation cùng business capability, cùng dữ liệu chính, cùng business rule.
-- G3 (4.3.2): dùng chung dữ liệu không đủ để gộp.
-- T1 (4.3.2): tách khi khác capability, hoặc khác actor kèm khác dữ liệu và không chung rule.
-- T2 (4.3.2, prompt bước 3 sẵn có): rule dùng chung cho nhiều nhóm thành một component riêng.
-- T3 (4.3.5): nhu cầu chất lượng khác nhau có source thì cân nhắc tách, ở bước 6, không bắt buộc.
-- T4 (4.3.5): không tách vì danh sách dài hay sở thích.
+- G1 (4.3.2): group operations that share a business capability, the same main data and the same business rules.
+- G3 (4.3.2): sharing data alone is not enough to merge.
+- T1 (4.3.2): split when capabilities differ, or when actors differ together with different data and no shared rule.
+- T2 (4.3.2, already in the step 3 prompt): a rule shared by several groups becomes a separate component.
+- T3 (4.3.5): differing quality needs that have a source are a reason to consider a split, in step 6; not mandatory.
+- T4 (4.3.5): do not split because a list is long or out of preference.
 
-Tiêu chí bổ sung, ngoài report, theo nguyên tắc cohesion / coupling:
+Additional criteria, beyond the report, following cohesion / coupling principles:
 
-- G2: rule đòi các operation nhất quán ngay với nhau thì giữ chung.
-- M1 (quá hẹp): một responsibility, phục vụ đúng một component khác, không phải rule dùng chung → gộp vào component đó.
-- M2 (quá hẹp): hai component luôn đi cùng nhau, operation nào của bên này cũng cần bên kia, cùng giữ một rule → gộp.
-- B1 (quá rộng): phục vụ nhiều actor với capability không liên quan, không chung dữ liệu hay rule → tách.
+- G2: a rule that requires operations to be immediately consistent with each other keeps them together.
+- M1 (too narrow): one responsibility, serving exactly one other component, and not a shared rule → merge into that component.
+- M2 (too narrow): two components that always go together, where every operation of one needs the other, and that hold the same rule → merge.
+- B1 (too broad): serves several actors with unrelated capabilities and no shared data or rule → split.
 
-Bổ sung 19/11/2026, sau run mama-crm `2026-11-19T03-26-25-319Z` (14 → 10 component nhưng vẫn 30 dependency; cạnh "phải tuân luật phân quyền" từ mọi component cấu hình, và component xoá dữ liệu là hub với 4 cạnh mới):
+Addendum 2026-11-19, after mama-crm run `2026-11-19T03-26-25-319Z` (14 → 10 components but still 30 dependencies; a "must follow the permission rules" edge from every configuration component, and the data-deletion component was a hub with 4 new edges):
 
-- T2 thu hẹp: rule dùng chung chỉ thành component riêng khi có logic hoặc dữ liệu riêng (ví dụ dữ liệu nào thuộc chủ sở hữu / tổ chức nào). Clinic giữ nguyên component kiểm soát truy cập.
-- T2a: điều kiện chỉ giới hạn ai được bắt đầu thao tác ("chỉ admin được cấu hình") đi theo các operation đó, không thành component, không tạo dependency.
-- D1: nghĩa vụ áp lên dữ liệu của mọi component (xoá, lưu giữ theo thời hạn) là responsibility của từng chủ sở hữu dữ liệu; một component có thể giữ chính sách chung (khi nào, cái gì) và các chủ sở hữu phụ thuộc vào nó, thay vì một component với tay vào mọi component khác.
+- T2 narrowed: a shared rule becomes a separate component only when it has its own logic or data (for example, which data belongs to which owner / organisation). Clinic keeps its access-control component.
+- T2a: a condition that only limits who may start an operation ("only admins can configure") goes with those operations; it does not become a component and creates no dependency.
+- D1: an obligation that applies to the data of every component (deletion, time-based retention) is a responsibility of each data owner; one component may hold the shared policy (when, what) with the owners depending on it, instead of one component reaching into every other component.
 
-## Hệ quả
+## Consequences
 
-- Prompt dài thêm. Mỗi định nghĩa phải ngắn; chỉ định nghĩa khái niệm, không thêm luật cho từng domain, không thêm business fact.
-- Tiêu chí giúp quyết định nhất quán hơn nhưng không ép một đáp án: ví dụ tách "xem hồ sơ bệnh nhân" khỏi "xem dữ liệu phòng khám" đúng theo T1, gộp như gold cũng bảo vệ được.
-- Hiệu quả phải đo: 3 run Claude trước và 3 run sau, bằng cùng một script đánh giá. Nếu số đo không tốt hơn thì gỡ bỏ phần không giúp.
-- G2, M1, M2, B1 là phần cài đặt bổ sung so với report; ghi vào Chương 5 như một quyết định thiết kế của bản cài đặt.
+- Prompts get longer. Each definition must be short; it defines a concept only, adds no domain-specific rules and no business facts.
+- The criteria make decisions more consistent but do not force a single answer: for example, separating "view patient records" from "view clinic data" is correct under T1, and merging them as the gold does is also defensible.
+- The effect must be measured: 3 Claude runs before and 3 after, with the same evaluation script. If the numbers are not better, remove the parts that do not help.
+- G2, M1, M2 and B1 are additions of the implementation relative to the report; record them in Chapter 5 as a design decision of the implementation.

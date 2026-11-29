@@ -1,308 +1,336 @@
-# DACN
+<div align="center">
 
-Nền tảng sinh UML component diagram và deployment diagram từ structured BA requirements (đồ án chuyên ngành, HCMUT).
-Bản hiện tại chạy được đoạn đầu của pipeline: từ requirements (JSON) tới **initial component diagram** đã qua review
-(report 4.2 và 4.3). Các stage sau (4.4–4.8, tới deployment diagram) chưa release; UI đã dành sẵn chỗ cho chúng.
+# Component Model Studio
 
-Quy tắc làm việc nằm trong `CLAUDE.md`. File này là bản đồ: code nằm đâu, lỗi thì sửa ở đâu.
+**From structured business-analyst requirements to a reviewed UML component diagram — with every component traced back to the requirement it comes from.**
 
-## Chạy nhanh
+[![CI](https://github.com/XuanSang2005/DACN_new/actions/workflows/ci.yml/badge.svg)](https://github.com/XuanSang2005/DACN_new/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-1f4fe0.svg)](LICENSE)
+![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178c6?logo=typescript&logoColor=white)
+![Node](https://img.shields.io/badge/node-%E2%89%A524-339933?logo=node.js&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-runs-4169e1?logo=postgresql&logoColor=white)
+
+<img src="docs/images/result.png" alt="The result screen: an initial component diagram with open BA questions pinned to the components they affect, and the review panel" width="900">
+
+</div>
+
+Component Model Studio is the implementation of a capstone project at Ho Chi Minh City University of Technology
+(HCMUT): *An Automated Platform for Generating UML Component and Deployment Diagrams from Business Analyst
+Requirements*. It takes a BA's requirements as structured JSON, asks the BA what is missing, and builds an
+**initial logical component model** step by step with an LLM — then renders it with PlantUML for a human to review.
+
+The LLM only proposes. Code assigns every ID, checks every reference, derives every reverse relation and coverage
+number, and labels each record `explicit`, `inferred` or `unknown`. Nothing the BA did not say is presented as a
+fact, and nothing is decided without the reviewer.
+
+> **Status.** Stages 4.2 (requirement analysis and clarification) and 4.3 (initial component model) of the design
+> are implemented end to end. Stages 4.4–4.8 — knowledge-based refinement through to the deployment diagram — are
+> planned and shown as locked in the UI.
+
+## Contents
+
+- [Highlights](#highlights)
+- [How it works](#how-it-works)
+- [Quick start](#quick-start)
+- [Evaluation](#evaluation)
+- [Project structure](#project-structure)
+- [Developer guide](#developer-guide)
+- [Scope and limitations](#scope-and-limitations)
+- [Contributing](#contributing) · [License](#license) · [Acknowledgements](#acknowledgements)
+
+## Highlights
+
+- **Traceable by construction.** Every component, responsibility and dependency carries its source requirements, or
+  is labelled `inferred` / `unknown`. Coverage of requirements and acceptance criteria is computed, not claimed.
+- **Clarification first.** Step 1 finds gaps and conflicts and asks the BA, with three answer options and a
+  recommended one per question. If the BA skips a question, the pipeline goes on with the recommended option as a
+  flagged *assumption*: records that rest on it are `unknown`, and the question stays open on the diagram
+  ([ADR 0003](docs/adr/0003-question-options-and-assumed-answers.md)).
+- **Small, checked LLM calls.** Each step makes a few small structured-output calls (strict JSON Schema generated
+  from Zod). Bad records are isolated with a finding; the rest of the response is kept.
+- **Patch, don't regenerate.** Restructuring proposes patch operations (split, merge, move, update) on the current
+  model; at most two passes of restructure → re-analysis, each stored as an immutable revision.
+- **Review per revision.** Accept or reject a revision with a comment; earlier revisions are never overwritten.
+- **Reproducible.** Runs replay cached LLM responses by default, so the same input and answers give the same model;
+  `--fresh` calls the LLM again. Every request, raw response and finding is stored with the run.
+- **Measured.** `pnpm eval:stability` reports coverage, unsupported edges, label shares, grouping stability across
+  runs and cost from the stored runs, without calling the LLM.
+
+<p align="center">
+  <img src="docs/images/clarify.png" alt="The clarification screen: questions for the BA with three options and a recommended one" width="49%">
+  <img src="docs/images/history.png" alt="The run history screen: every run of a case with its state, result, open questions and cost" width="49%">
+</p>
+
+## How it works
+
+```mermaid
+flowchart LR
+  IN[/"BA requirements<br/>(JSON)"/] --> S0[0 · Validate input]
+  S0 --> S1[1 · Clarify]
+  S1 -->|questions| BA((BA))
+  BA -->|answers, or recommended<br/>option as assumption| S2[2 · Operations<br/>& workflows]
+  S2 --> S3[3 · Components]
+  S3 --> S4[4 · Mapping]
+  S4 --> S5[5 · Interactions]
+  S5 --> S6[6 · Characteristics]
+  S6 --> S7[7 · Restructure]
+  S7 -->|"new revision<br/>(≤ 2 passes)"| S5
+  S7 --> S8[8 · Render<br/>PlantUML → SVG]
+  S8 --> S9[9 · Review<br/>accept / reject]
+```
+
+| Step | What it does | LLM | Report |
+|---|---|:---:|---|
+| `0-input` | Validates the requirements JSON (schema and program checks) | – | 3.2 |
+| `1-clarify` | Finds gaps and conflicts; one question per decision, three options, one recommended | ✓ | 4.2 |
+| `2-workflows` | Business operations (actors, data read/written, rules) and light workflows | ✓ | 4.3.2 |
+| `3-components` | Groups operations into initial logical components; states responsibilities | ✓ | 4.3.2 |
+| `4-mapping` | Maps every requirement and acceptance criterion to components | ✓ | 4.3.3 |
+| `5-interactions` | Dependencies between components and scenario walkthroughs | ✓ | 4.3.4 |
+| `6-characteristics` | Quality needs per operation; boundary proposals only when needs differ | ✓ | 4.3.5 |
+| `7-restructure` | Patch operations on the model; loops back to 5–6 at most twice | ✓ | 4.3.5 |
+| `8-render` | Model → PlantUML → SVG; checks the drawing against the model | – | 4.3.6 |
+| `9-review` | Accept / reject a revision with a comment, appended per revision | – | 4.3.6 |
+
+Every LLM step follows the same contract: **prompt → strict JSON Schema call → normalize → validate per record →
+code assigns IDs**. Checks come in three layers with three consequences:
+
+| Layer | Checks | On violation |
+|---|---|---|
+| Shape | Parses, right types, required fields | Prevented by structured output with a shallow schema |
+| Reference | IDs point at things that exist | The LLM picks IDs from a per-call `enum`; a stray reference is dropped with a finding |
+| Meaning | Missing mapping, unsupported edge, duplicate responsibility | Never blocks — a finding with a severity, attached to the record |
+
+## Quick start
+
+**Prerequisites:** Node.js ≥ 24, pnpm 10, PostgreSQL ≥ 14, Java 17+ (for PlantUML), and optionally Graphviz.
 
 ```bash
+git clone https://github.com/XuanSang2005/DACN_new.git && cd DACN_new
 pnpm install
-cp .env.example .env      # điền LLM_BASE_URL, LLM_API_KEY, LLM_MODEL; DATABASE_URL nếu khác mặc định
-pnpm db init              # tạo database và bảng (cần PostgreSQL đang chạy)
-pnpm ui                   # build UI rồi mở http://127.0.0.1:8787
+cp .env.example .env          # set LLM_BASE_URL, LLM_API_KEY, LLM_MODEL (any OpenAI-compatible endpoint)
+curl -fsSL -o tools/plantuml.jar \
+  https://repo1.maven.org/maven2/net/sourceforge/plantuml/plantuml/1.2026.10/plantuml-1.2026.10.jar
+pnpm db init                  # creates the database in DATABASE_URL and its two tables
+pnpm ui                       # builds the UI and serves it with the API at http://127.0.0.1:8787
 ```
 
-Cần thêm: Java và `tools/plantuml.jar` cho bước 8, Graphviz cho layout đẹp (xem "Cài đặt").
+Or run a case from the command line:
 
-## Bản đồ repo
+```bash
+pnpm run-case clinic                       # steps 0–8; replays cached LLM responses when it can
+pnpm run-case biking2 --fresh              # call the LLM again for every step
+pnpm run-case clinic --phase clarify       # steps 0–1 only, then answer in the UI
+```
+
+Three cases ship with the repo: `clinic` (5 requirements, Vietnamese, hand-written gold fixtures for every step),
+`mama-crm` (51 requirements) and `biking2` (34 requirements), both converted from the public
+[arc42 examples](https://github.com/arc42/examples.arc42.org-site) with their reference architectures for comparison.
+
+> **Graphviz** (`brew install graphviz`) gives step 8 the `dot` layout. Without it step 8 falls back to `smetana`
+> and records the finding `STEP8-LAYOUT-FALLBACK`. `pnpm test` needs neither a database nor an LLM.
+
+## Evaluation
+
+A benchmark on `biking2` — a case none of the prompts were tuned on — compared three runs of the previous version
+with three runs of the current one. The BA answered nothing, so every model rests partly on assumptions. Two
+independent LLM judges graded the six final models blind, against the requirements and the published reference
+architecture.
+
+| | Previous | Current |
+|---|:---:|:---:|
+| Blind quality score (0–10, mean of two judges) | 5.4 | **7.8** |
+| Responsibilities citing a source that does not support them | 8 · 8 · 12 | **0 · 0 · 0** |
+| Unsupported statements not marked `unknown` | 11–15 | **2–5** |
+| Recommended options that invent numbers or scope | 2 · 2 · 5 | **1 · 0 · 0** |
+| Grouping of functional requirements into components, agreement across runs (Jaccard) | 0.67 | **1.00** |
+| Dependencies without a source requirement | 0–17 % | **0 %** |
+
+Reproduce the numbers from stored runs (no LLM calls):
+
+```bash
+pnpm eval:stability biking2 --runs <run-a>,<run-b>,<run-c>
+```
+
+It writes a Markdown report and `out/eval/stability/<timestamp>-<case>/summary.json`, and counts only runs that
+called the LLM fresh, so replayed runs cannot inflate stability.
+
+## Project structure
 
 ```text
-src/          Pipeline và API (Node, TypeScript)
-web/          UI (Vite + React + Tailwind v4)
-cases/        Input và gold fixture của từng case
-eval/         Script đo
-docs/         report.pdf (thiết kế gốc) và adr/ (quyết định kiến trúc, mỗi ADR tối đa một trang)
-tools/        plantuml.jar (không commit)
-out/          Artefact của live test và script đo (không commit): live/, metrics/, eval/, smoke/
-.cache/       Cache response của LLM và kết quả `pnpm render` (không commit)
+src/          Pipeline and API (Node, TypeScript)
+  contracts/    Shared types (Zod): input, operation, component, relationship, mapping, finding, patch
+  core/         Pure code: ID assignment, reference checks, patch application, dependency-graph analysis
+  llm/          Everything that touches the provider: client, structured call, retry, log, cache
+  steps/        One folder per pipeline step, each with the same set of files
+  pipeline/     The only place that knows the order of the steps; the 7 → 5–6 loop; answers and assumptions
+  store/        Where runs live: RunStore on PostgreSQL, and in memory for tests
+  server/       HTTP API for the UI (Hono); runs run-case in a child process, one job at a time
+  cli/          Entry points: run-case, render, db
+web/          UI (Vite + React + Tailwind CSS v4), one folder per screen
+cases/        Inputs, gold fixtures and reference models per case
+eval/         Measurement scripts
+docs/         report.pdf (the design) and adr/ (architecture decisions, one page each)
+tools/        plantuml.jar (downloaded, not committed)
 ```
 
-### `src/`: pipeline và API
-
-```text
-src/
-  contracts/        Kiểu dữ liệu dùng chung (Zod): input, operation, component, relationship,
-                    mapping, finding, patch. Không có logic.
-  core/             Code thuần, không gọi LLM, không chạm database: cấp ID, kiểm reference,
-                    áp patch, phân tích đồ thị dependency, ghi artefact của bước ra thư mục.
-  llm/              Mọi thứ chạm tới provider: client, structured call
-                    (gọi → normalize → validate → repair), log, cache.
-  steps/            Mỗi bước một thư mục, cùng một bộ file (xem "Một bước gồm những file nào").
-    0-input/            Validate input bằng code
-    1-clarify/          Tìm ambiguity, phân loại, câu hỏi cho BA kèm 3 option và một option recommended
-    2-workflows/        Actors, actions, workflows, operation–data–rules
-    3-components/       Initial components
-    4-mapping/          Requirement / acceptance criterion → component
-    5-interactions/     Responsibilities, dependencies, scenario walkthrough
-    6-characteristics/  Architectural characteristics ở mức action
-    7-restructure/      Patch operations lên component model
-    8-render/           Model → PlantUML → SVG (không LLM)
-    9-review/           Accept / reject theo revision
-  pipeline/         Nơi duy nhất biết thứ tự các bước.
-    run.ts              Một run của một case: bước 0–8 theo pha (all | clarify | build)
-    refine.ts           Vòng lặp 7 → 5–6, tối đa 2 lượt restructure
-    progress.ts         Dòng tiến độ của từng bước và summary của run
-    review-run.ts       Bước 9 trên một run đã lưu
-    answers.ts          Câu trả lời cho bước 2–7: của BA, và tách riêng, option recommended làm giả định cho câu BA bỏ qua (trừ câu `later`)
-    open-questions.ts   Câu hỏi BA chưa trả lời đi kèm model (kể cả câu đang dùng giả định)
-    to-model.ts         Kết quả vòng lặp → component model để vẽ
-    add-case.ts         Input mới từ UI: bước 0 kiểm tra, rồi ghi cases/<tên>/input.json một lần
-  store/            Nơi lưu run.
-    run-store.ts        Interface RunStore và RunHandle của một run
-    pg-run-store.ts     RunStore trên PostgreSQL (bảng runs, artefacts; schema tạo khi mở store)
-    memory-run-store.ts RunStore trong bộ nhớ, cho test
-    scratch.ts          Thư mục tạm của một run: bước ghi file vào đó, flush() lưu vào store rồi xoá
-  server/           HTTP API của UI (Hono).
-    app.ts              Các route và quyền của từng route
-    run-view.ts         Một run đã lưu được hiển thị thế nào: state, dòng trong danh sách, chi tiết
-    jobs.ts             Chạy run-case trong child process, một job một lúc; log vào store
-    main.ts             Điểm vào của server
-  cli/              Điểm vào của các lệnh.
-    run-case.ts         pnpm run-case
-    render.ts           pnpm render
-    db.ts               pnpm db init
-```
-
-Số bước 1–9 khớp với Figure 4.3 trong report. Bước 0 là phần validate input của 4.2.
-
-### `web/src/`: UI
-
-Mỗi màn hình một thư mục, đặt tên theo bước như `src/steps/`. Trên cùng mọi màn hình là tuyến hành trình từ input
-tới deployment diagram (report Figure 4.1): stage đang làm mở ra thành các bước, stage chưa release có khoá.
-
-```text
-web/src/
-  main.tsx          Điểm vào
-  styles.css        Token màu và chữ của giao diện Blueprint; component chỉ dùng utility class
-  app/              Khung của ứng dụng.
-    App.tsx             Header + tuyến + một màn hình
-    routes.ts           Địa chỉ #/<case>/<run>/<view>/<rev-n> ↔ Route
-    useAppData.ts       Tải case, run, job từ server; poll khi có thứ đang chạy
-    Header.tsx          Thanh trên cùng: chọn case, chọn run, run mới
-    RunScreen.tsx       Bảng view → màn hình (mục lục của screens/)
-  api/              Mọi thứ đi qua HTTP.
-    client.ts           Các lời gọi tới server
-    types.ts            Kiểu của case, run, summary, review
-    records.ts          Kiểu của record các bước (input, issue, workflow, component, mapping, ...)
-  pipeline/         Hiểu biết về hình dạng pipeline, không có React.
-    steps.ts            10 bước đã release
-    stages.ts           7 stage của report Figure 4.1; release một stage: đổi `released`, thêm `steps`
-    status.ts           Trạng thái từng bước suy ra từ summary của run
-    views.ts            Các màn hình và địa chỉ nào ra màn hình nào
-    track.ts            Các ga trên tuyến cho một màn hình
-    format.ts           Cách viết số, thời gian, run id
-  run/              Run đang xem.
-    context.tsx         RunProvider, useRun: detail, requirement, nháp chưa gửi
-    files.ts            useFile, useComponentsAt: tải artefact của run
-  layout/           Khung của một màn hình.
-    Track.tsx           Tuyến hành trình
-    Page.tsx            Vùng cuộn và thanh ghim dưới đáy
-    StepPage.tsx        Đầu trang chung của một bước: tag, tiêu đề, chi phí, nút JSON, finding
-    RunBanner.tsx       Băng "đang chạy" hoặc "vì sao run dừng" (failure.ts)
-  records/          Bảng bản ghi dùng chung giữa các màn hình.
-                    InputPreview, ComponentsBrowser, DependencyTable, MappingTable, ScenarioTable
-  ui/               Thành phần giao diện không biết gì về run: Button, Sheet, Tabs, Req, ...
-  screens/          Mỗi màn hình một thư mục.
-    new-run/            Nhận input mới và bắt đầu run (#/<case>/new)
-    0-input/            Input mà run đã nhận
-    1-clarify/          Câu hỏi cho BA và câu trả lời
-    2-workflows/  3-components/  4-mapping/
-    5-interactions/  6-characteristics/  7-restructure/    (loop-revision.tsx: chọn revision)
-    8-9-result/         Diagram, câu hỏi mở ghim trên component, review, bảng bản ghi
-    stage/              Stage chưa release (4.4–4.8)
-```
-
-### `cases/<case>/`
-
-| File | Là gì |
-|---|---|
-| `input.json` | Structured BA requirements. Không sửa tay sau khi đã có |
-| `answers.json` | Câu BA đã trả lời: `{ note, answers: [{ question, requirementIds, answer }] }` |
-| `source.json` | Nguồn gốc và quy tắc chuyển đổi, nếu case lấy từ ngoài |
-| `gold/<bước>.json` | Output mong muốn viết tay của bước đó (`{ note, output }`); là input cho test của bước sau |
-| `gold/<bước>.expect.json` | Kỳ vọng mà live test của bước đó chấm theo |
-| `gold/1-clarify.json` | Kỳ vọng của bước 1, không phải output mẫu: `mustRaise`, `alreadyInInput`, `thresholds` |
-| `gold/1-clarify.labels.json` | Bộ nhãn gán tay cho câu hỏi trích từ các lần chạy thật |
-| `gold/7-restructure.answers.json` | Phán đoán viết tay của bước 7; ID, change log, revision do code tính từ đó |
-| `gold/model.json` | Component model viết tay: output mong muốn của bước 3–7, input của bước 8 |
-| `reference/` | Fixture chuyển từ nguồn ngoài, cùng contract với gold. Để so sánh, không phải đáp án |
-
-Riêng `cases/mama-crm/gold/2…6-*.json` là output thật của các bước đã ghi lại, chỉ dùng làm input cho bước sau.
-
-## Một bước gồm những file nào
-
-| File | Trách nhiệm duy nhất |
-|---|---|
-| `contract.ts` | Schema LLM phải trả (nhỏ, phẳng) và schema output sau khi code thêm ID |
-| `prompt.ts` | Dựng message từ input. Chỉ có chữ, không có logic kiểm tra |
-| `normalize.ts` | Sửa khoan dung trước khi validate: hoa/thường, khoảng trắng, default |
-| `rules.ts` | Kiểm tra tham chiếu và ngữ nghĩa, sinh finding. Mỗi rule có ID `STEP<n>-...` |
-| `step.ts` | Hàm thuần `(input) → { output, findings }`, nối các file trên |
-| `step.test.ts` | Test không gọi LLM, chạy trên `cases/*/gold` |
-| `step.live.test.ts` | Gọi LLM thật cho riêng bước này, input lấy từ gold của bước trước |
-
-Bước không dùng LLM (0, 8, 9) không có `prompt.ts` và `normalize.ts`.
-Bước `8-render` không có `contract.ts` (dùng `contracts/model.ts`) và có thêm hai file:
-
-| File | Trách nhiệm duy nhất |
-|---|---|
-| `generate.ts` | Hàm thuần: model → PlantUML source + danh sách id thực sự được vẽ (`displayed`). Layout `dot` (có Graphviz), hoặc `smetana` khi quá 8 dependency. Mũi tên vào component bị ≥ 2/3 component khác phụ thuộc được gộp vào nhãn «used by N» |
-| `render.ts` | File duy nhất gọi ra ngoài: puml → svg qua `tools/plantuml.jar` |
-
-## Một lần chạy để lại gì
-
-Run được lưu trong PostgreSQL (ADR 0002). Bảng `runs` giữ mỗi run một dòng: case, run id, status, phase, pid, thời
-điểm và `summary`. Bảng `artefacts` giữ mỗi artefact một dòng, khoá là (case, run, `path`).
-
-Bước không biết database: nó ghi file vào thư mục được giao. Với một run đó là thư mục tạm; `pipeline/progress.ts`
-gọi `scratch.flush()` sau mỗi bước để lưu các file đó vào `artefacts` dưới cùng đường dẫn, rồi xoá thư mục tạm.
-
-```text
-<run> (các path trong bảng artefacts)
-  2-workflows/
-    input.json           bước này nhận gì
-    request.json         prompt và schema đã gửi
-    raw.json             LLM trả gì, nguyên văn. Lần thử trước được giữ thành raw.attempt-<n>.json
-    attempts.jsonl       mỗi lần gọi HTTP một dòng: status, ms, token, lỗi (rule ID LLM-...)
-    normalized.json      sau normalize
-    output.json          record đã có ID
-    findings.json        vi phạm theo rule ID
-  model.json             component model cuối, kèm openQuestions: câu hỏi BA chưa trả lời, và
-                         assumedAnswer nếu pipeline đã đi tiếp bằng option recommended (ADR 0003)
-  diagram.puml
-  diagram.svg
-  answers.json           câu trả lời BA chọn hoặc tự gõ trên UI (luôn là text; câu bỏ qua không có ở đây)
-  console.log            stdout/stderr của run-case khi chạy từ UI
-  9-review/reviews.json  các quyết định accept/reject, chỉ thêm, không sửa
-  9-review/<thời điểm>/  input.json, output.json, findings.json của từng lần gửi review
-```
-
-- **Đọc artefact của một bước theo thứ tự trên. Artefact đầu tiên sai chỉ ra chỗ sửa.**
-- Xem một artefact: mở `/api/cases/<case>/runs/<run>/files/<path>`, hoặc
-  `psql dacn -Atc "select json from artefacts where run_id='<run>' and path='2-workflows/output.json'"`.
-- Bước 5–7 chạy trong vòng lặp, nên mỗi lần chạy nằm ở `<bước>/rev-<n>/`, n là revision mà bước đó nhìn vào.
-  Revision cũ không bị ghi đè. Lý do vòng lặp dừng nằm trong `model.json` và `runs.summary`.
-- Bước gọi LLM nhiều lần cho mỗi call một thư mục con (`2-workflows/operations-1/`, ...), nên call sau không ghi đè
-  call trước.
-- Chạy từ UI, một run có hai pha cùng run id: `clarify` (bước 0–1, rồi chờ câu trả lời) và `build` (bước 0, 2–8,
-  đọc `answers.json` của chính run đó).
-
-## Lỗi ở đâu, sửa ở đó
-
-### Pipeline
-
-| Bạn thấy | Artefact sai đầu tiên | Sửa ở |
-|---|---|---|
-| Input hợp lệ bị từ chối, hoặc ngược lại | (chưa có run) | `steps/0-input/rules.ts` |
-| LLM trả thiếu hoặc sai nội dung | `raw.json` | `steps/<n>/prompt.ts`. Lặp lại nhiều lần thì bớt field trong `contract.ts` |
-| LLM trả đúng ý nhưng record bị loại | `normalized.json` | `steps/<n>/normalize.ts` |
-| Finding sai hoặc thiếu | `findings.json` | `steps/<n>/rules.ts`, tìm theo rule ID |
-| ID trùng, reference trỏ sai | `output.json` | `core/` |
-| Patch áp sai lên model | `model.json` | `core/` |
-| Model đúng, puml sai | `diagram.puml` | `steps/8-render/generate.ts` |
-| Puml đúng, SVG sai | `diagram.svg` | `steps/8-render/render.ts` |
-| Sai thứ tự bước, chạy sai pha | `runs.summary` (các dòng `rows`) | `pipeline/run.ts`; vòng lặp 5–7: `pipeline/refine.ts` |
-| Timeout, retry, lỗi provider | `request.json`, `attempts.jsonl` | `llm/` |
-| Câu hỏi thiếu option, hoặc giả định sai câu | `1-clarify/output.json` (`options`, `recommended`), rồi `model.json` (`openQuestions`) | `steps/1-clarify/` (prompt, `rules.ts`); chọn câu nào để giả định: `pipeline/answers.ts` |
-| Accept/reject bị chặn hoặc ghi sai | `9-review/<thời điểm>/findings.json` | `steps/9-review/rules.ts` |
-| Bước đã chạy mà artefact không có trong database | bảng `artefacts` của run | `store/scratch.ts`, rồi `store/pg-run-store.ts` |
-| Lỗi PostgreSQL khi mở UI hay `run-case` | thông báo lúc khởi động | `DATABASE_URL` trong `.env`, `pnpm db init` |
-
-### UI
-
-Trước hết mở response của `/api/...` trong tab Network. Response sai: lỗi ở server. Response đúng: lỗi ở `web/src`.
-
-| Bạn thấy | Sửa ở |
-|---|---|
-| Response của API sai hoặc thiếu field | `server/run-view.ts` (nội dung của run), `server/app.ts` (route, mã lỗi) |
-| UI kẹt "đang chạy", run không tiến | `console.log` của run, rồi `server/jobs.ts` |
-| Một màn hình hiện sai | `web/src/screens/<tên màn hình>/` (bảng `app/RunScreen.tsx` cho biết view nào ra màn hình nào) |
-| Một bảng hiện sai ở nhiều màn hình | `web/src/records/` |
-| Tuyến trên cùng sai trạng thái, sai ga | `web/src/pipeline/track.ts`, `status.ts` (có test); cách vẽ: `layout/Track.tsx` |
-| Mở sai màn hình, link không giữ được chỗ | `web/src/app/routes.ts`, `pipeline/views.ts` (có test) |
-| Dữ liệu không tự cập nhật khi run đang chạy | `web/src/app/useAppData.ts` |
-| Băng "đang chạy" hoặc lý do run dừng sai | `web/src/layout/RunBanner.tsx`, `failure.ts` |
-| Diagram lệch, chấm câu hỏi sai chỗ, zoom lỗi | `web/src/screens/8-9-result/diagram-svg.ts`, `Canvas.tsx`, `usePanZoom.ts` |
-| Màu, cỡ chữ, khoảng cách chung | `web/src/styles.css`, `web/src/ui/` |
-
-### Rule ID
-
-Rule ID bắt đầu bằng `STEP<n>-` dẫn về đúng một file `steps/<n>-*/rules.ts`.
-Rule ID bắt đầu bằng `LLM-` đến từ wrapper, định nghĩa trong `src/llm/rules.ts`:
-
-| Rule ID | Khi nào |
-|---|---|
-| `LLM-BUDGET` | Vượt `LLM_MAX_CALLS` HTTP call trong một process |
-| `LLM-HTTP-ERROR` | Provider trả 4xx/5xx (429 và 5xx được retry trước; 429 chờ 20 giây rồi 40 giây) |
-| `LLM-NETWORK-ERROR` | Không nhận được response nào, sau khi hết retry |
-| `LLM-BAD-RESPONSE` | HTTP 200 nhưng body không phải chat completion, sau khi hết retry |
-| `LLM-TIMEOUT` | Quá `LLM_TIMEOUT_MS`, sau khi hết retry |
-| `LLM-NOT-JSON`, `LLM-NOT-OBJECT` | Content không parse được, hoặc root không phải object |
-| `LLM-TRUNCATED` | Output bị cắt ở `LLM_MAX_OUTPUT_TOKENS`, không retry |
-| `LLM-DUPLICATE-KEY`, `LLM-FENCED-JSON` | Key lặp trong một object; content bọc trong ``` (không chặn) |
-
-`request.json`, `raw.json`, `attempts.jsonl` do `llm/` ghi; các bước chỉ gọi `callStructured`.
-Response thành công được cache ở `.cache/llm/` theo hash của model, messages, schema, tham số và `sample`.
-`run-case` và run mở từ UI mặc định replay cache: cùng case, cùng câu trả lời thì ra cùng model; input hay
-câu trả lời đổi thì key đổi, call đó gọi LLM thật. `--fresh` (UI: ô "Gọi LLM mới") bỏ qua cache cho mọi bước;
-bước build theo lựa chọn của bước clarify, và `summary` của run ghi `useCache`. Request không gửi
-`temperature`, `top_p`, `seed`: Claude qua endpoint OpenAI-compatible trả HTTP 400 cho hai cái đầu và bỏ qua
-`seed` (đo 29/11/2026, ghi trong `src/llm/config.ts`).
-
-## Quy tắc import
+Import direction is enforced by convention and review:
 
 ```text
 contracts ← core ← llm ← steps ← pipeline ← server, cli
                               store ←──────┘
 ```
 
-- `contracts/` chỉ import `zod`. `core/` chỉ import `contracts/`. `llm/` chỉ import `contracts/` và `core/`.
-- `steps/<n>/` import `contracts/`, `core/`, `llm/`. **Các bước không import lẫn nhau** và không import `store/`.
-- `store/` không import gì trong `src/` ngoài chính nó.
-- Chỉ `pipeline/` import `steps/`. `server/` và `cli/` import `pipeline/` và `store/`.
-- `web/` chỉ nói chuyện với `server/` qua HTTP. Trong `web/src`: `ui/` không import gì ngoài `api/types`;
-  `pipeline/` không import React; `screens/` không import lẫn nhau (dùng chung thì đưa vào `records/` hoặc `layout/`).
+Steps never import each other or the store; only `pipeline/` imports steps. `web/` talks to `server/` over HTTP
+only; inside `web/src`, screens never import each other (shared parts live in `records/`, `layout/` or `ui/`).
 
-## Lệnh
+## Developer guide
 
-```bash
-pnpm test         # test code, không gọi LLM, không cần database
-pnpm test:live    # chỉ *.live.test.ts, gọi LLM thật (cần .env); artefact ra out/live/
-pnpm typecheck
-pnpm ui           # build web/ rồi mở UI + API tại http://127.0.0.1:8787
-pnpm server       # chỉ API (dev: chạy thêm `pnpm web`, Vite ở :5173 proxy /api sang :8787)
-pnpm db init      # tạo database của DATABASE_URL (mặc định postgres://localhost:5432/dacn) và hai bảng
-pnpm run-case <case> [--fresh] [--phase all|clarify|build] [--run <id>] [--answers <file>]
-pnpm render <case> [gold|reference]   # chỉ bước 8 trên cases/<case>/<gold|reference>/model.json,
-                                      # ghi ra .cache/render/<case>/
+<details>
+<summary><b>The files of a step</b></summary>
+
+| File | Single responsibility |
+|---|---|
+| `contract.ts` | The schema the LLM must return (small, flat) and the output schema after code adds IDs |
+| `prompt.ts` | Builds the messages from the input. Text only, no checks |
+| `normalize.ts` | Tolerant fixes before validation: case, whitespace, defaults |
+| `rules.ts` | Reference and meaning checks that produce findings. Every rule has an ID `STEP<n>-...` |
+| `step.ts` | Pure function `(input) → { output, findings }` wiring the files above |
+| `step.test.ts` | Tests without the LLM, on `cases/*/gold` |
+| `step.live.test.ts` | Calls the real LLM for this step only, with the previous step's gold as input |
+
+Steps without an LLM (0, 8, 9) have no `prompt.ts` or `normalize.ts`. `8-render` uses `contracts/model.ts` and adds
+`generate.ts` (model → PlantUML, pure) and `render.ts` (the only file that shells out to `plantuml.jar`).
+
+</details>
+
+<details>
+<summary><b>What a run leaves behind</b></summary>
+
+Runs are stored in PostgreSQL ([ADR 0002](docs/adr/0002-runs-in-postgresql.md)): table `runs` (one row per run with
+its `summary`) and table `artefacts` (one row per file, keyed by case, run and path). A step only writes files into
+the directory it is given; the pipeline stores them after every step under the same path.
+
+```text
+<run>
+  2-workflows/
+    input.json           what the step received
+    request.json         the prompt and schema sent
+    raw.json             what the LLM returned, verbatim (earlier attempts kept as raw.attempt-<n>.json)
+    attempts.jsonl       one line per HTTP call: status, ms, tokens, error (LLM-... rule ID)
+    normalized.json      after normalize
+    output.json          records with IDs
+    findings.json        violations by rule ID
+  model.json             final component model, with openQuestions (and assumedAnswer where one was used)
+  diagram.puml, diagram.svg
+  answers.json           answers the BA picked or typed in the UI
+  9-review/reviews.json  accept/reject decisions, append-only
 ```
 
-## Cài đặt
+- **Read a step's artefacts in the order above — the first wrong one tells you where to fix.**
+- Steps 5–7 run in a loop, so each pass lives under `<step>/rev-<n>/`. Steps that call the LLM several times use one
+  sub-folder per call (`2-workflows/operations-1/`, …).
+- From the UI a run has two phases with the same run ID: `clarify` (steps 0–1, then wait for answers) and `build`
+  (steps 0 and 2–8 with those answers).
+- Open an artefact at `/api/cases/<case>/runs/<run>/files/<path>`, or with
+  `psql dacn -Atc "select json from artefacts where run_id='<run>' and path='2-workflows/output.json'"`.
 
-- **Node và pnpm**: `pnpm install`.
-- **`.env`**: copy từ `.env.example`, điền endpoint, key, model của LLM và `DATABASE_URL`.
-- **PostgreSQL**: một server đang chạy (ví dụ `brew services start postgresql@16`), rồi `pnpm db init` một lần.
-  `pnpm test` không cần database: test của server dùng store trong bộ nhớ, phần test PostgreSQL của
-  `store/run-store.test.ts` tự bỏ qua khi không kết nối được.
-- **PlantUML**: cần Java. Tải bản 1.2026.10 vào `tools/plantuml.jar`; kiểm tra `STEP8-RENDER-MISMATCH` đếm phần tử
-  trong SVG theo cấu trúc của đúng bản này.
+</details>
 
-  ```bash
-  curl -fsSL -o tools/plantuml.jar https://repo1.maven.org/maven2/net/sourceforge/plantuml/plantuml/1.2026.10/plantuml-1.2026.10.jar
-  ```
+<details>
+<summary><b>Where to fix what</b></summary>
 
-- **Graphviz** (`brew install graphviz`, kiểm tra bằng `dot -V`): bước 8 dùng layout `dot` để vẽ kiểu UML 2. Không có
-  thì bước 8 tự lùi về `smetana` và ghi finding `STEP8-LAYOUT-FALLBACK`.
+| You see | First wrong artefact | Fix in |
+|---|---|---|
+| A valid input is rejected, or the reverse | (no run yet) | `steps/0-input/rules.ts` |
+| The LLM returns missing or wrong content | `raw.json` | `steps/<n>/prompt.ts`; if it repeats, fewer fields in `contract.ts` |
+| The LLM got it right but a record was dropped | `normalized.json` | `steps/<n>/normalize.ts` |
+| A finding is wrong or missing | `findings.json` | `steps/<n>/rules.ts`, by rule ID |
+| Duplicate IDs, wrong references | `output.json` | `core/` |
+| A patch applied wrongly | `model.json` | `core/` |
+| Model right, PlantUML wrong | `diagram.puml` | `steps/8-render/generate.ts` |
+| PlantUML right, SVG wrong | `diagram.svg` | `steps/8-render/render.ts` |
+| Steps in the wrong order or phase | `runs.summary` | `pipeline/run.ts`; the loop: `pipeline/refine.ts` |
+| Timeouts, retries, provider errors | `request.json`, `attempts.jsonl` | `llm/` |
+| Missing options, or the wrong question assumed | `1-clarify/output.json`, then `model.json` | `steps/1-clarify/`; which questions are assumed: `pipeline/answers.ts` |
+| Review blocked or recorded wrongly | `9-review/<time>/findings.json` | `steps/9-review/rules.ts` |
+| A step ran but its artefacts are not in the database | table `artefacts` | `store/scratch.ts`, then `store/pg-run-store.ts` |
+| Run history missing or wrong columns | `/api/cases/<case>/history` | `server/run-view.ts`, then `web/src/screens/history/` |
+| A screen shows something wrong | the `/api/...` response in the Network tab | wrong response: `server/`; right response: `web/src/screens/<screen>/` |
+
+Rule IDs starting with `STEP<n>-` lead to exactly one `steps/<n>-*/rules.ts`. Rule IDs starting with `LLM-` come
+from the wrapper (`src/llm/rules.ts`): `LLM-BUDGET`, `LLM-HTTP-ERROR` (429 and 5xx are retried; 429 waits 20 s, then
+40 s), `LLM-NETWORK-ERROR`, `LLM-BAD-RESPONSE`, `LLM-TIMEOUT`, `LLM-NOT-JSON`, `LLM-NOT-OBJECT`, `LLM-TRUNCATED`,
+`LLM-DUPLICATE-KEY`, `LLM-FENCED-JSON`.
+
+</details>
+
+<details>
+<summary><b>Case files</b></summary>
+
+| File | What it is |
+|---|---|
+| `input.json` | Structured BA requirements. Never edited by hand once it exists |
+| `answers.json` | Questions the BA has answered: `{ note, answers: [{ question, requirementIds, answer }] }` |
+| `source.json` | Origin and conversion rules, for a case taken from elsewhere |
+| `gold/<step>.json` | Hand-written expected output of that step (`{ note, output }`); the input of the next step's tests |
+| `gold/<step>.expect.json` | What the live test of that step checks |
+| `gold/1-clarify.json` | Expectations for step 1, not a sample output: `mustRaise`, `alreadyInInput`, `thresholds` |
+| `gold/model.json` | Hand-written component model: the expected output of steps 3–7 and the input of step 8 |
+| `reference/` | A model converted from an external source, same contract as gold — for comparison, not an answer |
+
+`cases/mama-crm/gold/2…6-*.json` are recorded real outputs, used only as inputs for the next step's tests.
+
+</details>
+
+### Commands
+
+```bash
+pnpm test             # unit and integration tests; no LLM, no database
+pnpm test:live        # *.live.test.ts only; calls the real LLM (needs .env); artefacts in out/live/
+pnpm typecheck
+pnpm ui               # build web/ and serve UI + API at http://127.0.0.1:8787
+pnpm server           # API only; for UI development also run `pnpm web` (Vite on :5173, proxies /api)
+pnpm db init          # create the database of DATABASE_URL (default postgres://localhost:5432/dacn) and its tables
+pnpm run-case <case> [--fresh] [--phase all|clarify|build] [--run <id>] [--answers <file>]
+pnpm render <case> [gold|reference]   # step 8 only, on cases/<case>/<gold|reference>/model.json
+pnpm eval:stability <case> [--runs a,b] [--last N] [--model name]
+```
+
+**LLM provider.** Any OpenAI-compatible chat-completions endpoint with strict `json_schema` response format works;
+the project was developed with Kimi K3 and Claude Opus 5.5. Successful responses are cached in `.cache/llm/` under a
+hash of model, messages, schema, parameters and sample. Requests send no `temperature`, `top_p` or `seed`: the Claude
+endpoint rejects the first two and ignores the third (measured 2026-11-29, noted in `src/llm/config.ts`), so cache
+replay is how a run is made repeatable.
+
+## Scope and limitations
+
+- Implemented: report stages 4.2–4.3, from requirements to a reviewed initial component diagram. Knowledge
+  retrieval (4.4), quantum analysis (4.5), architectural style, integration and the deployment diagram are not.
+- Clarification blocks downstream work by batch of questions rather than by scope; resume works per step, not per
+  record; review accepts or rejects a whole revision with a comment rather than conditionally.
+- LLM judgement on ambiguous items varies between runs; results are reported with their stability, and the platform
+  is a decision-support tool: a person reviews every model.
+- The arc42-derived cases describe public systems an LLM may have seen during training; their reference
+  architectures are comparison points, not ground truth.
+
+## Contributing
+
+Contributions are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md) for the setup, the conventions that keep a
+step's failure in one folder, and how to propose a change to a prompt or contract.
+
+## License
+
+The code is released under the [MIT License](LICENSE).
+
+The `mama-crm` and `biking2` case data are derived from the [arc42 examples](https://github.com/arc42/examples.arc42.org-site)
+(Gernot Starke and contributors) and remain under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/);
+their origin and conversion rules are recorded in each case's `source.json`. PlantUML is downloaded separately and
+keeps its own license.
+
+## Acknowledgements
+
+- Ho Chi Minh City University of Technology (HCMUT), where this work was carried out as a capstone project; the
+  design is in [`docs/report.pdf`](docs/report.pdf).
+- [arc42](https://arc42.org) and the authors of its examples, for the public systems behind two of the cases.
+- [PlantUML](https://plantuml.com) and [Graphviz](https://graphviz.org) for rendering.

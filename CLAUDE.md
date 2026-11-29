@@ -52,7 +52,7 @@ Mỗi dòng dưới đây là một sai lầm đã xảy ra và quy tắc thay t
 | Canonical schema 126 KB; provider trả HTTP 400 vì schema, phải viết thêm schema compiler | **Schema gửi provider chỉ dùng tập con đơn giản**: object phẳng, array, string, enum có type. Không `oneOf`, `const`, `pattern`, `format` |
 | Node `action` thiếu `action_id` thì từ chối cả response, rồi siết schema thêm | Lỗi ở một record thì **cách ly record đó + ghi finding**, phần còn lại đi tiếp |
 | Mỗi mốc: build wheel, venv mới, so hash, seal evidence, biên bản audit | **Một mốc = commit nhỏ + test pass.** Không wheel, không seal, không evidence archive, không handoff report |
-| Tài liệu thiết kế 40–80 KB cho từng phần trước khi code | Tài liệu chỉ gồm `README.md`, `CLAUDE.md`, `docs/adr/*` (mỗi ADR tối đa một trang). Không tạo file `.md` khác nếu chưa được yêu cầu |
+| Tài liệu thiết kế 40–80 KB cho từng phần trước khi code | Tài liệu chỉ gồm `README.md`, `CONTRIBUTING.md`, `CLAUDE.md`, `docs/adr/*` (mỗi ADR tối đa một trang); README, CONTRIBUTING và ADR viết bằng tiếng Anh (29/11/2026). Không tạo file `.md` khác nếu chưa được yêu cầu |
 | Code chia theo lớp hạ tầng (H1/H2/H3, store, policy, builders); một lỗi của LLM phải lần qua nhiều module | Code chia theo **bước của pipeline**; một lỗi dẫn về đúng một thư mục bước và một file |
 
 Khi output của LLM rớt, xử lý theo thứ tự: (1) rule này có nên là finding không; (2) normalizer có xử lý được không; (3) bớt field hoặc chia nhỏ call; (4) sửa prompt. Thêm rule, thêm field hay thêm version là lựa chọn cuối cùng và phải có số liệu từ log.
@@ -104,7 +104,7 @@ Không thêm: NestJS, Next.js, ORM, công cụ migration, queue, monorepo nhiề
 
 ## Cấu trúc thư mục
 
-Bản đồ đầy đủ và bảng "lỗi ở đâu, sửa ở đó" nằm trong `README.md`. Đọc trước khi tạo file mới. Các quy tắc sau là bắt buộc:
+Bản đồ đầy đủ và bảng "Where to fix what" (mục Developer guide) nằm trong `README.md`. Đọc trước khi tạo file mới. Các quy tắc sau là bắt buộc:
 
 - **Mỗi bước một thư mục** `src/steps/<n>-<tên>/`, cùng một bộ file: `contract.ts`, `prompt.ts`, `normalize.ts`, `rules.ts`, `step.ts`, `step.test.ts`, `step.live.test.ts`. Mỗi file một trách nhiệm; không gộp, không thêm file loại khác nếu chưa hỏi.
 - **Rule ID có dạng `STEP<n>-<TÊN>`** và chỉ được định nghĩa trong `rules.ts` của bước đó. Finding nào cũng mang rule ID.
