@@ -97,6 +97,13 @@ export function createApp(root: string, jobs: JobRunner, store: RunStore): Hono 
     return c.json({ runs: await Promise.all(ids.map((id) => view.brief(view.of(caseName, id)))) });
   });
 
+  // The history screen: every run of the case with its cost and what it produced.
+  app.get('/api/cases/:case/history', async (c) => {
+    const caseName = c.req.param('case');
+    const ids = (await store.listRuns(caseName)).filter((id) => NAME.test(id));
+    return c.json({ runs: await Promise.all(ids.map((id) => view.history(view.of(caseName, id)))) });
+  });
+
   app.get('/api/cases/:case/runs/:run', async (c) => {
     const run = runOf(c);
     if (!(await view.exists(run))) return c.json({ error: 'run not found' }, 404);

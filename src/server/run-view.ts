@@ -56,6 +56,38 @@ export function createRunView(store: RunStore, jobs: JobRunner) {
     };
   };
 
+  /**
+   * The line of a run on the history screen: its list line, when it ended, what it cost, which
+   * model it called and what it produced. Heavier than `brief` (two more artefacts per run), so
+   * only the history route reads it.
+   */
+  const history = async (run: RunHandle) => {
+    const [line, summary, model, request] = await Promise.all([brief(run), run.summary(), run.json('model.json'), run.json('1-clarify/request.json')]);
+    const rows: Record<string, unknown>[] = Array.isArray(summary?.rows) ? summary.rows : [];
+    const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
+    const open: Record<string, unknown>[] = Array.isArray(model?.openQuestions) ? model.openQuestions : [];
+    const count = (v: unknown) => (Array.isArray(v) ? v.length : 0);
+    return {
+      ...line,
+      finishedAt: typeof summary?.finishedAt === 'string' ? summary.finishedAt : null,
+      useCache: typeof summary?.useCache === 'boolean' ? summary.useCache : null,
+      llmModel: typeof request?.body?.model === 'string' ? request.body.model : null,
+      cost: {
+        calls: rows.reduce((n, r) => n + num(r.calls), 0),
+        tokens: rows.reduce((n, r) => n + num(r.prompt) + num(r.completion), 0),
+        ms: rows.reduce((n, r) => n + num(r.ms), 0),
+      },
+      result: model
+        ? {
+            components: count(model.components),
+            relationships: count(model.relationships),
+            openQuestions: open.length,
+            assumed: open.filter((q) => typeof q.assumedAnswer === 'string').length,
+          }
+        : null,
+    };
+  };
+
   /** Every non-empty findings.json of the run, labelled by where it is (e.g. 5-interactions/rev-1). Step 9's are left out. */
   const findings = async (run: RunHandle) => {
     const found = (await run.ending('/findings.json'))
@@ -90,6 +122,7 @@ export function createRunView(store: RunStore, jobs: JobRunner) {
     of: (caseName: string, runId: string) => runOf(store, caseName, runId),
     state,
     brief,
+    history,
     detail,
     /** The run is stored, or it is the job that has just started and has stored nothing yet. */
     exists: async (run: RunHandle) => isActive(run) || (await run.exists()),
