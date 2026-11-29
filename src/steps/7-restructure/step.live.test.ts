@@ -12,14 +12,14 @@ import { restructure, type RestructureResult } from './step.js';
 // Step 7 against the real provider: clinic with the BA answers × 3 (one pass each, 2 calls when
 // something changes). mama-crm's recorded fixtures leave no open issue, so its run makes no call.
 // Run with `LIVE_LLM=1 pnpm vitest run src/steps/7-restructure`.
-// Artefacts go to runs/_live/7-restructure/<timestamp>/<run name>/.
+// Artefacts go to out/live/7-restructure/<timestamp>/<run name>/.
 // Every call runs at reasoning effort `low`, whatever LLM_REASONING_EFFORT says.
 // LIVE_FRESH=1 bypasses the cache, so every call is a new one.
 // Thresholds live in cases/clinic/gold/7-restructure.expect.json.
 
 const ROOT = new URL('../../../', import.meta.url);
 const stamp = new Date().toISOString().replace(/[:.]/g, '-');
-const artefactDir = (name: string) => fileURLToPath(new URL(`runs/_live/7-restructure/${stamp}/${name}`, ROOT));
+const artefactDir = (name: string) => fileURLToPath(new URL(`out/live/7-restructure/${stamp}/${name}`, ROOT));
 const readJson = (path: string): any => JSON.parse(readFileSync(new URL(`cases/${path}`, ROOT), 'utf8'));
 
 const load = (name: string) => {

@@ -1,11 +1,10 @@
 import { spawn, type ChildProcess } from 'node:child_process';
-import { createWriteStream, mkdirSync } from 'node:fs';
-import { join } from 'node:path';
+import type { RunStore } from '../store/run-store.js';
 
-// Runs one pipeline phase as a child process: `run-case <case> --phase <phase> --run <id>`.
+// Runs one pipeline phase as a child process: `run-case <case> --phase <phase> --run <id>` (cli/run-case.ts).
 // One job at a time: the provider account allows one request at a time (CLAUDE.md), and a
 // process per phase keeps the per-process LLM call budget (LLM_MAX_CALLS) per run.
-// stdout and stderr are appended to runs/<case>/<run>/console.log.
+// stdout and stderr are appended to the run's console.log artefact in the run store.
 
 export type JobPhase = 'clarify' | 'build';
 
@@ -13,8 +12,6 @@ export interface JobSpec {
   caseName: string;
   runId: string;
   phase: JobPhase;
-  /** Answers file passed to the build phase. */
-  answersFile?: string;
   useCache: boolean;
 }
 
@@ -36,30 +33,43 @@ export class BusyError extends Error {
   }
 }
 
-export function createJobRunner(root: string): JobRunner {
+export function createJobRunner(root: string, store: RunStore): JobRunner {
   let current: { job: ActiveJob; child: ChildProcess } | null = null;
 
   return {
     active: () => current?.job ?? null,
     start(spec) {
       if (current) throw new BusyError(current.job);
-      const runDir = join(root, 'runs', spec.caseName, spec.runId);
-      mkdirSync(runDir, { recursive: true });
-      const log = createWriteStream(join(runDir, 'console.log'), { flags: 'a' });
+      // Output is gathered for a moment and appended in order: one write per burst, not per chunk.
+      let pending = '';
+      let writing: Promise<void> = Promise.resolve();
+      let timer: NodeJS.Timeout | null = null;
+      const flush = () => {
+        timer = null;
+        const text = pending;
+        pending = '';
+        if (text) writing = writing.then(() => store.appendText(spec.caseName, spec.runId, 'console.log', text)).catch((error: Error) => console.error(`console.log of ${spec.caseName}/${spec.runId}: ${error.message}`));
+      };
+      const log = (text: string) => {
+        pending += text;
+        timer ??= setTimeout(flush, 400);
+      };
+
       const args = [
-        '--import', 'tsx', 'src/pipeline/run-case.ts', spec.caseName,
+        '--import', 'tsx', 'src/cli/run-case.ts', spec.caseName,
         '--phase', spec.phase, '--run', spec.runId,
-        ...(spec.answersFile ? ['--answers', spec.answersFile] : []),
         ...(spec.useCache ? ['--cache'] : []),
       ];
-      log.write(`\n$ run-case ${args.slice(3).join(' ')}  (${new Date().toISOString()})\n`);
+      log(`\n$ run-case ${args.slice(3).join(' ')}  (${new Date().toISOString()})\n`);
       const child = spawn(process.execPath, args, { cwd: root, stdio: ['ignore', 'pipe', 'pipe'] });
-      child.stdout?.pipe(log, { end: false });
-      child.stderr?.pipe(log, { end: false });
+      child.stdout?.setEncoding('utf8').on('data', log);
+      child.stderr?.setEncoding('utf8').on('data', log);
       const job: ActiveJob = { ...spec, startedAt: new Date().toISOString() };
       current = { job, child };
       child.on('close', (code, signal) => {
-        log.end(`\n[exit ${code ?? signal}]\n`);
+        log(`\n[exit ${code ?? signal}]\n`);
+        if (timer) clearTimeout(timer);
+        flush();
         if (current?.child === child) current = null;
       });
       return job;

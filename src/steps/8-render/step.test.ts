@@ -299,6 +299,21 @@ describe('8-render generate (pure)', () => {
   });
 });
 
+describe('8-render open questions', () => {
+  const small = { components: [component('A'), component('B')], relationships: [relationship('R', 'A', 'B')] };
+
+  it('says in the legend of both layouts how many are open', () => {
+    for (const layout of ['smetana', 'dot'] as const) {
+      const { puml } = generate(small, { title: TITLE, layout, openQuestions: 8 });
+      expect(puml.slice(puml.indexOf('legend '), puml.indexOf('endlegend'))).toContain('Open questions for the BA: 8.');
+    }
+  });
+
+  it('says nothing when there is none', () => {
+    expect(generate(small, { title: TITLE, openQuestions: 0 }).puml).toBe(generate(small, { title: TITLE }).puml);
+  });
+});
+
 describe('8-render renderModel (pure paths)', () => {
   it('7. no components: ok = false, STEP8-NO-COMPONENTS, renderer not called', async () => {
     const result = await renderModel({ components: [], relationships: [] }, { title: 'T' });

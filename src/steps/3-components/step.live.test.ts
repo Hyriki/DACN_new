@@ -9,7 +9,7 @@ import { type ComponentsResult, identifyComponents } from './step.js';
 // Step 3 against the real provider: 4 runs (clinic with the BA answers × 3, mama-crm × 1).
 // 8 LLM calls when nothing is retried (2 per run), below the default LLM_MAX_CALLS of 20.
 // Run with `LIVE_LLM=1 pnpm vitest run src/steps/3-components`.
-// Artefacts go to runs/_live/3-components/<timestamp>/<run name>/.
+// Artefacts go to out/live/3-components/<timestamp>/<run name>/.
 // Runs are made one after the other: the provider account allows one request at a time.
 // Every call runs at reasoning effort `low`, whatever LLM_REASONING_EFFORT says.
 // LIVE_FRESH=1 bypasses the cache, so every call is a new one.
@@ -17,7 +17,7 @@ import { type ComponentsResult, identifyComponents } from './step.js';
 
 const ROOT = new URL('../../../', import.meta.url);
 const stamp = new Date().toISOString().replace(/[:.]/g, '-');
-const artefactDir = (name: string) => fileURLToPath(new URL(`runs/_live/3-components/${stamp}/${name}`, ROOT));
+const artefactDir = (name: string) => fileURLToPath(new URL(`out/live/3-components/${stamp}/${name}`, ROOT));
 const readJson = (path: string): any => JSON.parse(readFileSync(new URL(`cases/${path}`, ROOT), 'utf8'));
 
 const clinic = SystemInput.parse(readJson('clinic/input.json'));

@@ -1,5 +1,5 @@
 import type { Finding } from '../../contracts/finding.js';
-import { generate, type Layout } from './generate.js';
+import { generate, type GenerateOptions, type Layout } from './generate.js';
 import { graphvizAvailable, renderSvg } from './render.js';
 import { checkRendered, layoutFallback, type Displayed } from './rules.js';
 
@@ -7,6 +7,7 @@ export interface RenderModelOptions {
   title: string;
   /** Default: 'dot' when Graphviz is installed, else 'smetana' with an info finding. */
   layout?: Layout;
+  openQuestions?: GenerateOptions['openQuestions'];
 }
 
 export interface RenderModelResult {

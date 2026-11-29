@@ -1,6 +1,10 @@
 import { existsSync, mkdirSync, readdirSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+// Artefact files of a step. A step writes into the directory it is given (request.json, raw.json,
+// output.json, findings.json, ...). For a run that directory is scratch space the pipeline stores
+// in the database afterwards (store/scratch.ts); a step never talks to the database itself.
+
 /** Writes `value` as pretty JSON to `<dir>/<name>`, creating the directory when needed. */
 export function writeArtefact(dir: string, name: string, value: unknown): void {
   mkdirSync(dir, { recursive: true });

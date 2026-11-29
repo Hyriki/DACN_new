@@ -10,7 +10,7 @@ import { type MappingOptions, type MappingResult, mapRequirements } from './step
 // Step 4 against the real provider: 4 runs (clinic with the BA answers × 3, mama-crm × 1).
 // 6 LLM calls when nothing is retried (1 per clinic run, 3 for mama-crm), below the default LLM_MAX_CALLS of 20.
 // Run with `LIVE_LLM=1 pnpm vitest run src/steps/4-mapping`.
-// Artefacts go to runs/_live/4-mapping/<timestamp>/<run name>/.
+// Artefacts go to out/live/4-mapping/<timestamp>/<run name>/.
 // Runs are made one after the other: the provider account allows one request at a time.
 // Every call runs at reasoning effort `low`, whatever LLM_REASONING_EFFORT says.
 // LIVE_FRESH=1 bypasses the cache, so every call is a new one.
@@ -18,7 +18,7 @@ import { type MappingOptions, type MappingResult, mapRequirements } from './step
 
 const ROOT = new URL('../../../', import.meta.url);
 const stamp = new Date().toISOString().replace(/[:.]/g, '-');
-const artefactDir = (name: string) => fileURLToPath(new URL(`runs/_live/4-mapping/${stamp}/${name}`, ROOT));
+const artefactDir = (name: string) => fileURLToPath(new URL(`out/live/4-mapping/${stamp}/${name}`, ROOT));
 const readJson = (path: string): any => JSON.parse(readFileSync(new URL(`cases/${path}`, ROOT), 'utf8'));
 
 const clinic = SystemInput.parse(readJson('clinic/input.json'));

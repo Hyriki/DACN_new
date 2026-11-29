@@ -1,0 +1,54 @@
+import type { DataRecord, Rule, WorkflowAnalysis } from '../../api/types';
+import { Loading } from '../../layout/Page';
+import { StepPage } from '../../layout/StepPage';
+import { ROW } from '../../records/table';
+import { useFile } from '../../run/files';
+import { cx, Empty, Tabs } from '../../ui';
+import { OperationTable } from './OperationTable';
+import { WorkflowRows } from './WorkflowRows';
+
+const ID_ROW = cx(ROW, 'grid-cols-[56px_minmax(0,1fr)_auto]');
+
+/** Step 2: the workflows read out of the requirements, with their operations, rules and data. */
+export function WorkflowsScreen() {
+  const a = useFile<WorkflowAnalysis>('2-workflows/output.json');
+  if (a === undefined) return <StepPage step="2-workflows" title="Workflows"><Loading /></StepPage>;
+  if (a === null) return <StepPage step="2-workflows" title="Workflows chưa chạy"><Empty>Bước 2 chưa ghi output.</Empty></StepPage>;
+  const dataNames = new Map(a.data.map((d) => [d.id, d.name]));
+
+  return (
+    <StepPage step="2-workflows" title={`${a.operations.length} operation trong ${a.workflows.length} workflow`}
+      lead={`Mỗi workflow là các bước, điều kiện và ngoại lệ dạng text, kèm source requirement. Các operation đọc, ghi ${a.data.length} data record và tuân theo ${a.rules.length} business rule.`}>
+      <Tabs tabs={[
+        { id: 'workflows', label: 'Workflows', count: a.workflows.length, content: <WorkflowRows workflows={a.workflows} /> },
+        { id: 'operations', label: 'Operations', count: a.operations.length, content: <OperationTable operations={a.operations} dataNames={dataNames} /> },
+        { id: 'rules', label: 'Business rules', count: a.rules.length, content: <RuleList rules={a.rules} /> },
+        { id: 'data', label: 'Data', count: a.data.length, content: <DataList data={a.data} /> },
+      ]} />
+    </StepPage>
+  );
+}
+
+const RuleList = ({ rules }: { rules: Rule[] }) => (
+  <ul className="m-0 list-none p-0">
+    {rules.map((r) => (
+      <li key={r.id} className={ID_ROW}>
+        <span className="font-mono text-tag font-medium">{r.id}</span>
+        <span>{r.text}</span>
+        <span className="font-mono text-tag text-muted">{r.operationIds.join(' ')}</span>
+      </li>
+    ))}
+  </ul>
+);
+
+const DataList = ({ data }: { data: DataRecord[] }) => (
+  <ul className="m-0 grid list-none p-0 md:grid-cols-2">
+    {data.map((d) => (
+      <li key={d.id} className={ID_ROW}>
+        <span className="font-mono text-tag font-medium">{d.id}</span>
+        <span>{d.name}</span>
+        <span className="font-mono text-tag text-muted">ghi bởi {d.writtenBy.join(' ') || '–'}</span>
+      </li>
+    ))}
+  </ul>
+);

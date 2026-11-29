@@ -13,6 +13,8 @@ export interface GenerateOptions {
    * internal components, a dashed arrow for a dependency with an external system.
    */
   layout?: Layout;
+  /** How many questions the BA has not answered; said in the legend. Their text is in model.json, not drawn. */
+  openQuestions?: number;
 }
 
 /**
@@ -145,6 +147,9 @@ export function generate(rawModel: unknown, options: GenerateOptions): Generated
     else internal.push(`  component "${name}" as ${alias.get(c.id)}`);
   }
 
+  const open = options.openQuestions ?? 0;
+  const questionLines = open === 0 ? [] : [`  <b>Open questions for the BA: ${open}.</b> The diagram may change once they are answered.`];
+
   const lines = ['@startuml'];
   if (layout === 'smetana') lines.push('!pragma layout smetana');
   lines.push('skinparam componentStyle uml2', 'skinparam shadowing false');
@@ -164,6 +169,7 @@ export function generate(rawModel: unknown, options: GenerateOptions): Generated
     // Plain lines first: a table here would share its columns with the relationship table.
     lines.push('legend bottom', ...SHAPE_LINES[layout].map((l) => `  ${l}`), `  ${BASIS_LINE}`);
     if (shared.size > 0) lines.push('  <back:#E7F0F5> «used by N» </back> shared component: N components depend on it; those connections are not drawn and are marked (folded) below.');
+    lines.push(...questionLines);
     lines.push('  |= # |= From → To |= Capability |');
     for (const r of model.relationships) {
       const n = `<color:${COLOR[r.basis]}>${number.get(r.id)}${r.basis === 'unknown' ? ' (?)' : ''}</color>`;
@@ -173,7 +179,7 @@ export function generate(rawModel: unknown, options: GenerateOptions): Generated
     }
     lines.push('endlegend');
   } else {
-    lines.push('legend right', ...SHAPE_LINES[layout].map((l) => `  ${l}`), `  ${BASIS_LINE}`, 'endlegend');
+    lines.push('legend right', ...SHAPE_LINES[layout].map((l) => `  ${l}`), `  ${BASIS_LINE}`, ...questionLines, 'endlegend');
   }
   lines.push('@enduml');
   return { puml: lines.join('\n') + '\n', displayed, findings };

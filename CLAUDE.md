@@ -33,7 +33,7 @@ Xong khi:
 4. Review accept/reject được ghi theo revision; revision cũ không bị ghi đè.
 5. Có bảng số liệu trên 5–8 case (xem "Đo").
 
-**Mốc đang làm: Tuần 3 — chạy lại live Kimi cho bước 5–7 sau hai thay đổi contract ngày 18–19/11 (`none` thay enum nullable ở 5–6; `mergeResponsibilities` thay `removeComponents` ở 7), chạy mama-crm end-to-end, rồi `9-review`.** Đã xong tuần 2: `pipeline/run-case` nối 0→8 và vòng 7 → 5–6 (`pipeline/refine.ts`, tối đa 2 lượt). Live clinic end-to-end ra SVG: Kimi K3 18/11/2026 (dừng `no_progress` ở rev 0), Claude Opus 5.5 qua endpoint OpenAI-compatible 19/11/2026 (merge ở rev 0, dừng `no_issues` ở rev 1; 16 call, 205 giây, 115k token). Claude chỉ biên dịch được tối đa 8 list trong schema patch của bước 7 (ghi trong `7-restructure/contract.ts`). Trước đó đã xong: `0-input`, `8-render`, `src/llm/`, `1-clarify` (gold v5; live clinic × 3 không và có câu trả lời, mama-crm × 3 đều pass), `2-workflows`, `3-components`, `4-mapping` (chạy live 15–16/11/2026: mỗi bước clinic × 3 và mama-crm × 1 đều pass, không finding blocking hay warning) `5-interactions` (live 17/11/2026: clinic × 3 và mama-crm × 1 pass, không finding; 3 call mỗi run) `6-characteristics` (live 17/11/2026: clinic × 3 và mama-crm × 1 pass ngay lần đầu, không finding, không proposal nào) và `7-restructure` một lượt (live 17/11/2026: clinic × 3 pass, không finding, mọi issue được trả lời, R2 thành covered; mama-crm không có issue nên không gọi LLM). Cập nhật dòng này khi chuyển mốc.
+**Mốc đang làm: Tuần 3 — chạy lại live Kimi cho bước 5–7 sau hai thay đổi contract ngày 18–19/11 (`none` thay enum nullable ở 5–6; `mergeResponsibilities` thay `removeComponents` ở 7), chạy mama-crm end-to-end, rồi `9-review`.** Đã xong tuần 2: `pipeline/run.ts` (lệnh `pnpm run-case`) nối 0→8 và vòng 7 → 5–6 (`pipeline/refine.ts`, tối đa 2 lượt). Live clinic end-to-end ra SVG: Kimi K3 18/11/2026 (dừng `no_progress` ở rev 0), Claude Opus 5.5 qua endpoint OpenAI-compatible 19/11/2026 (merge ở rev 0, dừng `no_issues` ở rev 1; 16 call, 205 giây, 115k token). Claude chỉ biên dịch được tối đa 8 list trong schema patch của bước 7 (ghi trong `7-restructure/contract.ts`). Trước đó đã xong: `0-input`, `8-render`, `src/llm/`, `1-clarify` (gold v5; live clinic × 3 không và có câu trả lời, mama-crm × 3 đều pass), `2-workflows`, `3-components`, `4-mapping` (chạy live 15–16/11/2026: mỗi bước clinic × 3 và mama-crm × 1 đều pass, không finding blocking hay warning) `5-interactions` (live 17/11/2026: clinic × 3 và mama-crm × 1 pass, không finding; 3 call mỗi run) `6-characteristics` (live 17/11/2026: clinic × 3 và mama-crm × 1 pass ngay lần đầu, không finding, không proposal nào) và `7-restructure` một lượt (live 17/11/2026: clinic × 3 pass, không finding, mọi issue được trả lời, R2 thành covered; mama-crm không có issue nên không gọi LLM). Ngày 29/11/2026: UI viết lại theo giao diện Blueprint (màn hình nhận input mới, tuyến hành trình tới deployment diagram), run chuyển từ file sang PostgreSQL (ADR 0002), repo sắp lại (`src/store`, `src/cli`, `web/src/screens`); các thay đổi này mới được kiểm tra bằng cache của LLM, chưa có run nào gọi LLM thật đi qua. Cập nhật dòng này khi chuyển mốc.
 
 ## Bài học từ DACN_old
 
@@ -88,7 +88,7 @@ Log mọi LLM call: prompt hash, model, input hash, output, thời gian, token, 
 
 ## Stack (chốt 11/11/2026)
 
-TypeScript end-to-end, một package. Zod 4 là nguồn duy nhất cho type, validator và JSON Schema gửi LLM (`z.toJSONSchema`). Vitest. Chạy script bằng `tsx`. LLM gọi qua wrapper tự viết trong `src/llm/` tới endpoint OpenAI-compatible; không dùng LangChain hay agent framework. PlantUML jar gọi qua child process. Lưu bằng file JSON.
+TypeScript end-to-end, một package. Zod 4 là nguồn duy nhất cho type, validator và JSON Schema gửi LLM (`z.toJSONSchema`). Vitest. Chạy script bằng `tsx`. LLM gọi qua wrapper tự viết trong `src/llm/` tới endpoint OpenAI-compatible; không dùng LangChain hay agent framework. PlantUML jar gọi qua child process. Run lưu trong PostgreSQL bằng driver `pg`, không ORM (chốt 29/11/2026, ADR 0002): bảng `runs` và `artefacts`, truy cập qua `RunStore` ở `src/store/`; `pnpm db init` tạo database. Case (`cases/`), cache LLM (`.cache/`) và artefact của live test và script đo (`out/`) vẫn là file.
 
 LLM: **Kimi K3** (`kimi-k3`) qua endpoint OpenAI-compatible của Moonshot, `response_format` kiểu `json_schema` với `strict: true`. Root của mọi schema là object; danh sách luôn bọc trong một field. Key chỉ nằm trong `.env`, không commit, không ghi vào log hay artefact.
 
@@ -98,9 +98,9 @@ Số đo nền ngày 12/11/2026 (phân loại 51 requirement của `mama-crm`, 6
 
 Tài khoản Moonshot giới hạn 3 request mỗi phút và một request tại một thời điểm (đo 15/11/2026: call thứ tư trong một phút nhận HTTP 429). Wrapper chờ 20 giây rồi 40 giây khi gặp 429; bước nhiều call phải gọi tuần tự.
 
-UI (chốt 19/11/2026): Vite + React + Tailwind CSS v4 trong `web/` (token màu ở `web/src/styles.css`, component chỉ dùng utility class), API Hono trong `src/server/`; pipeline chạy trong child process `run-case --phase clarify|build`, một job một lúc. `pnpm ui` mở tại http://127.0.0.1:8787.
+UI (chốt 19/11/2026; viết lại theo giao diện Blueprint 29/11/2026): Vite + React + Tailwind CSS v4 trong `web/` (token màu ở `web/src/styles.css`, component chỉ dùng utility class), API Hono trong `src/server/`; pipeline chạy trong child process `run-case --phase clarify|build`, một job một lúc. `pnpm ui` mở tại http://127.0.0.1:8787. UI đi theo cả hành trình của report Figure 4.1 (stage 4.2 → 4.8): stage chưa release hiện có khoá; release một stage thì khai báo ở `web/src/pipeline/stages.ts`.
 
-Không thêm: NestJS, Next.js, ORM, database, queue, monorepo nhiều package.
+Không thêm: NestJS, Next.js, ORM, công cụ migration, queue, monorepo nhiều package.
 
 ## Cấu trúc thư mục
 
@@ -108,8 +108,9 @@ Bản đồ đầy đủ và bảng "lỗi ở đâu, sửa ở đó" nằm tron
 
 - **Mỗi bước một thư mục** `src/steps/<n>-<tên>/`, cùng một bộ file: `contract.ts`, `prompt.ts`, `normalize.ts`, `rules.ts`, `step.ts`, `step.test.ts`, `step.live.test.ts`. Mỗi file một trách nhiệm; không gộp, không thêm file loại khác nếu chưa hỏi.
 - **Rule ID có dạng `STEP<n>-<TÊN>`** và chỉ được định nghĩa trong `rules.ts` của bước đó. Finding nào cũng mang rule ID.
-- **Các bước không import lẫn nhau.** Chiều import: `contracts` ← `core` ← `llm` ← `steps` ← `pipeline`. Chỉ `pipeline/` biết thứ tự bước.
-- **Mỗi bước ghi đủ artefact** vào `runs/<case>/<run>/<bước>/`: `input.json`, `request.json`, `raw.json`, `normalized.json`, `output.json`, `findings.json`. Không bước nào được bỏ qua việc ghi `raw.json`.
+- **Các bước không import lẫn nhau.** Chiều import: `contracts` ← `core` ← `llm` ← `steps` ← `pipeline` ← `server`, `cli`. `store/` đứng riêng, chỉ `pipeline/`, `server/` và `cli/` dùng. Chỉ `pipeline/` biết thứ tự bước (`pipeline/run.ts`).
+- **UI chia theo màn hình**: mỗi màn hình một thư mục `web/src/screens/<tên>/`, tên trùng với bước (`5-interactions`, ...). Một file một việc, không file nào quá khoảng 150 dòng; thứ dùng chung giữa các màn hình nằm ở `records/`, `layout/` hoặc `ui/`, các màn hình không import lẫn nhau.
+- **Mỗi bước ghi đủ artefact** của run dưới path `<bước>/...`: `input.json`, `request.json`, `raw.json`, `normalized.json`, `output.json`, `findings.json`. Không bước nào được bỏ qua việc ghi `raw.json`. Bước ghi vào thư mục được giao (`artefactDir`); với một run đó là thư mục tạm (`store/scratch.ts`), pipeline lưu nó vào bảng `artefacts` sau mỗi bước, giữ nguyên path. Bước không tự gọi database.
 - Gold fixture nằm ở `cases/<case>/gold/<bước>.json`; test của bước N đọc gold của bước N−1.
 - Khi sửa lỗi, nói rõ file artefact đầu tiên bị sai và file code tương ứng theo bảng trong `README.md`.
 
@@ -180,6 +181,5 @@ Nếu cuối tuần 2 diagram của clinic chưa hợp lý: cắt UI còn trang 
 ## Chưa chốt
 
 - Có cần model thứ hai để so sánh với Kimi K3 hay không (quyết sau khi `2-workflows` chạy thật).
-- Lưu revision sau mốc tuần 2 (tiếp tục file, hay SQLite / PostgreSQL).
 - Cách chạy PlantUML (jar local hay container).
 - Bộ 5–8 case đánh giá và ngưỡng "đạt" cho từng bước.

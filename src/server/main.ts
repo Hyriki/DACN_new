@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { serve } from '@hono/node-server';
 import { serveStatic } from '@hono/node-server/serve-static';
+import { openRunStore } from '../store/pg-run-store.js';
 import { createApp } from './app.js';
 import { createJobRunner } from './jobs.js';
 
@@ -12,7 +13,9 @@ const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const PORT = Number(process.env.UI_PORT ?? 8787);
 
 process.chdir(ROOT);
-const app = createApp(ROOT, createJobRunner(ROOT));
+// Runs are kept in PostgreSQL (DATABASE_URL in .env; `pnpm db init` creates the database).
+const store = await openRunStore();
+const app = createApp(ROOT, createJobRunner(ROOT, store), store);
 if (existsSync('dist/web/index.html')) {
   app.use('/*', serveStatic({ root: 'dist/web' }));
   app.get('/*', serveStatic({ root: 'dist/web', path: 'index.html' }));
