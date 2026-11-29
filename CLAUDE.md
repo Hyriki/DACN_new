@@ -117,7 +117,7 @@ Bản đồ đầy đủ và bảng "lỗi ở đâu, sửa ở đó" nằm tron
 ## Các bước (report 4.2–4.3)
 
 - [x] `0-input` — Input schema + validation chương trình (PFR-01)
-- [x] `1-clarify` — Phân tích nghĩa, phân loại finding, clarification (4.2)
+- [x] `1-clarify` — Phân tích nghĩa, phân loại finding, clarification (4.2); mỗi câu hỏi có 3 option và một recommended (ADR 0003, 29/11/2026)
 - [x] `2-workflows` — Actors, actions, workflows, operation–data–rules
 - [x] `3-components` — Initial components
 - [x] `4-mapping` — Map requirement / acceptance criterion → component
@@ -174,7 +174,7 @@ Nếu cuối tuần 2 diagram của clinic chưa hợp lý: cắt UI còn trang 
 ## Quy ước
 
 - Trả lời bằng tiếng Việt, giữ nguyên thuật ngữ kỹ thuật tiếng Anh. Code, identifier, commit message bằng tiếng Anh.
-- Không bịa business fact. Thiếu thì thành câu hỏi cho BA hoặc `unknown`.
+- Không bịa business fact. Thiếu thì thành câu hỏi cho BA hoặc `unknown`. Câu hỏi bước 1 kèm 3 option; BA bỏ qua thì pipeline đi tiếp bằng option recommended nhưng ghi đó là giả định (`assumedAnswer`), câu hỏi vẫn mở, không bao giờ ghi thành câu trả lời của BA (ADR 0003).
 - Thay đổi nhỏ, có test đi kèm. Hỏi trước khi thêm dependency mới.
 - Báo cáo ngắn: đã làm gì, chạy LLM thật ra sao, còn gì hỏng.
 

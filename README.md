@@ -42,7 +42,7 @@ src/
                     (gọi → normalize → validate → repair), log, cache.
   steps/            Mỗi bước một thư mục, cùng một bộ file (xem "Một bước gồm những file nào").
     0-input/            Validate input bằng code
-    1-clarify/          Tìm ambiguity, phân loại, câu hỏi cho BA
+    1-clarify/          Tìm ambiguity, phân loại, câu hỏi cho BA kèm 3 option và một option recommended
     2-workflows/        Actors, actions, workflows, operation–data–rules
     3-components/       Initial components
     4-mapping/          Requirement / acceptance criterion → component
@@ -56,7 +56,8 @@ src/
     refine.ts           Vòng lặp 7 → 5–6, tối đa 2 lượt restructure
     progress.ts         Dòng tiến độ của từng bước và summary của run
     review-run.ts       Bước 9 trên một run đã lưu
-    open-questions.ts   Câu hỏi BA chưa trả lời đi kèm model
+    answers.ts          Câu trả lời cho bước 2–7: của BA, và option recommended làm giả định cho câu BA bỏ qua
+    open-questions.ts   Câu hỏi BA chưa trả lời đi kèm model (kể cả câu đang dùng giả định)
     to-model.ts         Kết quả vòng lặp → component model để vẽ
     add-case.ts         Input mới từ UI: bước 0 kiểm tra, rồi ghi cases/<tên>/input.json một lần
   store/            Nơi lưu run.
@@ -179,10 +180,11 @@ gọi `scratch.flush()` sau mỗi bước để lưu các file đó vào `artefa
     normalized.json      sau normalize
     output.json          record đã có ID
     findings.json        vi phạm theo rule ID
-  model.json             component model cuối, kèm openQuestions (câu hỏi BA chưa trả lời)
+  model.json             component model cuối, kèm openQuestions: câu hỏi BA chưa trả lời, và
+                         assumedAnswer nếu pipeline đã đi tiếp bằng option recommended (ADR 0003)
   diagram.puml
   diagram.svg
-  answers.json           câu trả lời BA nhập trên UI
+  answers.json           câu trả lời BA chọn hoặc tự gõ trên UI (luôn là text; câu bỏ qua không có ở đây)
   console.log            stdout/stderr của run-case khi chạy từ UI
   9-review/reviews.json  các quyết định accept/reject, chỉ thêm, không sửa
   9-review/<thời điểm>/  input.json, output.json, findings.json của từng lần gửi review
@@ -214,6 +216,7 @@ gọi `scratch.flush()` sau mỗi bước để lưu các file đó vào `artefa
 | Puml đúng, SVG sai | `diagram.svg` | `steps/8-render/render.ts` |
 | Sai thứ tự bước, chạy sai pha | `runs.summary` (các dòng `rows`) | `pipeline/run.ts`; vòng lặp 5–7: `pipeline/refine.ts` |
 | Timeout, retry, lỗi provider | `request.json`, `attempts.jsonl` | `llm/` |
+| Câu hỏi thiếu option, hoặc giả định sai câu | `1-clarify/output.json` (`options`, `recommended`), rồi `model.json` (`openQuestions`) | `steps/1-clarify/` (prompt, `rules.ts`); chọn câu nào để giả định: `pipeline/answers.ts` |
 | Accept/reject bị chặn hoặc ghi sai | `9-review/<thời điểm>/findings.json` | `steps/9-review/rules.ts` |
 | Bước đã chạy mà artefact không có trong database | bảng `artefacts` của run | `store/scratch.ts`, rồi `store/pg-run-store.ts` |
 | Lỗi PostgreSQL khi mở UI hay `run-case` | thông báo lúc khởi động | `DATABASE_URL` trong `.env`, `pnpm db init` |
