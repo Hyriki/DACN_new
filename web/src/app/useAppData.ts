@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../api/client';
 import type { CaseBrief, Job, RunBrief, RunDetail } from '../api/types';
-import { NEW_RUN, type Route } from './routes';
+import { isRunId, type Route } from './routes';
 
 // Everything the frame loads from the server for the address on screen: the cases, the runs of
 // the chosen case, the chosen run, and whether a job is running. While something runs, all of it
@@ -16,7 +16,7 @@ export interface AppData {
   runs: RunBrief[];
   /** True once the runs of the case in the address have arrived. */
   runsLoaded: boolean;
-  /** The run in the address; null while it loads and on the new-run screen. */
+  /** The run in the address; null while it loads, and on the new-run and history screens. */
   detail: RunDetail | null;
   /** The job the UI server is running, if any. */
   job: Job | null;
@@ -52,7 +52,7 @@ export function useAppData(route: Route): AppData {
   }, [caseName]);
 
   const loadDetail = useCallback(async () => {
-    if (!caseName || !run || run === NEW_RUN) {
+    if (!caseName || !isRunId(run)) {
       setDetail(null);
       return;
     }

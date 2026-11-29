@@ -27,7 +27,7 @@ export function InputPreview({ input, origin }: InputPreviewProps) {
   return (
     <Sheet className="flex min-w-0 flex-col">
       <div className="border-b border-line px-[18px] pb-3 pt-3.5">
-        <div className={TAG}>BẢN XEM TRƯỚC · {origin}</div>
+        <div className={TAG}>PREVIEW · {origin}</div>
         <h2 className="m-0 mt-0.5 text-head font-semibold tracking-[-0.015em]">{input.title}</h2>
         {input.context && <p className="m-0 mt-1 text-ink-2">{input.context}</p>}
       </div>
@@ -44,10 +44,10 @@ export function InputPreview({ input, origin }: InputPreviewProps) {
       </dl>
 
       <div className="overflow-x-auto">
-        <div role="table" aria-label="Requirement trong input" className="min-w-[560px]">
+        <div role="table" aria-label="Requirements in the input" className="min-w-[560px]">
           <div role="row" className={cx(HEAD, COLS)}>
             <span role="columnheader">ID</span>
-            <span role="columnheader">LOẠI</span>
+            <span role="columnheader">TYPE</span>
             <span role="columnheader">REQUIREMENT</span>
             <span role="columnheader" className="text-right">AC</span>
           </div>

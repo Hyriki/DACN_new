@@ -5,11 +5,11 @@ import { cx } from './cx';
 // label: colour alone never carries a state.
 
 const STATE: Record<RunState, { text: string; dot: string }> = {
-  running: { text: 'đang chạy', dot: 'bg-accent animate-pulse' },
-  awaiting_answers: { text: 'chờ BA trả lời', dot: 'bg-wait' },
-  done: { text: 'xong', dot: 'bg-ink' },
-  failed: { text: 'lỗi', dot: 'bg-bad' },
-  interrupted: { text: 'bị dừng', dot: 'bg-bad' },
+  running: { text: 'running', dot: 'bg-accent animate-pulse' },
+  awaiting_answers: { text: 'awaiting BA', dot: 'bg-wait' },
+  done: { text: 'done', dot: 'bg-ink' },
+  failed: { text: 'failed', dot: 'bg-bad' },
+  interrupted: { text: 'stopped', dot: 'bg-bad' },
 };
 export const stateText = (state: RunState) => STATE[state].text;
 export const StateDot = ({ state }: { state: RunState }) => <span aria-hidden className={cx('size-2 flex-none rounded-full', STATE[state].dot)} />;
@@ -23,9 +23,9 @@ export const BasisMark = ({ basis }: { basis: Basis | string }) => (
 );
 
 const LEGEND = [
-  { basis: 'explicit', text: 'explicit: có trong requirement' },
-  { basis: 'inferred', text: 'inferred: suy ra' },
-  { basis: 'unknown', text: 'unknown: cần BA xác nhận' },
+  { basis: 'explicit', text: 'explicit: stated in a requirement' },
+  { basis: 'inferred', text: 'inferred: derived' },
+  { basis: 'unknown', text: 'unknown: needs BA confirmation' },
 ];
 export const BasisLegend = () => (
   <span className="inline-flex flex-wrap gap-x-4 gap-y-1 text-meta text-ink-2">

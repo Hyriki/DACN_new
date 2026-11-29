@@ -45,10 +45,11 @@ export function statusOf(detail: RunDetail, key: StepKey): StepStatus {
 }
 
 export const STOP_LABEL: Record<string, string> = {
-  no_issues: 'không còn issue',
-  no_progress: 'bước 7 không đổi thêm',
-  limit: 'hết 2 lượt restructure',
-  blocked: 'có finding blocking',
+  no_issues: 'no issues left',
+  settled: 'every issue settled',
+  no_progress: 'step 7 changed nothing more',
+  limit: '2 restructure passes used',
+  blocked: 'blocking finding',
 };
 
 export const totals = (detail: RunDetail) =>

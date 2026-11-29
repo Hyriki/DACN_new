@@ -25,19 +25,19 @@ interface QuestionCardProps {
 export function QuestionCard({ issue, index, total, value, editable, assumed, onType, prev, next, onPick }: QuestionCardProps) {
   const sources = issue.requirementIds;
   return (
-    <Sheet strip={[`${issue.id} · ${label(issue.kind)} · cần cho ${label(issue.neededBy)}`, `${index + 1} / ${total}`]}>
+    <Sheet strip={[`${issue.id} · ${label(issue.kind)} · needed for ${label(issue.neededBy)}`, `${index + 1} / ${total}`]}>
       <div className="grid gap-3 px-[18px] pb-[18px] pt-4">
         <h2 className="m-0 text-head font-semibold tracking-[-0.015em]">{issue.question}</h2>
-        <p className="m-0 text-ink-2"><b className="font-semibold text-ink">Vì sao hỏi.</b> {issue.summary}</p>
+        <p className="m-0 text-ink-2"><b className="font-semibold text-ink">Why we ask.</b> {issue.summary}</p>
         {sources.slice(0, 2).map((id) => <SourceRequirement key={id} id={id} />)}
         {sources.length > 2 && <OtherSources ids={sources.slice(2)} />}
 
         <AnswerChoice key={issue.id} issue={issue} value={value} editable={editable} assumed={assumed} onType={onType} />
 
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-          <Button disabled={!prev} onClick={() => prev && onPick(prev.id)}><span aria-hidden>←</span> {prev?.id ?? 'Trước'}</Button>
+          <Button disabled={!prev} onClick={() => prev && onPick(prev.id)}><span aria-hidden>←</span> {prev?.id ?? 'Previous'}</Button>
           <Button variant="ink" disabled={!next} onClick={() => next && onPick(next.id)}>
-            {next ? `Sang ${next.id}` : 'Hết câu hỏi'} <span aria-hidden>→</span>
+            {next ? `Next: ${next.id}` : 'No more questions'} <span aria-hidden>→</span>
           </Button>
         </div>
       </div>
@@ -50,8 +50,8 @@ function SourceRequirement({ id }: { id: string }) {
   const r = useRun().requirement(id);
   return (
     <div className="rounded-[2px] border border-line bg-wash px-3.5 pb-3 pt-2.5">
-      <div className={TAG}>NGUỒN · {id}</div>
-      {!r ? <div className="text-ink-2">Không có trong input.</div> : (
+      <div className={TAG}>SOURCE · {id}</div>
+      {!r ? <div className="text-ink-2">Not in the input.</div> : (
         <>
           {r.title && <div className="font-semibold">{r.title}</div>}
           <div className="text-ink-2">{r.text}</div>
@@ -68,7 +68,7 @@ function OtherSources({ ids }: { ids: string[] }) {
   const { requirement } = useRun();
   return (
     <div className="flex flex-wrap items-center gap-1.5 text-meta text-ink-2">
-      Nguồn khác: {ids.map((id) => <Req key={id} id={id} requirement={requirement} />)}
+      Other sources: {ids.map((id) => <Req key={id} id={id} requirement={requirement} />)}
     </div>
   );
 }

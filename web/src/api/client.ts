@@ -1,4 +1,4 @@
-import type { CaseBrief, Finding, Job, RunBrief, RunDetail } from './types';
+import type { CaseBrief, Finding, Job, RunBrief, RunDetail, RunHistory } from './types';
 
 // Every call the UI makes to src/server/app.ts. A screen shows something wrong while the response
 // is right: the screen. The response itself is wrong: server/app.ts.
@@ -24,6 +24,8 @@ export const api = {
   /** Writes a new case once. `error` is set when step 0 blocks it (422); other refusals throw. */
   addCase: (name: string, input: unknown) => request<{ name?: string; error?: string; findings: Finding[] }>('/api/cases', { body: { name, input } }),
   runs: (caseName: string) => request<{ runs: RunBrief[] }>(`/api/cases/${enc(caseName)}/runs`),
+  /** Every run of the case with its cost and what it produced, for the history screen. */
+  history: (caseName: string) => request<{ runs: RunHistory[] }>(`/api/cases/${enc(caseName)}/history`),
   /** useCache false: every LLM call is new (run-case --fresh); true replays cached responses. */
   startRun: (caseName: string, useCache: boolean) => request<{ run: string }>(`/api/cases/${enc(caseName)}/runs`, { body: { useCache } }),
   run: (caseName: string, run: string) => request<RunDetail>(runBase(caseName, run)),

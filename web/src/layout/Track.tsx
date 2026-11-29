@@ -17,7 +17,7 @@ const MARK: Record<Station['status'], string> = {
 };
 const SUB = { muted: 'text-muted', wait: 'text-wait', accent: 'text-accent', bad: 'text-bad' };
 const STATUS_TEXT: Record<Station['status'], string> = {
-  done: 'xong', running: 'đang chạy', waiting: 'đang chờ', failed: 'lỗi', idle: 'chưa chạy', locked: 'chưa release',
+  done: 'done', running: 'running', waiting: 'waiting', failed: 'failed', idle: 'not run', locked: 'not released',
 };
 const HALO = 'shadow-[0_0_0_4px_var(--color-accent-halo)]';
 const NO_HALO = 'shadow-[0_0_0_4px_var(--color-sheet)] group-hover:shadow-[0_0_0_4px_var(--color-line-2)]';
@@ -60,7 +60,7 @@ export function Track({ model, onPick }: { model: TrackModel; onPick: (view: Vie
   const from = Math.max(reached, 0);
 
   return (
-    <nav aria-label="Hành trình từ input tới deployment diagram" className="flex-none overflow-x-auto border-b border-line bg-sheet px-7 pb-3 pt-2.5">
+    <nav aria-label="Journey from input to deployment diagram" className="flex-none overflow-x-auto border-b border-line bg-sheet px-7 pb-3 pt-2.5">
       <div className="relative pt-[34px]" style={{ minWidth: n * 84 }}>
         {bracket && (
           <span className="absolute top-0 flex items-center gap-2.5 whitespace-nowrap px-3 font-mono text-tag tracking-[0.06em] text-muted"
@@ -69,7 +69,7 @@ export function Track({ model, onPick }: { model: TrackModel; onPick: (view: Vie
             <span aria-hidden className="h-px min-w-4 flex-1 bg-line" />
           </span>
         )}
-        <span className="absolute right-0 top-0 hidden font-mono text-tag text-muted lg:block">◆ diagram đầu ra · khoá = chưa release</span>
+        <span className="absolute right-0 top-0 hidden font-mono text-tag text-muted lg:block">◆ output diagram · lock = not released</span>
 
         <span aria-hidden className={cx(LINE, 'h-0.5 bg-ink')} style={{ left: at(0), width: span(0, reached) }} />
         <span aria-hidden className={cx(LINE, 'h-0.5 bg-line')} style={{ left: at(from), width: span(from, released) }} />

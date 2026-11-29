@@ -26,7 +26,7 @@ export function Req({ id, index, requirement }: ReqProps) {
   const place = (e: MouseEvent<HTMLElement> | FocusEvent<HTMLElement>) => setRight(e.currentTarget.getBoundingClientRect().left > window.innerWidth / 2);
   const r = requirement(id);
   const criterion = index !== undefined && index !== null ? index : null;
-  const text = !r ? 'Không có trong input' : criterion === null ? r.text : `AC${criterion + 1}: ${r.acceptance_criteria[criterion] ?? ''}`;
+  const text = !r ? 'Not in the input' : criterion === null ? r.text : `AC${criterion + 1}: ${r.acceptance_criteria[criterion] ?? ''}`;
   return (
     <span tabIndex={0} onMouseEnter={place} onFocus={place} className={CHIP}>
       {id}{criterion === null ? '' : `·AC${criterion + 1}`}
@@ -51,13 +51,13 @@ interface ReqsProps {
 export function Reqs({ ids, sources, max = 6, requirement }: ReqsProps) {
   const [all, setAll] = useState(false);
   const items = sources ? sources.map((s) => ({ id: s.requirementId, index: s.criterionIndex })) : (ids ?? []).map((id) => ({ id, index: null }));
-  if (items.length === 0) return <span className="font-mono text-tag text-muted">không có nguồn</span>;
+  if (items.length === 0) return <span className="font-mono text-tag text-muted">no source</span>;
   return (
     <span className="inline-flex flex-wrap items-center gap-1">
       {(all ? items : items.slice(0, max)).map((s, i) => <Req key={`${s.id}-${s.index}-${i}`} id={s.id} index={s.index} requirement={requirement} />)}
       {items.length > max && (
         <button type="button" onClick={() => setAll(!all)} className="px-1 font-mono text-tag text-accent underline">
-          {all ? 'thu gọn' : `+${items.length - max}`}
+          {all ? 'less' : `+${items.length - max}`}
         </button>
       )}
     </span>

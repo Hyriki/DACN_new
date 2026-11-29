@@ -13,20 +13,20 @@ export function MappingScreen() {
   const m = useFile<MappingOutput>('4-mapping/output.json');
   const comps = useFile<{ components: Component[] }>('3-components/output.json');
   if (m === undefined) return <StepPage step="4-mapping" title="Mapping"><Loading /></StepPage>;
-  if (m === null) return <StepPage step="4-mapping" title="Mapping chưa chạy"><Empty>Bước 4 chưa ghi output.</Empty></StepPage>;
+  if (m === null) return <StepPage step="4-mapping" title="Mapping has not run"><Empty>Step 4 has not written output.</Empty></StepPage>;
   const c = m.coverage;
   const names = new Map((comps?.components ?? []).map((x) => [x.id, x.name]));
   const gaps = m.mappings.filter((x) => NOT_FULL.includes(x.status));
-  const criteria = c.criterionTargets ? ` Acceptance criterion: ${c.criterionCovered}/${c.criterionTargets} đã cover.` : '';
+  const criteria = c.criterionTargets ? ` Acceptance criteria: ${c.criterionCovered}/${c.criterionTargets} covered.` : '';
 
   return (
-    <StepPage step="4-mapping" title={`${c.mapped}/${c.targets} target đã được map`}
-      lead={`Mỗi requirement và acceptance criterion được map vào responsibility của component. Có link chưa có nghĩa là đã cover: trạng thái do LLM đánh giá, con số do code đếm.${criteria}`}>
+    <StepPage step="4-mapping" title={`${c.mapped}/${c.targets} targets mapped`}
+      lead={`Each requirement and acceptance criterion is mapped to a component responsibility. A link is not yet coverage: the LLM judges the status, code counts the numbers.${criteria}`}>
       <Sheet className="px-[18px] py-3"><CoverageBar coverage={c} /></Sheet>
       <Tabs tabs={[
-        { id: 'gaps', label: 'Chưa cover đủ', count: gaps.length,
-          content: gaps.length === 0 ? <p className={NONE}>Không có target nào cover thiếu.</p> : <MappingTable mappings={gaps} names={names} /> },
-        { id: 'all', label: 'Toàn bộ mapping', count: m.mappings.length, content: <MappingTable mappings={m.mappings} names={names} limit={20} /> },
+        { id: 'gaps', label: 'Not fully covered', count: gaps.length,
+          content: gaps.length === 0 ? <p className={NONE}>No target is under-covered.</p> : <MappingTable mappings={gaps} names={names} /> },
+        { id: 'all', label: 'All mappings', count: m.mappings.length, content: <MappingTable mappings={m.mappings} names={names} limit={20} /> },
       ]} />
     </StepPage>
   );

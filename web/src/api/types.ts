@@ -25,6 +25,18 @@ export interface RunBrief {
   decision: 'accept' | 'reject' | null;
 }
 
+/** A run on the history screen: its list line plus when it ended, what it cost and what it produced. */
+export interface RunHistory extends RunBrief {
+  finishedAt: string | null;
+  /** false: every LLM call was new; true: cached responses were replayed; null: not recorded. */
+  useCache: boolean | null;
+  /** The model step 1 called; null when the run has no step 1 request. */
+  llmModel: string | null;
+  cost: { calls: number; tokens: number; ms: number };
+  /** Null until the run has a model. */
+  result: { components: number; relationships: number; openQuestions: number; assumed: number } | null;
+}
+
 export interface Row {
   step: string;
   ok: boolean;

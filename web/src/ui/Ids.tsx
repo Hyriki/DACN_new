@@ -2,7 +2,7 @@ import { cx } from './cx';
 
 interface IdsProps {
   ids: string[];
-  /** Names shown beside the ids: `C1 Quản lý lịch hẹn`. */
+  /** Names shown beside the ids: `C1 Appointment management`. */
   names?: Map<string, string>;
 }
 

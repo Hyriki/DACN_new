@@ -4,18 +4,19 @@ import { StepPage } from '../../layout/StepPage';
 import { ComponentsBrowser } from '../../records/ComponentsBrowser';
 import { useFile } from '../../run/files';
 import { BasisLegend, Empty, Sheet } from '../../ui';
+import { plural } from '../../pipeline/format';
 
 /** Step 3: the first cut of components, before the 5-7 loop changes them. */
 export function ComponentsScreen() {
   const out = useFile<{ components: Component[] }>('3-components/output.json');
   if (out === undefined) return <StepPage step="3-components" title="Components"><Loading /></StepPage>;
-  if (out === null) return <StepPage step="3-components" title="Components chưa chạy"><Empty>Bước 3 chưa ghi output.</Empty></StepPage>;
+  if (out === null) return <StepPage step="3-components" title="Components have not run"><Empty>Step 3 has not written output.</Empty></StepPage>;
   const responsibilities = out.components.flatMap((c) => c.responsibilities);
   const count = (basis: string) => responsibilities.filter((r) => r.basis === basis).length;
 
   return (
-    <StepPage step="3-components" title={`${out.components.length} component, ${responsibilities.length} responsibility`}
-      lead={`Operation và responsibility được gom thành candidate component, mỗi component có lý do đặt ranh giới. ${count('explicit')} responsibility có nguồn trực tiếp, ${count('inferred')} là suy luận, ${count('unknown')} chưa rõ.`}>
+    <StepPage step="3-components" title={`${plural(out.components.length, 'component')}, ${plural(responsibilities.length, 'responsibility', 'responsibilities')}`}
+      lead={`Operations and responsibilities are grouped into candidate components, each with a boundary rationale. Responsibilities: ${count('explicit')} explicit, ${count('inferred')} inferred, ${count('unknown')} unknown.`}>
       <Sheet>
         <div className="border-b border-line px-[18px] py-2"><BasisLegend /></div>
         <ComponentsBrowser components={out.components} />

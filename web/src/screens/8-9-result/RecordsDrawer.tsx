@@ -40,16 +40,16 @@ export function RecordsDrawer({ model, mapping, interactions, findings, counts, 
   return (
     <>
       {tab && (
-        <section aria-label="Bản ghi của model" className="max-h-[52vh] flex-none overflow-auto border-t-[1.5px] border-ink bg-sheet">
+        <section aria-label="Model records" className="max-h-[52vh] flex-none overflow-auto border-t-[1.5px] border-ink bg-sheet">
           {tab === 'components' && <ComponentsBrowser components={model.components} picked={focus} onPick={onFocus} counts={counts} />}
           {tab === 'dependencies' && <DependencyTable relationships={model.relationships} names={names} limit={40} />}
           {tab === 'mapping' && (mapping ? <MappingTable mappings={mapping.mappings} names={names} limit={40} /> : <Loading />)}
           {tab === 'scenarios' && (interactions ? <ScenarioTable scenarios={interactions.scenarios} limit={30} /> : <Loading />)}
-          {tab === 'findings' && (findings.length ? <FindingList findings={findings} /> : <p className={NONE}>Không có finding.</p>)}
+          {tab === 'findings' && (findings.length ? <FindingList findings={findings} /> : <p className={NONE}>No findings.</p>)}
         </section>
       )}
       <BottomBar>
-        <span className="font-mono text-tag tracking-[0.08em] text-muted">BẢN GHI REV {model.revision}</span>
+        <span className="font-mono text-tag tracking-[0.08em] text-muted">RECORDS REV {model.revision}</span>
         {tabs.map((t) => (
           <button key={t.id} type="button" aria-pressed={tab === t.id} onClick={() => onTab(tab === t.id ? null : t.id)}
             className={cx('border-0 border-b-2 bg-transparent px-0.5 py-1 font-medium', tab === t.id ? 'border-accent text-accent' : 'border-transparent text-ink hover:border-rule')}>
@@ -57,7 +57,7 @@ export function RecordsDrawer({ model, mapping, interactions, findings, counts, 
           </button>
         ))}
         <Button size="sm" className="ml-auto" aria-expanded={tab !== null} onClick={() => onTab(tab ? null : 'components')}>
-          {tab ? 'Đóng bảng' : 'Mở bảng'}<Chevron up={!tab} />
+          {tab ? 'Hide records' : 'Show records'}<Chevron up={!tab} />
         </Button>
       </BottomBar>
     </>

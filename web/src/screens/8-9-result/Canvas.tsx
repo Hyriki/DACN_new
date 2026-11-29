@@ -70,7 +70,7 @@ export function Canvas({ src, components, counts, focus, onFocus }: CanvasProps)
             {diagram?.boxes.map((b) => <HitArea key={b.id} box={b} open={counts.get(b.id) ?? 0} focused={focus === b.id} />)}
           </div>
         )}
-        {!diagram && !failed && <span className="absolute inline-flex items-center gap-2 text-ink-2"><Spinner />Đang tải diagram…</span>}
+        {!diagram && !failed && <span className="absolute inline-flex items-center gap-2 text-ink-2"><Spinner />Loading diagram…</span>}
         <ZoomControls zoom={view.zoom} onIn={view.zoomIn} onOut={view.zoomOut} onReset={view.reset} />
       </div>
       <Legend />
@@ -85,7 +85,7 @@ function HitArea({ box, open, focused }: { box: Box; open: number; focused: bool
     <div data-component={box.id} title={box.name} className={cx('absolute rounded-[3px]', outline)}
       style={{ left: `${box.x}%`, top: `${box.y}%`, width: `${box.w}%`, height: `${box.h}%` }}>
       {open > 0 && (
-        <span title={`${open} câu hỏi mở chạm vào ${box.name}`}
+        <span title={`Open questions touching ${box.name}: ${open}`}
           className="pointer-events-none absolute right-0 top-0 grid size-[26px] -translate-y-1/2 translate-x-1/2 place-items-center rounded-full border-2 border-white bg-wait font-mono text-meta font-semibold leading-none text-white">
           {open}
         </span>
@@ -100,10 +100,10 @@ function ZoomControls({ zoom, onIn, onOut, onReset }: { zoom: number; onIn: () =
     // Presses on the controls must not start a drag or reset the view.
     <div onPointerDown={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}
       className="absolute bottom-2 left-0 flex cursor-default items-center border border-ink bg-sheet font-mono text-meta">
-      <button type="button" aria-label="Thu nhỏ" onClick={onOut} className={cx(button, 'size-[30px]')}>−</button>
+      <button type="button" aria-label="Zoom out" onClick={onOut} className={cx(button, 'size-[30px]')}>−</button>
       <span className="min-w-[46px] text-center">{Math.round(zoom * 100)}%</span>
-      <button type="button" aria-label="Phóng to" onClick={onIn} className={cx(button, 'size-[30px]')}>+</button>
-      <button type="button" onClick={onReset} className={cx(button, 'h-[30px] border-l border-ink px-2.5 font-sans')}>Vừa khung</button>
+      <button type="button" aria-label="Zoom in" onClick={onIn} className={cx(button, 'size-[30px]')}>+</button>
+      <button type="button" onClick={onReset} className={cx(button, 'h-[30px] border-l border-ink px-2.5 font-sans')}>Fit</button>
     </div>
   );
 }
@@ -115,10 +115,10 @@ const LINES = [
 ];
 const Legend = () => (
   <div className="flex flex-wrap justify-center gap-x-5 gap-y-1 pt-1 text-meta text-ink-2">
-    <span className="inline-flex items-center gap-1.5"><span aria-hidden className="size-4 rounded-full bg-wait" />số câu hỏi mở chạm vào component</span>
+    <span className="inline-flex items-center gap-1.5"><span aria-hidden className="size-4 rounded-full bg-wait" />open questions touching the component</span>
     {LINES.map((l) => (
       <span key={l.text} className="inline-flex items-center gap-1.5"><span aria-hidden className={cx('h-0.5 w-[18px]', l.className)} />{l.text}</span>
     ))}
-    <span className="hidden text-muted xl:inline">kéo để di chuyển · Ctrl/⌘ + cuộn để zoom · bấm component để lọc câu hỏi</span>
+    <span className="hidden text-muted xl:inline">drag to pan · Ctrl/⌘ + scroll to zoom · click a component to filter questions</span>
   </div>
 );

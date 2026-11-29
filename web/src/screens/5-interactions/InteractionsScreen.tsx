@@ -1,7 +1,7 @@
 import type { Concern, InteractionsOutput } from '../../api/types';
 import { Loading } from '../../layout/Page';
 import { StepPage } from '../../layout/StepPage';
-import { label } from '../../pipeline/format';
+import { label, plural } from '../../pipeline/format';
 import { DependencyTable } from '../../records/DependencyTable';
 import { ScenarioTable } from '../../records/ScenarioTable';
 import { NONE, ROW } from '../../records/table';
@@ -18,13 +18,13 @@ export function InteractionsScreen({ rev: asked }: LoopScreenProps) {
   const comps = useComponentsAt(rev ?? 0);
   if (rev === undefined) return <LoopNotRun step={STEP} />;
   if (out === undefined) return <StepPage step={STEP} rev={rev} right={picker} title="Interactions"><Loading /></StepPage>;
-  if (out === null) return <StepPage step={STEP} rev={rev} right={picker} title="Bước 5 không chạy trên revision này"><Empty>Không có output.</Empty></StepPage>;
+  if (out === null) return <StepPage step={STEP} rev={rev} right={picker} title="Step 5 did not run on this revision"><Empty>No output.</Empty></StepPage>;
 
   const names = new Map((comps ?? []).map((c) => [c.id, c.name]));
   const count = (status: string) => out.scenarios.filter((x) => x.status === status).length;
   return (
-    <StepPage step={STEP} rev={rev} right={picker} title={`${out.relationships.length} dependency, ${out.scenarios.length} scenario`}
-      lead={`Bên cần phụ thuộc bên cung cấp, mỗi dependency có capability và source. Walkthrough: ${count('covered')} scenario cover đủ, ${count('partial')} một phần, ${count('not_covered')} chưa cover; còn ${out.concerns.length} concern về responsibility.`}>
+    <StepPage step={STEP} rev={rev} right={picker} title={`${plural(out.relationships.length, 'dependency', 'dependencies')}, ${plural(out.scenarios.length, 'scenario')}`}
+      lead={`The consumer depends on the provider; each dependency has a capability and a source. Scenario walkthrough: ${count('covered')} covered, ${count('partial')} partial, ${count('not_covered')} not covered. Responsibility concerns: ${out.concerns.length}.`}>
       <Tabs tabs={[
         { id: 'deps', label: 'Dependencies', count: out.relationships.length, content: <DependencyTable relationships={out.relationships} names={names} /> },
         { id: 'scenarios', label: 'Scenarios', count: out.scenarios.length, content: <ScenarioTable scenarios={out.scenarios} /> },
@@ -35,7 +35,7 @@ export function InteractionsScreen({ rev: asked }: LoopScreenProps) {
 }
 
 function ConcernList({ concerns, names }: { concerns: Concern[]; names: Map<string, string> }) {
-  if (concerns.length === 0) return <p className={NONE}>Không có concern.</p>;
+  if (concerns.length === 0) return <p className={NONE}>No concerns.</p>;
   return (
     <ul className="m-0 list-none p-0">
       {concerns.map((c) => (

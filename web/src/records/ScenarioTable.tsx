@@ -7,14 +7,14 @@ const COLS = 'grid-cols-[48px_minmax(0,3fr)_112px_minmax(0,7fr)]';
 /** Scenario walkthroughs of step 5: does the model carry each one end to end. */
 export function ScenarioTable({ scenarios, limit = 8 }: { scenarios: Scenario[]; limit?: number }) {
   const { shown, more } = useMore(scenarios, limit);
-  if (scenarios.length === 0) return <p className={NONE}>Chưa có scenario nào.</p>;
+  if (scenarios.length === 0) return <p className={NONE}>No scenarios yet.</p>;
   return (
     <div className="overflow-x-auto">
       <div role="table" aria-label="Scenario walkthrough" className="min-w-[680px]">
         <div role="row" className={cx(HEAD, COLS)}>
           <span role="columnheader">ID</span>
           <span role="columnheader">SCENARIO</span>
-          <span role="columnheader">TRẠNG THÁI</span>
+          <span role="columnheader">STATUS</span>
           <span role="columnheader">WALKTHROUGH</span>
         </div>
         {shown.map((s) => (
@@ -27,7 +27,7 @@ export function ScenarioTable({ scenarios, limit = 8 }: { scenarios: Scenario[];
             <span role="cell"><StatusMark status={s.status} /></span>
             <span role="cell" className="min-w-0 text-ink-2">
               <span className="clamp-2" title={s.walkthrough}>{s.walkthrough}</span>
-              {s.uncovered && <span className="mt-1 block text-wait">Chưa cover: {s.uncovered}</span>}
+              {s.uncovered && <span className="mt-1 block text-wait">Not covered: {s.uncovered}</span>}
             </span>
           </div>
         ))}

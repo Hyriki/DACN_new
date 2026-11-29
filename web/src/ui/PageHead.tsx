@@ -18,7 +18,7 @@ export function PageHead({ tag, title, lead, right }: PageHeadProps) {
         <h1 className="m-0 mt-0.5 text-title font-semibold tracking-[-0.02em]">{title}</h1>
         {lead && <p className="m-0 mt-1 max-w-[92ch] text-ink-2">{lead}</p>}
       </div>
-      {right && <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2">{right}</div>}
+      {right && <div className="flex min-w-0 max-w-full flex-wrap items-center gap-x-3.5 gap-y-2">{right}</div>}
     </div>
   );
 }

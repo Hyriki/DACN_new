@@ -11,7 +11,7 @@ export function asInput(raw: unknown): SystemInput | null {
   const o = raw as Record<string, unknown>;
   const prefs = o.design_preferences as { metric_priorities?: unknown } | undefined;
   return {
-    title: typeof o.title === 'string' ? o.title : '(chưa có title)',
+    title: typeof o.title === 'string' ? o.title : '(untitled)',
     ...(typeof o.context === 'string' ? { context: o.context } : {}),
     actors: Array.isArray(o.actors) ? o.actors.map(String) : [],
     functional_requirements: requirements(o.functional_requirements),

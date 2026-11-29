@@ -20,8 +20,8 @@ export function ChangeLog({ changes, names }: ChangeLogProps) {
         <div role="row" className={cx(HEAD, COLS)}>
           <span role="columnheader">ID</span>
           <span role="columnheader">PATCH</span>
-          <span role="columnheader">ĐỐI TƯỢNG</span>
-          <span role="columnheader">LÝ DO · ISSUE</span>
+          <span role="columnheader">TARGET</span>
+          <span role="columnheader">REASON · ISSUE</span>
         </div>
         {shown.map((c) => (
           <div role="row" key={c.id} className={cx(ROW, COLS)}>

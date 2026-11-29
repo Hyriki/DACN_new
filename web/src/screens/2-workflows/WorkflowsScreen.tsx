@@ -6,6 +6,7 @@ import { useFile } from '../../run/files';
 import { cx, Empty, Tabs } from '../../ui';
 import { OperationTable } from './OperationTable';
 import { WorkflowRows } from './WorkflowRows';
+import { plural } from '../../pipeline/format';
 
 const ID_ROW = cx(ROW, 'grid-cols-[56px_minmax(0,1fr)_auto]');
 
@@ -13,12 +14,12 @@ const ID_ROW = cx(ROW, 'grid-cols-[56px_minmax(0,1fr)_auto]');
 export function WorkflowsScreen() {
   const a = useFile<WorkflowAnalysis>('2-workflows/output.json');
   if (a === undefined) return <StepPage step="2-workflows" title="Workflows"><Loading /></StepPage>;
-  if (a === null) return <StepPage step="2-workflows" title="Workflows chưa chạy"><Empty>Bước 2 chưa ghi output.</Empty></StepPage>;
+  if (a === null) return <StepPage step="2-workflows" title="Workflows have not run"><Empty>Step 2 has not written output.</Empty></StepPage>;
   const dataNames = new Map(a.data.map((d) => [d.id, d.name]));
 
   return (
-    <StepPage step="2-workflows" title={`${a.operations.length} operation trong ${a.workflows.length} workflow`}
-      lead={`Mỗi workflow là các bước, điều kiện và ngoại lệ dạng text, kèm source requirement. Các operation đọc, ghi ${a.data.length} data record và tuân theo ${a.rules.length} business rule.`}>
+    <StepPage step="2-workflows" title={`${plural(a.operations.length, 'operation')} in ${plural(a.workflows.length, 'workflow')}`}
+      lead={`Each workflow lists steps, conditions and exceptions as text, with source requirements. The operations read and write ${plural(a.data.length, 'data record')} and follow ${plural(a.rules.length, 'business rule')}.`}>
       <Tabs tabs={[
         { id: 'workflows', label: 'Workflows', count: a.workflows.length, content: <WorkflowRows workflows={a.workflows} /> },
         { id: 'operations', label: 'Operations', count: a.operations.length, content: <OperationTable operations={a.operations} dataNames={dataNames} /> },
@@ -47,7 +48,7 @@ const DataList = ({ data }: { data: DataRecord[] }) => (
       <li key={d.id} className={ID_ROW}>
         <span className="font-mono text-tag font-medium">{d.id}</span>
         <span>{d.name}</span>
-        <span className="font-mono text-tag text-muted">ghi bởi {d.writtenBy.join(' ') || '–'}</span>
+        <span className="font-mono text-tag text-muted">written by {d.writtenBy.join(' ') || '–'}</span>
       </li>
     ))}
   </ul>

@@ -1,6 +1,6 @@
 import { Loading } from '../../layout/Page';
 import { StepPage } from '../../layout/StepPage';
-import { fmtRun } from '../../pipeline/format';
+import { fmtRun, plural } from '../../pipeline/format';
 import { countRequirements } from '../../records/input';
 import { InputPreview } from '../../records/InputPreview';
 import { useRun } from '../../run/context';
@@ -9,7 +9,7 @@ import { useRun } from '../../run/context';
 export function RunInputScreen() {
   const { input, caseName, run } = useRun();
   return (
-    <StepPage step="0-input" title={input ? `${countRequirements(input)} requirement vào pipeline` : 'Input'}>
+    <StepPage step="0-input" title={input ? `${plural(countRequirements(input), 'requirement')} in the pipeline` : 'Input'}>
       {input ? <InputPreview input={input} origin={`${caseName} · run ${fmtRun(run)} · 0-input/output.json`} /> : <Loading />}
     </StepPage>
   );

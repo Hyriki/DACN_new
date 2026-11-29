@@ -17,15 +17,15 @@ interface DependencyTableProps {
 export function DependencyTable({ relationships, names, limit = 12 }: DependencyTableProps) {
   const { requirement } = useRun();
   const { shown, more } = useMore(relationships, limit);
-  if (relationships.length === 0) return <p className={NONE}>Chưa có dependency nào.</p>;
+  if (relationships.length === 0) return <p className={NONE}>No dependencies yet.</p>;
   return (
     <div className="overflow-x-auto">
-      <div role="table" aria-label="Dependency giữa các component" className="min-w-[640px]">
+      <div role="table" aria-label="Dependencies between components" className="min-w-[640px]">
         <div role="row" className={cx(HEAD, COLS)}>
           <span role="columnheader">ID</span>
-          <span role="columnheader">BÊN CẦN → BÊN CUNG CẤP</span>
+          <span role="columnheader">CONSUMER → PROVIDER</span>
           <span role="columnheader">CAPABILITY</span>
-          <span role="columnheader">NGUỒN</span>
+          <span role="columnheader">SOURCE</span>
         </div>
         {shown.map((r) => (
           <div role="row" key={r.id} className={cx(ROW, COLS)}>

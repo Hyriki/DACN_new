@@ -19,15 +19,15 @@ export function OperationTable({ operations, dataNames }: OperationTableProps) {
         <div role="row" className={cx(HEAD, COLS)}>
           <span role="columnheader">ID</span>
           <span role="columnheader">OPERATION · ACTOR</span>
-          <span role="columnheader">ĐỌC</span>
-          <span role="columnheader">GHI</span>
+          <span role="columnheader">READS</span>
+          <span role="columnheader">WRITES</span>
         </div>
         {shown.map((o) => (
           <div role="row" key={o.id} className={cx(ROW, COLS)}>
             <span role="cell" className="font-mono text-tag font-medium">{o.id}</span>
             <span role="cell">
               <span className="font-semibold">{o.name}</span>
-              <span className="block text-meta text-ink-2">{o.actors.join(', ') || 'không có actor'}</span>
+              <span className="block text-meta text-ink-2">{o.actors.join(', ') || 'no actor'}</span>
             </span>
             <span role="cell"><Ids ids={o.reads} names={dataNames} /></span>
             <span role="cell"><Ids ids={o.writes} names={dataNames} /></span>
