@@ -14,7 +14,7 @@ import type { StructuredCall, StructuredResult } from '../../llm/structured.js';
 import { buildConcernsSchema, buildRelationshipsSchema, buildScenariosSchema, buildSourceTable, sourceKey } from './contract.js';
 import { normalizeConcern, normalizeConcerns, normalizeRelationship, normalizeRelationships, normalizeScenario, normalizeScenarios } from './normalize.js';
 import { buildConcernsMessages, buildRelationshipsMessages, buildScenariosMessages } from './prompt.js';
-import { RULES } from './rules.js';
+import { checkGraph, RULES } from './rules.js';
 import { analyseInteractions } from './step.js';
 
 const readJson = (path: string): any => JSON.parse(readFileSync(new URL(`../../../cases/${path}`, import.meta.url), 'utf8'));
@@ -458,10 +458,10 @@ describe('step.ts: recheck with the relationships of the current model', () => {
 
 // ---------------------------------------------------------------------------
 describe('rules.ts', () => {
-  it('RULES has exactly the 17 ids, all STEP5-', () => {
+  it('RULES has exactly the 19 ids, all STEP5-', () => {
     const ids = Object.values(RULES);
-    expect(ids).toHaveLength(17);
-    expect(new Set(ids).size).toBe(17);
+    expect(ids).toHaveLength(19);
+    expect(new Set(ids).size).toBe(19);
     for (const id of ids) expect(id).toMatch(/^STEP5-[A-Z-]+$/);
   });
 
@@ -668,6 +668,42 @@ describe('step.ts: ids, derived fields and failure paths', () => {
 });
 
 // ---------------------------------------------------------------------------
+describe('rules.ts: dependency graph', () => {
+  const nodes = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `C${i + 1}`, kind: 'component' as const }));
+  const link = (from: number, to: number) => ({ id: `REL${from}-${to}`, from: `C${from}`, to: `C${to}` });
+
+  it('finds nothing on the clinic gold model', () => {
+    expect(checkGraph(components.components, gold.relationships)).toEqual([]);
+  });
+
+  it('reports one warning per dependency cycle, naming its components and relationships', () => {
+    const found = checkGraph(nodes(3), [link(1, 2), link(2, 3), link(3, 1)]);
+    expect(found).toEqual([{ ruleId: RULES.DEPENDENCY_CYCLE, severity: 'warning', path: '/relationships', record: null, message: expect.stringContaining('C1, C2, C3') }]);
+    expect(found[0]!.message).toContain('REL3-1');
+  });
+
+  it('does not count external systems in a cycle', () => {
+    const external = [{ id: 'C1', kind: 'component' as const }, { id: 'C2', kind: 'external_system' as const }];
+    expect(checkGraph(external, [link(1, 2), link(2, 1)])).toEqual([]);
+  });
+
+  it('reports a hub from four distinct neighbours that are at least half of the other components', () => {
+    const fanIn = checkGraph(nodes(9), [2, 3, 4, 5].map((n) => link(n, 1)));
+    expect(fanIn).toMatchObject([{ ruleId: RULES.HUB, severity: 'info', recordId: 'C1', message: expect.stringContaining('4 other components depend on C1') }]);
+    const fanOut = checkGraph(nodes(5), [2, 3, 4, 5].map((n) => link(1, n)));
+    expect(fanOut).toMatchObject([{ ruleId: RULES.HUB, recordId: 'C1', message: expect.stringContaining('C1 depends on 4') }]);
+    expect(checkGraph(nodes(10), [2, 3, 4, 5].map((n) => link(n, 1)))).toEqual([]);
+    expect(checkGraph(nodes(4), [2, 3, 4].map((n) => link(n, 1)))).toEqual([]);
+  });
+
+  it('is part of the step findings and never blocks', async () => {
+    const [a, b] = COMP_IDS;
+    const { result } = await run({ relationships: rels(relRec({ from: a, to: b }), relRec({ from: b, to: a })) });
+    expect(byRule(result.findings, RULES.DEPENDENCY_CYCLE)).toHaveLength(1);
+    expect(result.ok).toBe(true);
+  });
+});
+
 describe('artefacts', () => {
   it('a clean run writes the four files and a sub-directory per call', async () => {
     const { result, calls } = await run({}, {}, { writeFiles: true });

@@ -1,4 +1,6 @@
+import type { ComponentKind } from '../../contracts/model.js';
 import type { Finding, Severity } from '../../contracts/finding.js';
+import { cycles } from '../../core/graph.js';
 import { LlmConcern, LlmRelationship, LlmScenario } from './contract.js';
 
 // Rules of step 5. Per-record rules never block: a bad record is dropped or
@@ -38,6 +40,10 @@ export const RULES = {
   WORKFLOW_NOT_WALKED: 'STEP5-WORKFLOW-NOT-WALKED',
   /** A kept relationship that no kept scenario uses. */
   UNUSED_RELATIONSHIP: 'STEP5-UNUSED-RELATIONSHIP',
+  /** Internal components that depend on each other in a circle, directly or through others. Computed by code; the relationships stay. */
+  DEPENDENCY_CYCLE: 'STEP5-DEPENDENCY-CYCLE',
+  /** A component that depends on, or is depended on by, many of the others. Computed by code; often intended for a shared rule. */
+  HUB: 'STEP5-HUB',
   /** The step 3 output has no component or the step 2 output no operation, so no call is made. Blocking. */
   EMPTY_INPUT: 'STEP5-EMPTY-INPUT',
 } as const;
@@ -61,6 +67,8 @@ const SEVERITY: Record<RuleId, Severity> = {
   [RULES.UNKNOWN_RESPONSIBILITY]: 'warning',
   [RULES.WORKFLOW_NOT_WALKED]: 'warning',
   [RULES.UNUSED_RELATIONSHIP]: 'info',
+  [RULES.DEPENDENCY_CYCLE]: 'warning',
+  [RULES.HUB]: 'info',
   [RULES.EMPTY_INPUT]: 'blocking',
 };
 
@@ -97,6 +105,36 @@ export function workflowNotWalked(id: string): StepFinding {
 
 export function unusedRelationship(index: number, id: string): StepFinding {
   return finding(RULES.UNUSED_RELATIONSHIP, `/relationships/${index}`, `/relationships/${index}`, `Field 'relationshipIds' of no kept scenario lists relationship ${id}.`);
+}
+
+/** A hub needs at least this many distinct neighbours, and at least this share of the other internal components. */
+const HUB_MIN_NEIGHBOURS = 4;
+const HUB_MIN_SHARE = 0.5;
+
+/**
+ * Set-level checks on the dependency graph between internal components: an
+ * external system is neither part of a cycle nor counted as a neighbour.
+ */
+export function checkGraph(components: readonly { id: string; kind: ComponentKind }[], relationships: readonly { id: string; from: string; to: string }[]): StepFinding[] {
+  const ids = components.filter((c) => c.kind !== 'external_system').map((c) => c.id);
+  const internal = new Set(ids);
+  const edges = relationships.filter((r) => internal.has(r.from) && internal.has(r.to));
+
+  const findings = cycles(ids, edges).map((group) => {
+    const members = new Set(group);
+    const through = edges.filter((r) => members.has(r.from) && members.has(r.to)).map((r) => r.id);
+    return finding(RULES.DEPENDENCY_CYCLE, '/relationships', null, `Components ${group.join(', ')} depend on each other in a cycle through relationships ${through.join(', ')}.`);
+  });
+
+  const isHub = (n: number) => n >= HUB_MIN_NEIGHBOURS && n >= (ids.length - 1) * HUB_MIN_SHARE;
+  for (const id of ids) {
+    const fanIn = new Set(edges.filter((r) => r.to === id).map((r) => r.from)).size;
+    const fanOut = new Set(edges.filter((r) => r.from === id).map((r) => r.to)).size;
+    const hub = (message: string) => findings.push({ ...finding(RULES.HUB, '/relationships', null, message), recordId: id });
+    if (isHub(fanIn)) hub(`${fanIn} other components depend on ${id}.`);
+    if (isHub(fanOut)) hub(`Component ${id} depends on ${fanOut} other components.`);
+  }
+  return findings;
 }
 
 /** Splits the `replaced` mark off a plain object so the strict contract never sees it. */

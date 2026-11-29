@@ -13,7 +13,7 @@ import { callStructured, type StructuredCall, type StructuredResult, type Usage 
 import { buildConcernsSchema, buildRelationshipsSchema, buildScenariosSchema, buildSourceTable } from './contract.js';
 import { normalizeConcerns, normalizeRelationships, normalizeScenarios } from './normalize.js';
 import { buildConcernsMessages, buildRelationshipsMessages, buildScenariosMessages } from './prompt.js';
-import { type Checked, checkConcerns, checkRelationships, checkScenarios, emptyInput, type ListName, notAList, type StepFinding, unusedRelationship, workflowNotWalked } from './rules.js';
+import { type Checked, checkConcerns, checkGraph, checkRelationships, checkScenarios, emptyInput, type ListName, notAList, type StepFinding, unusedRelationship, workflowNotWalked } from './rules.js';
 
 const STEP = '5-interactions';
 
@@ -259,6 +259,8 @@ export async function analyseInteractions(
       }
     }
   }
+
+  attach(checkGraph(components.components, relationships));
 
   const output: InteractionsOutput = { relationships, scenarios, concerns };
   writeArtefact(artefactDir, 'normalized.json', normalized);

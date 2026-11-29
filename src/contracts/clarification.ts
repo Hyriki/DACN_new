@@ -43,3 +43,19 @@ export const AnsweredClarification = z.strictObject({
   answer: Text,
 });
 export type AnsweredClarification = z.infer<typeof AnsweredClarification>;
+
+/**
+ * A question still unanswered when the model is drawn (model.json `openQuestions`),
+ * with the records that may change once it is answered. Built by code (pipeline/).
+ */
+export const OpenQuestion = z.strictObject({
+  /** The step 1 issue id (I1, ...), or Q1, ... for a question step 7 raised. */
+  id: Text,
+  requirementIds: z.array(z.string()),
+  question: Text,
+  neededBy: NeededBy,
+  componentIds: z.array(z.string()),
+  responsibilityIds: z.array(z.string()),
+  relationshipIds: z.array(z.string()),
+});
+export type OpenQuestion = z.infer<typeof OpenQuestion>;
