@@ -126,6 +126,14 @@ describe('llm callStructured (fake fetch)', () => {
     expect(JSON.parse(fetchFn.mock.calls[0]![1]!.body as string).reasoning_effort).toBe('low');
   });
 
+  it('1d. sends no sampling parameters: the provider rejects temperature and top_p, ignores seed (config.ts)', async () => {
+    config.reasoningEffort = 'low';
+    const fetchFn = fakeFetch(() => completion(GOOD));
+    await call(fetchFn);
+    const sent = JSON.parse(fetchFn.mock.calls[0]![1]!.body as string);
+    for (const name of ['temperature', 'top_p', 'seed']) expect(sent, name).not.toHaveProperty(name);
+  });
+
   it('1c. per-call reasoningEffort and maxOutputTokens override the config and reach request.json', async () => {
     config.reasoningEffort = 'low';
     const fetchFn = fakeFetch(() => completion(GOOD));

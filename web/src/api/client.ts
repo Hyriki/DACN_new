@@ -24,6 +24,7 @@ export const api = {
   /** Writes a new case once. `error` is set when step 0 blocks it (422); other refusals throw. */
   addCase: (name: string, input: unknown) => request<{ name?: string; error?: string; findings: Finding[] }>('/api/cases', { body: { name, input } }),
   runs: (caseName: string) => request<{ runs: RunBrief[] }>(`/api/cases/${enc(caseName)}/runs`),
+  /** useCache false: every LLM call is new (run-case --fresh); true replays cached responses. */
   startRun: (caseName: string, useCache: boolean) => request<{ run: string }>(`/api/cases/${enc(caseName)}/runs`, { body: { useCache } }),
   run: (caseName: string, run: string) => request<RunDetail>(runBase(caseName, run)),
   /** A JSON artefact of the run, e.g. '5-interactions/rev-1/output.json'; null when the step did not write it. */

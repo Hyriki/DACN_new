@@ -31,7 +31,8 @@ export function NewRunScreen({ cases, caseName, busy, onStarted, onTotal, refres
   const { source, setSource, input, check, setCheck, error, setError } = useCandidate(caseName);
   const [name, setName] = useState('');
   const [starting, setStarting] = useState(false);
-  const [useCache, setUseCache] = useState(false);
+  // Off: same case and same answers replay the cached LLM responses, so the model does not change.
+  const [fresh, setFresh] = useState(false);
 
   useEffect(() => {
     onTotal(input ? countRequirements(input) : null);
@@ -69,7 +70,7 @@ export function NewRunScreen({ cases, caseName, busy, onStarted, onTotal, refres
         }
         await refresh();
       }
-      const { run } = await api.startRun(target, useCache);
+      const { run } = await api.startRun(target, !fresh);
       onStarted(target, run);
     } catch (e) {
       setError((e as Error).message);
@@ -99,9 +100,9 @@ export function NewRunScreen({ cases, caseName, busy, onStarted, onTotal, refres
           {starting ? 'Đang bắt đầu…' : 'Chạy phân tích & clarification'} <span aria-hidden>→</span>
         </Button>
         <label className="flex items-center gap-1.5 text-ink-2">
-          <input type="checkbox" checked={useCache} onChange={(e) => setUseCache(e.target.checked)} className="accent-accent" />dùng cache
+          <input type="checkbox" checked={fresh} onChange={(e) => setFresh(e.target.checked)} className="accent-accent" />Gọi LLM mới (không dùng cache)
         </label>
-        <span className="font-mono text-meta text-muted">bước 0–1 · gọi LLM thật, rồi chờ BA trả lời</span>
+        <span className="font-mono text-meta text-muted">bước 0–1 · {fresh ? 'gọi LLM thật' : 'dùng lại response đã cache nếu có'}, rồi chờ BA trả lời</span>
         {(error || busy) && <span role="alert" className={cx('ml-auto', error ? 'text-bad' : 'text-wait')}>{error ?? busy}</span>}
       </BottomBar>
     </>
