@@ -6,7 +6,7 @@ import { agreementMatrix, buildClassifyTask, summarizeClassification } from './c
 
 // tsx eval/reasoning-effort.ts <effort> <samples> [<effort> <samples> ...]
 // Runs the classify task on cases/mama-crm once per (effort, sample), with
-// sample 0..n-1, and writes runs/_eval/reasoning-effort/<timestamp>/summary.json.
+// sample 0..n-1, and writes out/eval/reasoning-effort/<timestamp>/summary.json.
 // Several pairs in one invocation give one label-agreement matrix across efforts.
 
 const ROOT = new URL('../', import.meta.url);
@@ -30,7 +30,7 @@ async function main(): Promise<number> {
 
   const task = buildClassifyTask(JSON.parse(readFileSync(new URL('cases/mama-crm/input.json', ROOT), 'utf8')));
   const stamp = new Date().toISOString().replace(/[:.]/g, '-');
-  const outDir = fileURLToPath(new URL(`runs/_eval/reasoning-effort/${stamp}/`, ROOT));
+  const outDir = fileURLToPath(new URL(`out/eval/reasoning-effort/${stamp}/`, ROOT));
   mkdirSync(outDir, { recursive: true });
 
   const rows = [];

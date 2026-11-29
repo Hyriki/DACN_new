@@ -50,7 +50,8 @@ export interface RefineOptions {
   useCache?: boolean;
   maxPasses?: number;
   /** Called after each step run, in order (progress for the CLI and the UI). */
-  onRun?: (run: StepRun) => void;
+  /** Called after every step of the loop, before the next one starts. */
+  onRun?: (run: StepRun) => void | Promise<void>;
 }
 
 /** Test seam only. */
@@ -86,9 +87,9 @@ export async function refine(
   };
   const dir = (step: string, revision: number) => join(options.runDir, step, `rev-${revision}`);
   const runs: StepRun[] = [];
-  const record = (run: StepRun) => {
+  const record = async (run: StepRun) => {
     runs.push(run);
-    options.onRun?.(run);
+    await options.onRun?.(run);
   };
 
   let revision = 0;
@@ -105,13 +106,13 @@ export async function refine(
       ...(settled.length === 0 ? {} : { settled: [...settled] }),
       ...(relationships === undefined ? {} : { relationships }),
     });
-    record({ step: '5-interactions', revision, result: r5 });
+    await record({ step: '5-interactions', revision, result: r5 });
     const model: RestructuredModel = { revision, components: current, relationships: r5.output.relationships };
     const done = (stopped: StopReason, openIssueIds: string[]): RefineResult => ({ stopped, model, mapping: currentMapping, openIssueIds, questions, runs });
     if (!r5.ok) return done('blocked', []);
 
     const r6 = await s.analyseCharacteristics(input, analysis, { components: current }, r5.output, { ...common, ...(settled.length === 0 ? {} : { settled: [...settled] }), artefactDir: dir('6-characteristics', revision) });
-    record({ step: '6-characteristics', revision, result: r6 });
+    await record({ step: '6-characteristics', revision, result: r6 });
     if (!r6.ok) return done('blocked', []);
 
     const issues = s.collectIssues(model, currentMapping, r5.output, r6.output, settled);
@@ -119,7 +120,7 @@ export async function refine(
     if (pass >= maxPasses) return done('limit', issues.map((i) => i.id));
 
     const r7 = await s.restructure(input, analysis, model, currentMapping, r5.output, r6.output, { ...common, settled: [...settled], artefactDir: dir('7-restructure', revision) });
-    record({ step: '7-restructure', revision, result: r7 });
+    await record({ step: '7-restructure', revision, result: r7 });
     if (!r7.ok) return done('blocked', issues.map((i) => i.id));
     for (const c of r7.output.changes) {
       if (c.kind !== 'decline' && c.kind !== 'ask_ba') continue;

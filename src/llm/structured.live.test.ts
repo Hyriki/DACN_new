@@ -6,11 +6,11 @@ import { buildClassifyTask, CATEGORIES, summarizeClassification } from '../../ev
 import { callStructured } from './structured.js';
 
 // Smoke test of the wrapper against the real provider: exactly 2 calls, no cache.
-// Run with `pnpm test:live`. Artefacts go to runs/_smoke/<timestamp>/.
+// Run with `pnpm test:live`. Artefacts go to out/smoke/<timestamp>/.
 
 const ROOT = new URL('../../', import.meta.url);
 const stamp = new Date().toISOString().replace(/[:.]/g, '-');
-const artefactDir = (name: string) => fileURLToPath(new URL(`runs/_smoke/${stamp}/${name}`, ROOT));
+const artefactDir = (name: string) => fileURLToPath(new URL(`out/smoke/${stamp}/${name}`, ROOT));
 const readCase = (name: string): any => JSON.parse(readFileSync(new URL(`cases/${name}/input.json`, ROOT), 'utf8'));
 const allRequirements = (input: any): { id: string; text: string }[] =>
   [...input.functional_requirements, ...input.non_functional_requirements, ...input.constraints].map((r: any) => ({ id: r.id, text: r.text }));

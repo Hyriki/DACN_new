@@ -17,7 +17,7 @@ import { buildMessages } from '../src/steps/1-clarify/prompt.js';
 //   E2  reasoning_effort "medium"
 //   E3  the system message without the sentence that allows an empty list
 // Calls the provider directly, one request at a time (no cache, no step code after the call) and
-// writes every response to runs/_eval/clarify-empty/<timestamp>/.
+// writes every response to out/eval/clarify-empty/<timestamp>/.
 
 const ROOT = new URL('../', import.meta.url);
 const ARMS = ['E0', 'E1', 'E2', 'E3'] as const;
@@ -60,7 +60,7 @@ async function main(): Promise<number> {
   const system = messages.find((m) => m.role === 'system')!.content;
   if (!system.includes(EMPTY_LIST_SENTENCE)) throw new Error('Arm E3: the sentence to remove is no longer in the system message of 1-clarify.');
   const withoutEmptyListSentence = messages.map((m) => (m.role === 'system' ? { ...m, content: m.content.replace(EMPTY_LIST_SENTENCE, '') } : m));
-  const outDir = fileURLToPath(new URL(`runs/_eval/clarify-empty/${new Date().toISOString().replace(/[:.]/g, '-')}/`, ROOT));
+  const outDir = fileURLToPath(new URL(`out/eval/clarify-empty/${new Date().toISOString().replace(/[:.]/g, '-')}/`, ROOT));
   mkdirSync(outDir, { recursive: true });
 
   function body(arm: Arm): unknown {

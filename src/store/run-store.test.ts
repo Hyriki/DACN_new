@@ -1,0 +1,162 @@
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import pg from 'pg';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { writeArtefact } from '../core/artefacts.js';
+import { MemoryRunStore } from './memory-run-store.js';
+import { databaseUrl, PgRunStore } from './pg-run-store.js';
+import { runOf, type RunStore } from './run-store.js';
+import { collectArtefacts, Scratch } from './scratch.js';
+
+// One contract, two stores. The PostgreSQL half runs in a schema of its own inside the database
+// of DATABASE_URL and is skipped when that database cannot be reached, so `pnpm test` still
+// passes on a machine without PostgreSQL.
+
+const url = databaseUrl();
+const schema = `test_${process.pid}_${Date.now()}`;
+const admin = async <T>(work: (client: pg.Client) => Promise<T>): Promise<T> => {
+  const client = new pg.Client({ connectionString: url, connectionTimeoutMillis: 1500 });
+  await client.connect();
+  try {
+    return await work(client);
+  } finally {
+    await client.end();
+  }
+};
+const reachable = await admin(async () => true).catch(() => false);
+
+function contract(name: string, open: () => Promise<RunStore>, close: () => Promise<void> = async () => {}) {
+  describe(name, () => {
+    let store: RunStore;
+    beforeAll(async () => {
+      store = await open();
+    });
+    afterAll(async () => {
+      await store.close();
+      await close();
+    });
+
+    it('creates a run once and lists the runs of a case newest first', async () => {
+      expect(await store.hasRun('clinic', '2026-01-01T00-00-00-000Z')).toBe(false);
+      await store.ensureRun('clinic', '2026-01-01T00-00-00-000Z');
+      await store.ensureRun('clinic', '2026-01-02T00-00-00-000Z');
+      await store.ensureRun('clinic', '2026-01-01T00-00-00-000Z');
+      await store.ensureRun('other', 'x');
+      expect(await store.listRuns('clinic')).toEqual(['2026-01-02T00-00-00-000Z', '2026-01-01T00-00-00-000Z']);
+      expect(await store.listRuns('nope')).toEqual([]);
+      expect(await store.readSummary('clinic', '2026-01-01T00-00-00-000Z')).toBeNull();
+    });
+
+    it('keeps the latest summary of a run and finds the runs that say running', async () => {
+      const run = runOf(store, 'sum', 'r1');
+      await run.writeSummary({ phase: 'clarify', status: 'running', pid: 42, startedAt: '2026-01-01T00:00:00.000Z', rows: [] });
+      expect((await store.listRunning()).filter((r) => r.caseName === 'sum')).toEqual([{ caseName: 'sum', runId: 'r1', summary: expect.objectContaining({ pid: 42, status: 'running' }) }]);
+      await run.writeSummary({ phase: 'clarify', status: 'done', rows: [{ step: '0-input', ok: true }] });
+      expect(await run.summary()).toEqual({ phase: 'clarify', status: 'done', rows: [{ step: '0-input', ok: true }] });
+      expect((await store.listRunning()).filter((r) => r.caseName === 'sum')).toEqual([]);
+    });
+
+    it('writes, replaces and reads artefacts by path, JSON and text apart', async () => {
+      const run = runOf(store, 'art', 'r1');
+      expect(await run.json('model.json')).toBeNull();
+      expect(await run.json('model.json', { fallback: true })).toEqual({ fallback: true });
+      await run.write([
+        { path: 'model.json', kind: 'json', value: { z: 1, a: [true, null, 'ế'] } },
+        { path: '0-input/output.json', kind: 'json', value: null },
+        { path: 'diagram.svg', kind: 'text', value: '<svg>ế</svg>' },
+      ]);
+      expect(await run.exists()).toBe(true);
+      expect(await run.json('model.json')).toEqual({ z: 1, a: [true, null, 'ế'] });
+      expect(Object.keys((await run.json('model.json')) as object)).toEqual(['z', 'a']);
+      expect(await run.has('0-input/output.json')).toBe(true);
+      expect(await store.read('art', 'r1', '0-input/output.json')).toEqual({ path: '0-input/output.json', kind: 'json', value: null });
+      expect(await run.text('diagram.svg')).toBe('<svg>ế</svg>');
+      expect(await run.text('model.json')).toBeNull();
+      expect(await run.raw('diagram.svg')).toBe('<svg>ế</svg>');
+      expect(JSON.parse((await run.raw('model.json'))!)).toEqual({ z: 1, a: [true, null, 'ế'] });
+      expect(await run.has('nope.json')).toBe(false);
+
+      await run.writeJson('model.json', { revision: 2 });
+      expect(await run.json('model.json')).toEqual({ revision: 2 });
+      expect(await runOf(store, 'art', 'r2').json('model.json')).toBeNull();
+    });
+
+    it('finds artefacts by the end of their path, in path order', async () => {
+      const run = runOf(store, 'end', 'r1');
+      await run.write([
+        { path: '5-interactions/rev-1/findings.json', kind: 'json', value: [1] },
+        { path: '1-clarify/findings.json', kind: 'json', value: [] },
+        { path: '5-interactions/rev-0/findings.json', kind: 'json', value: [0] },
+        { path: '1-clarify/output.json', kind: 'json', value: {} },
+      ]);
+      expect((await run.ending('/findings.json')).map((a) => a.path)).toEqual(['1-clarify/findings.json', '5-interactions/rev-0/findings.json', '5-interactions/rev-1/findings.json']);
+    });
+
+    it('appends to a text artefact, creating the run and the artefact when needed', async () => {
+      const run = runOf(store, 'log', 'r1');
+      await run.appendText('console.log', 'one\n');
+      await run.appendText('console.log', 'two\n');
+      expect(await run.text('console.log')).toBe('one\ntwo\n');
+      expect(await run.exists()).toBe(true);
+    });
+  });
+}
+
+contract('MemoryRunStore', async () => new MemoryRunStore());
+
+describe.skipIf(!reachable)('PostgreSQL', () => {
+  contract('PgRunStore', async () => {
+    await admin((c) => c.query(`create schema "${schema}"`));
+    return PgRunStore.open(url, schema);
+  }, async () => {
+    await admin((c) => c.query(`drop schema "${schema}" cascade`));
+  });
+});
+
+describe('collectArtefacts', () => {
+  it('reads a directory tree into artefacts with paths relative to it', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'dacn-art-'));
+    try {
+      writeArtefact(join(dir, '1-clarify'), 'output.json', { issues: [] });
+      writeArtefact(join(dir, '5-interactions', 'rev-0', 'relationships'), 'raw.json', { status: 200 });
+      mkdirSync(join(dir, '1-clarify'), { recursive: true });
+      writeFileSync(join(dir, '1-clarify', 'attempts.jsonl'), '{"a":1}\n{"a":2}\n');
+      writeFileSync(join(dir, '1-clarify', 'raw.json'), '{"cut short');
+      expect(collectArtefacts(dir)).toEqual([
+        { path: '1-clarify/attempts.jsonl', kind: 'text', value: '{"a":1}\n{"a":2}\n' },
+        { path: '1-clarify/output.json', kind: 'json', value: { issues: [] } },
+        { path: '1-clarify/raw.json', kind: 'text', value: '{"cut short' },
+        { path: '5-interactions/rev-0/relationships/raw.json', kind: 'json', value: { status: 200 } },
+      ]);
+      expect(collectArtefacts(join(dir, '1-clarify'), '1-clarify/').map((a) => a.path)).toEqual(['1-clarify/attempts.jsonl', '1-clarify/output.json', '1-clarify/raw.json']);
+      expect(collectArtefacts(join(dir, 'missing'))).toEqual([]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('Scratch', () => {
+  it('stores what a step wrote under its directory, empties itself, and removes itself when disposed', async () => {
+    const store = new MemoryRunStore();
+    const run = runOf(store, 'clinic', 'r1');
+    const scratch = new Scratch(run);
+    try {
+      await scratch.flush();
+      expect(await run.exists()).toBe(false);
+      writeArtefact(scratch.dir('2-workflows'), 'output.json', { operations: [] });
+      writeArtefact(scratch.root, 'model.json', { revision: 0 });
+      await scratch.flush();
+      expect(await run.json('2-workflows/output.json')).toEqual({ operations: [] });
+      expect(await run.json('model.json')).toEqual({ revision: 0 });
+      expect(collectArtefacts(scratch.root)).toEqual([]);
+      writeArtefact(scratch.dir('3-components'), 'output.json', { components: [] });
+      await scratch.flush();
+      expect(await run.has('3-components/output.json')).toBe(true);
+    } finally {
+      scratch.dispose();
+    }
+    expect(existsSync(scratch.root)).toBe(false);
+  });
+});

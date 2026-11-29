@@ -3,7 +3,8 @@ import { fileURLToPath } from 'node:url';
 import { renderModel } from '../steps/8-render/step.js';
 
 // pnpm render <case> [gold|reference]
-// Renders a hand-written or reference model without running any other step.
+// Renders a hand-written or reference model without running any other step. This is not a run of
+// the pipeline, so nothing goes to the run store: the files are written to .cache/render/<case>/.
 
 const ROOT = new URL('../../', import.meta.url);
 
@@ -19,7 +20,7 @@ async function main(): Promise<number> {
 
   const result = await renderModel(model, { title: typeof title === 'string' ? title : caseName });
 
-  const outDir = new URL(`runs/${caseName}/render-only/`, ROOT);
+  const outDir = new URL(`.cache/render/${caseName}/`, ROOT);
   mkdirSync(outDir, { recursive: true });
   const write = (name: string, content: string) => {
     const path = fileURLToPath(new URL(name, outDir));
