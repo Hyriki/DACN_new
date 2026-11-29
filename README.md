@@ -56,7 +56,7 @@ src/
     refine.ts           Vòng lặp 7 → 5–6, tối đa 2 lượt restructure
     progress.ts         Dòng tiến độ của từng bước và summary của run
     review-run.ts       Bước 9 trên một run đã lưu
-    answers.ts          Câu trả lời cho bước 2–7: của BA, và option recommended làm giả định cho câu BA bỏ qua
+    answers.ts          Câu trả lời cho bước 2–7: của BA, và tách riêng, option recommended làm giả định cho câu BA bỏ qua (trừ câu `later`)
     open-questions.ts   Câu hỏi BA chưa trả lời đi kèm model (kể cả câu đang dùng giả định)
     to-model.ts         Kết quả vòng lặp → component model để vẽ
     add-case.ts         Input mới từ UI: bước 0 kiểm tra, rồi ghi cases/<tên>/input.json một lần
@@ -256,6 +256,11 @@ Rule ID bắt đầu bằng `LLM-` đến từ wrapper, định nghĩa trong `sr
 
 `request.json`, `raw.json`, `attempts.jsonl` do `llm/` ghi; các bước chỉ gọi `callStructured`.
 Response thành công được cache ở `.cache/llm/` theo hash của model, messages, schema, tham số và `sample`.
+`run-case` và run mở từ UI mặc định replay cache: cùng case, cùng câu trả lời thì ra cùng model; input hay
+câu trả lời đổi thì key đổi, call đó gọi LLM thật. `--fresh` (UI: ô "Gọi LLM mới") bỏ qua cache cho mọi bước;
+bước build theo lựa chọn của bước clarify, và `summary` của run ghi `useCache`. Request không gửi
+`temperature`, `top_p`, `seed`: Claude qua endpoint OpenAI-compatible trả HTTP 400 cho hai cái đầu và bỏ qua
+`seed` (đo 29/11/2026, ghi trong `src/llm/config.ts`).
 
 ## Quy tắc import
 
@@ -280,7 +285,7 @@ pnpm typecheck
 pnpm ui           # build web/ rồi mở UI + API tại http://127.0.0.1:8787
 pnpm server       # chỉ API (dev: chạy thêm `pnpm web`, Vite ở :5173 proxy /api sang :8787)
 pnpm db init      # tạo database của DATABASE_URL (mặc định postgres://localhost:5432/dacn) và hai bảng
-pnpm run-case <case> [--cache] [--phase all|clarify|build] [--run <id>] [--answers <file>]
+pnpm run-case <case> [--fresh] [--phase all|clarify|build] [--run <id>] [--answers <file>]
 pnpm render <case> [gold|reference]   # chỉ bước 8 trên cases/<case>/<gold|reference>/model.json,
                                       # ghi ra .cache/render/<case>/
 ```
