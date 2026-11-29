@@ -55,6 +55,13 @@ const caseOf = (name: string) => (name.startsWith('C') ? 'mama-crm' : 'clinic');
 const GERMAN = /[äöüß]|\b(welche|wie|und|der|wird|ist|nicht|oder|für)\b/i;
 const minIssuesOf = (name: string): number => (name.startsWith('C') ? mamaCrmGold.minIssues : gold.minIssues);
 
+/** Questions for the BA that carry three options and a recommended one among them, out of all questions asked. */
+function optionShare(result: ClarifyResult): { complete: number; asked: number; share: number } {
+  const asked = result.issues.filter((i) => i.question !== null);
+  const complete = asked.filter((i) => i.options.length === 3 && i.recommended !== null && i.recommended < 3).length;
+  return { complete, asked: asked.length, share: asked.length === 0 ? 1 : complete / asked.length };
+}
+
 function count<T>(items: T[], key: (item: T) => string): string {
   const counts: Record<string, number> = {};
   for (const item of items) counts[key(item)] = (counts[key(item)] ?? 0) + 1;
@@ -74,6 +81,8 @@ afterAll(() => {
       findings: count(result.findings, (f) => f.ruleId),
       G1: name.startsWith('C') ? '-' : hits(result, G1).length,
       N1: name.startsWith('C') ? '-' : hits(result, N1).length,
+      options: `${optionShare(result).complete}/${optionShare(result).asked}`,
+      recommended: count(result.issues.filter((i) => i.recommended !== null), (i) => String(i.recommended! + 1)),
       prompt: result.usage.promptTokens,
       completion: result.usage.completionTokens,
       reasoning: result.usage.reasoningTokens,
@@ -108,8 +117,10 @@ describe('1-clarify (live)', { timeout: 15 * 60_000 }, () => {
     }
     for (const result of results) {
       expect(result.ok).toBe(true);
+      // No warning: in particular every question carries its three options and a recommendation.
       expect(result.findings.filter((f) => f.severity !== 'info')).toEqual([]);
       expect(result.issues.length).toBeGreaterThanOrEqual(gold.minIssues);
+      expect(optionShare(result).share).toBe(1);
     }
     const g1 = results.filter((r) => hits(r, G1).length > 0).length;
     const n1 = results.filter((r) => hits(r, N1).length > 0).length;
@@ -130,6 +141,7 @@ describe('1-clarify (live)', { timeout: 15 * 60_000 }, () => {
     for (const result of results) {
       expect(result.ok).toBe(true);
       expect(result.issues.length).toBeGreaterThanOrEqual(gold.minIssues);
+      expect(optionShare(result).share).toBeGreaterThanOrEqual(gold.minOptionShare);
     }
     expect(again).toEqual([]);
   });
@@ -145,9 +157,10 @@ describe('1-clarify (live)', { timeout: 15 * 60_000 }, () => {
     for (const result of results) {
       expect(result.ok).toBe(true);
       expect(result.issues.length).toBeGreaterThanOrEqual(mamaCrmGold.minIssues);
+      expect(optionShare(result).share).toBeGreaterThanOrEqual(mamaCrmGold.minOptionShare);
       // The input is English; every run of 15-16/11/2026 answered in German. A crude check, enough to catch that.
       for (const issue of result.issues) {
-        for (const text of [issue.summary, issue.affects, issue.question ?? '']) expect(text, issue.id).not.toMatch(GERMAN);
+        for (const text of [issue.summary, issue.affects, issue.question ?? '', ...issue.options]) expect(text, issue.id).not.toMatch(GERMAN);
       }
     }
   });

@@ -32,10 +32,15 @@ function issue(overrides: Record<string, unknown> = {}): Record<string, unknown>
     summary: 'R2 không nói ai được hủy lịch.',
     affects: 'Trách nhiệm kiểm tra quyền hủy lịch.',
     question: 'Ai được phép hủy lịch hẹn?',
+    options: [...OPTIONS],
+    recommended: '1',
     neededBy: 'component_modelling',
     ...overrides,
   };
 }
+const OPTIONS = ['Chỉ bệnh nhân hủy lịch của mình.', 'Chỉ nhân viên phòng khám.', 'Cả bệnh nhân và nhân viên phòng khám.'] as const;
+/** What a design_alternative carries: no question, so no options. */
+const UNASKED = { question: null, options: [], recommended: 'none' };
 
 /** Fake callStructured answering with `issues`; records the calls it received. */
 function fakeLlm(issues: unknown, extra: Partial<StructuredResult> = {}) {
@@ -105,7 +110,7 @@ describe('1-clarify prompt', () => {
 
   it('1b. the system message names the kinds, affects and neededBy values', () => {
     const system = buildMessages(clinic, [])[0]!.content;
-    for (const word of ['business_gap', 'conflict', 'design_alternative', 'affects', 'component_modelling', 'later', 'null']) {
+    for (const word of ['business_gap', 'conflict', 'design_alternative', 'affects', 'component_modelling', 'later', 'null', '`options`', '`recommended`', 'exactly three']) {
       expect(system).toContain(word);
     }
   });
@@ -158,7 +163,18 @@ describe('1-clarify contract', () => {
 
   it('3b. every field of an issue is required', () => {
     const provider: any = toProviderSchema(buildLlmSchema(idsOf(clinic)));
-    expect([...provider.properties.issues.items.required].sort()).toEqual(['affects', 'kind', 'neededBy', 'question', 'requirementIds', 'summary']);
+    expect([...provider.properties.issues.items.required].sort()).toEqual(['affects', 'kind', 'neededBy', 'options', 'question', 'recommended', 'requirementIds', 'summary']);
+  });
+
+  it('3c. a question carries a list of options and the position of the recommended one, or "none"', () => {
+    const schema = buildLlmSchema(idsOf(clinic));
+    const provider: any = toProviderSchema(schema);
+    expect(provider.properties.issues.items.properties.recommended.enum).toEqual(['1', '2', '3', 'none']);
+    expect(provider.properties.issues.items.properties.options.items.type).toBe('string');
+    expect(schema.safeParse({ issues: [issue({ recommended: '3' })] }).success).toBe(true);
+    expect(schema.safeParse({ issues: [issue({ kind: 'design_alternative', ...UNASKED })] }).success).toBe(true);
+    expect(schema.safeParse({ issues: [issue({ recommended: '4' })] }).success).toBe(false);
+    expect(schema.safeParse({ issues: [issue({ recommended: 1 })] }).success).toBe(false);
   });
 });
 
@@ -166,7 +182,7 @@ describe('1-clarify normalize', () => {
   it('4. trims strings, removes repeated ids, turns an empty question into null', () => {
     expect(
       normalizeIssue(issue({ kind: ' business_gap ', requirementIds: [' R2', 'R2', 'R1 ', 'R1'], summary: '  s  ', affects: '\ta\n', question: '   ', neededBy: 'later ' })),
-    ).toEqual({ kind: 'business_gap', requirementIds: ['R2', 'R1'], summary: 's', affects: 'a', question: null, neededBy: 'later' });
+    ).toEqual({ kind: 'business_gap', requirementIds: ['R2', 'R1'], summary: 's', affects: 'a', question: null, options: [...OPTIONS], recommended: 0, neededBy: 'later' });
     expect(normalizeIssue(issue({ question: '  Ai?  ' }))).toMatchObject({ question: 'Ai?' });
   });
 
@@ -175,6 +191,27 @@ describe('1-clarify normalize', () => {
     expect(normalizeIssue(null)).toBe(null);
     const raw = deepFreeze(issue({ requirementIds: 'R2', question: 7 }));
     expect(normalizeIssue(raw)).toMatchObject({ requirementIds: 'R2', question: 7 });
+  });
+
+  it('4c. options are trimmed, empty and repeated ones dropped; a single string is one option, a missing list is empty', () => {
+    expect(normalizeIssue(issue({ options: ['  Một. ', '', 'Hai.', 'một.', '   '] }))).toMatchObject({ options: ['Một.', 'Hai.'] });
+    expect(normalizeIssue(issue({ options: 'Chỉ một câu.' }))).toMatchObject({ options: ['Chỉ một câu.'] });
+    const { options: _options, recommended: _recommended, ...bare } = issue();
+    expect(normalizeIssue(bare)).toMatchObject({ options: [], recommended: null });
+    // Not a list of strings: left for the contract to reject.
+    expect(normalizeIssue(issue({ options: ['a', 2] }))).toMatchObject({ options: ['a', 2] });
+  });
+
+  it('4d. recommended becomes a 0-based index and follows its option when the list shrinks', () => {
+    const index = (recommended: unknown, options: unknown = [...OPTIONS]) => (normalizeIssue(issue({ recommended, options })) as { recommended: unknown }).recommended;
+    expect(['1', '2', '3', 2, ' 3 ', 'B', 'c', 'Option 2'].map((r) => index(r))).toEqual([0, 1, 2, 1, 2, 1, 2, 1]);
+    expect(['none', null, undefined, 'maybe', 0, 1.5, '0'].map((r) => index(r))).toEqual([null, null, null, null, null, null, null]);
+    // The second option repeats the first: the third moves up to index 1.
+    expect(index('3', ['Một.', 'một.', 'Ba.'])).toBe(1);
+    // The recommended option is the repeated one: it is the option it repeats.
+    expect(index('2', ['Một.', 'một.', 'Ba.'])).toBe(0);
+    // Past the end of the list: nothing is recommended.
+    expect(index('3', ['Một.', 'Hai.'])).toBe(null);
   });
 });
 
@@ -219,7 +256,7 @@ describe('1-clarify rules', () => {
   });
 
   it('5d. STEP1-QUESTION-ON-DESIGN: the question of a design_alternative is set to null', async () => {
-    const result = await run([issue({ kind: 'design_alternative', question: 'Dùng lock hay queue?' })]);
+    const result = await run([issue({ kind: 'design_alternative', ...UNASKED, question: 'Dùng lock hay queue?' })]);
     expect(result.issues[0]).toMatchObject({ kind: 'design_alternative', question: null });
     expect(result.findings).toEqual([
       expect.objectContaining({ ruleId: 'STEP1-QUESTION-ON-DESIGN', severity: 'info', path: '/issues/0/question', recordId: 'I1' }),
@@ -272,6 +309,47 @@ describe('1-clarify rules', () => {
     expect(rule((await run([issue()])).findings, 'STEP1-EMPTY-RESULT')).toEqual([]);
   });
 
+  it('5j. STEP1-OPTIONS: fewer than two options makes the question an open one; more than three are cut to three', async () => {
+    const result = await run([
+      issue({ options: ['Chỉ một.'], recommended: '1' }),
+      issue({ question: 'Hai?', options: ['A.', 'B.'], recommended: '2' }),
+      issue({ question: 'Bốn?', options: ['A.', 'B.', 'C.', 'D.'], recommended: '2' }),
+    ]);
+    expect(result.issues.map((i) => [i.options, i.recommended])).toEqual([[[], null], [['A.', 'B.'], 1], [['A.', 'B.', 'C.'], 1]]);
+    expect(result.findings.map((f) => [f.ruleId, f.severity, f.path, f.recordId])).toEqual([
+      ['STEP1-OPTIONS', 'warning', '/issues/0/options', 'I1'],
+      ['STEP1-OPTIONS', 'warning', '/issues/1/options', 'I2'],
+      ['STEP1-OPTIONS', 'warning', '/issues/2/options', 'I3'],
+    ]);
+  });
+
+  it('5k. STEP1-NO-RECOMMENDATION: a question whose recommendation names no option keeps its options and assumes nothing', async () => {
+    const result = await run([
+      issue({ recommended: 'none' }),
+      issue({ question: 'Bốn?', options: ['A.', 'B.', 'C.', 'D.'], recommended: '4' }),
+    ]);
+    expect(result.issues.map((i) => [i.options.length, i.recommended])).toEqual([[3, null], [3, null]]);
+    expect(result.findings.map((f) => [f.ruleId, f.path])).toEqual([
+      ['STEP1-NO-RECOMMENDATION', '/issues/0/recommended'],
+      ['STEP1-OPTIONS', '/issues/1/options'],
+      ['STEP1-NO-RECOMMENDATION', '/issues/1/recommended'],
+    ]);
+    expect(result.findings.every((f) => f.severity === 'warning')).toBe(true);
+  });
+
+  it('5l. STEP1-OPTIONS-WITHOUT-QUESTION: an issue that asks nothing carries no options', async () => {
+    const result = await run([
+      issue({ kind: 'design_alternative', question: null }),
+      issue({ question: null, requirementIds: ['R1'] }),
+    ]);
+    expect(result.issues.map((i) => [i.options, i.recommended])).toEqual([[[], null], [[], null]]);
+    expect(result.findings.map((f) => [f.ruleId, f.severity, f.recordId])).toEqual([
+      ['STEP1-OPTIONS-WITHOUT-QUESTION', 'info', 'I1'],
+      ['STEP1-NO-QUESTION', 'warning', 'I2'],
+      ['STEP1-OPTIONS-WITHOUT-QUESTION', 'info', 'I2'],
+    ]);
+  });
+
   it('5g. no per-record rule of this step is blocking', async () => {
     const result = await run([issue({ kind: 'x' }), issue({ requirementIds: ['R99'], question: null }), issue({ kind: 'design_alternative' }), issue(), issue()]);
     expect(result.ok).toBe(true);
@@ -290,11 +368,12 @@ describe('1-clarify step', () => {
   });
 
   it('7. assigns I1, I2, ... in order; raisedBy, status and answer are set by code', async () => {
-    const result = await run([issue(), issue({ summary: '' }), issue({ kind: 'design_alternative', question: null, requirementIds: ['R5'], neededBy: 'later' })]);
+    const design = { kind: 'design_alternative', ...UNASKED, requirementIds: ['R5'], neededBy: 'later' };
+    const result = await run([issue({ recommended: '2' }), issue({ summary: '' }), issue(design)]);
     expect(result.findings.map((f) => f.ruleId)).toEqual(['STEP1-SCHEMA']);
     expect(result.issues).toEqual([
-      { id: 'I1', ...issue(), raisedBy: '1-clarify', status: 'open', answer: null },
-      { id: 'I2', ...issue({ kind: 'design_alternative', question: null, requirementIds: ['R5'], neededBy: 'later' }), raisedBy: '1-clarify', status: 'open', answer: null },
+      { id: 'I1', ...issue(), recommended: 1, raisedBy: '1-clarify', status: 'open', answer: null },
+      { id: 'I2', ...issue(design), recommended: null, raisedBy: '1-clarify', status: 'open', answer: null },
     ]);
     for (const record of result.issues) expect(ClarificationRecord.safeParse(record).success).toBe(true);
     expect(result.usage).toEqual(USAGE);
@@ -348,7 +427,7 @@ describe('1-clarify step', () => {
     const read = (name: string) => JSON.parse(readFileSync(join(artefactDir, name), 'utf8'));
     for (const name of ['input.json', 'normalized.json', 'output.json', 'findings.json']) expect(existsSync(join(artefactDir, name)), name).toBe(true);
     expect(read('input.json')).toEqual({ input: clinic, answered: answers.answers });
-    expect(read('normalized.json')).toEqual({ issues: [issue({ summary: 'có khoảng trắng', requirementIds: ['R2', 'R99'] })] });
+    expect(read('normalized.json')).toEqual({ issues: [issue({ summary: 'có khoảng trắng', requirementIds: ['R2', 'R99'], recommended: 0 })] });
     expect(read('output.json')).toEqual({ issues: result.issues, attempts: 1 });
     expect(read('findings.json')).toEqual(result.findings);
     expect(result.issues[0]!.requirementIds).toEqual(['R2']);

@@ -22,13 +22,15 @@ Rules:
 - \`requirementIds\`: the requirements the issue is about. Leave it empty only when the issue concerns the system as a whole.
 - \`summary\`: one sentence saying what is unclear.
 - \`question\`: for business_gap and conflict, a question the BA can answer directly; null for design_alternative. ${TERMS.question}
+- \`options\`: for business_gap and conflict, exactly three answers the BA could give to \`question\`. Each is one complete sentence the BA could adopt as written. The three exclude each other and cover the realistic range of answers; they are not three wordings of one answer. Do not add "other", "it depends" or "not sure": the BA can always answer in their own words. For design_alternative, an empty list.
+- \`recommended\`: "1", "2" or "3", the position in \`options\` of the answer to go on with if the BA gives none. Choose the one the rest of the input supports best; when the input supports none, choose the one that adds the least behaviour to the system. "none" for design_alternative.
 - \`neededBy\` is one of:
   - "component_modelling": the answer changes which components exist, what each is responsible for, or how they depend on each other.
   - "later": the answer only matters for deployment or runtime decisions (sizing, capacity, infrastructure, operations).
 - Merge issues that ask for the same decision into one issue; separate decisions get separate issues. Do not ask about optional details.
-- Do not present a proposed answer as if it were a fact. Do not invent requirements.
+- The options are possible answers, not facts: never state one of them as true in \`summary\` or \`affects\`. Do not invent requirements.
 - In \`summary\` and \`affects\`, name only concepts that appear in the input. Do not bring in features, policies or technologies the input does not mention.
-- Write \`summary\`, \`affects\` and \`question\` in the language the requirement texts are written in. Do not translate and do not switch to another language.
+- Write \`summary\`, \`affects\`, \`question\` and every option in the language the requirement texts are written in. Do not translate and do not switch to another language.
 - An empty list is a valid answer when there is nothing to raise.
 
 Answer with JSON only, following the given schema.`;
@@ -79,7 +81,7 @@ export function buildMessages(input: SystemInput, answered: readonly AnsweredCla
   }
   // Last, so it is the freshest instruction: the system prompt's language rule alone was ignored on mama-crm.
   const first = input.functional_requirements[0];
-  if (first) sections.push(section('Output language', [`Write every summary, affects and question in the same language as the requirement texts above (the first one is "${first.text}"). Do not translate.`]));
+  if (first) sections.push(section('Output language', [`Write every summary, affects, question and option in the same language as the requirement texts above (the first one is "${first.text}"). Do not translate.`]));
   return [
     { role: 'system', content: SYSTEM },
     { role: 'user', content: sections.join('\n\n') },
