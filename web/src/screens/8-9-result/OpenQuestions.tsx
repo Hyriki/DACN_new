@@ -23,23 +23,23 @@ export function OpenQuestions({ names, focus, onFocus }: OpenQuestionsProps) {
   const open = detail.model?.openQuestions ?? [];
   const shown = focus ? open.filter((q) => q.componentIds.includes(focus)) : open;
   const assumedCount = open.filter((q) => q.assumedAnswer).length;
-  const nothing = !recorded ? 'Run này được tạo trước khi model.json ghi open question, nên không biết còn câu nào mở. Xem các câu hỏi ở Clarify.'
-    : open.length === 0 ? 'Không còn câu hỏi nào; diagram không chờ thêm thông tin từ BA.'
-    : 'Không có câu hỏi nào chạm vào component này.';
+  const nothing = !recorded ? 'This run predates open questions in model.json, so which questions are still open is unknown. See the questions in Clarify.'
+    : open.length === 0 ? 'No questions left; the diagram needs nothing more from the BA.'
+    : 'No questions touch this component.';
 
   return (
     <Sheet className="flex min-h-0 flex-col lg:flex-shrink">
       <div className="flex flex-none flex-wrap items-baseline justify-between gap-x-2.5 gap-y-1 border-b border-line px-3.5 pb-2 pt-2.5">
         <h2 className="m-0 text-lead font-semibold">
-          {recorded ? <><span className={open.length ? 'text-wait' : ''}>{open.length}</span> câu hỏi mở cho BA</> : 'Câu hỏi mở cho BA'}
-          {assumedCount > 0 && <span className="ml-2 font-mono text-tag font-normal text-wait">{assumedCount} đang dùng giả định</span>}
+          {recorded ? <><span className={open.length ? 'text-wait' : ''}>{open.length}</span> open question{open.length === 1 ? '' : 's'} for the BA</> : 'Open questions for the BA'}
+          {assumedCount > 0 && <span className="ml-2 font-mono text-tag font-normal text-wait">{assumedCount} assumed</span>}
         </h2>
-        <button type="button" onClick={() => go('1-clarify')} className={`${LINK} text-meta`}>Xem ở Clarify</button>
+        <button type="button" onClick={() => go('1-clarify')} className={`${LINK} text-meta`}>See in Clarify</button>
       </div>
       {focus && (
         <div className="flex items-center justify-between gap-2 border-b border-line bg-accent-soft px-3.5 py-1.5 text-meta">
-          <span>Đang lọc theo <b className="font-semibold">{focus} {names.get(focus)}</b>: {shown.length} câu</span>
-          <button type="button" onClick={() => onFocus(null)} className={`${LINK} text-accent`}>bỏ lọc</button>
+          <span>Filtered by <b className="font-semibold">{focus} {names.get(focus)}</b>: {shown.length} shown</span>
+          <button type="button" onClick={() => onFocus(null)} className={`${LINK} text-accent`}>clear filter</button>
         </div>
       )}
       {shown.length === 0 ? <p className="m-0 px-3.5 py-3 text-ink-2">{nothing}</p> : (
@@ -52,14 +52,14 @@ export function OpenQuestions({ names, focus, onFocus }: OpenQuestionsProps) {
 }
 
 function QuestionItem({ question: q }: { question: OpenQuestion }) {
-  const from = q.requirementIds.join(' ') || 'không có nguồn';
+  const from = q.requirementIds.join(' ') || 'no source';
   const touches = q.componentIds.length ? ` → ${q.componentIds.join(' · ')}` : '';
   return (
     <li className="grid grid-cols-[34px_minmax(0,1fr)] gap-2.5 border-b border-line-2 px-3.5 py-2">
       <span className="h-[22px] self-start rounded-[2px] border-[1.5px] border-wait text-center font-mono text-meta font-semibold leading-[19px] text-wait">{q.id}</span>
       <span className="min-w-0">
         <span className="clamp-2" title={q.question}>{q.question}</span>
-        {q.assumedAnswer && <span className="mt-0.5 block text-meta text-wait" title={q.assumedAnswer}>Giả định: {q.assumedAnswer}</span>}
+        {q.assumedAnswer && <span className="mt-0.5 block text-meta text-wait" title={q.assumedAnswer}>Assumed: {q.assumedAnswer}</span>}
         <span className="mt-px block font-mono text-tag text-muted">{from}{touches}</span>
       </span>
     </li>

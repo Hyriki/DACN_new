@@ -31,7 +31,7 @@ describe('buildTrack', () => {
 
   it('a clarified run waits on the BA at step 1', () => {
     const t = buildTrack(detail({ state: 'awaiting_answers', phase: 'clarify', issues: [ISSUE], summary: { loop: null, rows: [row('0-input'), row('1-clarify')] } }), '1-clarify', 5);
-    expect(t.stations[1]).toMatchObject({ status: 'waiting', selected: true, sub: '1 câu hỏi · chờ BA', subTone: 'wait' });
+    expect(t.stations[1]).toMatchObject({ status: 'waiting', selected: true, sub: '1 question · awaiting BA', subTone: 'wait' });
     expect(t.reached).toBe(1);
   });
 
@@ -40,7 +40,7 @@ describe('buildTrack', () => {
     expect(t.stations.map((s) => s.id).slice(0, 9)).toEqual(['stage-4.2', '2-workflows', '3-components', '4-mapping', '5-interactions', '6-characteristics', '7-restructure', '8-render', '9-review']);
     expect(t.stations[0]).toMatchObject({ status: 'done', shape: 'stage', view: '1-clarify' });
     expect(t.stations[7]).toMatchObject({ selected: true, status: 'done', view: 'result' });
-    expect(t.stations[8]).toMatchObject({ selected: false, status: 'waiting', sub: 'chờ duyệt' });
+    expect(t.stations[8]).toMatchObject({ selected: false, status: 'waiting', sub: 'awaiting review' });
     expect(t.loop).toEqual({ from: 4, to: 6, label: '↻ rev 0 → 1' });
     expect(t).toMatchObject({ reached: 8, released: 8 });
   });
@@ -53,7 +53,7 @@ describe('buildTrack', () => {
 
   it('marks the step a running job is on, and a failed step', () => {
     const running = buildTrack(detail({ state: 'running', summary: { loop: null, rows: [row('0-input'), row('1-clarify'), row('2-workflows')] } }), '3-components', 5);
-    expect(running.stations.find((s) => s.id === '3-components')).toMatchObject({ status: 'running', sub: 'đang chạy' });
+    expect(running.stations.find((s) => s.id === '3-components')).toMatchObject({ status: 'running', sub: 'running' });
     const failed = buildTrack(detail({ state: 'failed', summary: { loop: null, rows: [row('0-input'), row('1-clarify'), row('2-workflows', 's', false)] } }), '2-workflows', 5);
     expect(failed.stations.find((s) => s.id === '2-workflows')).toMatchObject({ status: 'failed', subTone: 'bad' });
   });

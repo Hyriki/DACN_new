@@ -1,7 +1,7 @@
 import type { Characteristic, CharacteristicsOutput } from '../../api/types';
 import { Loading } from '../../layout/Page';
 import { StepPage } from '../../layout/StepPage';
-import { label } from '../../pipeline/format';
+import { label, plural } from '../../pipeline/format';
 import { HEAD, ROW } from '../../records/table';
 import { useComponentsAt, useFile } from '../../run/files';
 import { cx, Empty, Sheet, useMore } from '../../ui';
@@ -17,19 +17,19 @@ export function CharacteristicsScreen({ rev: asked }: LoopScreenProps) {
   const comps = useComponentsAt(rev ?? 0);
   if (rev === undefined) return <LoopNotRun step={STEP} />;
   if (out === undefined) return <StepPage step={STEP} rev={rev} right={picker} title="Characteristics"><Loading /></StepPage>;
-  if (out === null) return <StepPage step={STEP} rev={rev} right={picker} title="Bước 6 không chạy trên revision này"><Empty>Không có output.</Empty></StepPage>;
+  if (out === null) return <StepPage step={STEP} rev={rev} right={picker} title="Step 6 did not run on this revision"><Empty>No output.</Empty></StepPage>;
 
   const names = new Map((comps ?? []).map((c) => [c.id, c.name]));
   const architectural = out.characteristics.filter((c) => c.architectural).length;
   return (
-    <StepPage step={STEP} rev={rev} right={picker} title={`${architectural}/${out.characteristics.length} quality need ảnh hưởng ranh giới`}
-      lead={`Không phải NFR nào cũng là architectural characteristic: chỉ need làm đổi ranh giới, dependency hay phối hợp mới được tính. ${out.proposals.length} đề xuất split, bước 7 quyết định.`}>
+    <StepPage step={STEP} rev={rev} right={picker} title={`${architectural}/${out.characteristics.length} quality needs affect boundaries`}
+      lead={`Not every NFR is an architectural characteristic: only a need that changes boundaries, dependencies or coordination counts. ${plural(out.proposals.length, 'split proposal')}; step 7 decides.`}>
       <Sheet><NeedTable needs={out.characteristics} /></Sheet>
       {out.proposals.map((p) => (
-        <Sheet key={p.id} strip={[`${p.id} · đề xuất tách khỏi ${names.get(p.componentId) ?? p.componentId}`, 'bước 7 quyết định']}>
+        <Sheet key={p.id} strip={[`${p.id} · proposed split from ${names.get(p.componentId) ?? p.componentId}`, 'step 7 decides']}>
           <div className="grid gap-1 px-[18px] py-3">
             <p className="m-0">{p.reason}</p>
-            <p className="m-0 text-ink-2">Lợi ích: {p.benefit}</p>
+            <p className="m-0 text-ink-2">Benefit: {p.benefit}</p>
           </div>
         </Sheet>
       ))}
@@ -47,8 +47,8 @@ function NeedTable({ needs }: { needs: Characteristic[] }) {
         <div role="row" className={cx(HEAD, COLS)}>
           <span role="columnheader">ID</span>
           <span role="columnheader">NEED · QUALITY</span>
-          <span role="columnheader">RANH GIỚI</span>
-          <span role="columnheader">MỤC TIÊU · TÁC ĐỘNG</span>
+          <span role="columnheader">BOUNDARY</span>
+          <span role="columnheader">TARGET · IMPACT</span>
         </div>
         {shown.map((c) => (
           <div role="row" key={c.id} className={cx(ROW, COLS)}>
@@ -58,7 +58,7 @@ function NeedTable({ needs }: { needs: Characteristic[] }) {
               <span className="block font-mono text-tag text-muted">{label(c.quality)}{c.priority ? ` · ${c.priority}` : ''}</span>
             </span>
             <span role="cell" className={cx('font-mono text-tag', c.architectural ? 'font-semibold text-accent' : 'text-muted')}>
-              {c.architectural ? '◆ architectural' : 'không đổi'}
+              {c.architectural ? '◆ architectural' : 'no change'}
             </span>
             <span role="cell" className="min-w-0">
               {c.goal}

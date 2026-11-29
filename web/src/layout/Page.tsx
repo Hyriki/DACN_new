@@ -24,4 +24,4 @@ export const BottomBar = ({ children }: { children: ReactNode }) => (
   </div>
 );
 
-export const Loading = () => <Empty><Spinner /> Đang tải artefact…</Empty>;
+export const Loading = () => <Empty><Spinner /> Loading artefacts…</Empty>;

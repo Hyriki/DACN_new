@@ -13,7 +13,7 @@ interface QuestionListProps {
 }
 
 type Mark = 'answered' | 'assumed' | 'open';
-const MARK_TEXT: Record<Mark, string> = { answered: 'BA đã trả lời', assumed: 'dùng option đề xuất làm giả định', open: 'chưa trả lời' };
+const MARK_TEXT: Record<Mark, string> = { answered: 'answered by the BA', assumed: 'recommended option assumed', open: 'unanswered' };
 
 /**
  * Every question of step 1 on one line each. The box is filled once the BA has answered, dashed
@@ -60,7 +60,7 @@ export function Recorded({ issues }: { issues: Issue[] }) {
     <ul className="m-0 grid list-none gap-1 px-3.5 py-2.5">
       {issues.map((i) => (
         <li key={i.id} className="text-meta text-ink-2">
-          <b className="font-mono font-semibold text-ink">{i.id}</b> · design alternative, chỉ ghi nhận: {i.summary}
+          <b className="font-mono font-semibold text-ink">{i.id}</b> · design alternative, recorded only: {i.summary}
         </li>
       ))}
     </ul>

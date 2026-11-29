@@ -36,19 +36,19 @@ function Running() {
     <div className="flex-none border-b border-line bg-accent-soft px-4 py-2 sm:px-7">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
         <span className="inline-flex items-center gap-2 font-semibold text-accent">
-          <Spinner />Đang chạy{meta ? ` bước ${meta.n} · ${meta.short}` : ''}
+          <Spinner />Running{meta ? ` step ${meta.n} · ${meta.short}` : ''}
         </span>
         <span className="text-ink-2">
-          {meta?.llm ? 'Đang chờ LLM trả lời; màn hình tự cập nhật khi bước ghi xong.' : 'Màn hình tự cập nhật khi bước ghi xong.'}
+          {meta?.llm ? 'Waiting for the LLM; the screen updates when the step is written.' : 'The screen updates when the step is written.'}
         </span>
         <span className="ml-auto flex gap-2">
-          <Button size="sm" variant="quiet" aria-pressed={log} onClick={() => setLog(!log)}>{log ? 'Ẩn log' : 'Xem log'}</Button>
-          {detail.job && <Button size="sm" onClick={stop}>Dừng</Button>}
+          <Button size="sm" variant="quiet" aria-pressed={log} onClick={() => setLog(!log)}>{log ? 'Hide log' : 'Show log'}</Button>
+          {detail.job && <Button size="sm" onClick={stop}>Stop</Button>}
         </span>
       </div>
       {log && (
         <pre className="mb-1 mt-2 max-h-52 overflow-auto border border-line bg-sheet p-3 font-mono text-tag text-ink-2">
-          {detail.log || 'Chưa có dòng log nào.'}
+          {detail.log || 'No log lines yet.'}
         </pre>
       )}
     </div>

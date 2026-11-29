@@ -8,7 +8,7 @@ export function useMore<T>(items: T[], n: number): { shown: T[]; more: ReactNode
   const shown = all ? items : items.slice(0, n);
   const more = items.length > n ? (
     <button type="button" onClick={() => setAll(!all)} className={SWITCH}>
-      {all ? 'Thu gọn' : `Xem thêm ${items.length - n}`}
+      {all ? 'Show less' : `Show ${items.length - n} more`}
     </button>
   ) : null;
   return { shown, more };

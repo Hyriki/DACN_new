@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { fmtMs, fmtNum } from '../pipeline/format';
+import { fmtMs, fmtNum, plural } from '../pipeline/format';
 import { nextStep, rowOf } from '../pipeline/status';
 import { stepMeta, type StepKey } from '../pipeline/steps';
 import { useRun } from '../run/context';
@@ -34,18 +34,18 @@ export function StepPage({ step, rev, title, lead, right, rawPath, children }: S
 
   return (
     <Scroll>
-      <PageHead tag={`Bước ${meta.n} · ${meta.title}${onRevision ? ` · rev ${rev}` : ''} · report ${meta.report}`}
+      <PageHead tag={`Step ${meta.n} · ${meta.title}${onRevision ? ` · rev ${rev}` : ''} · report ${meta.report}`}
         title={title} lead={lead ?? meta.what} right={right} />
       <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 border-y border-line py-1.5 font-mono text-meta text-muted">
         <Cost step={step} rev={onRevision ? rev : undefined} findingCount={findings.length} worst={worstTone(findings)} />
         {path && (
           <Button size="sm" variant={raw ? 'ink' : 'quiet'} aria-pressed={raw} onClick={() => setRaw(!raw)} className="ml-auto font-mono">
-            {raw ? 'Đóng JSON' : 'JSON'}
+            {raw ? 'Close JSON' : 'JSON'}
           </Button>
         )}
       </div>
       {raw && path ? <RawFile path={path} /> : children}
-      {findings.length > 0 && <Sheet strip={[`${findings.length} finding của bước`]}><FindingList findings={findings} /></Sheet>}
+      {findings.length > 0 && <Sheet strip={[`${plural(findings.length, 'finding')} in this step`]}><FindingList findings={findings} /></Sheet>}
     </Scroll>
   );
 }
@@ -61,22 +61,22 @@ function Cost({ step, rev, findingCount, worst }: { step: StepKey; rev: number |
   if (row) {
     return (
       <>
-        <span>{meta.llm ? `${row.calls} LLM call` : 'chỉ code'}</span>
-        {meta.llm && <span>{fmtNum(row.prompt + row.completion)} token</span>}
+        <span>{meta.llm ? plural(row.calls, 'LLM call') : 'code only'}</span>
+        {meta.llm && <span>{fmtNum(row.prompt + row.completion)} tokens</span>}
         {meta.llm && <span>{fmtMs(row.ms)}</span>}
-        <span className={worst}>{findingCount} finding</span>
+        <span className={worst}>{plural(findingCount, 'finding')}</span>
       </>
     );
   }
   if (detail.state === 'running' && nextStep(detail) === step) {
-    return <span className="inline-flex items-center gap-2 text-accent"><Spinner /> đang chạy…</span>;
+    return <span className="inline-flex items-center gap-2 text-accent"><Spinner /> running…</span>;
   }
-  return <span>{meta.llm ? 'LLM + code' : 'chỉ code'} · chưa chạy</span>;
+  return <span>{meta.llm ? 'LLM + code' : 'code only'} · not run</span>;
 }
 
 function RawFile({ path }: { path: string }) {
   const value = useFile<unknown>(path);
   if (value === undefined) return <Loading />;
-  if (value === null) return <p className="text-ink-2">Bước này chưa ghi <code className="font-mono">{path}</code>.</p>;
+  if (value === null) return <p className="text-ink-2">This step has not written <code className="font-mono">{path}</code>.</p>;
   return <JsonView value={value} path={path} />;
 }

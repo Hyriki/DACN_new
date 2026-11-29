@@ -38,11 +38,11 @@ export function ReviewCard() {
       <div className="grid gap-2.5 px-3.5 pb-3.5 pt-3">
         <Decision latest={latest} />
         <p className="m-0 text-ink-2">
-          Vòng lặp dừng vì {STOP_LABEL[pkg.stopped] ?? pkg.stopped}.
-          {pkg.openIssueIds.length > 0 && <> Còn {pkg.openIssueIds.length} issue mở: <span className="font-mono text-meta">{pkg.openIssueIds.join(', ')}</span>.</>}
-          {' '}Quyết định ghi theo revision, không ghi đè bản cũ.
+          The loop stopped: {STOP_LABEL[pkg.stopped] ?? pkg.stopped}.
+          {pkg.openIssueIds.length > 0 && <> Open issues ({pkg.openIssueIds.length}): <span className="font-mono text-meta">{pkg.openIssueIds.join(', ')}</span>.</>}
+          {' '}Decisions are recorded per revision; earlier ones are never overwritten.
         </p>
-        <input type="text" aria-label="Comment cho quyết định review" placeholder="Comment (khi reject: cần đổi gì)" className={INPUT}
+        <input type="text" aria-label="Comment on the review decision" placeholder="Comment (on reject: what must change)" className={INPUT}
           value={drafts.comment} onChange={(e) => setDrafts((d) => ({ ...d, comment: e.target.value }))} />
         <div className="flex gap-2">
           <Button variant="accent" className="flex-1" disabled={cannotDecide} onClick={() => send('accept')}>Accept rev {pkg.revision}</Button>
@@ -59,7 +59,7 @@ export function ReviewCard() {
 /** The state of the drawn revision: waiting, accepted or rejected. */
 function Decision({ latest }: { latest: Review | undefined }) {
   const dot = !latest ? 'bg-wait' : latest.decision === 'accept' ? 'bg-ink' : 'bg-bad';
-  const text = !latest ? 'Chờ quyết định' : latest.decision === 'accept' ? 'Đã accept' : 'Đã reject';
+  const text = !latest ? 'Awaiting decision' : latest.decision === 'accept' ? 'Accepted' : 'Rejected';
   return (
     <h2 className="m-0 flex items-center gap-2 text-head font-semibold tracking-[-0.01em]">
       <span aria-hidden className={cx('size-2.5 rounded-full', dot)} />
@@ -70,11 +70,11 @@ function Decision({ latest }: { latest: Review | undefined }) {
 
 const History = ({ reviews }: { reviews: Review[] }) => (
   <details>
-    <summary className="cursor-pointer text-meta font-semibold">Lịch sử ({reviews.length})</summary>
+    <summary className="cursor-pointer text-meta font-semibold">History ({reviews.length})</summary>
     <ol className="m-0 mt-1.5 grid list-none gap-1.5 p-0">
       {[...reviews].reverse().map((r) => (
         <li key={r.id} className="text-meta">
-          <span className="font-mono text-tag text-muted">{r.id} · rev {r.revision} · {new Date(r.reviewedAt).toLocaleString('vi-VN')}</span>
+          <span className="font-mono text-tag text-muted">{r.id} · rev {r.revision} · {new Date(r.reviewedAt).toLocaleString('en-GB')}</span>
           <span className="block">{r.decision}{r.comment ? `: ${r.comment}` : ''}</span>
         </li>
       ))}

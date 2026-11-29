@@ -1,30 +1,30 @@
-# ADR 0003: Câu hỏi cho BA có 3 option; câu BA bỏ qua đi tiếp bằng option recommended, ghi là giả định
+# ADR 0003: Questions to the BA have 3 options; a skipped question proceeds with the recommended option, recorded as an assumption
 
-Ngày: 29/11/2026. Trạng thái: chấp nhận.
+Status: Accepted · Date: 2026-11-29
 
-## Bối cảnh
+## Context
 
-Bước 1 (`1-clarify`) hỏi BA bằng câu hỏi mở. Run clinic có 8 câu, mama-crm 12 câu; BA phải tự gõ từng câu, và câu nào bỏ trống thì pipeline đi tiếp mà không có thông tin đó. Người làm đồ án muốn mỗi câu hỏi kèm sẵn câu trả lời để chọn, và run không bị thiếu thông tin khi BA bỏ qua.
+Step 1 (`1-clarify`) asked the BA open-ended questions. The clinic run had 8 questions and mama-crm 12; the BA had to type every answer, and for any question left blank the pipeline continued without that information. The project author wanted each question to come with ready-made answers to choose from, and wanted runs not to lack information when the BA skips a question.
 
-Report 4.2.2 ghi: "The platform must not infer these answers from general design knowledge. [...] A timeout or retry limit does not count as an answer or approval", và 4.2.4: "blocked responsibilities are not treated as confirmed".
+Report 4.2.2 states: "The platform must not infer these answers from general design knowledge. [...] A timeout or retry limit does not count as an answer or approval", and 4.2.4: "blocked responsibilities are not treated as confirmed".
 
-## Quyết định
+## Decision
 
-1. **Mỗi câu hỏi của bước 1 mang đúng 3 option** do LLM đề xuất và chỉ ra một option **recommended**. BA chọn một option hoặc chọn "Khác" để tự trả lời. Câu trả lời của BA luôn là text (text của option, hoặc lời của BA), nên `answers.json` không đổi dạng.
-2. **BA bỏ qua thì pipeline đi tiếp bằng option recommended**, đưa cho bước 2–7 như một câu trả lời được giả định, tách khỏi câu trả lời của BA (`pipeline/answers.ts`).
-3. **Option được tự chọn là giả định, không phải câu trả lời của BA.** Câu hỏi đó vẫn nằm trong `openQuestions` của `model.json`, kèm `assumedAnswer`; diagram và màn hình review vẫn đánh dấu các component nó chạm tới. Đây là cách giữ đúng report: kết quả dựa trên giả định không được coi là đã xác nhận.
-4. **Không giả định khi không chắc.** Không có recommended hợp lệ thì câu hỏi vẫn mở như trước. Nếu BA đã có câu trả lời diễn đạt khác về cùng requirement (file `cases/<case>/answers.json`), pipeline không giả định thêm cho các câu hỏi về requirement đó, vì không biết câu trả lời kia có trả lời câu này không.
-5. **Chỉ áp dụng cho bước 1.** Câu hỏi bước 7 nêu ra vẫn là câu hỏi mở liệt kê cuối run.
+1. **Each step 1 question carries exactly 3 options** proposed by the LLM, which marks one option as **recommended**. The BA picks an option or picks "Other" to write their own answer. The BA's answer is always text (the option's text, or the BA's own words), so the shape of `answers.json` does not change.
+2. **When the BA skips a question, the pipeline proceeds with the recommended option**, passing it to steps 2–7 as an assumed answer, kept apart from the BA's answers (`pipeline/answers.ts`).
+3. **An automatically chosen option is an assumption, not the BA's answer.** The question stays in `openQuestions` of `model.json`, with an `assumedAnswer`; the diagram and the review screen still flag the components it touches. This is how the implementation stays true to the report: results based on an assumption are not treated as confirmed.
+4. **No assumption when uncertain.** If there is no valid recommended option, the question stays open as before. If the BA already has a differently worded answer about the same requirement (file `cases/<case>/answers.json`), the pipeline makes no further assumptions for questions about that requirement, because it cannot tell whether that answer also answers this question.
+5. **Applies to step 1 only.** Questions raised by step 7 remain open questions listed at the end of the run.
 
-Contract thêm hai field ở mức thấp nhất có thể: `options` (mảng string) và `recommended` (LLM trả `"1"`, `"2"`, `"3"` hoặc `"none"`; code đổi thành index). Ba rule mới, không rule nào chặn: `STEP1-OPTIONS` (không đủ 3 option), `STEP1-NO-RECOMMENDATION`, `STEP1-OPTIONS-WITHOUT-QUESTION`.
+The contract adds two fields, kept as minimal as possible: `options` (array of strings) and `recommended` (the LLM returns `"1"`, `"2"`, `"3"` or `"none"`; code converts it to an index). Three new rules, none of them blocking: `STEP1-OPTIONS` (fewer than 3 options), `STEP1-NO-RECOMMENDATION`, `STEP1-OPTIONS-WITHOUT-QUESTION`.
 
-## Lệch so với report
+## Deviation from the report
 
-Report không nói câu hỏi có option, và không cho platform tự suy ra câu trả lời. Bản cài đặt lệch ở điểm 2: pipeline có đi tiếp với một câu trả lời do LLM đề xuất. Lý do chấp nhận: giả định được ghi rõ nguồn, không bao giờ được ghi thành câu trả lời của BA, và câu hỏi không đóng lại cho tới khi BA trả lời. Chương 4 của report cần thêm một đoạn mô tả cơ chế này như "provisional result dựa trên giả định có gắn cờ".
+The report does not say that questions have options, and does not let the platform infer answers on its own. The implementation deviates at point 2: the pipeline does proceed with an answer proposed by the LLM. Reasons for accepting this: the assumption's source is recorded explicitly, it is never recorded as the BA's answer, and the question is not closed until the BA answers. Chapter 4 of the report needs an added paragraph describing this mechanism as a "provisional result based on flagged assumptions".
 
-## Hệ quả
+## Consequences
 
-- Bước 2–7 nhận câu trả lời của BA và giả định ở hai mục riêng: "Questions already answered by the BA" và "Assumed answers (not confirmed by the BA)" (`pipeline/answers.ts`). Prompt các bước dặn: record chỉ có, hoặc chỉ mang một chi tiết, nhờ giả định thì `basis` là `unknown`, không bao giờ `explicit`. Lý do: khi hai loại chung một mục, giả định "nhân viên tạo slot" sinh một component mới với trách nhiệm `explicit`, và option recommended đổi giữa các lần chạy bước 1 nên kết quả dao động theo.
-- Câu hỏi `neededBy: later` vẫn được giả định và hiện `assumedAnswer` trong `openQuestions`, nhưng không đưa vào bước 2–7: câu trả lời đó là một fact bịa ra (ví dụ tải đỉnh) và không dùng cho component modelling.
-- Số câu hỏi mở trên diagram không giảm khi dùng giả định; chỉ giảm khi BA trả lời.
-- Run cũ không có `options`: UI hiện ô trả lời tự do như trước, pipeline không giả định gì.
+- Steps 2–7 receive the BA's answers and the assumptions in two separate sections: "Questions already answered by the BA" and "Assumed answers (not confirmed by the BA)" (`pipeline/answers.ts`). The step prompts instruct: a record that exists only because of an assumption, or that carries a detail only because of one, has `basis` `unknown`, never `explicit`. Reason: when both kinds shared one section, the assumption "nhân viên tạo slot" (staff create the slots) produced a new component with an `explicit` responsibility, and since the recommended option changes between step 1 runs, the results fluctuated with it.
+- Questions with `neededBy: later` are still assumed and show `assumedAnswer` in `openQuestions`, but are not passed to steps 2–7: such an answer is a fabricated fact (for example, peak load) and is not used for component modelling.
+- The number of open questions on the diagram does not drop when assumptions are used; it drops only when the BA answers.
+- Old runs without `options`: the UI shows a free-text answer box as before, and the pipeline assumes nothing.

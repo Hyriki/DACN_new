@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Design report
+    url: https://github.com/XuanSang2005/DACN_new/blob/main/docs/report.pdf
+    about: The design the implementation follows (chapters 3 and 4).

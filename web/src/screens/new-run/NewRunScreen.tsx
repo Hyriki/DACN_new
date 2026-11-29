@@ -43,17 +43,17 @@ export function NewRunScreen({ cases, caseName, busy, onStarted, onTotal, refres
     try {
       const value: unknown = JSON.parse(text);
       setSource({ kind: 'given', raw: value, origin });
-      setName(slug(asInput(value)?.title ?? '') || 'case-moi');
+      setName(slug(asInput(value)?.title ?? '') || 'new-case');
     } catch (e) {
-      setError(`${origin}: không phải JSON hợp lệ (${(e as Error).message}).`);
+      setError(`${origin}: not valid JSON (${(e as Error).message}).`);
     }
   };
 
   const given = source?.kind === 'given';
   const taken = given && cases.some((c) => c.name === name);
   const nameError = !given ? null
-    : taken ? `Case ${name} đã có; input.json của case cũ không bị ghi đè. Chọn tên khác.`
-    : CASE_NAME.test(name) ? null : 'Tên chưa hợp lệ.';
+    : taken ? `Case ${name} already exists; its input.json is never overwritten. Choose another name.`
+    : CASE_NAME.test(name) ? null : 'Invalid name.';
 
   const start = async () => {
     if (!source) return;
@@ -86,23 +86,23 @@ export function NewRunScreen({ cases, caseName, busy, onStarted, onTotal, refres
     <>
       <Scroll className="lg:grid-cols-[minmax(0,5fr)_minmax(0,8fr)] lg:items-start lg:gap-x-6">
         <div className="grid min-w-0 gap-3.5">
-          <PageHead tag="Bước 0 · Input · report 3.2" title="Run mới: đưa requirements vào" />
+          <PageHead tag="Step 0 · Input · report 3.2" title="New run: bring in the requirements" />
           <SourcePicker cases={cases} source={source} name={name} onName={setName} nameError={nameError}
             onCase={(picked) => setSource({ kind: 'case', name: picked })} onGive={give}
             onDiscard={() => setSource(caseName ? { kind: 'case', name: caseName } : null)} />
           <InputCheck chosen={source !== null} check={check} />
         </div>
-        {input ? <InputPreview input={input} origin={origin} /> : <Empty>{error ?? 'Bản xem trước của input hiện ở đây.'}</Empty>}
+        {input ? <InputPreview input={input} origin={origin} /> : <Empty>{error ?? 'The input preview appears here.'}</Empty>}
       </Scroll>
 
       <BottomBar>
         <Button variant="accent" size="lg" disabled={cannotStart} title={busy ?? undefined} onClick={start}>
-          {starting ? 'Đang bắt đầu…' : 'Chạy phân tích & clarification'} <span aria-hidden>→</span>
+          {starting ? 'Starting…' : 'Run analysis & clarification'} <span aria-hidden>→</span>
         </Button>
         <label className="flex items-center gap-1.5 text-ink-2">
-          <input type="checkbox" checked={fresh} onChange={(e) => setFresh(e.target.checked)} className="accent-accent" />Gọi LLM mới (không dùng cache)
+          <input type="checkbox" checked={fresh} onChange={(e) => setFresh(e.target.checked)} className="accent-accent" />Call the LLM fresh (no cache)
         </label>
-        <span className="font-mono text-meta text-muted">bước 0–1 · {fresh ? 'gọi LLM thật' : 'dùng lại response đã cache nếu có'}, rồi chờ BA trả lời</span>
+        <span className="font-mono text-meta text-muted">steps 0–1 · {fresh ? 'real LLM calls' : 'replays cached responses when present'}, then waits for the BA</span>
         {(error || busy) && <span role="alert" className={cx('ml-auto', error ? 'text-bad' : 'text-wait')}>{error ?? busy}</span>}
       </BottomBar>
     </>

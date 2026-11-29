@@ -13,7 +13,7 @@ export function Segments<T extends string | number>({ label, value, options, onP
     <div role="group" aria-label={label} className="flex overflow-hidden rounded-[2px] border border-ink bg-sheet font-mono text-meta">
       {options.map((o, i) => (
         <button key={o.id} type="button" aria-pressed={o.id === value} onClick={() => onPick(o.id)}
-          className={cx('h-[30px] px-2.5', i > 0 && 'border-l border-ink', o.id === value ? 'bg-ink font-semibold text-white' : 'text-ink-2 hover:bg-wash')}>
+          className={cx('h-[30px] whitespace-nowrap px-2.5', i > 0 && 'border-l border-ink', o.id === value ? 'bg-ink font-semibold text-white' : 'text-ink-2 hover:bg-wash')}>
           {o.text}
         </button>
       ))}

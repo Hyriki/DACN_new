@@ -19,7 +19,7 @@ interface ComponentsBrowserProps {
 export function ComponentsBrowser({ components, picked, onPick, counts }: ComponentsBrowserProps) {
   const [own, setOwn] = useState<string | null>(null);
   const current = components.find((c) => c.id === (picked ?? own)) ?? components[0];
-  if (!current) return <p className={NONE}>Chưa có component nào.</p>;
+  if (!current) return <p className={NONE}>No components yet.</p>;
 
   return (
     <div className="grid md:grid-cols-[minmax(0,5fr)_minmax(0,8fr)]">
@@ -48,7 +48,7 @@ function ComponentRow({ component: c, on, open, onPick }: { component: Component
         </span>
       </span>
       {open > 0 && (
-        <span title={`${open} câu hỏi mở`} className="grid size-[22px] place-items-center rounded-full bg-wait font-mono text-tag font-semibold text-white">
+        <span title={`${open} open question${open === 1 ? '' : 's'}`} className="grid size-[22px] place-items-center rounded-full bg-wait font-mono text-tag font-semibold text-white">
           {open}
         </span>
       )}
@@ -65,7 +65,7 @@ function ComponentDetail({ component: c }: { component: Component }) {
         <h3 className="m-0 text-lead font-semibold">{c.name}</h3>
         <p className="m-0 mt-1 text-ink-2">{c.purpose}</p>
       </div>
-      <div className={TAG}>{c.responsibilities.length} RESPONSIBILITY</div>
+      <div className={TAG}>{c.responsibilities.length} RESPONSIBILIT{c.responsibilities.length === 1 ? 'Y' : 'IES'}</div>
       <ul className="m-0 -mt-1 grid list-none gap-1.5 p-0">
         {c.responsibilities.map((r) => (
           <li key={r.id} className="grid grid-cols-[14px_minmax(0,1fr)_auto] items-baseline gap-2">
@@ -77,7 +77,7 @@ function ComponentDetail({ component: c }: { component: Component }) {
       </ul>
       {c.boundaryRationale && (
         <details className="border-t border-line pt-2">
-          <summary className="cursor-pointer text-meta font-semibold">Lý do đặt ranh giới</summary>
+          <summary className="cursor-pointer text-meta font-semibold">Boundary rationale</summary>
           <p className="m-0 mt-1 text-ink-2">{c.boundaryRationale}</p>
         </details>
       )}

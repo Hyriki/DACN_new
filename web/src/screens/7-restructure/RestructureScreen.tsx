@@ -8,6 +8,7 @@ import { useComponentsAt, useFile } from '../../run/files';
 import { cx, Empty, Tabs } from '../../ui';
 import { LoopNotRun, useLoopRevision, type LoopScreenProps } from '../loop-revision';
 import { ChangeLog } from './ChangeLog';
+import { plural } from '../../pipeline/format';
 
 const STEP = '7-restructure';
 
@@ -20,11 +21,11 @@ export function RestructureScreen({ rev: asked }: LoopScreenProps) {
   if (rev === undefined) return <LoopNotRun step={STEP} />;
   if (out === undefined) return <StepPage step={STEP} rev={rev} right={picker} title="Restructure"><Loading /></StepPage>;
   if (out === null) {
-    const why = detail.model ? STOP_LABEL[detail.model.stopped] ?? detail.model.stopped : 'không còn issue';
+    const why = detail.model ? STOP_LABEL[detail.model.stopped] ?? detail.model.stopped : 'no issues left';
     return (
-      <StepPage step={STEP} rev={rev} right={picker} rawPath={null} title="Không restructure trên revision này"
-        lead={`Vòng lặp dừng ở revision ${rev}: ${why}. Revision này được vẽ ở bước 8.`}>
-        <Empty>Không có patch nào ở rev {rev}.</Empty>
+      <StepPage step={STEP} rev={rev} right={picker} rawPath={null} title="No restructure on this revision"
+        lead={`The loop stopped at revision ${rev}: ${why}. Step 8 draws this revision.`}>
+        <Empty>No patches at rev {rev}.</Empty>
       </StepPage>
     );
   }
@@ -32,12 +33,12 @@ export function RestructureScreen({ rev: asked }: LoopScreenProps) {
   const names = new Map([...(before ?? []), ...out.model.components].map((c) => [c.id, c.name]));
   const answered = out.issues.length - out.openIssueIds.length;
   return (
-    <StepPage step={STEP} rev={rev} right={picker} title={`${out.changes.length} patch: rev ${rev} → rev ${out.model.revision}`}
-      lead={`${answered}/${out.issues.length} issue từ bước 4–6 có change trả lời. LLM chỉ đề xuất; code kiểm tham chiếu, cấp ID, ghi change log. Model mới có ${out.model.components.length} component và ${out.model.relationships.length} dependency.`}>
+    <StepPage step={STEP} rev={rev} right={picker} title={`${plural(out.changes.length, 'patch', 'patches')}: rev ${rev} → rev ${out.model.revision}`}
+      lead={`${answered}/${out.issues.length} issues from steps 4–6 are answered by a change. The LLM only proposes; code checks references, assigns IDs and writes the change log. The new model has ${plural(out.model.components.length, 'component')} and ${plural(out.model.relationships.length, 'dependency', 'dependencies')}.`}>
       <Tabs tabs={[
         { id: 'changes', label: 'Change log', count: out.changes.length, content: <ChangeLog changes={out.changes} names={names} /> },
-        { id: 'issues', label: 'Issue đầu vào', count: out.issues.length, content: <IssueList out={out} /> },
-        { id: 'questions', label: 'Câu hỏi cho BA', count: out.questions?.length ?? 0, content: <QuestionList out={out} /> },
+        { id: 'issues', label: 'Input issues', count: out.issues.length, content: <IssueList out={out} /> },
+        { id: 'questions', label: 'Questions for the BA', count: out.questions?.length ?? 0, content: <QuestionList out={out} /> },
       ]} />
     </StepPage>
   );
@@ -53,7 +54,7 @@ const IssueList = ({ out }: { out: RestructureOutput }) => (
           <span className="font-mono text-tag font-medium">{i.id}</span>
           <span className="font-mono text-tag text-muted">{i.source}</span>
           <span>{i.text}</span>
-          <span className={cx('font-mono text-tag', open ? 'text-wait' : 'text-muted')}>{open ? 'còn mở' : 'đã trả lời'}</span>
+          <span className={cx('font-mono text-tag', open ? 'text-wait' : 'text-muted')}>{open ? 'open' : 'answered'}</span>
         </li>
       );
     })}
@@ -62,7 +63,7 @@ const IssueList = ({ out }: { out: RestructureOutput }) => (
 
 function QuestionList({ out }: { out: RestructureOutput }) {
   const questions = out.questions ?? [];
-  if (questions.length === 0) return <p className={NONE}>Lượt này không hỏi gì thêm.</p>;
+  if (questions.length === 0) return <p className={NONE}>This pass asked no further questions.</p>;
   return (
     <ul className="m-0 list-none p-0">
       {questions.map((q) => (

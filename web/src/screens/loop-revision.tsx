@@ -35,8 +35,8 @@ export function useLoopRevision(step: LoopStep, asked: number | undefined): Loop
 export function LoopNotRun({ step }: { step: LoopStep }) {
   const { detail } = useRun();
   return (
-    <StepPage step={step} rawPath={null} title="Vòng lặp 5–7 chưa chạy">
-      <Empty>{detail.state === 'running' ? 'Pipeline chưa tới vòng lặp.' : 'Run này chưa có revision nào.'}</Empty>
+    <StepPage step={step} rawPath={null} title="Loop 5–7 has not run">
+      <Empty>{detail.state === 'running' ? 'The pipeline has not reached the loop yet.' : 'This run has no revisions yet.'}</Empty>
     </StepPage>
   );
 }

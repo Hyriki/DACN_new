@@ -89,6 +89,29 @@ describe('server API', () => {
     expect(busy.status).toBe(409);
   });
 
+  it('lists the history of a case: cost, model, cache and what each run produced', async () => {
+    await clarifiedRun('r1');
+    await builtRun('r2');
+    await write('r2', 'summary.json', {
+      phase: 'build', status: 'done', startedAt: '2026-11-29T10:00:00.000Z', finishedAt: '2026-11-29T10:07:00.000Z', useCache: false,
+      rows: [{ calls: 2, prompt: 100, completion: 20, ms: 3000 }, { calls: 1, prompt: 50, completion: 5, ms: 1000 }, { step: '8-render' }],
+    });
+    await write('r2', '1-clarify/request.json', { body: { model: 'claude-opus-5-5' } });
+    await write('r2', 'model.json', {
+      revision: 1, stopped: 'limit', openIssueIds: [],
+      components: [{ id: 'C1' }, { id: 'C2' }], relationships: [{ id: 'REL1' }],
+      openQuestions: [{ id: 'I1', assumedAnswer: 'x' }, { id: 'I2', assumedAnswer: null }],
+    });
+    const { runs } = await (await call('/api/cases/clinic/history')).json();
+    const byId = Object.fromEntries(runs.map((r: { run: string }) => [r.run, r]));
+    expect(byId.r2).toMatchObject({
+      state: 'done', finishedAt: '2026-11-29T10:07:00.000Z', useCache: false, llmModel: 'claude-opus-5-5',
+      cost: { calls: 3, tokens: 175, ms: 4000 }, result: { components: 2, relationships: 1, openQuestions: 2, assumed: 1 },
+    });
+    expect(byId.r1).toMatchObject({ state: 'awaiting_answers', result: null, llmModel: null, useCache: null, cost: { calls: 0, tokens: 0, ms: 0 } });
+    expect((await call('/api/cases/nope/history')).status).toBe(404);
+  });
+
   it('checks a candidate input and adds it as a new case once', async () => {
     const input = JSON.parse(readFileSync(join(root, 'cases/clinic/input.json'), 'utf8'));
     expect(await (await call('/api/check-input', { body: { input } })).json()).toEqual({ ok: true, findings: [] });

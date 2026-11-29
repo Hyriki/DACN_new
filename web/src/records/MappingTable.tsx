@@ -16,15 +16,15 @@ interface MappingTableProps {
 export function MappingTable({ mappings, names, limit = 12 }: MappingTableProps) {
   const { requirement } = useRun();
   const { shown, more } = useMore(mappings, limit);
-  if (mappings.length === 0) return <p className={NONE}>Không có mapping nào ở đây.</p>;
+  if (mappings.length === 0) return <p className={NONE}>No mappings here.</p>;
   return (
     <div className="overflow-x-auto">
-      <div role="table" aria-label="Mapping requirement vào component" className="min-w-[640px]">
+      <div role="table" aria-label="Requirement-to-component mappings" className="min-w-[640px]">
         <div role="row" className={cx(HEAD, COLS)}>
           <span role="columnheader">TARGET</span>
-          <span role="columnheader">TRẠNG THÁI</span>
+          <span role="columnheader">STATUS</span>
           <span role="columnheader">COMPONENT</span>
-          <span role="columnheader">CÒN THIẾU</span>
+          <span role="columnheader">MISSING</span>
         </div>
         {shown.map((m) => (
           <div role="row" key={m.id} className={cx(ROW, COLS)}>

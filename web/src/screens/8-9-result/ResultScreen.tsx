@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { api } from '../../api/client';
 import type { Finding, InteractionsOutput, MappingOutput, RestructureOutput } from '../../api/types';
 import { Scroll } from '../../layout/Page';
-import { fmtMs, fmtNum } from '../../pipeline/format';
+import { fmtMs, fmtNum, plural } from '../../pipeline/format';
 import { STOP_LABEL, totals } from '../../pipeline/status';
 import { useRun } from '../../run/context';
 import { useFile } from '../../run/files';
@@ -15,7 +15,7 @@ import { ReviewCard } from './ReviewCard';
 // Steps 8-9 on one screen: the drawn diagram of the last revision, beside it the review decision
 // and the open questions, and under it a drawer with the model's records.
 
-const TAG = 'Bước 8 · Initial component diagram · report 4.3.6';
+const TAG = 'Step 8 · Initial component diagram · report 4.3.6';
 
 export function ResultScreen() {
   const { detail, caseName, run, go } = useRun();
@@ -36,8 +36,8 @@ export function ResultScreen() {
   }, [model]);
 
   if (!model) {
-    const why = detail.state === 'running' ? <><Spinner /> Pipeline chưa tới bước 8.</> : 'Run này chưa có model. Chọn một bước trên tuyến để xem run đã tới đâu.';
-    return <Scroll><PageHead tag={TAG} title="Chưa có diagram" /><Empty>{why}</Empty></Scroll>;
+    const why = detail.state === 'running' ? <><Spinner /> The pipeline has not reached step 8.</> : 'This run has no model yet. Pick a step on the track to see how far it got.';
+    return <Scroll><PageHead tag={TAG} title="No diagram yet" /><Empty>{why}</Empty></Scroll>;
   }
 
   const names = new Map(model.components.map((c) => [c.id, c.name]));
@@ -45,25 +45,25 @@ export function ResultScreen() {
   const svg = api.svgUrl(caseName, run, `${rev}-${detail.summary?.rows.length ?? 0}`);
   const cost = totals(detail);
   const c = mapping?.coverage;
-  const coverage = !c ? '…' : `${c.mapped}/${c.targets} target${c.criterionTargets ? ` · AC ${c.criterionCovered}/${c.criterionTargets}` : ''}`;
+  const coverage = !c ? '…' : `${c.mapped}/${c.targets} targets${c.criterionTargets ? ` · AC ${c.criterionCovered}/${c.criterionTargets}` : ''}`;
 
   return (
     <>
       <Scroll fill className="lg:h-full lg:grid-cols-[minmax(0,1fr)_348px] lg:grid-rows-[minmax(0,1fr)] lg:gap-x-6">
         <div className="flex min-h-0 min-w-0 flex-col gap-3">
-          <PageHead tag={TAG} title={`${model.components.length} component, ${model.relationships.length} dependency`}
+          <PageHead tag={TAG} title={`${plural(model.components.length, 'component')}, ${plural(model.relationships.length, 'dependency', 'dependencies')}`}
             right={<Exports rev={rev} svg={svg} puml={api.pumlUrl(caseName, run)} model={`/api/cases/${caseName}/runs/${run}/files/model.json`} />} />
           {detail.hasSvg
             ? <Canvas src={svg} components={model.components} counts={counts} focus={focus} onFocus={setFocus} />
-            : <Empty>Bước 8 chưa vẽ được diagram.</Empty>}
+            : <Empty>Step 8 could not draw a diagram.</Empty>}
           <Cells items={[
-            { label: 'REVISION', value: `${rev} · dừng: ${STOP_LABEL[model.stopped] ?? model.stopped}` },
+            { label: 'REVISION', value: `${rev} · stopped: ${STOP_LABEL[model.stopped] ?? model.stopped}` },
             { label: 'COVERAGE', value: coverage },
-            { label: 'CHI PHÍ', value: `${cost.calls} call · ${fmtNum(cost.tokens)} token${cost.ms > 1000 ? ` · ${fmtMs(cost.ms)}` : ''}` },
-            { label: 'TIẾP THEO', tone: 'muted', value: <NextStage onOpen={() => go('stage-4.4')} /> },
+            { label: 'COST', value: `${plural(cost.calls, 'call')} · ${fmtNum(cost.tokens)} tokens${cost.ms > 1000 ? ` · ${fmtMs(cost.ms)}` : ''}` },
+            { label: 'NEXT', tone: 'muted', value: <NextStage onOpen={() => go('stage-4.4')} /> },
           ]} />
         </div>
-        <aside aria-label="Review và câu hỏi mở" className="flex min-h-0 min-w-0 flex-col gap-3.5">
+        <aside aria-label="Review and open questions" className="flex min-h-0 min-w-0 flex-col gap-3.5">
           <ReviewCard />
           <OpenQuestions names={names} focus={focus} onFocus={setFocus} />
         </aside>
@@ -87,6 +87,6 @@ const Exports = ({ rev, svg, puml, model }: { rev: number; svg: string; puml: st
 /** What comes after the initial component diagram: the first stage that is not released. */
 const NextStage = ({ onOpen }: { onOpen: () => void }) => (
   <button type="button" onClick={onOpen} className="border-0 bg-transparent p-0 font-semibold text-ink-2 underline decoration-dotted underline-offset-2">
-    4.4 Refinement · chưa release
+    4.4 Refinement · not released
   </button>
 );

@@ -3,6 +3,7 @@ import { STAGES, type StageMeta } from './stages';
 import { revisionsOf, rowOf, statusOf, type StepStatus } from './status';
 import { stepMeta, type StepKey } from './steps';
 import { viewOfStep, type ViewId } from './views';
+import { plural } from './format';
 
 // The stations of the journey for one screen (layout/Track.tsx draws them). Only the stage in
 // focus is spread into its steps; any other released stage is one square station, and a stage
@@ -44,18 +45,18 @@ const first = (summary: string | undefined) => summary?.split(',')[0]?.trim() ??
 /** The line under a step's name: what the step produced, or that it runs, waits or failed. */
 function figure(detail: RunDetail, key: StepKey, totalReq: number | null): Figure {
   const status = statusOf(detail, key);
-  if (status === 'running') return { sub: 'đang chạy', tone: 'accent' };
-  if (status === 'failed') return { sub: 'lỗi', tone: 'bad' };
+  if (status === 'running') return { sub: 'running', tone: 'accent' };
+  if (status === 'failed') return { sub: 'failed', tone: 'bad' };
 
   if (key === '0-input') return { sub: totalReq === null ? first(rowOf(detail, key)?.summary) : `${totalReq} req`, tone: 'muted' };
   if (key === '1-clarify') {
     if (!rowOf(detail, key)) return { sub: '', tone: 'muted' };
     const asked = detail.issues.filter((i) => i.question !== null).length;
-    return status === 'waiting' ? { sub: `${asked} câu hỏi · chờ BA`, tone: 'wait' } : { sub: `${asked} câu hỏi`, tone: 'muted' };
+    return status === 'waiting' ? { sub: `${plural(asked, 'question')} · awaiting BA`, tone: 'wait' } : { sub: plural(asked, 'question'), tone: 'muted' };
   }
   if (key === '8-render') return { sub: '◆ Initial component', tone: status === 'done' ? 'accent' : 'muted' };
   if (key === '9-review') {
-    if (status === 'waiting') return { sub: 'chờ duyệt', tone: 'wait' };
+    if (status === 'waiting') return { sub: 'awaiting review', tone: 'wait' };
     const latest = detail.reviews.filter((r) => r.revision === detail.package?.revision).at(-1);
     if (!latest) return { sub: '', tone: 'muted' };
     return latest.decision === 'accept' ? { sub: 'accepted', tone: 'muted' } : { sub: 'rejected', tone: 'bad' };
@@ -88,7 +89,7 @@ function lockedStation(stage: StageMeta, view: ViewId): Station {
   const selected = view === id;
   return {
     id, view: id, mark: stage.sec, shape: 'stage', name: stage.short,
-    sub: stage.diagram ? `◆ ${stage.diagram}` : 'chưa release', subTone: selected ? 'accent' : 'muted',
+    sub: stage.diagram ? `◆ ${stage.diagram}` : 'not released', subTone: selected ? 'accent' : 'muted',
     status: 'locked', selected,
   };
 }
@@ -97,11 +98,11 @@ function lockedStation(stage: StageMeta, view: ViewId): Station {
 function foldedStation(stage: StageMeta, detail: RunDetail | null): Station {
   const status = stageStatus(detail, stage.steps);
   const range = `${stepMeta(stage.steps[0]!)!.n}–${stepMeta(stage.steps.at(-1)!)!.n}`;
-  const sub = status === 'done' ? `${range} · xong`
-    : status === 'running' ? 'đang chạy'
-    : status === 'failed' ? 'lỗi'
-    : status === 'waiting' ? (stage.sec === '4.2' ? 'chờ BA trả lời' : 'chờ duyệt')
-    : stage.diagram ? `◆ ${stage.diagram}` : `bước ${range}`;
+  const sub = status === 'done' ? `${range} · done`
+    : status === 'running' ? 'running'
+    : status === 'failed' ? 'failed'
+    : status === 'waiting' ? (stage.sec === '4.2' ? 'awaiting BA' : 'awaiting review')
+    : stage.diagram ? `◆ ${stage.diagram}` : `steps ${range}`;
   const subTone: SubTone = status === 'waiting' ? 'wait' : status === 'failed' ? 'bad' : status === 'running' ? 'accent' : 'muted';
   return { id: `stage-${stage.sec}`, view: foldedTarget(stage, detail), mark: stage.sec, shape: 'stage', name: stage.short, sub, subTone, status, selected: false };
 }
@@ -121,7 +122,7 @@ function stepStation(key: StepKey, detail: RunDetail | null, view: ViewId, total
   const target = viewOfStep(key);
   const base = { id: key, mark: String(meta.n), shape: 'step' as const, name: meta.short };
   if (!detail) {
-    const sub = key !== '0-input' ? 'chưa chạy' : totalReq === null ? 'chọn input' : `${totalReq} req`;
+    const sub = key !== '0-input' ? 'not run' : totalReq === null ? 'choose input' : `${totalReq} req`;
     return { ...base, view: 'new', sub, subTone: 'muted', status: 'idle', selected: key === '0-input' };
   }
   const fig = figure(detail, key, totalReq);
@@ -161,5 +162,5 @@ function loopOf(stations: Station[], detail: RunDetail | null): TrackModel['loop
   const to = stations.findIndex((s) => s.id === '7-restructure');
   if (from < 0 || to < 0) return null;
   const revs = detail ? revisionsOf(detail, '5-interactions') : [];
-  return { from, to, label: revs.length > 1 ? `↻ rev ${revs.join(' → ')}` : '↻ vòng lặp' };
+  return { from, to, label: revs.length > 1 ? `↻ rev ${revs.join(' → ')}` : '↻ loop' };
 }

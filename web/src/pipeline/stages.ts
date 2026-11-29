@@ -17,19 +17,19 @@ export interface StageMeta {
 
 export const STAGES: StageMeta[] = [
   { sec: '4.2', name: 'Requirement analysis & clarification', short: 'Analysis', released: true, steps: ['0-input', '1-clarify'], diagram: null,
-    input: 'Structured requirements và câu trả lời của stakeholder', output: 'Requirement đã phân tích, clarification record, issue còn mở' },
+    input: 'Structured requirements and stakeholder answers', output: 'Analysed requirements, clarification records, open issues' },
   { sec: '4.3', name: 'Initial component model', short: 'Component model', released: true, steps: ['2-workflows', '3-components', '4-mapping', '5-interactions', '6-characteristics', '7-restructure', '8-render', '9-review'], diagram: 'Initial component',
-    input: 'Requirement đã phân tích, workflows, business rules', output: 'Initial component model và diagram, có link về requirement' },
+    input: 'Analysed requirements, workflows, business rules', output: 'Initial component model and diagram, linked to requirements' },
   { sec: '4.4', name: 'Knowledge retrieval & component refinement', short: 'Refinement', released: false, steps: [], diagram: 'Refined component',
-    input: 'Initial model, requirements, design knowledge được truy xuất', output: 'Refined component model và diagram, kèm lý do thay đổi' },
+    input: 'Initial model, requirements, retrieved design knowledge', output: 'Refined component model and diagram, with the reasons for each change' },
   { sec: '4.5', name: 'Quantum identification & profiling', short: 'Quantum', released: false, steps: [], diagram: null,
-    input: 'Refined model, dependency evidence, quality requirements, constraints', output: 'Candidate quantum boundaries và profile' },
+    input: 'Refined model, dependency evidence, quality requirements, constraints', output: 'Candidate quantum boundaries and profiles' },
   { sec: '4.6', name: 'Architectural style recommendation', short: 'Style', released: false, steps: [], diagram: null,
-    input: 'Quantum profile và architectural knowledge liên quan', output: 'Style đề xuất cho từng quantum, kèm rationale và trade-off' },
+    input: 'Quantum profiles and relevant architectural knowledge', output: 'Proposed style per quantum, with rationale and trade-offs' },
   { sec: '4.7', name: 'System-wide architecture integration', short: 'Integration', released: false, steps: [], diagram: 'System architecture',
-    input: 'Quan hệ giữa các quantum, style đề xuất, system-wide requirements', output: 'Architectural proposal, kết quả kiểm tra và issue chưa giải quyết' },
+    input: 'Relations between quanta, proposed styles, system-wide requirements', output: 'Architectural proposal, verification results, unresolved issues' },
   { sec: '4.8', name: 'Deployment model & diagram', short: 'Deployment', released: false, steps: [], diagram: 'Deployment diagram',
-    input: 'Architectural proposal, component model, deployment constraints', output: 'Deployment model và diagram, có link về logical design' },
+    input: 'Architectural proposal, component model, deployment constraints', output: 'Deployment model and diagram, linked to the logical design' },
 ];
 
 export const stageOf = (sec: string) => STAGES.find((s) => s.sec === sec);
