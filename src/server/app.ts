@@ -127,12 +127,13 @@ export function createApp(root: string, jobs: JobRunner, store: RunStore): Hono 
 
   app.post('/api/job/stop', (c) => c.json({ stopped: jobs.stop() }));
 
-  // Starts a run: steps 0-1, then the run waits for answers.
+  // Starts a run: steps 0-1, then the run waits for answers. Cached LLM responses are replayed
+  // unless the body says `useCache: false`, so the same case with the same answers gives the same model.
   app.post('/api/cases/:case/runs', async (c) => {
     const caseName = c.req.param('case');
     const body = await c.req.json().catch(() => ({}));
     const runId = new Date().toISOString().replace(/[:.]/g, '-');
-    return startJob(c, { caseName, runId, phase: 'clarify', useCache: body?.useCache === true }, (job) => c.json({ run: runId, job }, 201));
+    return startJob(c, { caseName, runId, phase: 'clarify', useCache: body?.useCache !== false }, (job) => c.json({ run: runId, job }, 201));
   });
 
   // The BA's answers to step 1, then steps 2-8 with them. Blank answers are left out:
@@ -154,9 +155,9 @@ export function createApp(root: string, jobs: JobRunner, store: RunStore): Hono 
       const answer = typeof g?.answer === 'string' ? g.answer.trim() : '';
       return issue && answer !== '' ? [{ question: issue.question, requirementIds: issue.requirementIds ?? [], answer }] : [];
     });
-    // run-case reads the run's answers.json in the build phase.
+    // run-case reads the run's answers.json in the build phase, which replays or calls fresh as the clarify phase did.
     await run.writeJson('answers.json', { note: `Answered in the UI at ${new Date().toISOString()}.`, answers });
-    const spec: JobSpec = { caseName: run.caseName, runId: run.runId, phase: 'build', useCache: summary?.useCache === true };
+    const spec: JobSpec = { caseName: run.caseName, runId: run.runId, phase: 'build', useCache: summary?.useCache !== false };
     return startJob(c, spec, (job) => c.json({ answers: answers.length, job }, 202));
   });
 

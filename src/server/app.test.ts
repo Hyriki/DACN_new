@@ -75,7 +75,8 @@ describe('server API', () => {
     const list = await (await call('/api/cases')).json();
     expect(list.cases).toEqual([expect.objectContaining({ name: 'clinic', runs: 0 })]);
 
-    const res = await call('/api/cases/clinic/runs', { body: { useCache: true } });
+    // Replays cached LLM responses unless asked for fresh calls.
+    const res = await call('/api/cases/clinic/runs', { body: {} });
     expect(res.status).toBe(201);
     expect(jobs.started).toEqual([expect.objectContaining({ caseName: 'clinic', phase: 'clarify', useCache: true })]);
 
@@ -140,6 +141,24 @@ describe('server API', () => {
     expect((await runOf(store, 'clinic', 'r1').json('answers.json')).answers).toEqual([{ question: 'Ai được hủy lịch?', requirementIds: ['R2'], answer: 'Chỉ bệnh nhân.' }]);
     expect(jobs.started).toEqual([expect.objectContaining({ phase: 'build', runId: 'r1' })]);
     expect(existsSync(join(root, 'runs'))).toBe(false);
+  });
+
+  it('calls the LLM fresh only when asked, and the build phase does as the clarify phase did', async () => {
+    expect((await call('/api/cases/clinic/runs', { body: { useCache: false } })).status).toBe(201);
+    expect(jobs.started.at(-1)).toMatchObject({ phase: 'clarify', useCache: false });
+    jobs.stop();
+    expect((await call('/api/cases/clinic/runs', { body: { useCache: 'yes' } })).status).toBe(201);
+    expect(jobs.started.at(-1)).toMatchObject({ phase: 'clarify', useCache: true });
+    jobs.stop();
+
+    await clarifiedRun('r1');
+    await call('/api/cases/clinic/runs/r1/answers', { body: { answers: [] } });
+    expect(jobs.started.at(-1)).toMatchObject({ phase: 'build', runId: 'r1', useCache: true });
+    jobs.stop();
+    await clarifiedRun('r4');
+    await write('r4', 'summary.json', { phase: 'clarify', status: 'done', useCache: false, rows: [] });
+    await call('/api/cases/clinic/runs/r4/answers', { body: { answers: [] } });
+    expect(jobs.started.at(-1)).toMatchObject({ phase: 'build', runId: 'r4', useCache: false });
   });
 
   it('refuses answers on a finished run and reports a run whose process is gone as interrupted', async () => {

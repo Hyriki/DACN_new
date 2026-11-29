@@ -7,6 +7,7 @@
     "test:live": "LIVE_LLM=1 vitest run",
     "typecheck": "tsc --noEmit",
     "render": "tsx src/cli/render.ts",
+    "eval:stability": "tsx eval/stability.ts",
     "run-case": "tsx src/cli/run-case.ts",
     "db": "tsx src/cli/db.ts",
     "server": "tsx src/server/main.ts",

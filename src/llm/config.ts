@@ -4,6 +4,13 @@ import { existsSync } from 'node:fs';
 // step 1 of clinic: 0/10 empty answers against 1/10 for low, but about 14x the reasoning tokens
 // and 3x the time). It is deliberately not listed: no step uses it.
 export const REASONING_EFFORTS = ['low', 'high', 'max'] as const;
+
+// No sampling parameters are sent. Probed 29/11/2026 on claude-opus-5-5 through the
+// OpenAI-compatible endpoint (reasoning_effort low, strict json_schema): `temperature: 0` and
+// `top_p` are rejected with HTTP 400 ("`temperature` is deprecated for this model"); `seed` is
+// accepted but ignored (seed 7 three times gave three different outputs, as did no seed). Run-to-run
+// variation is handled by replaying the cache instead (run-case replays unless --fresh).
+// Kimi K3 was not probed (its key is revoked).
 export type ReasoningEffort = (typeof REASONING_EFFORTS)[number];
 
 export interface LlmConfig {

@@ -24,9 +24,9 @@ import { toComponentModel } from './to-model.js';
 // Phases. `all`: steps 0-8. `clarify`: steps 0-1 only, so the BA can answer step 1's questions
 // (the UI does this). `build`: steps 0 and 2-8 in the same run, with those answers.
 // Answers for steps 2-7: the BA's (the file of `answersFile`, else the run's own answers.json
-// written by the UI, else cases/<case>/answers.json), plus, for every step 1 question the BA
-// left unanswered, its recommended option as an assumption (answers.ts). Step 1 always runs
-// without answers.
+// written by the UI, else cases/<case>/answers.json), and apart from them, for every step 1
+// question the BA left unanswered and that component modelling needs, its recommended option as
+// an assumption (answers.ts). Step 1 always runs without answers.
 // Steps 5-7 loop (refine.ts): at most 2 restructure passes, each followed by steps 5-6 on the new
 // revision. Step 8 draws the latest revision.
 //
@@ -90,23 +90,28 @@ export async function runCase(options: RunCaseOptions, run: RunHandle, scratch: 
     if (asked) issues = ClarificationRecord.array().parse(asked.issues);
   }
   // A question the BA left unanswered goes on with its recommended option, as an assumption.
-  const { answered, assumed } = resolveAnswers(issues, fromBa);
-  console.log(`  answers given to steps 2-7: ${fromBa.length} from the BA (${given?.from ?? 'none'}), ${assumed.size} assumed from the recommended option (${[...assumed.keys()].join(', ') || '-'})`);
+  const { answered, assumedAnswers, assumed } = resolveAnswers(issues, fromBa);
+  const answers = { answered, assumed: assumedAnswers };
+  const later = issues.filter((i) => assumed.has(i.id) && i.neededBy === 'later').map((i) => i.id);
+  const assumedIds = [...assumed.keys()].filter((id) => !later.includes(id));
+  console.log(
+    `  answers given to steps 2-7: ${answered.length} from the BA (${given?.from ?? 'none'}), ${assumedAnswers.length} assumed from the recommended option (${assumedIds.join(', ') || '-'}); assumed but needed only later, not given: ${later.join(', ') || '-'}`,
+  );
 
   // Step 2
-  const step2 = await analyseWorkflows(input, { artefactDir: scratch.dir('2-workflows'), answered, ...common });
+  const step2 = await analyseWorkflows(input, { artefactDir: scratch.dir('2-workflows'), ...answers, ...common });
   const a = step2.output;
   await progress.add({ step: '2-workflows', ok: step2.ok, summary: `${a.operations.length} ops, ${a.workflows.length} wf, ${a.data.length} data, ${a.rules.length} rules`, findings: step2.findings, llm: step2 });
   if (!step2.ok || a.operations.length === 0) return progress.finish(1);
 
   // Step 3
-  const step3 = await identifyComponents(input, a, { artefactDir: scratch.dir('3-components'), answered, ...common });
+  const step3 = await identifyComponents(input, a, { artefactDir: scratch.dir('3-components'), ...answers, ...common });
   const comps = step3.output.components;
   await progress.add({ step: '3-components', ok: step3.ok, summary: `${comps.length} comps, ${comps.reduce((n, c) => n + c.responsibilities.length, 0)} resp`, findings: step3.findings, llm: step3 });
   if (!step3.ok || comps.length === 0) return progress.finish(1);
 
   // Step 4
-  const step4 = await mapRequirements(input, a, step3.output, { artefactDir: scratch.dir('4-mapping'), answered, ...common });
+  const step4 = await mapRequirements(input, a, step3.output, { artefactDir: scratch.dir('4-mapping'), ...answers, ...common });
   const c = step4.output.coverage;
   await progress.add({ step: '4-mapping', ok: step4.ok, summary: `${c.mapped}/${c.targets} mapped, AC ${c.criterionCovered}/${c.criterionTargets} covered, ${c.unmapped} unmapped`, findings: step4.findings, llm: step4 });
   if (!step4.ok) return progress.finish(1);
@@ -114,7 +119,7 @@ export async function runCase(options: RunCaseOptions, run: RunHandle, scratch: 
   // Steps 5-7 and the loop back from 7 to 5-6.
   const loop = await refine(input, a, comps, step4.output, {
     runDir: scratch.root,
-    answered,
+    ...answers,
     ...common,
     onRun: (stepRun) => progress.add({ step: `${stepRun.step}@rev${stepRun.revision}`, ok: stepRun.result.ok, summary: loopSummary(stepRun), findings: stepRun.result.findings, llm: stepRun.result }),
   });

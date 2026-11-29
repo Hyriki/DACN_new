@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { BoundaryProposal, CharacteristicRecord, CharacteristicsOutput, QualityKind } from '../../contracts/characteristics.js';
 import type { AnsweredClarification } from '../../contracts/clarification.js';
+import { ASSUMED_ANSWERS_RULE, ASSUMED_ANSWERS_TITLE } from '../../contracts/glossary.js';
 import { ComponentsOutput } from '../../contracts/components.js';
 import { Finding } from '../../contracts/finding.js';
 import { SystemInput } from '../../contracts/input.js';
@@ -204,8 +205,8 @@ describe('contract.ts', () => {
 
 // ---------------------------------------------------------------------------
 describe('prompt.ts', () => {
-  const first = buildCharacteristicsMessages(clinic, answered, analysis, components, interactions);
-  const second = buildProposalsMessages(clinic, answered, analysis, components, interactions, gold.characteristics.filter((c) => c.architectural));
+  const first = buildCharacteristicsMessages(clinic, { answered }, analysis, components, interactions);
+  const second = buildProposalsMessages(clinic, { answered }, analysis, components, interactions, gold.characteristics.filter((c) => c.architectural));
   const headingsOf = (text: string) => text.split('\n').filter((l) => l.startsWith('## '));
   const BASE = [
     '## Context',
@@ -220,6 +221,21 @@ describe('prompt.ts', () => {
     '## Components',
     '## Dependencies',
   ];
+
+  it('assumed answers: own section right after the BA answers, and the rule in the system prompt', () => {
+    const assumed: AnsweredClarification[] = [{ question: 'Ai tạo slot khám?', requirementIds: ['R1'], answer: 'Nhân viên phòng khám tạo slot.' }];
+    const heading = `## ${ASSUMED_ANSWERS_TITLE}`;
+    for (const m of [buildCharacteristicsMessages(clinic, { answered, assumed }, analysis, components, interactions), buildProposalsMessages(clinic, { answered, assumed }, analysis, components, interactions, gold.characteristics.filter((c) => c.architectural))]) {
+      const headings = m[1]!.content.split('\n').filter((l) => l.startsWith('## '));
+      expect(headings[headings.indexOf('## Questions already answered by the BA') + 1]).toBe(heading);
+      expect(m[1]!.content).toContain(`${heading}\n1. [R1] Question: Ai tạo slot khám?`);
+    }
+    for (const m of [first, second]) {
+      expect(m[1]!.content).not.toContain(heading);
+      expect(m[0]!.content).toContain(ASSUMED_ANSWERS_RULE.plain);
+    }
+  });
+
 
   it('headings come in order and Output language is last', () => {
     expect(headingsOf(first[1]!.content)).toEqual([...BASE, '## Output language']);
@@ -246,14 +262,14 @@ describe('prompt.ts', () => {
     expect(user).toContain('[CH1] Slot và lịch hẹn nhất quán (data_integrity)');
     expect(user).toContain('[CH3]');
     expect(user).not.toContain('[CH2]');
-    const wide = buildProposalsMessages(clinic, [], analysis, components, interactions, [{ ...gold.characteristics[0]!, operationIds: [] }])[1]!.content;
+    const wide = buildProposalsMessages(clinic, { answered: [] }, analysis, components, interactions, [{ ...gold.characteristics[0]!, operationIds: [] }])[1]!.content;
     expect(wide).toContain('operations: (the system as a whole)');
   });
 
   it('declined moves of earlier passes reach the proposals call only on a recheck', () => {
     const settled = [{ issueId: 'P1', source: 'proposal' as const, issueText: 'Move operations out of Tra cứu dữ liệu to a new component: khác tải.', decision: 'decline' as const, reason: 'Không đủ khác biệt.', question: null }];
     expect(second[1]!.content).not.toContain('Settled in earlier passes');
-    const recheck = buildProposalsMessages(clinic, answered, analysis, components, interactions, gold.characteristics.filter((c) => c.architectural), settled);
+    const recheck = buildProposalsMessages(clinic, { answered }, analysis, components, interactions, gold.characteristics.filter((c) => c.architectural), settled);
     expect(recheck[1]!.content).toContain('## Settled in earlier passes\n- (declined) Move operations out of Tra cứu dữ liệu');
     expect(recheck[0]!.content).toContain('do not propose again a move it lists as declined');
   });
@@ -267,7 +283,7 @@ describe('prompt.ts', () => {
   });
 
   it('mama-crm: every requirement and component is present', () => {
-    const user = buildCharacteristicsMessages(mamaCrm, [], mamaAnalysis, mamaComponents, mamaInteractions)[1]!.content;
+    const user = buildCharacteristicsMessages(mamaCrm, { answered: [] }, mamaAnalysis, mamaComponents, mamaInteractions)[1]!.content;
     for (const r of requirementsOf(mamaCrm)) expect(user).toContain(`[${r.id}]`);
     for (const c of mamaComponents.components) expect(user).toContain(`[${c.id}] ${c.name}`);
     expect(user).not.toContain('## Questions already answered by the BA');
@@ -488,7 +504,7 @@ describe('artefacts', () => {
     const { result, calls } = await run({}, {}, { writeFiles: true });
     expect(calls.map((c) => c.artefactDir)).toEqual([join(dir, 'characteristics'), join(dir, 'proposals')]);
     for (const n of ['characteristics', 'proposals']) expect(existsSync(join(dir, n, 'raw.json'))).toBe(true);
-    expect(readOut('input.json')).toEqual({ input: clinic, answered, analysis, components, interactions });
+    expect(readOut('input.json')).toEqual({ input: clinic, answered, assumed: [], analysis, components, interactions });
     expect(readOut('output.json')).toEqual({ ...result.output, calls: 2 });
     expect(readOut('findings.json')).toEqual(result.findings);
     expect(Object.keys(readOut('normalized.json'))).toEqual(['characteristics', 'proposals']);

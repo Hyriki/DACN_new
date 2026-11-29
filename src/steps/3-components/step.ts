@@ -17,6 +17,8 @@ const STEP = '3-components';
 export interface ComponentsOptions {
   /** Questions the BA has already answered. */
   answered?: readonly AnsweredClarification[];
+  /** Answers the pipeline assumed for questions the BA has not answered (pipeline/answers.ts); never the BA's. */
+  assumed?: readonly AnsweredClarification[];
   /** Where this step's artefacts go; every call gets its own sub-directory. */
   artefactDir: string;
   /** Distinguishes repeated runs of the same prompt in the cache. */
@@ -70,9 +72,11 @@ export async function identifyComponents(
 ): Promise<ComponentsResult> {
   const { artefactDir } = options;
   const answered = options.answered ?? [];
+  const assumed = options.assumed ?? [];
+  const answers = { answered, assumed };
   const operationIds = analysis.operations.map((o) => o.id);
   const requirementIds = [...input.functional_requirements, ...input.non_functional_requirements, ...input.constraints].map((r) => r.id);
-  writeArtefact(artefactDir, 'input.json', { input, answered, analysis });
+  writeArtefact(artefactDir, 'input.json', { input, answered, assumed, analysis });
 
   const call = deps.callStructured ?? callStructured;
   let usage: Usage = { promptTokens: 0, completionTokens: 0, totalTokens: 0, reasoningTokens: null, cachedTokens: null };
@@ -113,7 +117,7 @@ export async function identifyComponents(
   if (analysis.operations.length === 0) {
     attach([emptyInput()]);
   } else {
-    const first = await ask('components', buildComponentsSchema(operationIds), buildComponentsMessages(input, answered, analysis));
+    const first = await ask('components', buildComponentsSchema(operationIds), buildComponentsMessages(input, answers, analysis));
     findings.push(...first.findings);
     if (first.ok) {
       const normalized = normalizeComponents(first.data, operationIds);
@@ -138,7 +142,7 @@ export async function identifyComponents(
 
     if (kept.length > 0) {
       const componentIds = kept.map((c) => c.id);
-      const second = await ask('responsibilities', buildResponsibilitiesSchema(componentIds, requirementIds), buildResponsibilitiesMessages(input, answered, analysis, kept));
+      const second = await ask('responsibilities', buildResponsibilitiesSchema(componentIds, requirementIds), buildResponsibilitiesMessages(input, answers, analysis, kept));
       findings.push(...second.findings);
       if (second.ok) {
         const normalized = normalizeResponsibilities(second.data, { componentIds, requirementIds });

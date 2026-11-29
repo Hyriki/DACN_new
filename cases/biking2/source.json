@@ -1,0 +1,394 @@
+{
+  "case": "biking2",
+  "origin": {
+    "dataset": "Architecture KB",
+    "dataset_version": "2.11.0",
+    "split": "dev",
+    "kb_case_id": "case-000002",
+    "file": "cases/dev/case-000002/requirements.json",
+    "sha256": "eda89105dad71ffa58cf00cd6c6b3425d8953dc897202158f57fcf2f651bbe9a",
+    "language": "en",
+    "upstream": {
+      "repository_url": "https://github.com/arc42/examples.arc42.org-site",
+      "pinned_url": "https://github.com/arc42/examples.arc42.org-site/tree/e21d41c0d366d2489fa9e9ec9af3f4df052bd0cc/_systems/biking",
+      "license": "CC-BY-SA-4.0",
+      "attribution": "Michael Simons; reproduced by arc42 Examples"
+    }
+  },
+  "converted_on": "2026-11-29",
+  "rules": {
+    "R1": "KB item of type FR or NFR -> same list, id and text copied byte-for-byte, priority = details.priority, acceptance_criteria = [] (the source has none). details.priority \"not_specified\" -> null, the input contract's \"the BA has not given a priority\".",
+    "R2": "KB constraint with details.mandatory = true -> constraints, priority \"must\".",
+    "R3": "KB constraint with details.mandatory = false -> non_functional_requirements with priority \"should\", because the input contract only allows mandatory constraints. The id is kept. Not used in this case: every KB constraint has mandatory = true.",
+    "R4": "title = case.json title; context = requirements.json context; actors = actor names in source order."
+  },
+  "assumptions": [
+    {
+      "field": "design_preferences.metric_priorities",
+      "value": [
+        "response_time_p95",
+        "cpu_utilisation",
+        "sustainable_throughput",
+        "scaling_gain"
+      ],
+      "reason": "Not in the source. The converter's choice, not confirmed by a project owner: biking2 is an interactive web application for one writing user (FR-004, FR-006, CON-016), so response time comes first; CON-005 asks for a memory-constrained shared or cloud host, so resource use comes second; scaling gain is last because only one user writes."
+    },
+    {
+      "field": "operating_conditions",
+      "value": "all null",
+      "reason": "Not in the source; nothing was derived from the requirement texts. CON-005 (memory-constrained host, no numeric limit) and FR-001 (two to ten bicycles) stay as requirement text and were not turned into resource_budget or data_volume."
+    }
+  ],
+  "not_carried_over": [
+    "requirements.json system_summary (describes the realised system rather than the problem).",
+    "Actor descriptions, domain_terms, architecture_mentions, source_refs, evidence ids.",
+    "Per-item details: quality_attribute, target, constraint_type, leakage classification, retrieval eligibility, exclusion_reason, acceptance_status."
+  ],
+  "limits": [
+    "The upstream system is a public arc42 example; an LLM may have seen its reference architecture during training.",
+    "The KB marks these requirements as a source reference, not confirmed by a system owner (owner_confirmation = not_performed_by_format_migration).",
+    "The KB reference architecture (architecture.json, component.puml) is a comparison reference, not ground truth.",
+    "NFR-TST-003 (90 percent coverage) and NFR-TST-004 (95 percent coverage) conflict in the source. The KB keeps both and marks neither retrieval-eligible until a precedence decision exists; both are kept here unchanged, so the conflict is left for step 1 to find.",
+    "KB items CON-007, CON-008, CON-009, CON-010, CON-012, CON-013, CON-014 and CON-015 are marked not retrieval-eligible in the KB (schedule, build, repository, test-tool, documentation and convention constraints outside the component/deployment views); they are kept here as input.",
+    "8 of the 18 requirements have no priority in the source (FR-004, FR-005, FR-006, NFR-USA-001, NFR-USA-002, NFR-MNT-001, NFR-INT-001, NFR-TST-001); they are null per R1."
+  ],
+  "items": [
+    {
+      "id": "FR-001",
+      "kb_type": "FR",
+      "target": "functional_requirements",
+      "priority": "should",
+      "rule": "R1"
+    },
+    {
+      "id": "FR-002",
+      "kb_type": "FR",
+      "target": "functional_requirements",
+      "priority": "should",
+      "rule": "R1"
+    },
+    {
+      "id": "FR-003",
+      "kb_type": "FR",
+      "target": "functional_requirements",
+      "priority": "must",
+      "rule": "R1"
+    },
+    {
+      "id": "FR-004",
+      "kb_type": "FR",
+      "target": "functional_requirements",
+      "priority": null,
+      "rule": "R1"
+    },
+    {
+      "id": "FR-005",
+      "kb_type": "FR",
+      "target": "functional_requirements",
+      "priority": null,
+      "rule": "R1"
+    },
+    {
+      "id": "FR-006",
+      "kb_type": "FR",
+      "target": "functional_requirements",
+      "priority": null,
+      "rule": "R1"
+    },
+    {
+      "id": "FR-007",
+      "kb_type": "FR",
+      "target": "functional_requirements",
+      "priority": "should",
+      "rule": "R1"
+    },
+    {
+      "id": "FR-008",
+      "kb_type": "FR",
+      "target": "functional_requirements",
+      "priority": "should",
+      "rule": "R1"
+    },
+    {
+      "id": "FR-009",
+      "kb_type": "FR",
+      "target": "functional_requirements",
+      "priority": "could",
+      "rule": "R1"
+    },
+    {
+      "id": "NFR-USA-001",
+      "kb_type": "NFR",
+      "target": "non_functional_requirements",
+      "priority": null,
+      "rule": "R1"
+    },
+    {
+      "id": "NFR-USA-002",
+      "kb_type": "NFR",
+      "target": "non_functional_requirements",
+      "priority": null,
+      "rule": "R1"
+    },
+    {
+      "id": "NFR-MNT-001",
+      "kb_type": "NFR",
+      "target": "non_functional_requirements",
+      "priority": null,
+      "rule": "R1"
+    },
+    {
+      "id": "NFR-INT-001",
+      "kb_type": "NFR",
+      "target": "non_functional_requirements",
+      "priority": null,
+      "rule": "R1"
+    },
+    {
+      "id": "NFR-TST-001",
+      "kb_type": "NFR",
+      "target": "non_functional_requirements",
+      "priority": null,
+      "rule": "R1"
+    },
+    {
+      "id": "NFR-TST-002",
+      "kb_type": "NFR",
+      "target": "non_functional_requirements",
+      "priority": "must",
+      "rule": "R1"
+    },
+    {
+      "id": "NFR-TST-003",
+      "kb_type": "NFR",
+      "target": "non_functional_requirements",
+      "priority": "must",
+      "rule": "R1"
+    },
+    {
+      "id": "NFR-TST-004",
+      "kb_type": "NFR",
+      "target": "non_functional_requirements",
+      "priority": "must",
+      "rule": "R1"
+    },
+    {
+      "id": "NFR-REL-001",
+      "kb_type": "NFR",
+      "target": "non_functional_requirements",
+      "priority": "should",
+      "rule": "R1"
+    },
+    {
+      "id": "CON-001",
+      "kb_type": "constraint",
+      "target": "constraints",
+      "priority": "must",
+      "rule": "R2"
+    },
+    {
+      "id": "CON-002",
+      "kb_type": "constraint",
+      "target": "constraints",
+      "priority": "must",
+      "rule": "R2"
+    },
+    {
+      "id": "CON-003",
+      "kb_type": "constraint",
+      "target": "constraints",
+      "priority": "must",
+      "rule": "R2"
+    },
+    {
+      "id": "CON-004",
+      "kb_type": "constraint",
+      "target": "constraints",
+      "priority": "must",
+      "rule": "R2"
+    },
+    {
+      "id": "CON-005",
+      "kb_type": "constraint",
+      "target": "constraints",
+      "priority": "must",
+      "rule": "R2"
+    },
+    {
+      "id": "CON-006",
+      "kb_type": "constraint",
+      "target": "constraints",
+      "priority": "must",
+      "rule": "R2"
+    },
+    {
+      "id": "CON-007",
+      "kb_type": "constraint",
+      "target": "constraints",
+      "priority": "must",
+      "rule": "R2"
+    },
+    {
+      "id": "CON-008",
+      "kb_type": "constraint",
+      "target": "constraints",
+      "priority": "must",
+      "rule": "R2"
+    },
+    {
+      "id": "CON-009",
+      "kb_type": "constraint",
+      "target": "constraints",
+      "priority": "must",
+      "rule": "R2"
+    },
+    {
+      "id": "CON-010",
+      "kb_type": "constraint",
+      "target": "constraints",
+      "priority": "must",
+      "rule": "R2"
+    },
+    {
+      "id": "CON-011",
+      "kb_type": "constraint",
+      "target": "constraints",
+      "priority": "must",
+      "rule": "R2"
+    },
+    {
+      "id": "CON-012",
+      "kb_type": "constraint",
+      "target": "constraints",
+      "priority": "must",
+      "rule": "R2"
+    },
+    {
+      "id": "CON-013",
+      "kb_type": "constraint",
+      "target": "constraints",
+      "priority": "must",
+      "rule": "R2"
+    },
+    {
+      "id": "CON-014",
+      "kb_type": "constraint",
+      "target": "constraints",
+      "priority": "must",
+      "rule": "R2"
+    },
+    {
+      "id": "CON-015",
+      "kb_type": "constraint",
+      "target": "constraints",
+      "priority": "must",
+      "rule": "R2"
+    },
+    {
+      "id": "CON-016",
+      "kb_type": "constraint",
+      "target": "constraints",
+      "priority": "must",
+      "rule": "R2"
+    }
+  ],
+  "reference_model": {
+    "file": "reference/model.json",
+    "purpose": "Comparison reference and an 8-render fixture. It is NOT a gold model: it does not assert what a correct component model for this input is.",
+    "from": {
+      "architecture.json": "0f8f8d16203f683c864ba07a0f1ee3bc070043ffc698c9060450c3146359fb09",
+      "traceability.json": "3e86948dd1395bfdd4d1f9a712d6530106b8720afe0d0de09beb47b03c9d958b"
+    },
+    "rules": {
+      "M1": "KB elements of kind component, monitoring, client_application -> kind \"component\"; external_system -> kind \"external_system\". KB ids and titles are kept. cmp_browser (Web Browser) has KB scope \"external\" but kind client_application, so it becomes a component.",
+      "M2": "Excluded: actors, the software_system boundary, the deployable_unit container, data_store and file_store elements (not logical components in this project). message_broker (new in this case, absent from mama-crm) is excluded for the same reason as data stores.",
+      "M3": "Relations are kept only when both ends are included; capability = the KB relation name; basis \"inferred\" because the KB does not link relations to requirements.",
+      "M4": "Each KB traceability link from a requirement to an included element becomes one responsibility citing that requirement; basis \"explicit\" for direct links, \"inferred\" for derived ones. The text only names the link, because the KB has no responsibility statements."
+    },
+    "reproducibility": "Rules M1-M4 applied by a throwaway script to KB case-000003 reproduce cases/mama-crm/reference/model.json byte-for-byte (and mama-crm input.json and items); the same script produced this file.",
+    "counts": {
+      "components": 15,
+      "relationships": 7,
+      "responsibilities": 11
+    },
+    "excluded_elements": [
+      {
+        "id": "act_biker",
+        "kind": "actor"
+      },
+      {
+        "id": "sys_biking2",
+        "kind": "software_system"
+      },
+      {
+        "id": "cmp_api",
+        "kind": "deployable_unit"
+      },
+      {
+        "id": "dat_h2_database",
+        "kind": "data_store"
+      },
+      {
+        "id": "sto_filesystemstorage",
+        "kind": "file_store"
+      },
+      {
+        "id": "msg_apache_activemq",
+        "kind": "message_broker"
+      }
+    ],
+    "excluded_relations": [
+      "rel_act_biker_uses_cmp_browser_01",
+      "rel_act_biker_uses_cmp_bikingfx_01",
+      "rel_cmp_spa_synchronous_call_cmp_api_01",
+      "rel_eaid_99c42a74_8bf7_4e8b_8a44_da7c51098146",
+      "rel_eaid_30e7e901_fc5e_446b_b02d_14d87577a47a",
+      "rel_eaid_62d812a5_e3c5_4c29_a9d7_963f05e65c6e",
+      "rel_eaid_0977c337_1ea6_49d6_8fde_f405f019824c",
+      "rel_cmp_entitymanager_data_access_dat_h2_database_01",
+      "rel_cmp_statistics_data_access_dat_h2_database_01",
+      "rel_eaid_827330e0_fa65_4688_aba5_eac072ed16a7",
+      "rel_eaid_afa24144_be51_4cbe_9f28_f5c3cba8288f",
+      "rel_eaid_10f561e6_a9fb_4f81_896f_87ebd58b8427",
+      "rel_ext_mqtt_compatible_tracker_publish_msg_apache_activemq_01",
+      "rel_msg_apache_activemq_subscribe_cmp_locations_01",
+      "rel_cmp_locations_publish_msg_apache_activemq_01",
+      "rel_msg_apache_activemq_subscribe_cmp_spa_01"
+    ],
+    "excluded_relations_detail": [
+      "rel_act_biker_uses_cmp_browser_01: act_biker -> cmp_browser (uses)",
+      "rel_act_biker_uses_cmp_bikingfx_01: act_biker -> cmp_bikingfx (uses)",
+      "rel_cmp_spa_synchronous_call_cmp_api_01: cmp_spa -> cmp_api (call)",
+      "rel_eaid_99c42a74_8bf7_4e8b_8a44_da7c51098146: cmp_bikingfx -> cmp_api (call)",
+      "rel_eaid_30e7e901_fc5e_446b_b02d_14d87577a47a: ext_arbitrary_websites -> cmp_api (call)",
+      "rel_eaid_62d812a5_e3c5_4c29_a9d7_963f05e65c6e: cmp_api -> ext_dailyfratze_de (call)",
+      "rel_eaid_0977c337_1ea6_49d6_8fde_f405f019824c: sys_biking2 -> ext_gpsbabel (uses)",
+      "rel_cmp_entitymanager_data_access_dat_h2_database_01: cmp_entitymanager -> dat_h2_database (data)",
+      "rel_cmp_statistics_data_access_dat_h2_database_01: cmp_statistics -> dat_h2_database (data)",
+      "rel_eaid_827330e0_fa65_4688_aba5_eac072ed16a7: cmp_tracks -> sto_filesystemstorage (storage)",
+      "rel_eaid_afa24144_be51_4cbe_9f28_f5c3cba8288f: cmp_bikingpictures -> sto_filesystemstorage (storage)",
+      "rel_eaid_10f561e6_a9fb_4f81_896f_87ebd58b8427: cmp_gallerypictures -> sto_filesystemstorage (storage)",
+      "rel_ext_mqtt_compatible_tracker_publish_msg_apache_activemq_01: ext_mqtt_compatible_tracker -> msg_apache_activemq (publish)",
+      "rel_msg_apache_activemq_subscribe_cmp_locations_01: msg_apache_activemq -> cmp_locations (subscribe)",
+      "rel_cmp_locations_publish_msg_apache_activemq_01: cmp_locations -> msg_apache_activemq (publish)",
+      "rel_msg_apache_activemq_subscribe_cmp_spa_01: msg_apache_activemq -> cmp_spa (subscribe)"
+    ],
+    "requirement_links_not_carried": [
+      "CON-001 -> cmp_api",
+      "CON-002 -> sys_biking2",
+      "CON-003 -> sys_biking2",
+      "CON-004 -> node_uberspace_host",
+      "CON-005 -> node_uberspace_host",
+      "CON-006 -> sys_biking2",
+      "CON-011 -> sys_biking2",
+      "CON-016 -> sys_biking2",
+      "FR-005 -> rel_eaid_30e7e901_fc5e_446b_b02d_14d87577a47a",
+      "NFR-INT-001 -> cmp_api",
+      "NFR-MNT-001 -> sys_biking2",
+      "NFR-REL-001 -> dat_h2_database",
+      "NFR-TST-001 -> sys_biking2"
+    ],
+    "note": "Excluding the api container (cmp_api), the data/file stores and the broker removes 16 of the 23 KB relations, including every cross-tier edge (spa/bikingFX/websites -> api, api -> dailyfratze.de, system -> GPSBabel, tracker -> broker -> locations -> broker -> spa). Use excluded_relations_detail or the KB component.puml when comparing dependencies. checkModel (8-render rules) on this file gives 6 info findings STEP8-ISOLATED-COMPONENT (the four external systems, statistics, bikingFX) and nothing else.",
+    "kb_status": "KB marks this architecture as a historical canonical diagram that was not re-audited."
+  }
+}

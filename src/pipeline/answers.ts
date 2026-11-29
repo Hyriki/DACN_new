@@ -1,17 +1,24 @@
 import type { AnsweredClarification, ClarificationRecord } from '../contracts/clarification.js';
 
-// Which answers steps 2-7 work with. The BA's answers come first. A question of step 1 the BA
-// did not answer is not left blank: the pipeline goes on with the option step 1 recommended, as
-// an assumption. An assumption is never recorded as a BA answer; the question stays open on the
-// model with the assumed answer beside it (open-questions.ts, docs/adr/0003).
+// Which answers steps 2-7 work with. A question of step 1 the BA did not answer is not left
+// blank: the pipeline goes on with the option step 1 recommended, as an assumption. Steps 2-7
+// get the BA's answers and the assumed ones apart, so a record resting only on an assumption is
+// not stated as explicit. An assumption is never recorded as a BA answer; the question stays
+// open on the model with the assumed answer beside it (open-questions.ts, docs/adr/0003).
 
 /** Two questions are the same when they differ only in case and spacing (the UI sends the issue's own text). */
 export const questionKey = (question: string) => question.trim().toLowerCase().replace(/\s+/g, ' ');
 
 export interface ResolvedAnswers {
-  /** What steps 2-7 are given: the BA's answers as they are, then the assumed ones in issue order. */
+  /** The BA's own answers, as they are. */
   answered: AnsweredClarification[];
-  /** Issue id → the recommended option the pipeline assumed for it. */
+  /**
+   * The assumed answers steps 2-7 are given, in issue order. Questions needed only `later`
+   * (deployment sizing and the like) are left out: their assumed answer is an invented fact
+   * with no use in component modelling.
+   */
+  assumedAnswers: AnsweredClarification[];
+  /** Issue id → the recommended option the pipeline assumed for it, for every assumed question (later ones too). */
   assumed: Map<string, string>;
 }
 
@@ -30,13 +37,13 @@ export function resolveAnswers(issues: readonly ClarificationRecord[], fromBa: r
   const spokenOn = new Set(fromBa.filter((a) => !askedKeys.has(questionKey(a.question))).flatMap((a) => a.requirementIds));
 
   const assumed = new Map<string, string>();
-  const answered: AnsweredClarification[] = [...fromBa];
+  const assumedAnswers: AnsweredClarification[] = [];
   for (const issue of asked) {
     const option = issue.recommended === null ? undefined : issue.options[issue.recommended];
     if (option === undefined || answeredKeys.has(questionKey(issue.question))) continue;
     if (issue.requirementIds.some((id) => spokenOn.has(id))) continue;
     assumed.set(issue.id, option);
-    answered.push({ question: issue.question, requirementIds: issue.requirementIds, answer: option });
+    if (issue.neededBy !== 'later') assumedAnswers.push({ question: issue.question, requirementIds: issue.requirementIds, answer: option });
   }
-  return { answered, assumed };
+  return { answered: [...fromBa], assumedAnswers, assumed };
 }

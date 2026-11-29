@@ -57,6 +57,15 @@ export const AnsweredClarification = z.strictObject({
 export type AnsweredClarification = z.infer<typeof AnsweredClarification>;
 
 /**
+ * The answers a step of 2-7 builds on: the BA's own, and apart from them the recommended options
+ * the pipeline assumed for questions the BA has not answered (pipeline/answers.ts, docs/adr/0003).
+ */
+export interface StepAnswers {
+  answered: readonly AnsweredClarification[];
+  assumed?: readonly AnsweredClarification[];
+}
+
+/**
  * A question the BA has not answered when the model is drawn (model.json `openQuestions`),
  * with the records that may change once it is answered. Built by code (pipeline/).
  */

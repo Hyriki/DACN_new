@@ -44,7 +44,7 @@ export function buildComponentsSchema(operationIds: readonly string[]) {
   });
 }
 
-/** Schema sent to the provider for the responsibilities call. `unknown` is not offered for basis. Both lists must be non-empty. */
+/** Schema sent to the provider for the responsibilities call. `unknown` is offered for basis (a responsibility resting on an assumed answer). Both lists must be non-empty. */
 export function buildResponsibilitiesSchema(componentIds: readonly string[], requirementIds: readonly string[]) {
   return z.strictObject({
     responsibilities: z.array(
@@ -52,7 +52,7 @@ export function buildResponsibilitiesSchema(componentIds: readonly string[], req
         componentId: z.enum(componentIds as [string, ...string[]]),
         text: z.string(),
         requirementIds: z.array(z.enum(requirementIds as [string, ...string[]])),
-        basis: Basis.exclude(['unknown']),
+        basis: Basis,
       }),
     ),
   });

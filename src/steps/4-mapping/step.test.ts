@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { AnsweredClarification } from '../../contracts/clarification.js';
+import { ASSUMED_ANSWERS_RULE, ASSUMED_ANSWERS_TITLE } from '../../contracts/glossary.js';
 import { ComponentsOutput } from '../../contracts/components.js';
 import { Finding } from '../../contracts/finding.js';
 import { SystemInput } from '../../contracts/input.js';
@@ -182,9 +183,21 @@ describe('contract.ts', () => {
 
 // ---------------------------------------------------------------------------
 describe('prompt.ts', () => {
-  const messages = buildMappingsMessages(clinic, answered, analysis, components, CLINIC_KEYS);
+  const messages = buildMappingsMessages(clinic, { answered }, analysis, components, CLINIC_KEYS);
   const user = messages[1]!.content;
   const system = messages[0]!.content;
+
+  it('assumed answers: own section right after the BA answers, and the rule in the system prompt', () => {
+    const assumed: AnsweredClarification[] = [{ question: 'Ai tạo slot khám?', requirementIds: ['R1'], answer: 'Nhân viên phòng khám tạo slot.' }];
+    const heading = `## ${ASSUMED_ANSWERS_TITLE}`;
+    for (const m of [buildMappingsMessages(clinic, { answered, assumed }, analysis, components, CLINIC_KEYS)]) {
+      const headings = m[1]!.content.split('\n').filter((l) => l.startsWith('## '));
+      expect(headings[headings.indexOf('## Questions already answered by the BA') + 1]).toBe(heading);
+      expect(m[1]!.content).toContain(`${heading}\n1. [R1] Question: Ai tạo slot khám?`);
+    }
+    expect(user).not.toContain(heading);
+    expect(system).toContain(ASSUMED_ANSWERS_RULE.plain);
+  });
 
   it('returns system then user', () => {
     expect(messages.map((m) => m.role)).toEqual(['system', 'user']);
@@ -240,16 +253,16 @@ describe('prompt.ts', () => {
 
   it('Targets section lists exactly the batch', () => {
     expect(sectionBody(user, '## Targets to map now')).toBe(CLINIC_KEYS.map((k) => `- ${k}`).join('\n'));
-    const two = buildMappingsMessages(clinic, answered, analysis, components, ['R3', 'R3#1'])[1]!.content;
+    const two = buildMappingsMessages(clinic, { answered }, analysis, components, ['R3', 'R3#1'])[1]!.content;
     expect(sectionBody(two, '## Targets to map now')).toBe('- R3\n- R3#1');
   });
 
   it('answers section only with answers; project details and requirement details shown when set', () => {
-    expect(buildMappingsMessages(clinic, [], analysis, components, ['R1'])[1]!.content).not.toContain('## Questions already answered');
+    expect(buildMappingsMessages(clinic, { answered: [] }, analysis, components, ['R1'])[1]!.content).not.toContain('## Questions already answered');
     const c = clone(clinic);
     c.project_details = { scope_exclusions: 'Không có thanh toán.', external_systems: null, data_context: null };
     c.functional_requirements[0]!.details = { trigger: 'Khi bệnh nhân bấm đặt.', data: null, business_rules: null, exceptions: null };
-    const text = buildMappingsMessages(c, [], analysis, components, ['R1'])[1]!.content;
+    const text = buildMappingsMessages(c, { answered: [] }, analysis, components, ['R1'])[1]!.content;
     expect(text).toContain('## Project details');
     expect(text).toContain('Không có thanh toán.');
     expect(text).toContain('Khi bệnh nhân bấm đặt.');
@@ -259,13 +272,13 @@ describe('prompt.ts', () => {
     const c = clone(components);
     c.components[0]!.operationIds = [];
     c.components[0]!.boundaryRationale = null;
-    const text = buildMappingsMessages(clinic, [], analysis, c, ['R1'])[1]!.content;
+    const text = buildMappingsMessages(clinic, { answered: [] }, analysis, c, ['R1'])[1]!.content;
     expect(text).toContain('operations: (none)');
     expect(text).toContain('boundary rationale: (not provided)');
   });
 
   it('mama-crm: every requirement and component is present', () => {
-    const text = buildMappingsMessages(mamaCrm, [], mamaAnalysis, mamaComponents, ['R1'])[1]!.content;
+    const text = buildMappingsMessages(mamaCrm, { answered: [] }, mamaAnalysis, mamaComponents, ['R1'])[1]!.content;
     for (const r of requirementsOf(mamaCrm)) {
       expect(text).toContain(`[${r.id}]`);
       expect(text).toContain(r.text);
@@ -380,7 +393,7 @@ describe('step.ts: calls', () => {
     expect(call.step).toBe('4-mapping');
     expect(call.name).toBe('mappings-1');
     expect(toProviderSchema(call.schema)).toEqual(toProviderSchema(buildMappingsSchema(CLINIC_KEYS, CLINIC_IDS)));
-    expect(call.messages).toEqual(buildMappingsMessages(clinic, answered, analysis, components, CLINIC_KEYS));
+    expect(call.messages).toEqual(buildMappingsMessages(clinic, { answered }, analysis, components, CLINIC_KEYS));
   });
 
   it('mama-crm default: 3 calls of 20, 20 and 11 keys', async () => {
@@ -727,7 +740,7 @@ describe('artefacts', () => {
     expect(calls.map((c) => c.artefactDir)).toEqual([join(dir, 'mappings-1'), join(dir, 'mappings-2'), join(dir, 'mappings-3')]);
     for (const n of [1, 2, 3]) expect(existsSync(join(dir, `mappings-${n}`, 'raw.json'))).toBe(true);
     const a = readAll();
-    expect(a.input).toEqual({ input: clinic, answered, analysis, components });
+    expect(a.input).toEqual({ input: clinic, answered, assumed: [], analysis, components });
     expect(a.output).toEqual({ ...result.output, calls: result.calls });
     expect(a.findings).toEqual(result.findings);
     expect(a.normalized.mappings.length).toBeGreaterThan(0);

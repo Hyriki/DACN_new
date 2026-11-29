@@ -6,6 +6,7 @@ import type { AnsweredClarification } from '../../contracts/clarification.js';
 import { ComponentCandidate, ComponentsOutput } from '../../contracts/components.js';
 import { Finding } from '../../contracts/finding.js';
 import { SystemInput } from '../../contracts/input.js';
+import { ASSUMED_ANSWERS_RULE, ASSUMED_ANSWERS_TITLE } from '../../contracts/glossary.js';
 import { WorkflowAnalysis } from '../../contracts/workflows.js';
 import { toProviderSchema } from '../../llm/schema.js';
 import type { StructuredCall, StructuredResult } from '../../llm/structured.js';
@@ -156,7 +157,7 @@ describe('contract.ts: schemas sent to the provider', () => {
       expect([...record.required].sort()).toEqual(['basis', 'componentId', 'requirementIds', 'text']);
       expect(record.properties.componentId.enum).toEqual(['C1', 'C2']);
       expect(record.properties.requirementIds.items.enum).toEqual(reqIds);
-      expect(record.properties.basis.enum).toEqual(['explicit', 'inferred']);
+      expect(record.properties.basis.enum).toEqual(['explicit', 'inferred', 'unknown']);
     });
   });
 
@@ -172,7 +173,8 @@ describe('contract.ts: schemas sent to the provider', () => {
     expect(c.safeParse({ components: [okComp] }).success).toBe(true);
     expect(c.safeParse({ components: [{ ...okComp, operationIds: ['OP9'] }] }).success).toBe(false);
     expect(r.safeParse({ responsibilities: [okResp] }).success).toBe(true);
-    expect(r.safeParse({ responsibilities: [{ ...okResp, basis: 'unknown' }] }).success).toBe(false);
+    expect(r.safeParse({ responsibilities: [{ ...okResp, basis: 'unknown' }] }).success).toBe(true);
+    expect(r.safeParse({ responsibilities: [{ ...okResp, basis: 'maybe' }] }).success).toBe(false);
     expect(r.safeParse({ responsibilities: [{ ...okResp, componentId: 'C9' }] }).success).toBe(false);
   });
 });
@@ -202,7 +204,7 @@ describe('prompt.ts', () => {
   }
 
   it('components messages: roles, whole input, answers, analysis, headings in order', () => {
-    const messages = buildComponentsMessages(clinic, answered, analysis);
+    const messages = buildComponentsMessages(clinic, { answered }, analysis);
     expect(messages.map((m) => m.role)).toEqual(['system', 'user']);
     const text = user(messages);
     expectsWholeInput(text, clinic, analysis);
@@ -234,24 +236,24 @@ describe('prompt.ts', () => {
   });
 
   it('leaves out answers when there are none, shows details and project details when present', () => {
-    const without = user(buildComponentsMessages(clinic, [], analysis));
+    const without = user(buildComponentsMessages(clinic, { answered: [] }, analysis));
     expect(without).not.toContain(answered[0]!.question);
     expect(without).not.toContain('## Project details');
     const richer = clone(clinic);
     richer.project_details = { external_systems: 'Cổng SMS' };
     richer.functional_requirements[0]!.details = { trigger: 'Khi bệnh nhân bấm hủy' };
-    const text = user(buildComponentsMessages(richer, [], analysis));
+    const text = user(buildComponentsMessages(richer, { answered: [] }, analysis));
     expect(text).toContain('## Project details');
     expect(text).toContain('Cổng SMS');
     expect(text).toContain('Khi bệnh nhân bấm hủy');
   });
 
   it('mama-crm components message holds every requirement text and operation', () => {
-    expectsWholeInput(user(buildComponentsMessages(mamaCrm, [], mamaAnalysis)), mamaCrm, mamaAnalysis);
+    expectsWholeInput(user(buildComponentsMessages(mamaCrm, { answered: [] }, mamaAnalysis)), mamaCrm, mamaAnalysis);
   });
 
   it('responsibilities message adds the kept components after the data', () => {
-    const text = user(buildResponsibilitiesMessages(clinic, answered, analysis, kept));
+    const text = user(buildResponsibilitiesMessages(clinic, { answered }, analysis, kept));
     expectsWholeInput(text, clinic, analysis);
     expect(text).toContain(answered[0]!.answer);
     expect(text.indexOf('## Components')).toBeGreaterThan(text.indexOf('## Data'));
@@ -264,18 +266,57 @@ describe('prompt.ts', () => {
   });
 
   it.each([
-    ['components', () => buildComponentsMessages(clinic, answered, analysis)],
-    ['responsibilities', () => buildResponsibilitiesMessages(clinic, answered, analysis, kept)],
+    ['components', () => buildComponentsMessages(clinic, { answered }, analysis)],
+    ['responsibilities', () => buildResponsibilitiesMessages(clinic, { answered }, analysis, kept)],
   ])('%s message ends with the output language section', (_name, build) => {
     const text = user(build());
     expect(lastHeading(text)).toBe('## Output language');
     expect(text.slice(text.lastIndexOf('## Output language'))).toContain(`"${analysis.operations[0]!.name}"`);
   });
 
+  const assumedSlot: AnsweredClarification[] = [{ question: 'Ai tạo slot khám?', requirementIds: ['R1'], answer: 'Nhân viên phòng khám tạo và quản lý slot trong hệ thống.' }];
+
+  it.each([
+    ['components', (assumed: AnsweredClarification[]) => buildComponentsMessages(clinic, { answered, assumed }, analysis)],
+    ['responsibilities', (assumed: AnsweredClarification[]) => buildResponsibilitiesMessages(clinic, { answered, assumed }, analysis, kept)],
+  ])('%s message shows assumed answers in their own section right after the BA answers, only when there are some', (_name, build) => {
+    const text = user(build(assumedSlot));
+    const heading = `## ${ASSUMED_ANSWERS_TITLE}`;
+    expect(ASSUMED_ANSWERS_TITLE).toBe('Assumed answers (not confirmed by the BA)');
+    const baAt = text.indexOf('## Questions already answered by the BA');
+    const at = text.indexOf(heading);
+    expect(baAt).toBeGreaterThan(0);
+    expect(at).toBeGreaterThan(baAt);
+    expect(text.slice(baAt, at)).not.toContain(assumedSlot[0]!.answer);
+    expect(text.slice(baAt + 1).split('\n').find((l) => l.startsWith('## ')) ?? '').toBe(heading);
+    expect(text).toContain(`${heading}\n1. [R1] Question: Ai tạo slot khám?\n   Answer: Nhân viên phòng khám tạo và quản lý slot trong hệ thống.`);
+    expect(text.indexOf('## Operations')).toBeGreaterThan(at);
+    expect(user(build([]))).not.toContain(heading);
+  });
+
+  it('system prompts say how to read assumed answers: basis unknown for responsibilities, not stated by the BA for components', () => {
+    const [c] = buildComponentsMessages(clinic, { answered: [] }, analysis);
+    expect(c!.content).toContain(ASSUMED_ANSWERS_RULE.plain);
+    expect(c!.content).toContain("treat the BA's answers as part of the input");
+    // biking2 benchmark (29/11/2026): purposes stated assumed answers as fact while the responsibilities said unknown.
+    expect(c!.content).toContain('Keep details that come only from an assumed answer');
+    const [r] = buildResponsibilitiesMessages(clinic, { answered: [] }, analysis, kept);
+    expect(r!.content).toContain(ASSUMED_ANSWERS_RULE.basis);
+    expect(r!.content).toContain('`unknown`, never `explicit`');
+    expect(r!.content).toContain('`explicit`, `inferred` or `unknown`');
+  });
+
+  it('the step gives assumed answers to both calls and writes them into input.json', async () => {
+    const fake = fakeLlm(CLEAN);
+    await identifyComponents(clinic, analysis, { answered, assumed: assumedSlot, artefactDir: dir }, fake.deps);
+    for (const c of fake.calls) expect(c.messages[1]!.content).toContain(`## ${ASSUMED_ANSWERS_TITLE}`);
+    expect(readOut('input.json')).toEqual({ input: clinic, answered, assumed: assumedSlot, analysis });
+  });
+
   it('system prompts name the fields and forbid invention', () => {
-    const [c] = buildComponentsMessages(clinic, [], analysis);
+    const [c] = buildComponentsMessages(clinic, { answered: [] }, analysis);
     for (const word of ['`name`', '`kind`', '`purpose`', '`operationIds`', '`boundaryRationale`', '`external_system`', 'Do not invent']) expect(c!.content).toContain(word);
-    const [r] = buildResponsibilitiesMessages(clinic, [], analysis, kept);
+    const [r] = buildResponsibilitiesMessages(clinic, { answered: [] }, analysis, kept);
     for (const word of ['`componentId`', '`text`', '`requirementIds`', '`basis`', '`explicit`', '`inferred`', 'Do not invent']) expect(r!.content).toContain(word);
   });
 });
@@ -350,7 +391,7 @@ describe('normalize.ts', () => {
     }
   });
 
-  it('basis folds; an unknown word and the literal unknown become unknown with a mark', () => {
+  it('basis folds; an unknown word becomes unknown with a mark, the literal unknown stays without one', () => {
     expect(nr(resp({ basis: ' Explicit ' })).basis).toBe('explicit');
     expect(nr(resp({ basis: 'INFERRED' })).basis).toBe('inferred');
     expect('replaced' in nr(resp({ basis: 'INFERRED' }))).toBe(false);
@@ -359,7 +400,7 @@ describe('normalize.ts', () => {
     expect(m.replaced).toEqual({ basis: 'maybe' });
     const u = nr(resp({ basis: 'unknown' }));
     expect(u.basis).toBe('unknown');
-    expect(u.replaced).toEqual({ basis: 'unknown' });
+    expect('replaced' in u).toBe(false);
     const n = nr(resp({ basis: 5 }));
     expect(n.basis).toBe(5);
     expect('replaced' in n).toBe(false);
@@ -414,7 +455,7 @@ describe('step: calls and inputs', () => {
     for (const c of calls) expect(c.step).toBe('3-components');
     expect(toProviderSchema(calls[0]!.schema)).toEqual(toProviderSchema(buildComponentsSchema(['OP1', 'OP2', 'OP3', 'OP4'])));
     expect(toProviderSchema(calls[1]!.schema)).toEqual(toProviderSchema(buildResponsibilitiesSchema(['C1', 'C2'], ['R1', 'R2', 'R3', 'R4', 'R5'])));
-    expect(calls[0]!.messages).toEqual(buildComponentsMessages(clinic, answered, analysis));
+    expect(calls[0]!.messages).toEqual(buildComponentsMessages(clinic, { answered }, analysis));
     expect(calls[1]!.messages[1]!.content).toContain('Tra cứu dữ liệu');
     expect(calls[1]!.messages[1]!.content).toContain('Quản lý lịch hẹn');
   });
@@ -747,7 +788,7 @@ describe('step: artefacts', () => {
     const { result, calls } = await run([CLEAN_COMPONENTS, resps(resp({ text: ' Hủy lịch. ', basis: 'maybe' }))], { writeFiles: true });
     expect(calls.map((c) => c.artefactDir)).toEqual([join(dir, 'components'), join(dir, 'responsibilities')]);
     for (const sub of ['components', 'responsibilities']) expect(existsSync(join(dir, sub, 'raw.json'))).toBe(true);
-    expect(readOut('input.json')).toEqual({ input: clinic, answered, analysis });
+    expect(readOut('input.json')).toEqual({ input: clinic, answered, assumed: [], analysis });
     const normalized = readOut('normalized.json');
     expect(normalized.components).toHaveLength(2);
     expect(normalized.responsibilities).toEqual([{ componentId: 'C1', text: 'Hủy lịch.', requirementIds: ['R2'], basis: 'unknown', replaced: { basis: 'maybe' } }]);
@@ -775,7 +816,7 @@ describe('step: artefacts', () => {
     ['responsibilities not a list', analysis, [CLEAN_COMPONENTS, { responsibilities: 1 }] as Script],
   ])('writes all four files when: %s', async (_name, an, script) => {
     const result = await identifyComponents(clinic, an, { artefactDir: dir }, fakeLlm(script).deps);
-    expect(readOut('input.json')).toEqual({ input: clinic, answered: [], analysis: an });
+    expect(readOut('input.json')).toEqual({ input: clinic, answered: [], assumed: [], analysis: an });
     const normalized = readOut('normalized.json');
     expect(Array.isArray(normalized.components)).toBe(true);
     expect(Array.isArray(normalized.responsibilities)).toBe(true);

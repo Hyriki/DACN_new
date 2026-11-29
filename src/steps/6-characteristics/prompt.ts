@@ -1,11 +1,11 @@
 import type { CharacteristicRecord } from '../../contracts/characteristics.js';
-import type { AnsweredClarification } from '../../contracts/clarification.js';
+import type { AnsweredClarification, StepAnswers } from '../../contracts/clarification.js';
 import type { ComponentsOutput } from '../../contracts/components.js';
 import type { Constraint, Requirement, SystemInput } from '../../contracts/input.js';
 import type { InteractionsOutput } from '../../contracts/interactions.js';
 import type { SettledIssue } from '../../contracts/restructure.js';
 import type { OperationRecord, WorkflowAnalysis } from '../../contracts/workflows.js';
-import { definitions, PIPELINE_CONTEXT } from '../../contracts/glossary.js';
+import { ASSUMED_ANSWERS_RULE, ASSUMED_ANSWERS_TITLE, definitions, PIPELINE_CONTEXT } from '../../contracts/glossary.js';
 import type { ChatMessage } from '../../llm/structured.js';
 
 // Text only: no checks, no decisions.
@@ -14,7 +14,8 @@ const CONTEXT = `You analyse the architectural characteristics of the first logi
 
 ${PIPELINE_CONTEXT}`;
 
-const COMMON_RULES = `- Judge only on the input, the answered questions and the listed model; treat the answers as part of the input. Do not invent business facts, targets, loads, numbers or technologies the input does not state.
+const COMMON_RULES = `- Judge only on the input, the answers and the listed model; treat the BA's answers as part of the input. Do not invent business facts, targets, loads, numbers or technologies the input does not state.
+- ${ASSUMED_ANSWERS_RULE.plain}
 - In every text field, refer to components, operations and requirements by their names or in plain words. Do not write their ids in these texts; ids belong only in the id fields.`;
 
 const CHARACTERISTICS_SYSTEM = `${CONTEXT} In this step you identify the quality needs the requirements state and judge whether meeting them affects component boundaries, dependencies or coordination. You do not change the model and you do not choose technologies or deployment.
@@ -53,7 +54,7 @@ Rules:
 - \`reason\`: why the needs of the moving operations differ from those that stay.
 - \`benefit\`: how the new boundary could help. It does not prove that the parts can scale or be deployed independently.
 - \`tradeoffs\`: the costs compared with keeping the operations together, one sentence each: new dependencies, data freshness, coordination cost, rules that must stay consistent.
-- \`assumptions\`: each fact the proposal assumes that the input and the answers do not state, one sentence each; empty when there is none.
+- \`assumptions\`: each fact the proposal assumes that the input and the BA's answers do not state, one sentence each; empty when there is none.
 ${COMMON_RULES}
 - Write \`reason\`, \`benefit\`, \`tradeoffs\` and \`assumptions\` in the language the requirement texts are written in. Do not translate and do not switch to another language.
 
@@ -85,7 +86,7 @@ function section(title: string, body: string[]): string {
 }
 
 /** The whole input and the answers, as Markdown sections. */
-function inputSections(input: SystemInput, answered: readonly AnsweredClarification[]): string[] {
+function inputSections(input: SystemInput, answers: StepAnswers): string[] {
   const sections = [
     `# ${input.title}`,
     section('Context', [input.context]),
@@ -98,16 +99,14 @@ function inputSections(input: SystemInput, answered: readonly AnsweredClarificat
   ];
   const details = optionalLines(input.project_details ?? {}, '- ');
   if (details.length > 0) sections.push(section('Project details', details));
-  if (answered.length > 0) {
-    sections.push(
-      section(
-        'Questions already answered by the BA',
-        answered.map((a, index) => `${index + 1}. [${a.requirementIds.join(', ')}] Question: ${a.question}\n   Answer: ${a.answer}`),
-      ),
-    );
-  }
+  if (answers.answered.length > 0) sections.push(section('Questions already answered by the BA', answerLines(answers.answered)));
+  const assumed = answers.assumed ?? [];
+  if (assumed.length > 0) sections.push(section(ASSUMED_ANSWERS_TITLE, answerLines(assumed)));
   return sections;
 }
+
+const answerLines = (answers: readonly AnsweredClarification[]) =>
+  answers.map((a, index) => `${index + 1}. [${a.requirementIds.join(', ')}] Question: ${a.question}\n   Answer: ${a.answer}`);
 
 function operationSection(analysis: WorkflowAnalysis): string {
   const dataName = (id: string) => analysis.data.find((d) => d.id === id)?.name ?? id;
@@ -185,13 +184,13 @@ function settledSection(settled: readonly SettledIssue[]): string[] {
 
 export function buildCharacteristicsMessages(
   input: SystemInput,
-  answered: readonly AnsweredClarification[],
+  answers: StepAnswers,
   analysis: WorkflowAnalysis,
   components: ComponentsOutput,
   interactions: InteractionsOutput,
 ): ChatMessage[] {
   return messages(CHARACTERISTICS_SYSTEM, [
-    ...inputSections(input, answered),
+    ...inputSections(input, answers),
     operationSection(analysis),
     componentSection(components),
     dependencySection(interactions, components),
@@ -201,7 +200,7 @@ export function buildCharacteristicsMessages(
 
 export function buildProposalsMessages(
   input: SystemInput,
-  answered: readonly AnsweredClarification[],
+  answers: StepAnswers,
   analysis: WorkflowAnalysis,
   components: ComponentsOutput,
   interactions: InteractionsOutput,
@@ -209,7 +208,7 @@ export function buildProposalsMessages(
   settled: readonly SettledIssue[] = [],
 ): ChatMessage[] {
   return messages(PROPOSALS_SYSTEM, [
-    ...inputSections(input, answered),
+    ...inputSections(input, answers),
     operationSection(analysis),
     componentSection(components),
     dependencySection(interactions, components),

@@ -7,6 +7,7 @@ import { ComponentsOutput } from '../../contracts/components.js';
 import { Finding } from '../../contracts/finding.js';
 import { SystemInput } from '../../contracts/input.js';
 import { ConcernKind, ConcernRecord, InteractionRecord, InteractionsOutput, ScenarioKind, ScenarioRecord, ScenarioStatus } from '../../contracts/interactions.js';
+import { ASSUMED_ANSWERS_RULE, ASSUMED_ANSWERS_TITLE } from '../../contracts/glossary.js';
 import { MappingOutput } from '../../contracts/mapping.js';
 import { WorkflowAnalysis } from '../../contracts/workflows.js';
 import { toProviderSchema } from '../../llm/schema.js';
@@ -232,9 +233,9 @@ describe('contract.ts', () => {
 
 // ---------------------------------------------------------------------------
 describe('prompt.ts', () => {
-  const first = buildRelationshipsMessages(clinic, answered, analysis, components);
-  const second = buildScenariosMessages(clinic, answered, analysis, components, gold.relationships);
-  const third = buildConcernsMessages(clinic, answered, analysis, components, mapping, gold.relationships, gold.scenarios);
+  const first = buildRelationshipsMessages(clinic, { answered }, analysis, components);
+  const second = buildScenariosMessages(clinic, { answered }, analysis, components, gold.relationships);
+  const third = buildConcernsMessages(clinic, { answered }, analysis, components, mapping, gold.relationships, gold.scenarios);
   const all = [first, second, third];
   const headingsOf = (text: string) => text.split('\n').filter((l) => l.startsWith('## '));
   const INPUT_HEADINGS = ['## Context', '## Actors', '## Functional requirements', '## Non-functional requirements', '## Constraints', '## Operating conditions', '## Questions already answered by the BA', '## Operations', '## Workflows', '## Components'];
@@ -286,19 +287,50 @@ describe('prompt.ts', () => {
     expect(user).not.toContain('- [R1] covered');
   });
 
+  it('assumed answers get their own section right after the BA answers in all three calls', () => {
+    const assumed: AnsweredClarification[] = [{ question: 'Ai tạo slot khám?', requirementIds: ['R1'], answer: 'Nhân viên phòng khám tạo slot.' }];
+    const given = { answered, assumed };
+    const withAssumed = [
+      buildRelationshipsMessages(clinic, given, analysis, components),
+      buildScenariosMessages(clinic, given, analysis, components, gold.relationships),
+      buildConcernsMessages(clinic, given, analysis, components, mapping, gold.relationships, gold.scenarios),
+    ];
+    const heading = `## ${ASSUMED_ANSWERS_TITLE}`;
+    for (const m of withAssumed) {
+      const headings = headingsOf(m[1]!.content);
+      expect(headings[headings.indexOf('## Questions already answered by the BA') + 1]).toBe(heading);
+      expect(m[1]!.content).toContain(`${heading}\n1. [R1] Question: Ai tạo slot khám?\n   Answer: Nhân viên phòng khám tạo slot.`);
+    }
+    for (const m of all) expect(m[1]!.content).not.toContain(heading);
+  });
+
+  it('system prompts say how to read assumed answers: basis unknown for dependencies, not stated by the BA elsewhere', () => {
+    expect(first[0]!.content).toContain(ASSUMED_ANSWERS_RULE.basis);
+    for (const m of [second, third]) expect(m[0]!.content).toContain(ASSUMED_ANSWERS_RULE.plain);
+    for (const m of all) expect(m[0]!.content).toContain("treat the BA's answers as part of the input");
+  });
+
+  it('the step passes assumed answers to every call and writes them into input.json', async () => {
+    const assumed: AnsweredClarification[] = [{ question: 'Ai tạo slot khám?', requirementIds: ['R1'], answer: 'Nhân viên phòng khám tạo slot.' }];
+    const { calls } = await run({}, { assumed });
+    expect(calls.length).toBeGreaterThan(0);
+    for (const c of calls) expect(c.messages[1]!.content).toContain(`## ${ASSUMED_ANSWERS_TITLE}`);
+    expect(readOut('input.json').assumed).toEqual(assumed);
+  });
+
   it('an empty dependency list shows (none); no answers, no answers section', () => {
-    const user = buildScenariosMessages(clinic, [], analysis, components, [])[1]!.content;
+    const user = buildScenariosMessages(clinic, { answered: [] }, analysis, components, [])[1]!.content;
     expect(user).toContain('## Dependencies\n(none)');
     expect(user).not.toContain('## Questions already answered by the BA');
   });
 
   it('settled issues appear for scenarios and concerns only on a recheck', () => {
     const settled = [{ issueId: 'CN7', source: 'concern' as const, issueText: 'Kết quả không đạt.', decision: 'decline' as const, reason: 'BA chưa nói.', question: null }];
-    const plainScenarios = buildScenariosMessages(clinic, answered, analysis, components, gold.relationships);
-    const recheck = buildScenariosMessages(clinic, answered, analysis, components, gold.relationships, settled);
+    const plainScenarios = buildScenariosMessages(clinic, { answered }, analysis, components, gold.relationships);
+    const recheck = buildScenariosMessages(clinic, { answered }, analysis, components, gold.relationships, settled);
     expect(plainScenarios[1]!.content).not.toContain('Settled in earlier passes');
     expect(recheck[1]!.content).toContain('## Settled in earlier passes\n- (declined) Kết quả không đạt.\n  reason: BA chưa nói.');
-    const concerns = buildConcernsMessages(clinic, answered, analysis, components, mapping, gold.relationships, gold.scenarios, settled);
+    const concerns = buildConcernsMessages(clinic, { answered }, analysis, components, mapping, gold.relationships, gold.scenarios, settled);
     expect(concerns[1]!.content).toContain('## Settled in earlier passes');
     expect(recheck[0]!.content).toContain('Do not add a scenario only to show one of them again');
     expect(concerns[0]!.content).toContain('do not raise a concern that restates one of them');
@@ -317,11 +349,11 @@ describe('prompt.ts', () => {
   });
 
   it('mama-crm: every requirement, component and workflow is present', () => {
-    const user = buildScenariosMessages(mamaCrm, [], mamaAnalysis, mamaComponents, [])[1]!.content;
+    const user = buildScenariosMessages(mamaCrm, { answered: [] }, mamaAnalysis, mamaComponents, [])[1]!.content;
     for (const r of requirementsOf(mamaCrm)) expect(user).toContain(`[${r.id}]`);
     for (const c of mamaComponents.components) expect(user).toContain(`[${c.id}] ${c.name}`);
     for (const w of mamaAnalysis.workflows) expect(user).toContain(`[${w.id}] ${w.name}`);
-    expect(buildConcernsMessages(mamaCrm, [], mamaAnalysis, mamaComponents, mamaMapping, [], [])[1]!.content).toContain('## Uncovered obligations of the requirement mapping\n(none)');
+    expect(buildConcernsMessages(mamaCrm, { answered: [] }, mamaAnalysis, mamaComponents, mamaMapping, [], [])[1]!.content).toContain('## Uncovered obligations of the requirement mapping\n(none)');
   });
 });
 
@@ -709,7 +741,7 @@ describe('artefacts', () => {
     const { result, calls } = await run({}, {}, { writeFiles: true });
     expect(calls.map((c) => c.artefactDir)).toEqual(['relationships', 'scenarios', 'concerns'].map((n) => join(dir, n)));
     for (const n of ['relationships', 'scenarios', 'concerns']) expect(existsSync(join(dir, n, 'raw.json'))).toBe(true);
-    expect(readOut('input.json')).toEqual({ input: clinic, answered, analysis, components, mapping });
+    expect(readOut('input.json')).toEqual({ input: clinic, answered, assumed: [], analysis, components, mapping });
     expect(readOut('output.json')).toEqual({ ...result.output, calls: 3 });
     expect(readOut('findings.json')).toEqual(result.findings);
     expect(Object.keys(readOut('normalized.json'))).toEqual(['relationships', 'scenarios', 'concerns']);

@@ -1,8 +1,8 @@
-import type { AnsweredClarification } from '../../contracts/clarification.js';
+import type { AnsweredClarification, StepAnswers } from '../../contracts/clarification.js';
 import type { Constraint, Requirement, SystemInput } from '../../contracts/input.js';
 import type { IssueRecord, RestructuredModel, SettledIssue } from '../../contracts/restructure.js';
 import type { WorkflowAnalysis } from '../../contracts/workflows.js';
-import { BOUNDARY_CRITERIA, definitions, PIPELINE_CONTEXT } from '../../contracts/glossary.js';
+import { ASSUMED_ANSWERS_RULE, ASSUMED_ANSWERS_TITLE, BOUNDARY_CRITERIA, definitions, PIPELINE_CONTEXT } from '../../contracts/glossary.js';
 import type { ChatMessage } from '../../llm/structured.js';
 import { NEW_KEYS, targetKey } from './contract.js';
 
@@ -33,6 +33,7 @@ Rules:
 - Never answer a missing business fact with a responsibility that states it, guesses it, or says that the BA must decide it; ask the BA in \`declined\` instead.
 - \`Settled in earlier passes\` lists issues that earlier passes declined or asked the BA about. An open issue that restates one of them gets the same decision: decline it again with the same reason, or ask the same question.
 - Do not restate what the model already holds, and do not invent business facts, requirements, technologies or deployment.
+- ${ASSUMED_ANSWERS_RULE.basis}
 - In every text field, refer to components, operations and requirements by their names or in plain words, not by their ids.
 - Write every text in the language the requirement texts are written in. Do not translate.
 
@@ -48,7 +49,8 @@ Rules:
 - \`status\`: \`covered\` when the listed responsibilities state the whole obligation; \`partial\` when only part; \`not_covered\` when none; \`system_wide\` when the requirement is system-wide as defined above.
 - A responsibility that cites the requirement id is not by itself coverage: its text must actually state the obligation.
 - \`uncovered\`: one sentence stating the part no responsibility represents. Required for \`partial\` and \`not_covered\`; null otherwise.
-- Judge only on the input, the answered questions and the listed components. Do not invent business facts.
+- Judge only on the input, the answers and the listed components; treat the BA's answers as part of the input. Do not invent business facts.
+- ${ASSUMED_ANSWERS_RULE.plain}
 - Write \`uncovered\` in the language the requirement texts are written in. Do not translate.
 
 Answer with JSON only, following the given schema.`;
@@ -78,7 +80,7 @@ function section(title: string, body: string[]): string {
   return `## ${title}\n${body.length === 0 ? NONE : body.join('\n')}`;
 }
 
-function inputSections(input: SystemInput, answered: readonly AnsweredClarification[]): string[] {
+function inputSections(input: SystemInput, answers: StepAnswers): string[] {
   const sections = [
     `# ${input.title}`,
     section('Context', [input.context]),
@@ -90,16 +92,14 @@ function inputSections(input: SystemInput, answered: readonly AnsweredClarificat
   ];
   const details = optionalLines(input.project_details ?? {}, '- ');
   if (details.length > 0) sections.push(section('Project details', details));
-  if (answered.length > 0) {
-    sections.push(
-      section(
-        'Questions already answered by the BA',
-        answered.map((a, index) => `${index + 1}. [${a.requirementIds.join(', ')}] Question: ${a.question}\n   Answer: ${a.answer}`),
-      ),
-    );
-  }
+  if (answers.answered.length > 0) sections.push(section('Questions already answered by the BA', answerLines(answers.answered)));
+  const assumed = answers.assumed ?? [];
+  if (assumed.length > 0) sections.push(section(ASSUMED_ANSWERS_TITLE, answerLines(assumed)));
   return sections;
 }
+
+const answerLines = (answers: readonly AnsweredClarification[]) =>
+  answers.map((a, index) => `${index + 1}. [${a.requirementIds.join(', ')}] Question: ${a.question}\n   Answer: ${a.answer}`);
 
 function operationSection(analysis: WorkflowAnalysis): string {
   return section(
@@ -149,14 +149,14 @@ const messages = (system: string, sections: string[]): ChatMessage[] => [
 
 export function buildPatchMessages(
   input: SystemInput,
-  answered: readonly AnsweredClarification[],
+  answers: StepAnswers,
   analysis: WorkflowAnalysis,
   model: RestructuredModel,
   issues: readonly IssueRecord[],
   settled: readonly SettledIssue[] = [],
 ): ChatMessage[] {
   return messages(PATCH_SYSTEM, [
-    ...inputSections(input, answered),
+    ...inputSections(input, answers),
     operationSection(analysis),
     componentSection(model, analysis),
     dependencySection(model),
@@ -171,13 +171,13 @@ export function buildPatchMessages(
 
 export function buildRemapMessages(
   input: SystemInput,
-  answered: readonly AnsweredClarification[],
+  answers: StepAnswers,
   analysis: WorkflowAnalysis,
   model: RestructuredModel,
   targets: readonly string[],
 ): ChatMessage[] {
   return messages(REMAP_SYSTEM, [
-    ...inputSections(input, answered),
+    ...inputSections(input, answers),
     componentSection(model, analysis),
     section('Targets to map now', targets.map((key) => `- ${key}`)),
     ...languageSection(input, '`uncovered` sentence'),

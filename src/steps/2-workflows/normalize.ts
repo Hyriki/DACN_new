@@ -28,9 +28,14 @@ function normalizeList(value: unknown, map: (text: string) => string = (text) =>
 
 const isRecord = (raw: unknown): raw is Record<string, unknown> => typeof raw === 'object' && raw !== null && !Array.isArray(raw);
 
+/**
+ * A basis outside the list becomes 'unknown' and the original value is kept in
+ * `replaced.basis`, so the rules can tell it from an 'unknown' the LLM chose.
+ * A `replaced` key in the raw record is dropped: the key belongs to this module.
+ */
 export function normalizeOperation(raw: unknown, actors: readonly string[]): unknown {
   if (!isRecord(raw)) return raw;
-  const out: Record<string, unknown> = { ...raw };
+  const { replaced: _raw, ...out }: Record<string, unknown> = raw;
   if (typeof out.name === 'string') out.name = out.name.trim();
   const canonical = [...actors, SYSTEM_ACTOR];
   for (const field of OPERATION_LISTS) {
@@ -38,7 +43,12 @@ export function normalizeOperation(raw: unknown, actors: readonly string[]): unk
   }
   if (typeof out.basis === 'string') {
     const folded = out.basis.trim().toLowerCase();
-    out.basis = ['explicit', 'inferred', 'unknown'].includes(folded) ? folded : 'unknown';
+    if (['explicit', 'inferred', 'unknown'].includes(folded)) {
+      out.basis = folded;
+    } else {
+      out.replaced = { basis: out.basis.trim() };
+      out.basis = 'unknown';
+    }
   }
   return out;
 }

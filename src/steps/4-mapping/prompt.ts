@@ -1,8 +1,8 @@
-import type { AnsweredClarification } from '../../contracts/clarification.js';
+import type { AnsweredClarification, StepAnswers } from '../../contracts/clarification.js';
 import type { ComponentsOutput } from '../../contracts/components.js';
 import type { Constraint, Requirement, SystemInput } from '../../contracts/input.js';
 import type { WorkflowAnalysis } from '../../contracts/workflows.js';
-import { definitions, PIPELINE_CONTEXT } from '../../contracts/glossary.js';
+import { ASSUMED_ANSWERS_RULE, ASSUMED_ANSWERS_TITLE, definitions, PIPELINE_CONTEXT } from '../../contracts/glossary.js';
 import type { ChatMessage } from '../../llm/structured.js';
 import { targetKey } from './contract.js';
 
@@ -24,7 +24,8 @@ Rules:
 - \`status\`: \`covered\` when the listed responsibilities state the whole obligation; \`partial\` when they state only part of it; \`not_covered\` when no responsibility states it; \`system_wide\` when the requirement is system-wide as defined above. For a \`system_wide\` target, responsibilities it directly restricts may be listed as supporting.
 - A responsibility that cites the requirement id is not by itself coverage: the text of the responsibility must actually state the obligation.
 - \`uncovered\`: one sentence stating the part of the obligation that no responsibility represents. Required for \`partial\` and \`not_covered\`; null otherwise.
-- Judge only on the input, the answered questions and the listed components; treat the answers as part of the input. Do not invent business facts, responsibilities, components or technologies, and do not propose changes to the components.
+- Judge only on the input, the answers and the listed components; treat the BA's answers as part of the input. Do not invent business facts, responsibilities, components or technologies, and do not propose changes to the components.
+- ${ASSUMED_ANSWERS_RULE.plain}
 - Write \`uncovered\` in the language the requirement texts are written in. Do not translate.
 
 Answer with JSON only, following the given schema.`;
@@ -53,7 +54,7 @@ function section(title: string, body: string[]): string {
 }
 
 /** The whole input and the answers, as Markdown sections. */
-function inputSections(input: SystemInput, answered: readonly AnsweredClarification[]): string[] {
+function inputSections(input: SystemInput, answers: StepAnswers): string[] {
   const sections = [
     `# ${input.title}`,
     section('Context', [input.context]),
@@ -65,16 +66,14 @@ function inputSections(input: SystemInput, answered: readonly AnsweredClarificat
   ];
   const details = optionalLines(input.project_details ?? {}, '- ');
   if (details.length > 0) sections.push(section('Project details', details));
-  if (answered.length > 0) {
-    sections.push(
-      section(
-        'Questions already answered by the BA',
-        answered.map((a, index) => `${index + 1}. [${a.requirementIds.join(', ')}] Question: ${a.question}\n   Answer: ${a.answer}`),
-      ),
-    );
-  }
+  if (answers.answered.length > 0) sections.push(section('Questions already answered by the BA', answerLines(answers.answered)));
+  const assumed = answers.assumed ?? [];
+  if (assumed.length > 0) sections.push(section(ASSUMED_ANSWERS_TITLE, answerLines(assumed)));
   return sections;
 }
+
+const answerLines = (answers: readonly AnsweredClarification[]) =>
+  answers.map((a, index) => `${index + 1}. [${a.requirementIds.join(', ')}] Question: ${a.question}\n   Answer: ${a.answer}`);
 
 function componentBlocks(components: ComponentsOutput, analysis: WorkflowAnalysis): string {
   const names = new Map(analysis.operations.map((o) => [o.id, o.name]));
@@ -101,12 +100,12 @@ function componentBlocks(components: ComponentsOutput, analysis: WorkflowAnalysi
 
 export function buildMappingsMessages(
   input: SystemInput,
-  answered: readonly AnsweredClarification[],
+  answers: StepAnswers,
   analysis: WorkflowAnalysis,
   components: ComponentsOutput,
   batch: readonly string[],
 ): ChatMessage[] {
-  const sections = inputSections(input, answered);
+  const sections = inputSections(input, answers);
   sections.push(componentBlocks(components, analysis));
   sections.push(section('Targets to map now', batch.map((key) => `- ${key}`)));
   // Last, so it is the freshest instruction.

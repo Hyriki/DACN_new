@@ -20,6 +20,8 @@ const STEP = '5-interactions';
 export interface InteractionsOptions {
   /** Questions the BA has already answered. */
   answered?: readonly AnsweredClarification[];
+  /** Answers the pipeline assumed for questions the BA has not answered (pipeline/answers.ts); never the BA's. */
+  assumed?: readonly AnsweredClarification[];
   /**
    * The relationships of the current model, for a recheck after step 7: the
    * relationships call is skipped and the scenario and concern calls walk
@@ -88,13 +90,15 @@ export async function analyseInteractions(
 ): Promise<InteractionsResult> {
   const { artefactDir } = options;
   const answered = options.answered ?? [];
+  const assumed = options.assumed ?? [];
+  const answers = { answered, assumed };
   const componentIds = components.components.map((c) => c.id);
   const operationIds = analysis.operations.map((o) => o.id);
   const workflowIds = analysis.workflows.map((w) => w.id);
   const requirementIds = [...input.functional_requirements, ...input.non_functional_requirements, ...input.constraints].map((r) => r.id);
   const responsibilityIds = components.components.flatMap((c) => c.responsibilities.map((r) => r.id));
   const sources = buildSourceTable(input);
-  writeArtefact(artefactDir, 'input.json', { input, answered, analysis, components, mapping, ...(options.relationships === undefined ? {} : { relationships: options.relationships }), ...(options.settled === undefined ? {} : { settled: options.settled }) });
+  writeArtefact(artefactDir, 'input.json', { input, answered, assumed, analysis, components, mapping, ...(options.relationships === undefined ? {} : { relationships: options.relationships }), ...(options.settled === undefined ? {} : { settled: options.settled }) });
 
   const call = deps.callStructured ?? callStructured;
   let usage: Usage = { promptTokens: 0, completionTokens: 0, totalTokens: 0, reasoningTokens: null, cachedTokens: null };
@@ -173,7 +177,7 @@ export async function analyseInteractions(
       const first = await round(
         'relationships',
         buildRelationshipsSchema(componentIds, operationIds, requirementIds),
-        buildRelationshipsMessages(input, answered, analysis, components),
+        buildRelationshipsMessages(input, answers, analysis, components),
         (data) => normalizeRelationships(data, { componentIds, operationIds, requirementIds }),
         (records) => checkRelationships(records, { componentIds: new Set(componentIds), operationIds: new Set(operationIds), requirementIds: new Set(requirementIds) }),
         'REL',
@@ -201,7 +205,7 @@ export async function analyseInteractions(
       const second = await round(
         'scenarios',
         buildScenariosSchema(workflowIds, sources.keys, componentIds),
-        buildScenariosMessages(input, answered, analysis, components, relationships, options.settled ?? []),
+        buildScenariosMessages(input, answers, analysis, components, relationships, options.settled ?? []),
         (data) => normalizeScenarios(data, { workflowIds, sourceKeys: sources.keys, componentIds }),
         (records) => checkScenarios(records, { workflowIds: new Set(workflowIds), sourceKeys: new Set(sources.keys), componentIds: new Set(componentIds) }),
         'S',
@@ -236,7 +240,7 @@ export async function analyseInteractions(
           const third = await round(
             'concerns',
             buildConcernsSchema(componentIds, responsibilityIds, requirementIds),
-            buildConcernsMessages(input, answered, analysis, components, mapping, relationships, scenarios, options.settled ?? []),
+            buildConcernsMessages(input, answers, analysis, components, mapping, relationships, scenarios, options.settled ?? []),
             (data) => normalizeConcerns(data, { componentIds, responsibilityIds, requirementIds }),
             (records) => checkConcerns(records, { componentIds: new Set(componentIds), responsibilityIds: new Set(responsibilityIds), requirementIds: new Set(requirementIds) }),
             'CN',

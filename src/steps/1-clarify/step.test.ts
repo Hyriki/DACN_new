@@ -115,6 +115,20 @@ describe('1-clarify prompt', () => {
     }
   });
 
+  it('1c. the recommended option falls back to option 1, which the prompt defines as the least answer', () => {
+    // Before: "the one the input supports best, else the least" let identical calls on clinic pick different slot answers.
+    const system = buildMessages(clinic, [])[0]!.content;
+    expect(system).toContain('Option 1 is always the least answer');
+    expect(system).toContain('(b) otherwise "1"');
+  });
+
+  it('1d. what the context states wins over the least answer', () => {
+    // biking2 benchmark (29/11/2026): the context says a rider's location is shared, yet 3/3 runs recommended "only the biker sees it".
+    const system = buildMessages(clinic, [])[0]!.content;
+    expect(system).toContain('(a) the option that the context, a requirement');
+    expect(system).toContain('this wins over the least answer');
+  });
+
   it('2. with answered clarifications, contains each question and answer', () => {
     const without = buildMessages(clinic, [])[1]!.content;
     const withAnswers = buildMessages(clinic, answers.answers)[1]!.content;

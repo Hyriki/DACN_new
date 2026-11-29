@@ -60,7 +60,17 @@ export function buildSourceTable(input: SystemInput): SourceTable {
   return { keys: [...refs.keys()], refs };
 }
 
-/** Schema sent to the provider for an operations call. `unknown` is not offered for basis. */
+/** The keys of the functional requirements and their criteria: the only sources offered to a functional operations call. */
+export function functionalKeys(input: SystemInput, table: SourceTable): string[] {
+  const ids = new Set(input.functional_requirements.map((r) => r.id));
+  return table.keys.filter((key) => ids.has(table.refs.get(key)!.requirementId));
+}
+
+/**
+ * Schema sent to the provider for an operations call. `sourceKeys` is what this call may cite:
+ * functional keys for a functional batch, every key for the non-functional call. `unknown` is
+ * offered for basis: it marks an operation that rests on an assumed answer.
+ */
 export function buildOperationsSchema(actors: readonly string[], sourceKeys: readonly string[]) {
   return z.strictObject({
     operations: z.array(
@@ -71,7 +81,7 @@ export function buildOperationsSchema(actors: readonly string[], sourceKeys: rea
         reads: z.array(z.string()),
         writes: z.array(z.string()),
         rules: z.array(z.string()),
-        basis: Basis.exclude(['unknown']),
+        basis: Basis,
       }),
     ),
   });

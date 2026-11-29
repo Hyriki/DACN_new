@@ -12,6 +12,7 @@ export interface JobSpec {
   caseName: string;
   runId: string;
   phase: JobPhase;
+  /** False: run-case --fresh, every LLM call is new. True: cached responses are replayed. */
   useCache: boolean;
 }
 
@@ -58,7 +59,7 @@ export function createJobRunner(root: string, store: RunStore): JobRunner {
       const args = [
         '--import', 'tsx', 'src/cli/run-case.ts', spec.caseName,
         '--phase', spec.phase, '--run', spec.runId,
-        ...(spec.useCache ? ['--cache'] : []),
+        ...(spec.useCache ? [] : ['--fresh']),
       ];
       log(`\n$ run-case ${args.slice(3).join(' ')}  (${new Date().toISOString()})\n`);
       const child = spawn(process.execPath, args, { cwd: root, stdio: ['ignore', 'pipe', 'pipe'] });

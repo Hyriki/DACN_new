@@ -5,13 +5,15 @@ import { openRunStore } from '../store/pg-run-store.js';
 import { runOf } from '../store/run-store.js';
 import { Scratch } from '../store/scratch.js';
 
-// pnpm run-case <case> [--cache] [--phase all|clarify|build] [--run <id>] [--answers <file>]
+// pnpm run-case <case> [--fresh] [--phase all|clarify|build] [--run <id>] [--answers <file>]
 // Runs a case through the pipeline (pipeline/run.ts) and keeps the run in PostgreSQL (DATABASE_URL).
+// LLM responses are replayed from .cache/llm/ when the call is the same (model, messages, schema,
+// parameters, sample); a changed input or answer is a new call. --fresh calls the LLM for every step.
 // The UI server starts this same command as a child process, one phase at a time (server/jobs.ts).
 
 const ROOT = new URL('../../', import.meta.url);
 const NAME = /^[\w-]+$/;
-const USAGE = 'Usage: pnpm run-case <case> [--cache] [--phase all|clarify|build] [--run <id>] [--answers <file>]';
+const USAGE = 'Usage: pnpm run-case <case> [--fresh] [--phase all|clarify|build] [--run <id>] [--answers <file>]';
 
 async function main(): Promise<number> {
   const args = process.argv.slice(2);
@@ -36,7 +38,7 @@ async function main(): Promise<number> {
   // Stopped from the UI: keep what the step in flight has written (its request, a raw response).
   process.once('SIGTERM', () => void scratch.flush().catch(() => undefined).finally(() => process.exit(143)));
   try {
-    return await runCase({ caseName, phase, useCache: args.includes('--cache'), root: ROOT, ...(answersFile === undefined ? {} : { answersFile }) }, run, scratch);
+    return await runCase({ caseName, phase, useCache: !args.includes('--fresh'), root: ROOT, ...(answersFile === undefined ? {} : { answersFile }) }, run, scratch);
   } finally {
     // Also after a crash: what the failing step wrote is the first thing to look at.
     await scratch.flush().catch((error: Error) => console.error(`could not store the last artefacts: ${error.message}`));
