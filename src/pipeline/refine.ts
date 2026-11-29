@@ -43,7 +43,10 @@ export interface RefineResult {
 }
 
 export interface RefineOptions {
+  /** The BA's own answers. */
   answered: readonly AnsweredClarification[];
+  /** Answers assumed for questions the BA has not answered (answers.ts); kept apart from the BA's. */
+  assumed?: readonly AnsweredClarification[];
   /** Run directory; step N on revision R writes to `<runDir>/<step>/rev-<R>/`. */
   runDir: string;
   reasoningEffort?: ReasoningEffort;
@@ -82,6 +85,7 @@ export async function refine(
   const maxPasses = options.maxPasses ?? MAX_PASSES;
   const common = {
     answered: options.answered,
+    assumed: options.assumed ?? [],
     ...(options.reasoningEffort === undefined ? {} : { reasoningEffort: options.reasoningEffort }),
     ...(options.useCache === undefined ? {} : { useCache: options.useCache }),
   };

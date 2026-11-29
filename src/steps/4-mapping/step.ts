@@ -19,6 +19,8 @@ const DEFAULT_BATCH_SIZE = 20;
 export interface MappingOptions {
   /** Questions the BA has already answered. */
   answered?: readonly AnsweredClarification[];
+  /** Answers the pipeline assumed for questions the BA has not answered (pipeline/answers.ts); never the BA's. */
+  assumed?: readonly AnsweredClarification[];
   /** Where this step's artefacts go; every call gets its own sub-directory. */
   artefactDir: string;
   /** Distinguishes repeated runs of the same prompt in the cache. */
@@ -108,9 +110,11 @@ export async function mapRequirements(
   if (!Number.isInteger(batchSize) || batchSize < 1) throw new Error(`batchSize must be a positive integer, got ${batchSize}`);
   const { artefactDir } = options;
   const answered = options.answered ?? [];
+  const assumed = options.assumed ?? [];
+  const answers = { answered, assumed };
   const table = buildTargetTable(input);
   const responsibilityIds = components.components.flatMap((c) => c.responsibilities.map((r) => r.id));
-  writeArtefact(artefactDir, 'input.json', { input, answered, analysis, components });
+  writeArtefact(artefactDir, 'input.json', { input, answered, assumed, analysis, components });
 
   const call = deps.callStructured ?? callStructured;
   let usage: Usage = { promptTokens: 0, completionTokens: 0, totalTokens: 0, reasoningTokens: null, cachedTokens: null };
@@ -155,7 +159,7 @@ export async function mapRequirements(
     const requirements = [...input.functional_requirements, ...input.non_functional_requirements, ...input.constraints];
     for (let start = 0, n = 1; start < requirements.length; start += batchSize, n++) {
       const batch = requirements.slice(start, start + batchSize).flatMap((r) => [targetKey(r.id, null), ...r.acceptance_criteria.map((_, i) => targetKey(r.id, i))]);
-      const response = await ask(`mappings-${n}`, buildMappingsSchema(batch, responsibilityIds), buildMappingsMessages(input, answered, analysis, components, batch));
+      const response = await ask(`mappings-${n}`, buildMappingsSchema(batch, responsibilityIds), buildMappingsMessages(input, answers, analysis, components, batch));
       findings.push(...response.findings);
       if (!response.ok) {
         stopped = true;

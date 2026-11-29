@@ -77,7 +77,7 @@ export function normalizeResponsibility(raw: unknown, known: KnownIds): unknown 
   const replaced: Record<string, string> = {};
   if (typeof out.componentId === 'string') out.componentId = canonical(out.componentId, known.componentIds);
   out.requirementIds = normalizeIds(out.requirementIds, known.requirementIds);
-  foldEnum(out, 'basis', ['explicit', 'inferred'], 'unknown', replaced);
+  foldEnum(out, 'basis', ['explicit', 'inferred', 'unknown'], 'unknown', replaced);
   return finish(out, replaced);
 }
 

@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { CharacteristicsOutput } from '../../contracts/characteristics.js';
 import type { AnsweredClarification } from '../../contracts/clarification.js';
+import { ASSUMED_ANSWERS_RULE, ASSUMED_ANSWERS_TITLE } from '../../contracts/glossary.js';
 import { ComponentsOutput } from '../../contracts/components.js';
 import { Finding } from '../../contracts/finding.js';
 import { SystemInput } from '../../contracts/input.js';
@@ -172,9 +173,22 @@ describe('contract.ts', () => {
 // ---------------------------------------------------------------------------
 describe('prompt.ts', () => {
   const issues = collectIssues(model, mapping, interactions, characteristics);
-  const p = buildPatchMessages(clinic, answered, analysis, model, issues);
-  const r = buildRemapMessages(clinic, answered, analysis, gold.model, ['R2', 'R2#1']);
+  const p = buildPatchMessages(clinic, { answered }, analysis, model, issues);
+  const r = buildRemapMessages(clinic, { answered }, analysis, gold.model, ['R2', 'R2#1']);
   const headingsOf = (text: string) => text.split('\n').filter((l) => l.startsWith('## '));
+
+  it('assumed answers: own section right after the BA answers, and the rule in the system prompt', () => {
+    const assumed: AnsweredClarification[] = [{ question: 'Ai tạo slot khám?', requirementIds: ['R1'], answer: 'Nhân viên phòng khám tạo slot.' }];
+    const heading = `## ${ASSUMED_ANSWERS_TITLE}`;
+    for (const m of [buildPatchMessages(clinic, { answered, assumed }, analysis, model, issues), buildRemapMessages(clinic, { answered, assumed }, analysis, gold.model, ['R2', 'R2#1'])]) {
+      const headings = m[1]!.content.split('\n').filter((l) => l.startsWith('## '));
+      expect(headings[headings.indexOf('## Questions already answered by the BA') + 1]).toBe(heading);
+      expect(m[1]!.content).toContain(`${heading}\n1. [R1] Question: Ai tạo slot khám?`);
+    }
+    expect(p[0]!.content).toContain(ASSUMED_ANSWERS_RULE.basis);
+    expect(r[0]!.content).toContain(ASSUMED_ANSWERS_RULE.plain);
+    for (const m of [p, r]) expect(m[1]!.content).not.toContain(heading);
+  });
 
   it('headings in order, Output language last', () => {
     const base = ['## Context', '## Actors', '## Functional requirements', '## Non-functional requirements', '## Constraints', '## Operating conditions', '## Questions already answered by the BA'];

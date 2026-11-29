@@ -144,6 +144,24 @@ describe('refine', () => {
     expect(result.questions).toHaveLength(1);
   });
 
+  it("gives steps 5-7 the BA's answers and the assumed ones apart, on every revision", async () => {
+    const answered = [{ question: 'BA?', requirementIds: ['R1'], answer: 'Của BA.' }];
+    const assumed = [{ question: 'Giả định?', requirementIds: ['R2'], answer: 'Được giả định.' }];
+    const got: unknown[] = [];
+    const steps = fakeSteps({ issues: { 0: [ISSUE] } }).steps;
+    const wrap = <F extends (...args: any[]) => any>(f: F, at: number): F => (async (...args: any[]) => {
+      const { answered: a, assumed: s } = args[at];
+      got.push({ answered: a, assumed: s });
+      return f(...args);
+    }) as F;
+    steps.analyseInteractions = wrap(steps.analyseInteractions, 4);
+    steps.analyseCharacteristics = wrap(steps.analyseCharacteristics, 4);
+    steps.restructure = wrap(steps.restructure, 6);
+    await refine(input, analysis, components, mapping, { answered, assumed, runDir: '/run' }, steps);
+    expect(got).toHaveLength(5);
+    for (const g of got) expect(g).toEqual({ answered, assumed });
+  });
+
   it('a blocking recheck stops the loop and keeps the revision step 7 produced', async () => {
     const { result, seen } = await run({ issues: { 0: [ISSUE] }, block5: [1] });
     expect(order(seen)).toEqual(['5@rev-0', '6@rev-0', '7@rev-0', '5@rev-1']);

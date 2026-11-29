@@ -21,6 +21,8 @@ const PRIORITY_ORDER: readonly Priority[] = ['must', 'should', 'could'];
 export interface CharacteristicsOptions {
   /** Questions the BA has already answered. */
   answered?: readonly AnsweredClarification[];
+  /** Answers the pipeline assumed for questions the BA has not answered (pipeline/answers.ts); never the BA's. */
+  assumed?: readonly AnsweredClarification[];
   /** Issues earlier passes declined or asked the BA about; the proposals call does not propose a declined move again. */
   settled?: readonly SettledIssue[];
   /** Where this step's artefacts go; every call gets its own sub-directory. */
@@ -81,11 +83,13 @@ export async function analyseCharacteristics(
 ): Promise<CharacteristicsResult> {
   const { artefactDir } = options;
   const answered = options.answered ?? [];
+  const assumed = options.assumed ?? [];
+  const answers = { answered, assumed };
   const requirements = [...input.functional_requirements, ...input.non_functional_requirements, ...input.constraints];
   const requirementIds = requirements.map((r) => r.id);
   const operationIds = analysis.operations.map((o) => o.id);
   const componentIds = components.components.map((c) => c.id);
-  writeArtefact(artefactDir, 'input.json', { input, answered, analysis, components, interactions, ...(options.settled === undefined ? {} : { settled: options.settled }) });
+  writeArtefact(artefactDir, 'input.json', { input, answered, assumed, analysis, components, interactions, ...(options.settled === undefined ? {} : { settled: options.settled }) });
 
   const call = deps.callStructured ?? callStructured;
   let usage: Usage = { promptTokens: 0, completionTokens: 0, totalTokens: 0, reasoningTokens: null, cachedTokens: null };
@@ -131,7 +135,7 @@ export async function analyseCharacteristics(
     const first = await ask(
       'characteristics',
       buildCharacteristicsSchema(requirementIds, operationIds.length > 0 ? operationIds : ['(none)']),
-      buildCharacteristicsMessages(input, answered, analysis, components, interactions),
+      buildCharacteristicsMessages(input, answers, analysis, components, interactions),
     );
     findings.push(...first.findings);
     const records = first.ok ? normalizeCharacteristics(first.data, { requirementIds, operationIds }) : null;
@@ -170,7 +174,7 @@ export async function analyseCharacteristics(
         const second = await ask(
           'proposals',
           buildProposalsSchema(componentIds, operationIds, architectural.map((c) => c.id)),
-          buildProposalsMessages(input, answered, analysis, components, interactions, architectural, options.settled ?? []),
+          buildProposalsMessages(input, answers, analysis, components, interactions, architectural, options.settled ?? []),
         );
         findings.push(...second.findings);
         const proposalRecords = second.ok ? normalizeProposals(second.data, { componentIds, operationIds, characteristicIds: architectural.map((c) => c.id) }) : null;

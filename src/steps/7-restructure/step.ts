@@ -21,6 +21,8 @@ const STEP = '7-restructure';
 export interface RestructureOptions {
   /** Questions the BA has already answered. */
   answered?: readonly AnsweredClarification[];
+  /** Answers the pipeline assumed for questions the BA has not answered (pipeline/answers.ts); never the BA's. */
+  assumed?: readonly AnsweredClarification[];
   /** Issues earlier passes declined or turned into BA questions; an issue that restates one gets the same decision. */
   settled?: readonly SettledIssue[];
   /** Where this step's artefacts go; every call gets its own sub-directory. */
@@ -155,11 +157,13 @@ export async function restructure(
 ): Promise<RestructureResult> {
   const { artefactDir } = options;
   const answered = options.answered ?? [];
+  const assumed = options.assumed ?? [];
+  const answers = { answered, assumed };
   const requirementIds = [...input.functional_requirements, ...input.non_functional_requirements, ...input.constraints].map((r) => r.id);
   const table = buildTargetTable(input);
   const issues = collectIssues(model, mapping, interactions, characteristics, options.settled ?? []);
   const settled = options.settled ?? [];
-  writeArtefact(artefactDir, 'input.json', { input, answered, settled, analysis, model, mapping, interactions, characteristics });
+  writeArtefact(artefactDir, 'input.json', { input, answered, assumed, settled, analysis, model, mapping, interactions, characteristics });
 
   const call = deps.callStructured ?? callStructured;
   let usage: Usage = { promptTokens: 0, completionTokens: 0, totalTokens: 0, reasoningTokens: null, cachedTokens: null };
@@ -209,7 +213,7 @@ export async function restructure(
       requirementIds,
       issueIds: issues.map((i) => i.id),
     };
-    const first = await ask('patch', buildPatchSchema(ids), buildPatchMessages(input, answered, analysis, model, issues, settled));
+    const first = await ask('patch', buildPatchSchema(ids), buildPatchMessages(input, answers, analysis, model, issues, settled));
     findings.push(...first.findings);
     if (first.ok) {
       const lists = normalizePatch(first.data, { ...ids, componentIds: [...ids.componentIds, ...NEW_KEYS] });
@@ -293,7 +297,7 @@ export async function restructure(
       const targets = table.keys.filter((key) => openKeys.has(key) || !mappedKeys.has(key) || cited.has(table.refs.get(key)!.requirementId));
       const responsibilityIds = revised.components.flatMap((c) => c.responsibilities.map((r) => r.id));
       if (targets.length > 0 && responsibilityIds.length > 0) {
-        const second = await ask('remap', buildRemapSchema(targets, responsibilityIds), buildRemapMessages(input, answered, analysis, revised, targets));
+        const second = await ask('remap', buildRemapSchema(targets, responsibilityIds), buildRemapMessages(input, answers, analysis, revised, targets));
         findings.push(...second.findings);
         if (second.ok) {
           const records = normalizeMappings(second.data, { targetKeys: targets, responsibilityIds });
