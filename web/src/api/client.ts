@@ -1,14 +1,31 @@
-import type { CaseBrief, Finding, Job, RunBrief, RunDetail, RunHistory } from './types';
+import type { CaseBrief, Finding, Job, Providers, RunBrief, RunDetail, RunHistory, User } from './types';
 
 // Every call the UI makes to src/server/app.ts. A screen shows something wrong while the response
 // is right: the screen. The response itself is wrong: server/app.ts.
+
+/** A refused request: the HTTP status, the server's message and, for a 400, the field it blames. */
+export class ApiError extends Error {
+  constructor(message: string, readonly status: number, readonly field?: string) {
+    super(message);
+  }
+}
+
+/** Called when a request outside /api/auth/ answers 401: the session is gone. */
+let onUnauthorized: (() => void) | null = null;
+export const setUnauthorizedHandler = (handler: (() => void) | null) => {
+  onUnauthorized = handler;
+};
+const checkSession = (path: string, status: number) => {
+  if (status === 401 && !path.startsWith('/api/auth/')) onUnauthorized?.();
+};
 
 async function request<T>(path: string, init?: { body?: unknown }): Promise<T> {
   const res = await fetch(path, init?.body === undefined
     ? undefined
     : { method: 'POST', body: JSON.stringify(init.body), headers: { 'Content-Type': 'application/json' } });
+  checkSession(path, res.status);
   const data = await res.json().catch(() => ({}));
-  if (!res.ok && res.status !== 422) throw new Error(data?.error ?? `HTTP ${res.status}`);
+  if (!res.ok && res.status !== 422) throw new ApiError(data?.error ?? `HTTP ${res.status}`, res.status, data?.field);
   return data as T;
 }
 
@@ -16,7 +33,18 @@ const enc = encodeURIComponent;
 const runBase = (caseName: string, run: string) => `/api/cases/${enc(caseName)}/runs/${enc(run)}`;
 
 export const api = {
-  cases: () => request<{ cases: CaseBrief[]; job: Job | null; external: string | null }>('/api/cases'),
+  auth: {
+    providers: () => request<Providers>('/api/auth/providers'),
+    /** Throws an ApiError with status 401 when nobody is signed in. */
+    me: () => request<{ user: User }>('/api/auth/me'),
+    signup: (body: { email: string; password: string; name?: string }) => request<{ user: User }>('/api/auth/signup', { body }),
+    login: (body: { email: string; password: string }) => request<{ user: User }>('/api/auth/login', { body }),
+    logout: () => request<{ ok: boolean }>('/api/auth/logout', { body: {} }),
+    /** A page to navigate to, not a fetch: the server sends the browser on to GitHub. */
+    githubUrl: '/api/auth/github',
+  },
+  /** `busy`: a job runs on the server, even when it is someone else's (then `job` is null). */
+  cases: () => request<{ cases: CaseBrief[]; job: Job | null; external: string | null; busy?: boolean }>('/api/cases'),
   /** cases/<case>/input.json as it is on disk. */
   caseInput: (caseName: string) => request<unknown>(`/api/cases/${enc(caseName)}/input`),
   /** Step 0 on a candidate input; nothing is written. */
@@ -31,7 +59,9 @@ export const api = {
   run: (caseName: string, run: string) => request<RunDetail>(runBase(caseName, run)),
   /** A JSON artefact of the run, e.g. '5-interactions/rev-1/output.json'; null when the step did not write it. */
   file: async <T,>(caseName: string, run: string, path: string): Promise<T | null> => {
-    const res = await fetch(`${runBase(caseName, run)}/files/${path.split('/').map(enc).join('/')}`);
+    const url = `${runBase(caseName, run)}/files/${path.split('/').map(enc).join('/')}`;
+    const res = await fetch(url);
+    checkSession(url, res.status);
     if (res.status === 404) return null;
     if (!res.ok) throw new Error(`HTTP ${res.status} for ${path}`);
     return (await res.json()) as T;

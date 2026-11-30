@@ -4,7 +4,8 @@ import { Button, cx, INPUT, Sheet, TAG } from '../../ui';
 import type { Source } from './useCandidate';
 
 // Where the input of a new run comes from: a dropped .json file, pasted JSON, or a case that is
-// already under cases/. A given input also needs the name it will be saved under.
+// already under cases/ (the user's own, or a shared example). A given input also needs the name
+// it will be saved under.
 
 interface SourcePickerProps {
   cases: CaseBrief[];
@@ -87,7 +88,10 @@ function CaseOption({ item, on, onPick }: { item: CaseBrief; on: boolean; onPick
     <button type="button" role="radio" aria-checked={on} onClick={onPick}
       className={cx('grid min-h-11 grid-cols-[18px_minmax(0,1fr)_auto] items-center gap-2.5 rounded-[2px] px-3 py-1.5 text-left', on ? 'border-2 border-accent bg-accent-soft' : 'border border-rule bg-sheet hover:border-ink')}>
       <span aria-hidden className={cx('size-3.5 rounded-full bg-sheet', on ? 'border-4 border-accent' : 'border-[1.5px] border-ink')} />
-      <span className="min-w-0 truncate"><b className="font-semibold">{item.name}</b> · {item.title}</span>
+      <span className="flex min-w-0 items-center gap-2">
+        <span className="min-w-0 truncate"><b className="font-semibold">{item.name}</b> · {item.title}</span>
+        {item.owned === false && <span className="flex-none rounded-[2px] border border-rule px-1 font-mono text-tag uppercase tracking-[0.06em] text-muted">example</span>}
+      </span>
       <span className="font-mono text-meta text-ink-2">{item.requirements} req · {item.runs} run{item.runs === 1 ? '' : 's'}</span>
     </button>
   );

@@ -13,11 +13,18 @@ export type Artefact =
 export type Summary = Record<string, unknown>;
 
 export interface RunStore {
-  /** Creates the run when it does not exist yet; never touches one that does. */
-  ensureRun(caseName: string, runId: string): Promise<void>;
+  /**
+   * Creates the run when it does not exist yet; never touches one that does. `ownerId`: the user
+   * who started it from the UI (docs/adr/0004-accounts-and-per-user-data.md); a CLI run has none.
+   */
+  ensureRun(caseName: string, runId: string, ownerId?: string | null): Promise<void>;
   hasRun(caseName: string, runId: string): Promise<boolean>;
-  /** Run ids of a case, newest first (a run id is its start time). */
-  listRuns(caseName: string): Promise<string[]>;
+  /** Run ids of a case, newest first (a run id is its start time); with `ownerId`, only that user's. */
+  listRuns(caseName: string, ownerId?: string): Promise<string[]>;
+  /** The user who owns the run; null when it has no owner or does not exist. */
+  runOwner(caseName: string, runId: string): Promise<string | null>;
+  /** Gives every run without an owner to `ownerId` (`pnpm user claim`); returns how many. */
+  claimUnownedRuns(ownerId: string): Promise<number>;
   /** Runs whose summary says `running`, in any case. */
   listRunning(): Promise<{ caseName: string; runId: string; summary: Summary }[]>;
   readSummary(caseName: string, runId: string): Promise<Summary | null>;

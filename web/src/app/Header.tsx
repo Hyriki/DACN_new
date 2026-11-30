@@ -1,11 +1,13 @@
 import type { ReactNode } from 'react';
-import type { CaseBrief, Job, RunBrief, RunState } from '../api/types';
+import type { CaseBrief, Job, RunBrief, RunState, User } from '../api/types';
 import { fmtRun } from '../pipeline/format';
 import { Chevron, cx, LinkButton, Logo, Spinner, StateDot, stateText } from '../ui';
 import { HISTORY, isRunId, NEW_RUN, navigate, toHash, type Route } from './routes';
+import { UserMenu } from './UserMenu';
 
 // The bar at the top of every screen: which case and which run are on screen, the way to the
-// history of runs, the job that is running, and the way to a new run. Runs are picked on the
+// history of runs, the job that is running, the way to a new run, and who is signed in. Example
+// cases (shared, not the user's own) say so in the case list. Runs are picked on the
 // history screen, not in a drop-down: a run needs more than one line to tell it from the others.
 
 interface HeaderProps {
@@ -17,12 +19,14 @@ interface HeaderProps {
   job: Job | null;
   /** The run viewed last in this case: what the run chip shows on the history screen. */
   lastRun: string | null;
+  user: User;
+  onSignOut: () => void;
 }
 
 const SELECT = 'h-[30px] min-w-0 max-w-[200px] cursor-pointer appearance-none truncate rounded-[2px] border border-ink bg-sheet py-0 pl-2.5 pr-7 font-mono text-meta font-medium text-ink';
 const CHIP = 'inline-flex h-[30px] min-w-0 items-center gap-2 rounded-[2px] border px-2.5 font-mono text-meta font-medium no-underline';
 
-export function Header({ route, cases, runs, state, job, lastRun }: HeaderProps) {
+export function Header({ route, cases, runs, state, job, lastRun, user, onSignOut }: HeaderProps) {
   const { caseName, run } = route;
   const isNew = run === NEW_RUN;
   const isHistory = run === HISTORY;
@@ -44,7 +48,7 @@ export function Header({ route, cases, runs, state, job, lastRun }: HeaderProps)
           <select aria-label="Case" value={caseName ?? ''} className={SELECT}
             onChange={(e) => navigate({ caseName: e.target.value, run: isNew ? NEW_RUN : isHistory ? HISTORY : null, view: 'overview' })}>
             {!caseName && <option value="">none selected</option>}
-            {cases.map((c) => <option key={c.name} value={c.name}>{c.name}</option>)}
+            {cases.map((c) => <option key={c.name} value={c.name}>{c.name}{c.owned === false ? ' · example' : ''}</option>)}
           </select>
           <Chevron className="pointer-events-none absolute right-2.5 size-[10px]" />
         </label>
@@ -71,6 +75,7 @@ export function Header({ route, cases, runs, state, job, lastRun }: HeaderProps)
             + New run
           </LinkButton>
         )}
+        <UserMenu user={user} onSignOut={onSignOut} />
       </div>
     </header>
   );

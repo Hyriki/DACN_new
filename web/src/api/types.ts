@@ -14,7 +14,13 @@ export interface Job {
   phase: 'clarify' | 'build';
   startedAt: string;
 }
-export interface CaseBrief { name: string; title: string; requirements: number; runs: number }
+/** `owned` false: a shared example case, not the user's own. Absent from older servers. */
+export interface CaseBrief { name: string; title: string; requirements: number; runs: number; owned?: boolean }
+
+/** The signed-in user (/api/auth/me). */
+export interface User { id: string; email: string | null; name: string; avatarUrl: string | null }
+/** The ways to sign in the server offers (/api/auth/providers). */
+export interface Providers { password: boolean; github: boolean }
 export interface RunBrief {
   run: string;
   state: RunState;

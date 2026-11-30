@@ -1,49 +1,29 @@
-import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { MemoryRunStore } from '../store/memory-run-store.js';
+import type { MemoryRunStore } from '../store/memory-run-store.js';
 import { runOf } from '../store/run-store.js';
-import { createApp } from './app.js';
-import { BusyError, type ActiveJob, type JobRunner, type JobSpec } from './jobs.js';
+import { testServer, type FakeJobs, type Request } from './test-kit.js';
 
 // The API on a temporary root with cases/clinic/input.json copied from the repo, runs written by
 // hand into a store in memory, and a fake job runner instead of child processes. No LLM, no
-// PlantUML, no database.
+// PlantUML, no database. Every request is made by one signed-in user, who owns the runs written here.
 
-const REPO = new URL('../../', import.meta.url).pathname;
-
-class FakeJobs implements JobRunner {
-  started: JobSpec[] = [];
-  current: ActiveJob | null = null;
-  active = () => this.current;
-  start(spec: JobSpec) {
-    if (this.current) throw new BusyError(this.current);
-    this.started.push(spec);
-    this.current = { ...spec, startedAt: 'now' };
-    return this.current;
-  }
-  stop() {
-    const had = this.current !== null;
-    this.current = null;
-    return had;
-  }
-}
-
+let server: ReturnType<typeof testServer>;
 let root: string;
 let jobs: FakeJobs;
 let store: MemoryRunStore;
-/** Stores an artefact of a clinic run as run-case would; 'summary.json' is the run's summary. */
+let cookie: string;
+let userId: string;
+/** Stores an artefact of a clinic run of the signed-in user as run-case would; 'summary.json' is the run's summary. */
 const write = async (runId: string, path: string, value: unknown) => {
+  await store.ensureRun('clinic', runId, userId);
   const run = runOf(store, 'clinic', runId);
   if (path === 'summary.json') await run.writeSummary(value as Record<string, unknown>);
   else if (typeof value === 'string') await run.writeText(path, value);
   else await run.writeJson(path, value);
 };
-const call = (path: string, init?: { method?: string; body?: unknown }) =>
-  createApp(root, jobs, store).request(path, init?.body === undefined
-    ? { method: init?.method ?? 'GET' }
-    : { method: init.method ?? 'POST', body: JSON.stringify(init.body), headers: { 'Content-Type': 'application/json' } });
+const call = (path: string, init?: Request) => server.call(path, init, cookie);
 
 const ISSUES = [
   { id: 'I1', kind: 'business_gap', requirementIds: ['R2'], summary: 's', affects: 'a', question: 'Ai được hủy lịch?', neededBy: 'component_modelling', raisedBy: '1-clarify', status: 'open', answer: null },
@@ -62,11 +42,11 @@ const builtRun = async (id: string) => {
   await write(id, 'diagram.svg', '<svg/>');
 };
 
-beforeEach(() => {
-  root = mkdtempSync(join(tmpdir(), 'dacn-ui-'));
-  cpSync(join(REPO, 'cases/clinic/input.json'), join(root, 'cases/clinic/input.json'), { recursive: true });
-  jobs = new FakeJobs();
-  store = new MemoryRunStore();
+beforeEach(async () => {
+  server = testServer();
+  ({ root, jobs, store } = server);
+  cookie = await server.signUp('ba@example.org');
+  userId = (await (await call('/api/auth/me')).json()).user.id;
 });
 afterEach(() => rmSync(root, { recursive: true, force: true }));
 
@@ -196,7 +176,7 @@ describe('server API', () => {
     await write('cli', '0-input/output.json', {});
     await write('cli', 'summary.json', { phase: 'all', status: 'running', pid: process.pid, rows: [] });
     expect((await (await call('/api/cases/clinic/runs/cli')).json()).state).toBe('running');
-    expect((await (await call('/api/cases')).json()).external).toBe('clinic/cli');
+    expect(await (await call('/api/cases')).json()).toMatchObject({ external: null, busy: true, job: null });
     expect((await call('/api/cases/clinic/runs', { body: {} })).status).toBe(409);
     expect(jobs.started).toEqual([]);
   });

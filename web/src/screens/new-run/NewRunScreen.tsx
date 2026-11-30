@@ -5,7 +5,7 @@ import { BottomBar, Scroll } from '../../layout/Page';
 import { asInput, countRequirements } from '../../records/input';
 import { InputPreview } from '../../records/InputPreview';
 import { Button, cx, Empty, PageHead } from '../../ui';
-import { CASE_NAME, slug } from './case-name';
+import { CASE_NAME, RESERVED_NAMES, slug } from './case-name';
 import { InputCheck } from './InputCheck';
 import { SourcePicker } from './SourcePicker';
 import { useCandidate } from './useCandidate';
@@ -53,6 +53,7 @@ export function NewRunScreen({ cases, caseName, busy, onStarted, onTotal, refres
   const taken = given && cases.some((c) => c.name === name);
   const nameError = !given ? null
     : taken ? `Case ${name} already exists; its input.json is never overwritten. Choose another name.`
+    : RESERVED_NAMES.includes(name) ? `${name} is the address of a page of the studio. Choose another name.`
     : CASE_NAME.test(name) ? null : 'Invalid name.';
 
   const start = async () => {

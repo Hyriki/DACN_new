@@ -93,6 +93,26 @@ function contract(name: string, open: () => Promise<RunStore>, close: () => Prom
       expect((await run.ending('/findings.json')).map((a) => a.path)).toEqual(['1-clarify/findings.json', '5-interactions/rev-0/findings.json', '5-interactions/rev-1/findings.json']);
     });
 
+    it('keeps the owner a run was created with, lists runs per owner and gives unowned runs to a user', async () => {
+      await store.ensureRun('own', 'r1', 'u1');
+      await store.ensureRun('own', 'r2', 'u2');
+      await store.ensureRun('own', 'r3');
+      // Never changes the owner of a run that exists, nor does writing to it.
+      await store.ensureRun('own', 'r1', 'u2');
+      await runOf(store, 'own', 'r1').writeSummary({ status: 'done' });
+      await runOf(store, 'own', 'r1').appendText('console.log', 'x');
+      expect(await store.runOwner('own', 'r1')).toBe('u1');
+      expect(await store.runOwner('own', 'r3')).toBeNull();
+      expect(await store.runOwner('own', 'missing')).toBeNull();
+      expect(await store.listRuns('own', 'u1')).toEqual(['r1']);
+      expect(await store.listRuns('own', 'nobody')).toEqual([]);
+      expect(await store.listRuns('own')).toEqual(['r3', 'r2', 'r1']);
+      expect(await store.claimUnownedRuns('u3')).toBeGreaterThanOrEqual(1);
+      expect(await store.runOwner('own', 'r3')).toBe('u3');
+      expect(await store.runOwner('own', 'r2')).toBe('u2');
+      expect(await store.claimUnownedRuns('u4')).toBe(0);
+    });
+
     it('appends to a text artefact, creating the run and the artefact when needed', async () => {
       const run = runOf(store, 'log', 'r1');
       await run.appendText('console.log', 'one\n');
