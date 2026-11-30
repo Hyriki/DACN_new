@@ -1,5 +1,6 @@
 import { existsSync } from 'node:fs';
 import pg from 'pg';
+import { openPool } from './pg-pool.js';
 import type { Artefact, RunStore, Summary } from './run-store.js';
 
 // The run store on PostgreSQL (docs/adr/0002-runs-in-postgresql.md). Two tables: `runs`, one row per run
@@ -35,6 +36,9 @@ create table if not exists artefacts (
   check ((json is null) <> (text is null))
 );
 create index if not exists runs_running on runs (status) where status = 'running';
+-- The user who started the run from the UI (docs/adr/0004-accounts-and-per-user-data.md); null for a CLI run.
+alter table runs add column if not exists owner_id text;
+create index if not exists runs_owner on runs (owner_id, case_name);
 `;
 
 const ENSURE = 'insert into runs (case_name, run_id) values ($1, $2) on conflict do nothing';
@@ -48,26 +52,27 @@ export class PgRunStore implements RunStore {
 
   /** Connects and makes sure the tables exist. `schema` keeps a test apart from real runs. */
   static async open(url: string, schema?: string): Promise<PgRunStore> {
-    const pool = new pg.Pool({ connectionString: url, max: 4, ...(schema ? { options: `-c search_path=${schema}` } : {}) });
-    try {
-      await pool.query(SCHEMA);
-    } catch (error) {
-      await pool.end();
-      const where = url.replace(/\/\/[^@/]*@/, '//');
-      throw new Error(`PostgreSQL is not usable at ${where} (DATABASE_URL): ${(error as Error).message}. Create the database with \`pnpm db init\`.`);
-    }
-    return new PgRunStore(pool);
+    return new PgRunStore(await openPool(url, SCHEMA, schema));
   }
 
-  async ensureRun(caseName: string, runId: string) {
-    await this.pool.query(ENSURE, [caseName, runId]);
+  async ensureRun(caseName: string, runId: string, ownerId?: string | null) {
+    await this.pool.query('insert into runs (case_name, run_id, owner_id) values ($1, $2, $3) on conflict do nothing', [caseName, runId, ownerId ?? null]);
   }
   async hasRun(caseName: string, runId: string) {
     return (await this.pool.query('select 1 from runs where case_name = $1 and run_id = $2', [caseName, runId])).rowCount === 1;
   }
-  async listRuns(caseName: string) {
-    const res = await this.pool.query<{ run_id: string }>('select run_id from runs where case_name = $1 order by run_id desc', [caseName]);
+  async listRuns(caseName: string, ownerId?: string) {
+    const res = ownerId === undefined
+      ? await this.pool.query<{ run_id: string }>('select run_id from runs where case_name = $1 order by run_id desc', [caseName])
+      : await this.pool.query<{ run_id: string }>('select run_id from runs where case_name = $1 and owner_id = $2 order by run_id desc', [caseName, ownerId]);
     return res.rows.map((r) => r.run_id);
+  }
+  async runOwner(caseName: string, runId: string) {
+    const res = await this.pool.query<{ owner_id: string | null }>('select owner_id from runs where case_name = $1 and run_id = $2', [caseName, runId]);
+    return res.rows[0]?.owner_id ?? null;
+  }
+  async claimUnownedRuns(ownerId: string) {
+    return (await this.pool.query('update runs set owner_id = $1 where owner_id is null', [ownerId])).rowCount ?? 0;
   }
   async listRunning() {
     const res = await this.pool.query<{ case_name: string; run_id: string; summary: string }>(`select case_name, run_id, summary::text as summary from runs where status = 'running' order by case_name, run_id`);

@@ -100,6 +100,8 @@ Tài khoản Moonshot giới hạn 3 request mỗi phút và một request tại
 
 UI (chốt 19/11/2026; viết lại theo giao diện Blueprint 29/11/2026): Vite + React + Tailwind CSS v4 trong `web/` (token màu ở `web/src/styles.css`, component chỉ dùng utility class), API Hono trong `src/server/`; pipeline chạy trong child process `run-case --phase clarify|build`, một job một lúc. `pnpm ui` mở tại http://127.0.0.1:8787. UI đi theo cả hành trình của report Figure 4.1 (stage 4.2 → 4.8): stage chưa release hiện có khoá; release một stage thì khai báo ở `web/src/pipeline/stages.ts`.
 
+Tài khoản (chốt 29/11/2026, ADR 0004): đăng ký bằng email + mật khẩu hoặc GitHub OAuth, session cookie httpOnly; bảng `users`, `sessions`, `case_owners` và cột `runs.owner_id`. Mỗi user chỉ thấy case và run của mình; ba case trong repo là example dùng chung. Run tạo bằng CLI không có owner (`pnpm user claim <email>`).
+
 Không thêm: NestJS, Next.js, ORM, công cụ migration, queue, monorepo nhiều package.
 
 ## Cấu trúc thư mục

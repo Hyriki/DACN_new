@@ -22,6 +22,8 @@ export interface AppData {
   job: Job | null;
   /** A run-case started outside the UI that is still running, as "<case>/<run>". */
   external: string | null;
+  /** A job runs on the server; `job` is null when it belongs to another user. */
+  serverBusy: boolean;
   error: string | null;
   clearError: () => void;
   /** Reloads the lists (after a case was added). */
@@ -35,6 +37,7 @@ export function useAppData(route: Route): AppData {
   const [runs, setRuns] = useState<{ caseName: string; list: RunBrief[] } | null>(null);
   const [job, setJob] = useState<Job | null>(null);
   const [external, setExternal] = useState<string | null>(null);
+  const [serverBusy, setServerBusy] = useState(false);
   const [detail, setDetail] = useState<RunDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
   const { caseName, run } = route;
@@ -45,6 +48,7 @@ export function useAppData(route: Route): AppData {
       setCases(c.cases);
       setJob(c.job);
       setExternal(c.external);
+      setServerBusy(c.busy === true);
       if (caseName) setRuns({ caseName, list: (await api.runs(caseName)).runs });
     } catch (e) {
       setError((e as Error).message);
@@ -73,7 +77,7 @@ export function useAppData(route: Route): AppData {
     void loadDetail();
   }, [loadDetail]);
 
-  const busy = job !== null || external !== null || detail?.state === 'running';
+  const busy = job !== null || external !== null || serverBusy || detail?.state === 'running';
   useEffect(() => {
     if (!busy) return;
     const timer = setInterval(() => {
@@ -96,6 +100,7 @@ export function useAppData(route: Route): AppData {
     detail,
     job,
     external,
+    serverBusy,
     error,
     clearError: () => setError(null),
     refreshLists,

@@ -1,75 +1,125 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Hono, type Context } from 'hono';
-import { addCase, checkInput } from '../pipeline/add-case.js';
+import { prepareCase, checkInput, writeCase, type AddCaseResult } from '../pipeline/add-case.js';
 import { reviewRun } from '../pipeline/review-run.js';
 import type { RunStore } from '../store/run-store.js';
-import { BusyError, type ActiveJob, type JobRunner, type JobSpec } from './jobs.js';
+import type { PublicUser, UserStore } from '../store/user-store.js';
+import { authRoutes } from './auth-routes.js';
+import { githubRoutes, type GithubConfig } from './github.js';
+import { csrfGuard, requireUser } from './guard.js';
+import { BusyError, type JobRunner, type JobSpec, type ActiveJob } from './jobs.js';
+import { LoginLimiter } from './rate-limit.js';
 import { createRunView } from './run-view.js';
+import type { AppEnv } from './session.js';
 
 // The HTTP API of the UI (README "UI"): the routes and what each may do. Cases are files
 // (cases/<case>/input.json); runs are in the run store and are shown through run-view.ts.
 // The pipeline itself runs in a child process (jobs.ts). This file writes three things only:
 // a new case (pipeline/add-case.ts), the BA's answers of a run, and step 9 decisions
 // (pipeline/review-run.ts).
+// Every route but /api/auth/* and /api/health needs a session, and a user sees only their own
+// cases and runs plus the shipped example cases (docs/adr/0004-accounts-and-per-user-data.md);
+// anything else answers 404, as if it did not exist.
 
 const NAME = /^[\w-]+$/;
 /** One path segment of an artefact: a plain name, never '..'. */
 const SEGMENT = /^[\w-]+(\.[\w-]+)*$/;
 const REQUIREMENT_LISTS = ['functional_requirements', 'non_functional_requirements', 'constraints'];
+/** One job at a time on the whole server; the message never names another user's case or run. */
+const BUSY = 'Another run is in progress. Try again when it has finished.';
+/** Failed sign-ins per address before it is blocked for 15 minutes (per email it is 5). */
+const IP_MAX_FAILURES = 50;
 const readJson = (path: string): any => JSON.parse(readFileSync(path, 'utf8'));
 /** A case or run name that is not a plain name; answered with 400 before anything is read. */
 class BadName extends Error {}
 
-export function createApp(root: string, jobs: JobRunner, store: RunStore): Hono {
-  const app = new Hono();
+export interface AuthOptions {
+  /** Sign-in with GitHub; null or absent: only email and password. */
+  github?: GithubConfig | null;
+  /** APP_URL: the public address, for the GitHub callback and the Origin check. */
+  appUrl?: string | undefined;
+  fetch?: typeof fetch;
+  now?: () => Date;
+  limiter?: LoginLimiter;
+  ipLimiter?: LoginLimiter;
+}
+
+export function createApp(root: string, jobs: JobRunner, store: RunStore, users: UserStore, auth: AuthOptions = {}): Hono<AppEnv> {
+  const app = new Hono<AppEnv>();
+  const now = auth.now ?? (() => new Date());
   const view = createRunView(store, jobs);
   const checked = (name: string) => {
     if (!NAME.test(name)) throw new BadName(`bad name: ${name}`);
     return name;
   };
   const caseDir = (name: string) => join(root, 'cases', checked(name));
-  /** The run a request names. */
+  /** The run a request names; the middleware below has checked it is the user's. */
   const runOf = (c: Context) => view.of(checked(c.req.param('case')!), checked(c.req.param('run')!));
+  /** The active job when it is this user's run; someone else's job is only `busy`. */
+  const visibleJob = async (user: PublicUser): Promise<ActiveJob | null> => {
+    const job = jobs.active();
+    return job && (await store.runOwner(job.caseName, job.runId)) === user.id ? job : null;
+  };
+  const busy = async () => jobs.active() !== null || (await view.external()) !== null;
 
-  const startJob = async (c: Context, spec: JobSpec, ok: (job: ActiveJob) => Response) => {
-    const busy = jobs.active();
-    if (busy) return c.json({ error: new BusyError(busy).message, job: busy }, 409);
-    const other = await view.external();
-    if (other) return c.json({ error: `run-case ${other} is running outside the UI; wait for it to finish.` }, 409);
-    // The run exists from here on, so it is visible before run-case has stored anything.
-    await store.ensureRun(spec.caseName, spec.runId);
+  const startJob = async (c: Context<AppEnv>, spec: JobSpec, ok: (job: ActiveJob) => Response) => {
+    const user = c.get('user');
+    if (await busy()) return c.json({ error: BUSY, job: await visibleJob(user) }, 409);
+    // The run exists from here on, with its owner, so it is visible before run-case has stored anything.
+    await store.ensureRun(spec.caseName, spec.runId, user.id);
     try {
       return ok(jobs.start(spec));
     } catch (error) {
-      if (error instanceof BusyError) return c.json({ error: error.message, job: error.job }, 409);
+      if (error instanceof BusyError) return c.json({ error: BUSY, job: await visibleJob(user) }, 409);
       throw error;
     }
   };
 
+  // ------------------------------------------------------------------ sessions
+
+  app.use('/api/*', csrfGuard(auth.appUrl));
+  app.use('/api/*', requireUser(users, now));
+  app.get('/api/health', (c) => c.json({ ok: true }));
+  authRoutes(app, { users, limiter: auth.limiter ?? new LoginLimiter(), ipLimiter: auth.ipLimiter ?? new LoginLimiter(IP_MAX_FAILURES), now, githubEnabled: Boolean(auth.github) });
+  githubRoutes(app, { users, github: auth.github ?? null, appUrl: auth.appUrl, fetch: auth.fetch ?? fetch, now });
+
   // ------------------------------------------------------------------ cases
 
+  // A case exists for this user when its input.json does and it is an example or theirs.
   app.use('/api/cases/:case/*', async (c, next) => {
     const caseName = c.req.param('case');
-    if (!existsSync(join(caseDir(caseName), 'input.json'))) return c.json({ error: `case ${caseName} not found` }, 404);
+    const found = existsSync(join(caseDir(caseName), 'input.json')) && [null, c.get('user').id].includes(await users.caseOwner(caseName));
+    if (!found) return c.json({ error: `case ${caseName} not found` }, 404);
+    await next();
+  });
+  // A run exists for this user when it is theirs. Runs without an owner (from the CLI) are nobody's until `pnpm user claim`.
+  app.use('/api/cases/:case/runs/:run/*', async (c, next) => {
+    const owner = await store.runOwner(checked(c.req.param('case')), checked(c.req.param('run')));
+    if (owner === null || owner !== c.get('user').id) return c.json({ error: 'run not found' }, 404);
     await next();
   });
 
   app.get('/api/cases', async (c) => {
+    const user = c.get('user');
+    const owners = await users.caseOwners();
     const dir = join(root, 'cases');
     const names = readdirSync(dir, { withFileTypes: true })
       .filter((e) => e.isDirectory() && NAME.test(e.name) && existsSync(join(dir, e.name, 'input.json')))
-      .map((e) => e.name);
+      .map((e) => e.name)
+      .filter((name) => [undefined, user.id].includes(owners.get(name)));
     const cases = await Promise.all(names.map(async (name) => {
       const input = readJson(join(dir, name, 'input.json'));
       return {
         name,
         title: typeof input?.title === 'string' ? input.title : name,
         requirements: REQUIREMENT_LISTS.reduce((n, k) => n + (Array.isArray(input?.[k]) ? input[k].length : 0), 0),
-        runs: (await store.listRuns(name)).length,
+        owned: owners.get(name) === user.id,
+        runs: (await store.listRuns(name, user.id)).length,
       };
     }));
-    return c.json({ cases, job: jobs.active(), external: jobs.active() ? null : await view.external() });
+    // `external` used to name a CLI run; it is never named now, `busy` says that something runs.
+    return c.json({ cases, job: await visibleJob(user), external: null, busy: await busy() });
   });
 
   // Step 0 on a candidate input (a dropped file, pasted JSON, or a case's input), nothing written.
@@ -78,10 +128,28 @@ export function createApp(root: string, jobs: JobRunner, store: RunStore): Hono 
     return c.json(checkInput(body?.input));
   });
 
-  // A new case: cases/<name>/input.json, written once after step 0 passes.
+  // A new case: cases/<name>/input.json, written once after step 0 passes, owned by the user.
+  // One at a time, so two requests for one name cannot both pass the check before either writes.
+  let adding: Promise<unknown> = Promise.resolve();
   app.post('/api/cases', async (c) => {
     const body = await c.req.json().catch(() => null);
-    const result = addCase(root, typeof body?.name === 'string' ? body.name : '', body?.input);
+    const name = typeof body?.name === 'string' ? body.name : '';
+    const owner = c.get('user').id;
+    const work = adding.then(async (): Promise<AddCaseResult> => {
+      const prepared = prepareCase(root, name, body?.input);
+      if (!prepared.ok) return prepared;
+      // The owner is recorded before the file exists: the case is never listed as an example.
+      if (!(await users.claimCase(name, owner))) return { ok: false, reason: 'exists', message: `Case ${name} already exists; its input.json is not overwritten.`, findings: [] };
+      try {
+        writeCase(root, name, body?.input);
+      } catch (error) {
+        await users.releaseCase(name, owner);
+        throw error;
+      }
+      return prepared;
+    });
+    adding = work.catch(() => undefined);
+    const result = await work;
     if (result.ok) return c.json({ name: result.name, findings: result.findings }, 201);
     const status = result.reason === 'exists' ? 409 : result.reason === 'bad_name' ? 400 : 422;
     return c.json({ error: result.message, findings: result.findings }, status);
@@ -91,23 +159,24 @@ export function createApp(root: string, jobs: JobRunner, store: RunStore): Hono 
 
   // ------------------------------------------------------------------ runs: reading
 
+  /** The user's runs of the request's case. */
+  const ownRuns = async (c: Context<AppEnv>) => (await store.listRuns(c.req.param('case')!, c.get('user').id)).filter((id) => NAME.test(id));
+
   app.get('/api/cases/:case/runs', async (c) => {
     const caseName = c.req.param('case');
-    const ids = (await store.listRuns(caseName)).filter((id) => NAME.test(id));
-    return c.json({ runs: await Promise.all(ids.map((id) => view.brief(view.of(caseName, id)))) });
+    return c.json({ runs: await Promise.all((await ownRuns(c)).map((id) => view.brief(view.of(caseName, id)))) });
   });
 
   // The history screen: every run of the case with its cost and what it produced.
   app.get('/api/cases/:case/history', async (c) => {
     const caseName = c.req.param('case');
-    const ids = (await store.listRuns(caseName)).filter((id) => NAME.test(id));
-    return c.json({ runs: await Promise.all(ids.map((id) => view.history(view.of(caseName, id)))) });
+    return c.json({ runs: await Promise.all((await ownRuns(c)).map((id) => view.history(view.of(caseName, id)))) });
   });
 
   app.get('/api/cases/:case/runs/:run', async (c) => {
     const run = runOf(c);
     if (!(await view.exists(run))) return c.json({ error: 'run not found' }, 404);
-    return c.json(await view.detail(run));
+    return c.json(await view.detail(run, await visibleJob(c.get('user'))));
   });
 
   // One JSON artefact of the run, by the path it was stored under, e.g. files/5-interactions/rev-1/output.json.
@@ -132,7 +201,8 @@ export function createApp(root: string, jobs: JobRunner, store: RunStore): Hono 
 
   // ------------------------------------------------------------------ runs: starting, answering, reviewing
 
-  app.post('/api/job/stop', (c) => c.json({ stopped: jobs.stop() }));
+  // Stops the active job when it is the user's own run.
+  app.post('/api/job/stop', async (c) => c.json({ stopped: (await visibleJob(c.get('user'))) !== null && jobs.stop() }));
 
   // Starts a run: steps 0-1, then the run waits for answers. Cached LLM responses are replayed
   // unless the body says `useCache: false`, so the same case with the same answers gives the same model.
@@ -176,6 +246,10 @@ export function createApp(root: string, jobs: JobRunner, store: RunStore): Hono 
     return c.json(result, result.ok ? 201 : 422);
   });
 
-  app.onError((error, c) => c.json({ error: error.message }, error instanceof BadName ? 400 : 500));
+  app.onError((error, c) => {
+    if (error instanceof BadName) return c.json({ error: error.message }, 400);
+    console.error(error);
+    return c.json({ error: 'Something went wrong on the server.' }, 500);
+  });
   return app;
 }

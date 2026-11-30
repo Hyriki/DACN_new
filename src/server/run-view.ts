@@ -1,7 +1,7 @@
 import { dirname } from 'node:path';
 import { readReviews, reviewedPackage } from '../pipeline/review-run.js';
 import { runOf, type RunHandle, type RunStore } from '../store/run-store.js';
-import type { JobRunner } from './jobs.js';
+import type { ActiveJob, JobRunner } from './jobs.js';
 
 // How a stored run is shown: its state, the line it gets in a list, and everything the UI needs
 // on one screen. Nothing here writes; the routes in app.ts decide what a request may do.
@@ -97,8 +97,8 @@ export function createRunView(store: RunStore, jobs: JobRunner) {
     return found.sort((a, b) => a.step.localeCompare(b.step, 'en', { numeric: true }));
   };
 
-  /** Everything one run screen of the UI reads. */
-  const detail = async (run: RunHandle) => {
+  /** Everything one run screen of the UI reads; `job` is the active job as this user may see it. */
+  const detail = async (run: RunHandle, job: ActiveJob | null) => {
     const [line, summary, clarify, answers, model, hasSvg, found, pkg, reviews, log] = await Promise.all([
       brief(run), run.summary(), run.json('1-clarify/output.json'), run.json('answers.json'), run.json('model.json'),
       run.has('diagram.svg'), findings(run), reviewedPackage(run), readReviews(run), run.text('console.log'),
@@ -114,7 +114,7 @@ export function createRunView(store: RunStore, jobs: JobRunner) {
       package: pkg,
       reviews,
       log: (log ?? '').slice(-6000),
-      job: jobs.active(),
+      job,
     };
   };
 

@@ -53,6 +53,8 @@ fact, and nothing is decided without the reviewer.
 - **Review per revision.** Accept or reject a revision with a comment; earlier revisions are never overwritten.
 - **Reproducible.** Runs replay cached LLM responses by default, so the same input and answers give the same model;
   `--fresh` calls the LLM again. Every request, raw response and finding is stored with the run.
+- **Accounts.** Sign up with email and password or with GitHub; each user sees only their own cases and runs,
+  and the three shipped cases are shared examples ([ADR 0004](docs/adr/0004-accounts-and-per-user-data.md)).
 - **Measured.** `pnpm eval:stability` reports coverage, unsupported edges, label shares, grouping stability across
   runs and cost from the stored runs, without calling the LLM.
 
@@ -111,9 +113,35 @@ pnpm install
 cp .env.example .env          # set LLM_BASE_URL, LLM_API_KEY, LLM_MODEL (any OpenAI-compatible endpoint)
 curl -fsSL -o tools/plantuml.jar \
   https://repo1.maven.org/maven2/net/sourceforge/plantuml/plantuml/1.2026.10/plantuml-1.2026.10.jar
-pnpm db init                  # creates the database in DATABASE_URL and its two tables
+pnpm db init                  # creates the database in DATABASE_URL and its tables
 pnpm ui                       # builds the UI and serves it with the API at http://127.0.0.1:8787
 ```
+
+Open the address, create an account on the sign-up page and start a run on one of the example cases.
+
+<p align="center"><img src="docs/images/landing.png" alt="The landing page drawn as an engineering sheet: the biking2 component model across a framed drawing, the headline Requirements in, Architecture out as a section line, and a title block with Drawn LLM, Checked Code, Approved You and the sign-up button" width="800"></p>
+
+<details>
+<summary><b>Optional: sign in with GitHub</b></summary>
+
+Register an OAuth App at <https://github.com/settings/developers> with the callback URL
+`http://127.0.0.1:8787/api/auth/github/callback` (or `<APP_URL>/api/auth/github/callback` when the app is served
+elsewhere), then set `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` and, if needed, `APP_URL` in `.env`. The
+"Continue with GitHub" button appears once both are set.
+
+</details>
+
+<details>
+<summary><b>Runs made before accounts existed</b></summary>
+
+Runs stored before accounts were added, and runs started with `pnpm run-case` from the command line, have no owner
+and are visible to nobody. Give them to your account once:
+
+```bash
+pnpm user claim you@example.org
+```
+
+</details>
 
 Or run a case from the command line:
 
@@ -164,9 +192,9 @@ src/          Pipeline and API (Node, TypeScript)
   llm/          Everything that touches the provider: client, structured call, retry, log, cache
   steps/        One folder per pipeline step, each with the same set of files
   pipeline/     The only place that knows the order of the steps; the 7 → 5–6 loop; answers and assumptions
-  store/        Where runs live: RunStore on PostgreSQL, and in memory for tests
-  server/       HTTP API for the UI (Hono); runs run-case in a child process, one job at a time
-  cli/          Entry points: run-case, render, db
+  store/        Where runs and accounts live: RunStore and UserStore on PostgreSQL, and in memory for tests
+  server/       HTTP API for the UI (Hono): accounts and sessions, per-user access, run-case in a child process
+  cli/          Entry points: run-case, render, db, user
 web/          UI (Vite + React + Tailwind CSS v4), one folder per screen
 cases/        Inputs, gold fixtures and reference models per case
 eval/         Measurement scripts
@@ -208,7 +236,8 @@ Steps without an LLM (0, 8, 9) have no `prompt.ts` or `normalize.ts`. `8-render`
 <summary><b>What a run leaves behind</b></summary>
 
 Runs are stored in PostgreSQL ([ADR 0002](docs/adr/0002-runs-in-postgresql.md)): table `runs` (one row per run with
-its `summary`) and table `artefacts` (one row per file, keyed by case, run and path). A step only writes files into
+its `summary` and `owner_id`) and table `artefacts` (one row per file, keyed by case, run and path). Accounts live in
+`users`, `sessions` and `case_owners` ([ADR 0004](docs/adr/0004-accounts-and-per-user-data.md)). A step only writes files into
 the directory it is given; the pipeline stores them after every step under the same path.
 
 ```text
@@ -256,6 +285,9 @@ the directory it is given; the pipeline stores them after every step under the s
 | Review blocked or recorded wrongly | `9-review/<time>/findings.json` | `steps/9-review/rules.ts` |
 | A step ran but its artefacts are not in the database | table `artefacts` | `store/scratch.ts`, then `store/pg-run-store.ts` |
 | Run history missing or wrong columns | `/api/cases/<case>/history` | `server/run-view.ts`, then `web/src/screens/history/` |
+| Sign-in, sign-up or session answers 401 / 403 / 429 unexpectedly | the `/api/auth/...` response | `server/auth-routes.ts`, `server/guard.ts` (session, CSRF), `server/session.ts`, `server/rate-limit.ts` |
+| GitHub sign-in fails | redirect to `#/login?error=github`, server log | `server/github.ts` |
+| A user sees another user's case or run, or not their own | `/api/cases`, `case_owners`, `runs.owner_id` | `server/app.ts`, `store/pg-run-store.ts`, `store/pg-user-store.ts` |
 | A screen shows something wrong | the `/api/...` response in the Network tab | wrong response: `server/`; right response: `web/src/screens/<screen>/` |
 
 Rule IDs starting with `STEP<n>-` lead to exactly one `steps/<n>-*/rules.ts`. Rule IDs starting with `LLM-` come
@@ -292,6 +324,9 @@ pnpm typecheck
 pnpm ui               # build web/ and serve UI + API at http://127.0.0.1:8787
 pnpm server           # API only; for UI development also run `pnpm web` (Vite on :5173, proxies /api)
 pnpm db init          # create the database of DATABASE_URL (default postgres://localhost:5432/dacn) and its tables
+pnpm user add <email> [--name <name>] [--password-stdin]   # create an account from the command line
+pnpm user list
+pnpm user claim <email>                                     # give every run without an owner to this account
 pnpm run-case <case> [--fresh] [--phase all|clarify|build] [--run <id>] [--answers <file>]
 pnpm render <case> [gold|reference]   # step 8 only, on cases/<case>/<gold|reference>/model.json
 pnpm eval:stability <case> [--runs a,b] [--last N] [--model name]

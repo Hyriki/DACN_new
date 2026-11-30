@@ -26,14 +26,22 @@ export type AddCaseResult =
   | { ok: true; name: string; findings: Finding[] }
   | { ok: false; reason: 'bad_name' | 'exists' | 'invalid'; message: string; findings: Finding[] };
 
-export function addCase(root: string, name: string, raw: unknown): AddCaseResult {
+/** Every check of addCase, without writing: the server records the case's owner in between. */
+export function prepareCase(root: string, name: string, raw: unknown): AddCaseResult {
   if (!CASE_NAME.test(name)) {
     return { ok: false, reason: 'bad_name', message: 'Case name must be 1-40 characters of a-z, 0-9 and "-", starting with a letter or digit.', findings: [] };
   }
-  const dir = join(root, 'cases', name);
-  if (existsSync(dir)) return { ok: false, reason: 'exists', message: `Case ${name} already exists; its input.json is not overwritten.`, findings: [] };
+  if (existsSync(join(root, 'cases', name))) return { ok: false, reason: 'exists', message: `Case ${name} already exists; its input.json is not overwritten.`, findings: [] };
   const { ok, findings } = checkInput(raw);
   if (!ok) return { ok: false, reason: 'invalid', message: 'The input has blocking findings from step 0.', findings };
-  writeArtefact(dir, 'input.json', raw);
   return { ok: true, name, findings };
+}
+
+/** Writes cases/<name>/input.json of a case prepareCase accepted. */
+export const writeCase = (root: string, name: string, raw: unknown): void => writeArtefact(join(root, 'cases', name), 'input.json', raw);
+
+export function addCase(root: string, name: string, raw: unknown): AddCaseResult {
+  const result = prepareCase(root, name, raw);
+  if (result.ok) writeCase(root, name, raw);
+  return result;
 }

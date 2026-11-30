@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { HISTORY, isRunId, NEW_RUN, parseHash, toHash, type Route } from './routes';
+import { RESERVED_NAMES } from '../screens/new-run/case-name';
+import { HISTORY, isRunId, NEW_RUN, parseHash, RESERVED, screenFor, toHash, type Route } from './routes';
 
 describe('routes', () => {
   const cases: [string, Route][] = [
@@ -27,5 +28,47 @@ describe('routes', () => {
     expect(isRunId(NEW_RUN)).toBe(false);
     expect(isRunId(HISTORY)).toBe(false);
     expect(isRunId(null)).toBe(false);
+  });
+
+  it('ignores the query of an address', () => {
+    expect(parseHash('#/clinic/r1?x=1')).toEqual({ caseName: 'clinic', run: 'r1', view: 'overview' });
+  });
+});
+
+describe('screenFor', () => {
+  const pick = (hash: string, signedIn: boolean) => {
+    const { shown, redirect, inPlace } = screenFor(hash, signedIn);
+    return { shown, redirect, inPlace };
+  };
+
+  it('shows the landing page at the root when signed out', () => {
+    for (const hash of ['', '#', '#/', '#/welcome']) expect(pick(hash, false)).toEqual({ shown: 'landing', redirect: null, inPlace: false });
+  });
+
+  it('shows the sign-in and sign-up pages when signed out, with the error of the address', () => {
+    expect(screenFor('#/login?error=github', false)).toEqual({ shown: 'login', error: 'github', redirect: null, inPlace: false });
+    expect(screenFor('#/login', false).error).toBeNull();
+    expect(pick('#/signup', false)).toEqual({ shown: 'signup', redirect: null, inPlace: false });
+  });
+
+  it('asks to sign in, in place, for an address of the studio when signed out', () => {
+    for (const hash of ['#/clinic', '#/clinic/r1/5-interactions/rev-1', '#/new', '#/clinic/runs'])
+      expect(pick(hash, false)).toEqual({ shown: 'login', redirect: null, inPlace: true });
+  });
+
+  it('sends a signed-in user from the sign-in and sign-up pages into the studio', () => {
+    expect(pick('#/login', true)).toEqual({ shown: 'studio', redirect: '/', inPlace: false });
+    expect(pick('#/signup', true)).toEqual({ shown: 'studio', redirect: '/', inPlace: false });
+    expect(pick('#/login?error=github', true).redirect).toBe('/');
+  });
+
+  it('keeps the studio for a signed-in user, and the landing page at #/welcome', () => {
+    for (const hash of ['', '#/', '#/clinic', '#/clinic/r1', '#/new']) expect(pick(hash, true)).toEqual({ shown: 'studio', redirect: null, inPlace: false });
+    expect(pick('#/welcome', true)).toEqual({ shown: 'landing', redirect: null, inPlace: false });
+  });
+
+  it('reserves the names of the pages, so no case can hide behind one', () => {
+    expect(RESERVED).toEqual(expect.arrayContaining(['new', 'runs', 'welcome', 'login', 'signup']));
+    expect([...RESERVED_NAMES].sort()).toEqual([...RESERVED].sort());
   });
 });
