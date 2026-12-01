@@ -4,7 +4,7 @@ import { cx, Lock } from '../ui';
 
 // The journey from the input to the deployment diagram as one line of stations
 // (pipeline/track.ts decides which). Round stations are steps of the stage in focus, square ones
-// are whole stages, dashed ones with a lock beside the name are stages that are not released.
+// are whole stages, dashed ones with a lock are not released, and accent stations are connected demo stages.
 // Ink line: done. Light line: released, not run yet. Dashed line: not released.
 
 const MARK: Record<Station['status'], string> = {
@@ -14,10 +14,11 @@ const MARK: Record<Station['status'], string> = {
   failed: 'border-bad bg-bad text-white',
   idle: 'border-ink bg-sheet text-ink',
   locked: 'border-dashed border-lock bg-sheet text-lock',
+  available: 'border-accent bg-accent-soft text-accent',
 };
 const SUB = { muted: 'text-muted', wait: 'text-wait', accent: 'text-accent', bad: 'text-bad' };
 const STATUS_TEXT: Record<Station['status'], string> = {
-  done: 'done', running: 'running', waiting: 'waiting', failed: 'failed', idle: 'not run', locked: 'not released',
+  done: 'done', running: 'running', waiting: 'waiting', failed: 'failed', idle: 'not run', locked: 'not released', available: 'ready to open',
 };
 const HALO = 'shadow-[0_0_0_4px_var(--color-accent-halo)]';
 const NO_HALO = 'shadow-[0_0_0_4px_var(--color-sheet)] group-hover:shadow-[0_0_0_4px_var(--color-line-2)]';
@@ -30,7 +31,7 @@ function markClass(s: Station): string {
     s.shape === 'stage' ? 'rounded-[7px]' : 'rounded-full',
     MARK[s.status],
     s.selected && s.status === 'done' && '!border-accent !bg-accent',
-    s.selected && (s.status === 'idle' || s.status === 'locked') && '!border-accent !text-accent',
+    s.selected && (s.status === 'idle' || s.status === 'locked' || s.status === 'available') && '!border-accent !text-accent',
     s.selected ? HALO : s.status !== 'running' && NO_HALO,
   );
 }
@@ -69,7 +70,7 @@ export function Track({ model, onPick }: { model: TrackModel; onPick: (view: Vie
             <span aria-hidden className="h-px min-w-4 flex-1 bg-line" />
           </span>
         )}
-        <span className="absolute right-0 top-0 hidden font-mono text-tag text-muted lg:block">◆ output diagram · lock = not released</span>
+        <span className="absolute right-0 top-0 hidden font-mono text-tag text-muted lg:block">◆ output diagram · lock = not connected</span>
 
         <span aria-hidden className={cx(LINE, 'h-0.5 bg-ink')} style={{ left: at(0), width: span(0, reached) }} />
         <span aria-hidden className={cx(LINE, 'h-0.5 bg-line')} style={{ left: at(from), width: span(from, released) }} />

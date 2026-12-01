@@ -52,7 +52,8 @@ export function ResultScreen() {
       <Scroll fill className="lg:h-full lg:grid-cols-[minmax(0,1fr)_348px] lg:grid-rows-[minmax(0,1fr)] lg:gap-x-6">
         <div className="flex min-h-0 min-w-0 flex-col gap-3">
           <PageHead tag={TAG} title={`${plural(model.components.length, 'component')}, ${plural(model.relationships.length, 'dependency', 'dependencies')}`}
-            right={<Exports rev={rev} svg={svg} puml={api.pumlUrl(caseName, run)} model={`/api/cases/${caseName}/runs/${run}/files/model.json`} />} />
+            right={<Exports rev={rev} svg={svg} puml={api.pumlUrl(caseName, run)} model={`/api/cases/${caseName}/runs/${run}/files/model.json`}
+              onQuantum={() => go('stage-4.4')} />} />
           {detail.hasSvg
             ? <Canvas src={svg} components={model.components} counts={counts} focus={focus} onFocus={setFocus} />
             : <Empty>Step 8 could not draw a diagram.</Empty>}
@@ -75,18 +76,23 @@ export function ResultScreen() {
 }
 
 /** The drawn revision and the files of the result. */
-const Exports = ({ rev, svg, puml, model }: { rev: number; svg: string; puml: string; model: string }) => (
+const Exports = ({ rev, svg, puml, model, onQuantum }: {
+  rev: number; svg: string; puml: string; model: string; onQuantum: () => void;
+}) => (
   <span className="flex flex-wrap items-center gap-3 font-mono text-meta">
     <span className="border border-ink bg-ink px-2.5 py-1 font-semibold text-white">rev {rev}</span>
     <a href={svg} target="_blank" rel="noreferrer">SVG</a>
     <a href={puml} target="_blank" rel="noreferrer">PlantUML</a>
     <a href={model} target="_blank" rel="noreferrer">model.json</a>
+    <button type="button" onClick={onQuantum} className="border border-ink bg-ink px-3 py-1.5 font-semibold text-white">
+      4.4 Review → 4.5 Quantum
+    </button>
   </span>
 );
 
 /** What comes after the initial component diagram: the first stage that is not released. */
 const NextStage = ({ onOpen }: { onOpen: () => void }) => (
   <button type="button" onClick={onOpen} className="border-0 bg-transparent p-0 font-semibold text-ink-2 underline decoration-dotted underline-offset-2">
-    4.4 Refinement · not released
+    4.4 Refinement & Human Review
   </button>
 );

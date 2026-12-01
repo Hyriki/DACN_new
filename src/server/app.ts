@@ -3,15 +3,18 @@ import { join } from 'node:path';
 import { Hono, type Context } from 'hono';
 import { prepareCase, checkInput, writeCase, type AddCaseResult } from '../pipeline/add-case.js';
 import { reviewRun } from '../pipeline/review-run.js';
-import type { RunStore } from '../store/run-store.js';
+import { LlmReviewBlocked, LlmReviewUnavailable, runLlmReview, type LlmReviewArtifact } from '../pipeline/llm-review.js';
+import { HandoffRefused, quantumStatus, sendQuantumHandoff, type HandoffRecord, type QuantumStatus } from '../pipeline/quantum-handoff.js';
+import { runOf, type RunStore } from '../store/run-store.js';
 import type { PublicUser, UserStore } from '../store/user-store.js';
 import { authRoutes } from './auth-routes.js';
 import { githubRoutes, type GithubConfig } from './github.js';
 import { csrfGuard, requireUser } from './guard.js';
 import { BusyError, type JobRunner, type JobSpec, type ActiveJob } from './jobs.js';
 import { LoginLimiter } from './rate-limit.js';
+import { AnswersLimits, bodySizeGuard, HandoffRequest, InFlight, LlmReviewRequest, parseBody, ReviewLimits } from './input-guard.js';
 import { createRunView } from './run-view.js';
-import type { AppEnv } from './session.js';
+import { startSession, type AppEnv } from './session.js';
 
 // The HTTP API of the UI (README "UI"): the routes and what each may do. Cases are files
 // (cases/<case>/input.json); runs are in the run store and are shown through run-view.ts.
@@ -37,6 +40,8 @@ class BadName extends Error {}
 export interface AuthOptions {
   /** Sign-in with GitHub; null or absent: only email and password. */
   github?: GithubConfig | null;
+  /** Enables the no-account local demo entry. The production server never enables this. */
+  localDemoAuth?: boolean;
   /** APP_URL: the public address, for the GitHub callback and the Origin check. */
   appUrl?: string | undefined;
   fetch?: typeof fetch;
@@ -45,7 +50,17 @@ export interface AuthOptions {
   ipLimiter?: LoginLimiter;
 }
 
-export function createApp(root: string, jobs: JobRunner, store: RunStore, users: UserStore, auth: AuthOptions = {}): Hono<AppEnv> {
+export interface AppOptions extends AuthOptions {
+  /** Test seam for the local advisory review. Production uses the configured Ollama-compatible provider. */
+  runLlmReview?: (input: { root: string; run: ReturnType<typeof runOf>; revision: number; maxIterations?: number }) => Promise<LlmReviewArtifact>;
+  /** Test seams for the Quantum handoff folder (default: <repo>/.runtime/quantum-handoff). */
+  sendQuantumHandoff?: (root: string, run: ReturnType<typeof runOf>, revision: number) => Promise<HandoffRecord>;
+  quantumStatus?: (root: string, run: ReturnType<typeof runOf>) => Promise<QuantumStatus>;
+  /** Minimum gap between two model reviews started by one user; default 5 s. */
+  reviewGapMs?: number;
+}
+
+export function createApp(root: string, jobs: JobRunner, store: RunStore, users: UserStore, auth: AppOptions = {}): Hono<AppEnv> {
   const app = new Hono<AppEnv>();
   const now = auth.now ?? (() => new Date());
   const view = createRunView(store, jobs);
@@ -62,6 +77,8 @@ export function createApp(root: string, jobs: JobRunner, store: RunStore, users:
     return job && (await store.runOwner(job.caseName, job.runId)) === user.id ? job : null;
   };
   const busy = async () => jobs.active() !== null || (await view.external()) !== null;
+  // One local model: one review at a time over the whole server, and not twice in a row by one user.
+  const reviews = new InFlight(auth.reviewGapMs ?? 5000, 1);
 
   const startJob = async (c: Context<AppEnv>, spec: JobSpec, ok: (job: ActiveJob) => Response) => {
     const user = c.get('user');
@@ -78,9 +95,20 @@ export function createApp(root: string, jobs: JobRunner, store: RunStore, users:
 
   // ------------------------------------------------------------------ sessions
 
+  app.use('/api/*', bodySizeGuard());
   app.use('/api/*', csrfGuard(auth.appUrl));
   app.use('/api/*', requireUser(users, now));
   app.get('/api/health', (c) => c.json({ ok: true }));
+  app.get('/api/auth/demo', async (c) => {
+    if (!auth.localDemoAuth) return c.notFound();
+    const email = 'demo@local.test';
+    const existing = await users.userByEmail(email);
+    const demoUser = existing ?? await users.createUser({
+      id: 'local-demo', email, name: 'Local demo', passwordHash: null, githubId: null, avatarUrl: null,
+    });
+    await startSession(c, users, demoUser, now());
+    return c.redirect('/');
+  });
   authRoutes(app, { users, limiter: auth.limiter ?? new LoginLimiter(), ipLimiter: auth.ipLimiter ?? new LoginLimiter(IP_MAX_FAILURES), now, githubEnabled: Boolean(auth.github) });
   githubRoutes(app, { users, github: auth.github ?? null, appUrl: auth.appUrl, fetch: auth.fetch ?? fetch, now });
 
@@ -176,7 +204,8 @@ export function createApp(root: string, jobs: JobRunner, store: RunStore, users:
   app.get('/api/cases/:case/runs/:run', async (c) => {
     const run = runOf(c);
     if (!(await view.exists(run))) return c.json({ error: 'run not found' }, 404);
-    return c.json(await view.detail(run, await visibleJob(c.get('user'))));
+    const quantum = await (auth.quantumStatus ?? quantumStatus)(root, run).catch(() => null);
+    return c.json({ ...await view.detail(run, await visibleJob(c.get('user'))), quantum });
   });
 
   // One JSON artefact of the run, by the path it was stored under, e.g. files/5-interactions/rev-1/output.json.
@@ -218,6 +247,8 @@ export function createApp(root: string, jobs: JobRunner, store: RunStore, users:
   app.post('/api/cases/:case/runs/:run/answers', async (c) => {
     const run = runOf(c);
     if (!(await view.exists(run))) return c.json({ error: 'run not found' }, 404);
+    const limits = await parseBody(c, AnswersLimits);
+    if (!limits.ok) return limits.response;
     const state = await view.state(run);
     const summary = await run.summary();
     const canBuild = state === 'awaiting_answers' || (summary?.phase === 'build' && (state === 'failed' || state === 'interrupted'));
@@ -242,8 +273,62 @@ export function createApp(root: string, jobs: JobRunner, store: RunStore, users:
     const run = runOf(c);
     if (!(await view.exists(run))) return c.json({ error: 'run not found' }, 404);
     if ((await view.state(run)) === 'running') return c.json({ error: 'run is still running' }, 409);
+    const limits = await parseBody(c, ReviewLimits);
+    if (!limits.ok) return limits.response;
     const result = await reviewRun(run, await c.req.json().catch(() => null));
     return c.json(result, result.ok ? 201 : 422);
+  });
+
+  // Stage 4.4: the advisory review loop on the local model. Refused before any call when the body,
+  // the revision or the input guard says no; never writes a Human Review decision.
+  app.post('/api/cases/:case/runs/:run/llm-review', async (c) => {
+    const run = runOf(c);
+    if (!(await view.exists(run))) return c.json({ error: 'run not found' }, 404);
+    if ((await view.state(run)) === 'running') return c.json({ error: 'run is still running' }, 409);
+    const body = await parseBody(c, LlmReviewRequest);
+    if (!body.ok) return body.response;
+    const { revision, maxIterations } = body.data;
+    const model = await run.json('model.json');
+    if (!model || model.revision !== revision) return c.json({ error: 'revision is not the current component model' }, 409);
+    const key = `${run.caseName}/${run.runId}`;
+    const refused = reviews.begin(key, c.get('user').id);
+    if (refused) return c.json({ error: refused.error }, refused.status);
+    try {
+      const artifact = await (auth.runLlmReview ?? runLlmReview)({ root, run, revision, ...(maxIterations ? { maxIterations } : {}) });
+      await run.writeJson(`10-llm-review/rev-${revision}/calls/${artifact.callId}/output.json`, artifact);
+      await run.writeJson(`10-llm-review/rev-${revision}/output.json`, artifact);
+      return c.json({ artifact });
+    } catch (error) {
+      if (error instanceof LlmReviewBlocked) return c.json({ error: error.message, status: 'BLOCKED_BY_INPUT_GUARD', inputGuard: error.inputGuard }, 422);
+      const message = error instanceof LlmReviewUnavailable ? error.message : 'The local model review could not be completed.';
+      if (!(error instanceof LlmReviewUnavailable)) console.error(error);
+      return c.json({ error: message, status: 'UNAVAILABLE', provenance: 'NONE' }, 503);
+    } finally {
+      reviews.end(key);
+    }
+  });
+
+  // Stage 4.5: build the package on the server and put it in Quantum Studio's inbox folder.
+  app.post('/api/cases/:case/runs/:run/quantum-handoff', async (c) => {
+    const run = runOf(c);
+    if (!(await view.exists(run))) return c.json({ error: 'run not found' }, 404);
+    if ((await view.state(run)) === 'running') return c.json({ error: 'run is still running' }, 409);
+    const body = await parseBody(c, HandoffRequest);
+    if (!body.ok) return body.response;
+    try {
+      const handoff = await (auth.sendQuantumHandoff ?? sendQuantumHandoff)(root, run, body.data.revision);
+      return c.json({ handoff }, 201);
+    } catch (error) {
+      if (error instanceof HandoffRefused) return c.json({ error: error.message }, 409);
+      throw error;
+    }
+  });
+
+  // What Quantum Studio reported back for the latest package of this run.
+  app.get('/api/cases/:case/runs/:run/quantum-status', async (c) => {
+    const run = runOf(c);
+    if (!(await view.exists(run))) return c.json({ error: 'run not found' }, 404);
+    return c.json(await (auth.quantumStatus ?? quantumStatus)(root, run));
   });
 
   app.onError((error, c) => {

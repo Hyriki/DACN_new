@@ -31,6 +31,23 @@ describe('sign-up, sign-in and sign-out', () => {
     }
   });
 
+  it('keeps no-account demo sign-in disabled by default', async () => {
+    const { call } = open();
+    expect((await call('/api/auth/demo')).status).toBe(404);
+  });
+
+  it('creates a local demo session only when explicitly enabled', async () => {
+    const { call, users } = open([], { localDemoAuth: true });
+    const response = await call('/api/auth/demo');
+    expect(response.status).toBe(302);
+    expect(response.headers.get('location')).toBe('/');
+    const cookie = cookieOf(response)!;
+    expect(await json(call('/api/auth/me', {}, cookie))).toMatchObject({
+      user: { id: 'local-demo', email: 'demo@local.test', name: 'Local demo' },
+    });
+    expect(await users.userById('local-demo')).toMatchObject({ passwordHash: null });
+  });
+
   it('signs up with a normalised email and a default name, and sets an httpOnly session cookie', async () => {
     const { call, users } = open();
     const res = await call('/api/auth/signup', { body: { email: '  BA@Example.ORG ', password: 'long enough' } });

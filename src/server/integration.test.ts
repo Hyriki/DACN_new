@@ -1,0 +1,128 @@
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import type { LlmReviewArtifact } from '../pipeline/llm-review.js';
+import { runOf } from '../store/run-store.js';
+import { testServer } from './test-kit.js';
+
+// Stage 4.4/4.5 routes: the guarded model review and the Quantum handoff through the shared folder.
+
+const gold = (name: string) => JSON.parse(readFileSync(new URL(`../../cases/clinic/gold/${name}.json`, import.meta.url), 'utf8'));
+const input = JSON.parse(readFileSync(new URL('../../cases/clinic/input.json', import.meta.url), 'utf8'));
+
+let server: ReturnType<typeof testServer>;
+let cookie: string;
+let shared: string;
+const call = (path: string, init?: Parameters<typeof server.call>[1]) => server.call(path, init, cookie);
+const RUN = '/api/cases/clinic/runs/r1';
+
+const artifact = (overrides: Partial<LlmReviewArtifact> = {}) => ({
+  schemaVersion: '1.1.0', status: 'PROPOSED', caseId: 'clinic', runId: 'r1', revision: 0, callId: 'loop-1', createdAt: '2026-12-01T00:00:00.000Z',
+  provenance: 'LLM_PROPOSAL', model: 'qwen3:4b', recommendation: 'revision_recommended', summary: 's', findings: [],
+  sourceAudit: { unknownSourceIds: [], duplicateSourceIds: [], unknownRecordIds: [], droppedReferences: [], entailment: 'NOT_MEASURED' },
+  call: null, providerFindings: [], humanDecision: null,
+  loop: { maxIterations: 3, iterations: [], selectedIteration: 1, stopReason: 'converged', gate: 'PASSED', remainingIssues: [] },
+  inputGuard: { flags: [], approxTokens: 100, budgetTokens: 9000, compaction: 'none' }, prechecks: [],
+  ...overrides,
+}) as LlmReviewArtifact;
+
+async function start(options: Parameters<typeof testServer>[1] = {}) {
+  server = testServer(['clinic'], { reviewGapMs: 0, ...options });
+  cookie = await server.signUp('demo@example.org');
+  const userId = (await (await call('/api/auth/me')).json() as any).user.id;
+  await server.store.ensureRun('clinic', 'r1', userId);
+  const run = runOf(server.store, 'clinic', 'r1');
+  await run.writeSummary({ phase: 'build', status: 'done', useCache: false, rows: [] });
+  await run.writeJson('0-input/output.json', input);
+  await run.writeJson('2-workflows/output.json', gold('2-workflows').analysis);
+  await run.writeJson('4-mapping/output.json', gold('4-mapping').output);
+  await run.writeJson('5-interactions/rev-0/output.json', gold('5-interactions').output);
+  await run.writeJson('6-characteristics/rev-0/output.json', gold('6-characteristics').output);
+  await run.writeJson('model.json', { revision: 0, stopped: 'no_issues', openIssueIds: [], ...gold('model') });
+  await run.writeText('diagram.svg', '<svg/>');
+  return run;
+}
+
+beforeEach(() => {
+  shared = mkdtempSync(join(tmpdir(), 'quantum-shared-'));
+  process.env.QUANTUM_HANDOFF_DIR = shared;
+});
+afterEach(() => {
+  delete process.env.QUANTUM_HANDOFF_DIR;
+  rmSync(server.root, { recursive: true, force: true });
+  rmSync(shared, { recursive: true, force: true });
+});
+
+describe('model review guard', () => {
+  it('refuses malformed bodies with 400 and names the field', async () => {
+    await start({ runLlmReview: async () => artifact() });
+    for (const body of [{}, { revision: -1 }, { revision: 'x' }, { revision: 0, maxIterations: 9 }, { revision: 0, extra: true }]) {
+      const res = await call(`${RUN}/llm-review`, { body });
+      expect(res.status, JSON.stringify(body)).toBe(400);
+    }
+    const res = await call(`${RUN}/llm-review`, { body: { revision: 0, maxIterations: 9 } });
+    expect(await res.json()).toMatchObject({ field: 'maxIterations' });
+  });
+
+  it('passes maxIterations through and stores the loop result', async () => {
+    let asked: unknown;
+    const run = await start({ runLlmReview: async (input) => { asked = input.maxIterations; return artifact(); } });
+    const res = await call(`${RUN}/llm-review`, { body: { revision: 0, maxIterations: 2 } });
+    expect(res.status).toBe(200);
+    expect(asked).toBe(2);
+    expect(await run.json('10-llm-review/rev-0/output.json')).toMatchObject({ loop: { stopReason: 'converged' } });
+  });
+
+  it('allows one review at a time and spaces out starts per user', async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    await start({ reviewGapMs: 60_000, runLlmReview: async () => { await gate; return artifact(); } });
+    const first = call(`${RUN}/llm-review`, { body: { revision: 0 } });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect((await call(`${RUN}/llm-review`, { body: { revision: 0 } })).status).toBe(409);
+    release();
+    expect((await first).status).toBe(200);
+    expect((await call(`${RUN}/llm-review`, { body: { revision: 0 } })).status).toBe(429);
+  });
+
+  it('answers 422 with the guard report when the input guard blocks the review', async () => {
+    const { LlmReviewBlocked } = await import('../pipeline/llm-review.js');
+    await start({ runLlmReview: async () => { throw new LlmReviewBlocked('too large', { flags: [{ code: 'INPUT-TOO-LARGE', severity: 'block', message: 'too large', recordIds: [] }], approxTokens: 99999, budgetTokens: 9000, compaction: 'workflows+scenarios+criteria' }); } });
+    const res = await call(`${RUN}/llm-review`, { body: { revision: 0 } });
+    expect(res.status).toBe(422);
+    expect(await res.json()).toMatchObject({ status: 'BLOCKED_BY_INPUT_GUARD', inputGuard: { approxTokens: 99999 } });
+  });
+
+  it('caps Human Review comments and BA answers', async () => {
+    await start();
+    expect((await call(`${RUN}/reviews`, { body: { revision: 0, decision: 'accept', comment: 'x'.repeat(4001) } })).status).toBe(400);
+    expect((await call(`${RUN}/answers`, { body: { answers: [{ issueId: 'I1', answer: 'x'.repeat(4001) }] } })).status).toBe(400);
+  });
+
+  it('refuses a body above the size limit with 413', async () => {
+    await start();
+    const res = await call('/api/check-input', { body: { input: 'x'.repeat(2 * 1024 * 1024 + 10) } });
+    expect(res.status).toBe(413);
+  });
+});
+
+describe('quantum handoff routes', () => {
+  it('sends only an accepted revision, then shows Quantum’s receipt on the run', async () => {
+    await start();
+    expect((await call(`${RUN}/quantum-handoff`, { body: { revision: 0 } })).status).toBe(409);
+    expect((await call(`${RUN}/reviews`, { body: { revision: 0, decision: 'accept', comment: 'ok' } })).status).toBe(201);
+    expect((await call(`${RUN}/quantum-handoff`, { body: { revision: 0, extra: 1 } })).status).toBe(400);
+
+    const sent = await call(`${RUN}/quantum-handoff`, { body: { revision: 0 } });
+    expect(sent.status).toBe(201);
+    const { handoff } = await sent.json() as any;
+    expect(handoff.file.startsWith(join(shared, 'inbox'))).toBe(true);
+    expect(existsSync(handoff.file)).toBe(true);
+
+    const status = await (await call(`${RUN}/quantum-status`)).json() as any;
+    expect(status).toMatchObject({ handoff: { handoffId: handoff.handoffId }, receipt: null });
+    const detail = await (await call(RUN)).json() as any;
+    expect(detail.quantum.handoff.handoffId).toBe(handoff.handoffId);
+  });
+});

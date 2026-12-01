@@ -1,0 +1,214 @@
+import { createHash, randomBytes } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { z } from 'zod';
+import { SystemInput } from '../contracts/input.js';
+import type { RunHandle } from '../store/run-store.js';
+import { readReviews } from './review-run.js';
+
+// Stage 4.5 handoff without a download/upload step: the server builds the package from the run's
+// own artefacts (the browser cannot change it), checks it, and writes it to a folder that Quantum
+// Studio reads (<repo>/.runtime/quantum-handoff/inbox). Quantum writes what happened to it to
+// receipts/<handoff_id>.json; the DACN UI shows that receipt. Both apps run on the same machine.
+
+export const HANDOFF_FORMAT = 'dacn-quantum-handoff';
+export const HANDOFF_VERSION = '1.0';
+/** A package larger than this is refused; Quantum refuses larger files too. */
+export const MAX_PACKAGE_BYTES = 5 * 1024 * 1024;
+const MAX_RECEIPT_BYTES = 256 * 1024;
+export const HANDOFF_ID = /^[A-Za-z0-9_.-]{1,160}$/;
+
+export class HandoffRefused extends Error {}
+
+/** <repo>/.runtime/quantum-handoff next to the DACN_new folder, unless QUANTUM_HANDOFF_DIR says otherwise. */
+export function handoffDir(root: string, env: Record<string, string | undefined> = process.env): string {
+  return env.QUANTUM_HANDOFF_DIR?.trim() ? resolve(env.QUANTUM_HANDOFF_DIR.trim()) : resolve(root, '..', '.runtime', 'quantum-handoff');
+}
+
+/** JSON with sorted keys and no spaces, as Quantum's `json.dumps(sort_keys=True, separators=(",", ":"), ensure_ascii=False)`. */
+export function canonicalJson(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(',')}]`;
+  if (value && typeof value === 'object') {
+    return `{${Object.keys(value).sort().filter((key) => (value as Record<string, unknown>)[key] !== undefined)
+      .map((key) => `${JSON.stringify(key)}:${canonicalJson((value as Record<string, unknown>)[key])}`).join(',')}}`;
+  }
+  return JSON.stringify(value) ?? 'null';
+}
+
+export const sha256 = (text: string) => createHash('sha256').update(text, 'utf8').digest('hex');
+
+const object = (value: unknown): Record<string, any> => value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, any> : {};
+const list = (value: unknown): Record<string, any>[] => Array.isArray(value) ? value.map(object) : [];
+
+async function revisionOutput(run: RunHandle, step: string, revision: number) {
+  return (await run.json(`${step}/rev-${revision}/output.json`)) ?? (await run.json(`${step}/output.json`));
+}
+
+/** Reference checks Quantum would refuse the package for, reported before anything is written. */
+export function referenceProblems(input: SystemInput, model: Record<string, any>, mapping: Record<string, any>, characteristics: Record<string, any>): string[] {
+  const requirements = new Set([...input.functional_requirements, ...input.non_functional_requirements, ...input.constraints].map((r) => r.id));
+  const components = list(model.components).map((c) => String(c.id ?? ''));
+  const componentSet = new Set(components);
+  const problems: string[] = [];
+  if (components.length === 0) problems.push('The model has no components.');
+  if (components.some((id) => !id) || componentSet.size !== components.length) problems.push('Component IDs must be present and unique.');
+  for (const component of list(model.components)) {
+    for (const responsibility of list(component.responsibilities)) {
+      const unknown = (responsibility.sourceRequirementIds ?? []).filter((id: string) => !requirements.has(id));
+      if (unknown.length) problems.push(`Responsibility ${responsibility.id} cites unknown requirements: ${unknown.join(', ')}.`);
+    }
+  }
+  for (const relationship of list(model.relationships)) {
+    if (!componentSet.has(relationship.from) || !componentSet.has(relationship.to)) problems.push(`Relationship ${relationship.id} references an unknown component.`);
+  }
+  for (const record of list(mapping.mappings)) {
+    if (!requirements.has(object(record.target).requirementId)) problems.push(`Mapping ${record.id} cites an unknown requirement.`);
+    const unknown = (record.componentIds ?? []).filter((id: string) => !componentSet.has(id));
+    if (unknown.length) problems.push(`Mapping ${record.id} cites unknown components: ${unknown.join(', ')}.`);
+  }
+  for (const record of list(characteristics.characteristics)) {
+    const unknown = (record.componentIds ?? []).filter((id: string) => !componentSet.has(id));
+    if (unknown.length) problems.push(`Characteristic ${record.id} cites unknown components: ${unknown.join(', ')}.`);
+  }
+  return problems;
+}
+
+export interface HandoffRecord {
+  handoffId: string;
+  revision: number;
+  reviewId: string;
+  packageSha256: string;
+  bytes: number;
+  file: string;
+  sentAt: string;
+  artefactPath: string;
+}
+
+/** Builds, checks and delivers the package for the current, accepted revision. */
+export async function sendQuantumHandoff(root: string, run: RunHandle, revision: number, now: Date = new Date(), dir = handoffDir(root)): Promise<HandoffRecord> {
+  const model = object(await run.json('model.json'));
+  if (model.revision !== revision) throw new HandoffRefused('The requested revision is not the current component model.');
+  const review = [...await readReviews(run)].reverse().find((item) => item.revision === revision);
+  if (review?.decision !== 'accept') throw new HandoffRefused(`Revision ${revision} has no Human Review "accept"; accept it in stage 4.4 first.`);
+  const parsedInput = SystemInput.safeParse(await run.json('0-input/output.json'));
+  if (!parsedInput.success) throw new HandoffRefused('The run has no valid source requirements.');
+  const restructure = revision > 0 ? object(await run.json(`7-restructure/rev-${revision - 1}/output.json`)) : null;
+  const [workflows, initialMapping, interactions, characteristics, llmReview, summary] = await Promise.all([
+    run.json('2-workflows/output.json'), run.json('4-mapping/output.json'),
+    revisionOutput(run, '5-interactions', revision), revisionOutput(run, '6-characteristics', revision),
+    run.json(`10-llm-review/rev-${revision}/output.json`), run.summary(),
+  ]);
+  const mapping = revision === 0 ? initialMapping : restructure?.mapping ?? null;
+  const missing = Object.entries({ workflows, mapping, interactions, characteristics }).filter(([, v]) => !v).map(([k]) => k);
+  if (missing.length) throw new HandoffRefused(`The run has no ${missing.join(', ')} for revision ${revision}; finish the DACN pipeline first.`);
+  const problems = referenceProblems(parsedInput.data, model, object(mapping), object(characteristics));
+  if (problems.length) throw new HandoffRefused(`The package would be refused by Quantum: ${problems.slice(0, 5).join(' ')}`);
+
+  const fresh = summary?.useCache === false;
+  const origin = fresh ? 'LLM_PROPOSAL' : 'CACHE_OR_PREPARED_FIXTURE_ORIGIN_UNRESOLVED';
+  const handoffId = `${run.caseName}__${run.runId}__rev${revision}__${randomBytes(4).toString('hex')}`;
+  if (!HANDOFF_ID.test(handoffId)) throw new HandoffRefused('The case or run name cannot form a handoff ID.');
+  const advisory = object(llmReview);
+  const pkg = {
+    format: HANDOFF_FORMAT,
+    schema_version: HANDOFF_VERSION,
+    source: {
+      repository: 'https://github.com/XuanSang2005/DACN_new',
+      handoff_id: handoffId,
+      case_id: run.caseName,
+      run_id: run.runId,
+      model_revision: revision,
+      run_model_origin: origin,
+      inference_status: fresh ? 'FRESH_LLM_RUN' : summary?.useCache === true ? 'CACHE_REPLAY_POSSIBLE' : 'NOT_RECORDED',
+      review_id: review.id,
+      review_decision: review.decision,
+      review_comment: review.comment,
+      exported_at: now.toISOString(),
+      delivery: 'SHARED_FOLDER',
+    },
+    provenance: {
+      requirements: 'SOURCE_REQUIREMENT', workflows: origin, components: origin, mapping: origin,
+      interactions: origin, characteristics: origin, handoff: 'DETERMINISTIC_TRANSFORMATION', review_decision: 'HUMAN_DECISION',
+      advisory_llm_review: llmReview ? 'LLM_PROPOSAL_NOT_A_DECISION' : 'NOT_RUN',
+    },
+    advisory_review: llmReview ? {
+      status: advisory.status ?? null, model: advisory.model ?? null, gate: object(advisory.loop).gate ?? null,
+      iterations: list(object(advisory.loop).iterations).length, findings: list(advisory.findings).length, call_id: advisory.callId ?? null,
+    } : null,
+    artifacts: { input: parsedInput.data, workflows, model, mapping, interactions, characteristics },
+  };
+  const text = JSON.stringify(pkg, null, 2);
+  const bytes = Buffer.byteLength(text, 'utf8');
+  if (bytes > MAX_PACKAGE_BYTES) throw new HandoffRefused(`The package is ${bytes} bytes; the limit is ${MAX_PACKAGE_BYTES}.`);
+
+  const inbox = join(dir, 'inbox');
+  mkdirSync(inbox, { recursive: true });
+  const file = join(inbox, `${handoffId}.json`);
+  const temp = `${file}.${process.pid}.tmp`;
+  writeFileSync(temp, text, 'utf8');
+  renameSync(temp, file);
+  const record: HandoffRecord = {
+    handoffId, revision, reviewId: review.id, packageSha256: sha256(canonicalJson(pkg)), bytes, file,
+    sentAt: now.toISOString(), artefactPath: `11-quantum-handoff/rev-${revision}/${handoffId}.json`,
+  };
+  await run.write([
+    { path: record.artefactPath, kind: 'json', value: pkg },
+    { path: '11-quantum-handoff/latest.json', kind: 'json', value: record },
+  ]);
+  return record;
+}
+
+// ------------------------------------------------------------------ receipts written by Quantum
+
+const STAGE = z.enum(['IMPORTED', 'REVIEWED', 'OPTIMIZED', 'REJECTED', 'ROUND_STARTED']);
+const ROUND = z.number().int().min(1).max(50);
+
+const ReceiptEvent = z.object({
+  stage: STAGE,
+  at: z.string().max(64),
+  round: ROUND.nullable().optional(),
+}).passthrough();
+
+export const Receipt = z.object({
+  handoff_id: z.string().regex(HANDOFF_ID),
+  package_sha256: z.string().regex(/^[0-9a-f]{64}$/).nullable().optional(),
+  stage: STAGE,
+  /** Review round in Quantum: step 6 can loop back to step 2 with the reviewer's feedback. */
+  round: ROUND.nullable().optional(),
+  updated_at: z.string().max(64),
+  events: z.array(ReceiptEvent).max(200),
+  review: z.object({ actor: z.string().max(200), decision: z.string().max(80), recorded_at: z.string().max(64),
+    approved_quality_count: z.number().int().nonnegative().optional(), deferred_quality_count: z.number().int().nonnegative().optional() }).passthrough().nullable().optional(),
+  optimizer: z.object({
+    candidates: z.number().int().nonnegative(), feasible_found: z.number().int().nonnegative().nullable().optional(),
+    pareto: z.number().int().nonnegative().nullable().optional(), recommended_candidate: z.string().max(80).nullable().optional(),
+    search_status: z.string().max(80).nullable().optional(), backend: z.string().max(80).nullable().optional(),
+    groups: z.array(z.array(z.string().max(80)).max(60)).max(60).nullable().optional(),
+  }).passthrough().nullable().optional(),
+}).passthrough();
+export type Receipt = z.infer<typeof Receipt>;
+
+export interface QuantumStatus {
+  handoff: HandoffRecord | null;
+  receipt: Receipt | null;
+  /** Set when a receipt file exists but cannot be trusted (too large, not JSON, wrong shape or another package). */
+  receiptError: string | null;
+  shaMatches: boolean | null;
+}
+
+export async function quantumStatus(root: string, run: RunHandle, dir = handoffDir(root)): Promise<QuantumStatus> {
+  const handoff = (await run.json<HandoffRecord>('11-quantum-handoff/latest.json')) ?? null;
+  if (!handoff || !HANDOFF_ID.test(handoff.handoffId)) return { handoff: null, receipt: null, receiptError: null, shaMatches: null };
+  const path = join(dir, 'receipts', `${handoff.handoffId}.json`);
+  if (!existsSync(path)) return { handoff, receipt: null, receiptError: null, shaMatches: null };
+  try {
+    if (statSync(path).size > MAX_RECEIPT_BYTES) return { handoff, receipt: null, receiptError: 'Receipt file is too large.', shaMatches: null };
+    const parsed = Receipt.safeParse(JSON.parse(readFileSync(path, 'utf8')));
+    if (!parsed.success) return { handoff, receipt: null, receiptError: `Receipt has an unexpected shape: ${parsed.error.issues[0]?.path.join('.') ?? ''}`, shaMatches: null };
+    if (parsed.data.handoff_id !== handoff.handoffId) return { handoff, receipt: null, receiptError: 'Receipt belongs to another handoff.', shaMatches: null };
+    const sha = parsed.data.package_sha256 ?? null;
+    return { handoff, receipt: parsed.data, receiptError: null, shaMatches: sha === null ? null : sha === handoff.packageSha256 };
+  } catch {
+    return { handoff, receipt: null, receiptError: 'Receipt is not valid JSON.', shaMatches: null };
+  }
+}

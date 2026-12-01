@@ -1,5 +1,7 @@
 import type { RunDetail } from '../api/types';
-import { STAGES, type StageMeta } from './stages';
+import { quantumProgress, substepState } from './quantum';
+import { currentRefinementStep, refinementProgress, refinementState } from './refinement';
+import { QUANTUM_SUBSTEPS, REFINEMENT_SUBSTEPS, STAGES, type StageMeta } from './stages';
 import { revisionsOf, rowOf, statusOf, type StepStatus } from './status';
 import { stepMeta, type StepKey } from './steps';
 import { viewOfStep, type ViewId } from './views';
@@ -9,7 +11,7 @@ import { plural } from './format';
 // focus is spread into its steps; any other released stage is one square station, and a stage
 // that is not released is a locked one.
 
-export type StationStatus = StepStatus | 'locked';
+export type StationStatus = StepStatus | 'locked' | 'available';
 export type SubTone = 'muted' | 'wait' | 'accent' | 'bad';
 
 export interface Station {
@@ -94,6 +96,31 @@ function lockedStation(stage: StageMeta, view: ViewId): Station {
   };
 }
 
+/** An integrated demo station is clickable, but stays distinct from a pipeline result. */
+function integratedStation(stage: StageMeta, detail: RunDetail | null, view: ViewId): Station {
+  const id = `stage-${stage.sec}` as ViewId;
+  const selected = view === id;
+  const model = detail?.model;
+  const latest = model ? [...detail!.reviews].reverse().find((item) => item.revision === model.revision) : undefined;
+  const status: StationStatus = stage.sec === '4.4'
+    ? !model ? 'idle' : latest?.decision === 'accept' ? 'done' : latest?.decision === 'reject' ? 'failed' : 'waiting'
+    : !model ? 'idle' : latest?.decision === 'accept' ? (quantumProgress(detail).optimized ? 'done' : 'available') : latest?.decision === 'reject' ? 'failed' : 'idle';
+  const sub = stage.sec === '4.4'
+    ? status === 'done' ? 'DACN review accepted' : status === 'failed' ? 'DACN review rejected' : status === 'waiting' ? 'human review needed' : 'connected demo'
+    : status === 'done' ? 'Quantum candidates ready' : status === 'available' ? quantumLine(detail) : status === 'failed' ? 'revise DACN first'
+      : model && status === 'idle' ? 'waiting for DACN review' : 'connected demo';
+  const subTone: SubTone = status === 'waiting' || (stage.sec === '4.5' && !!model && status === 'idle') ? 'wait'
+    : status === 'failed' ? 'bad' : status === 'available' || status === 'done' ? 'accent' : 'muted';
+  return { id, view: id, mark: stage.sec, shape: 'stage', name: stage.short, sub,
+    subTone,
+    status, selected };
+}
+
+function quantumLine(detail: RunDetail | null): string {
+  const p = quantumProgress(detail);
+  return p.reviewed ? 'reviewed in Quantum' : p.imported ? 'imported · review in Quantum' : p.sent ? 'sent · waiting for import' : 'handoff ready';
+}
+
 /** A released stage that is not in focus: one station for all its steps. */
 function foldedStation(stage: StageMeta, detail: RunDetail | null): Station {
   const status = stageStatus(detail, stage.steps);
@@ -132,12 +159,33 @@ function stepStation(key: StepKey, detail: RunDetail | null, view: ViewId, total
 }
 
 export function buildTrack(detail: RunDetail | null, view: ViewId, totalReq: number | null): TrackModel {
-  const inFocus = STAGES.find((s) => s.steps.some((k) => viewOfStep(k) === view))?.sec ?? (view === 'new' ? '4.2' : runStage(detail));
+  const quantumFocus = view === 'stage-4.5' || QUANTUM_SUBSTEPS.some((step) => step.view === view);
+  const refinementFocus = view === 'stage-4.4' || REFINEMENT_SUBSTEPS.some((step) => step.view === view);
+  const inFocus = quantumFocus ? '4.5' : refinementFocus ? '4.4' : STAGES.find((s) => s.steps.some((k) => viewOfStep(k) === view))?.sec ?? (view === 'new' ? '4.2' : runStage(detail));
   const stations: Station[] = [];
   let bracket: TrackModel['bracket'] = null;
 
   for (const stage of STAGES) {
-    if (!stage.released) stations.push(lockedStation(stage, view));
+    if (stage.sec === '4.4' && refinementFocus) {
+      const from = stations.length;
+      const progress = refinementProgress(detail);
+      for (const step of REFINEMENT_SUBSTEPS) {
+        const { state, sub } = refinementState(step.key, progress);
+        stations.push({
+          id: step.view, view: step.view, mark: step.mark, shape: 'step', name: step.name, sub, status: state,
+          subTone: state === 'waiting' ? 'wait' : state === 'failed' ? 'bad' : state === 'available' || state === 'done' ? 'accent' : 'muted',
+          selected: view === step.view || (view === 'stage-4.4' && step.key === currentRefinementStep(progress)),
+        });
+      }
+      bracket = { from, to: stations.length - 1, label: `STAGE 4.4 · ${stage.name.toUpperCase()}` };
+    }
+    else if (stage.sec === '4.5' && quantumFocus) {
+      const from = stations.length;
+      for (const [index, step] of QUANTUM_SUBSTEPS.entries()) stations.push(quantumStation(step, index, detail, view));
+      bracket = { from, to: stations.length - 1, label: `STAGE 4.5 · ${stage.name.toUpperCase()}` };
+    }
+    else if (stage.integrated) stations.push(integratedStation(stage, detail, view));
+    else if (!stage.released) stations.push(lockedStation(stage, view));
     else if (stage.sec !== inFocus) stations.push(foldedStation(stage, detail));
     else {
       const from = stations.length;
@@ -156,8 +204,26 @@ export function buildTrack(detail: RunDetail | null, view: ViewId, totalReq: num
   };
 }
 
+function quantumStation(step: (typeof QUANTUM_SUBSTEPS)[number], index: number, detail: RunDetail | null, view: ViewId): Station {
+  const selected = view === step.view || (view === 'stage-4.5' && index === 0);
+  const { state, sub } = substepState(step.key, quantumProgress(detail));
+  const status: StationStatus = state;
+  return {
+    id: step.view, view: step.view, mark: step.mark, shape: 'step', name: step.name, sub,
+    subTone: state === 'waiting' ? 'wait' : state === 'failed' ? 'bad' : state === 'available' || state === 'done' ? 'accent' : 'muted',
+    status, selected,
+  };
+}
+
 /** The arc over steps 5-7, labelled with the revisions the loop went through. */
 function loopOf(stations: Station[], detail: RunDetail | null): TrackModel['loop'] {
+  // Stage 4.5: step 6 loops back to step 2 with the reviewer's feedback.
+  const mapping = stations.findIndex((s) => s.id === 'stage-4.5-mapping');
+  const candidates = stations.findIndex((s) => s.id === 'stage-4.5-candidates');
+  if (mapping >= 0 && candidates >= 0) {
+    const round = quantumProgress(detail).round;
+    return { from: mapping, to: candidates, label: round > 1 ? `↻ feedback · round ${round}` : '↻ feedback loop' };
+  }
   const from = stations.findIndex((s) => s.id === '5-interactions');
   const to = stations.findIndex((s) => s.id === '7-restructure');
   if (from < 0 || to < 0) return null;

@@ -21,7 +21,11 @@ const users = await openUserStore();
 // .env has been read by openRunStore. GitHub sign-in only when GITHUB_CLIENT_ID and GITHUB_CLIENT_SECRET are set.
 const github = githubFromEnv();
 const appUrl = process.env.APP_URL?.trim() || undefined;
-const app = createApp(ROOT, createJobRunner(ROOT, store), store, users, { github, appUrl });
+const app = createApp(ROOT, createJobRunner(ROOT, store), store, users, {
+  github,
+  appUrl,
+  localDemoAuth: process.env.LOCAL_DEMO_AUTH === '1',
+});
 if (existsSync('dist/web/index.html')) {
   app.use('/*', serveStatic({ root: 'dist/web' }));
   app.get('/*', serveStatic({ root: 'dist/web', path: 'index.html' }));

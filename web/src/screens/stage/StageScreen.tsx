@@ -5,6 +5,8 @@ import { Button, Cells, Lock, PageHead } from '../../ui';
 import { OutputViews } from './OutputViews';
 import { Readiness } from './Readiness';
 import { plural } from '../../pipeline/format';
+import { RefinementStageScreen } from './RefinementStageScreen';
+import { QuantumStageScreen } from './QuantumStageScreen';
 
 // A stage of the journey that is not released yet (report 4.4-4.8). Nothing is drawn: the screen
 // says what the stage takes and hands over (report Table 4.1), what this run already has for it,
@@ -13,6 +15,12 @@ import { plural } from '../../pipeline/format';
 const DEPLOYMENT = 'Same frame as the component diagram: artifacts, execution environments, placement and communication paths, linked to the component model.';
 
 export function StageScreen({ sec }: { sec: string }) {
+  if (sec === '4.4') return <RefinementStageScreen />;
+  if (sec === '4.5') return <QuantumStageScreen />;
+  return <NotReleasedStageScreen sec={sec} />;
+}
+
+function NotReleasedStageScreen({ sec }: { sec: string }) {
   const { detail, go } = useRun();
   const stage = stageOf(sec)!;
   const before = STAGES.filter((s) => !s.released && s.sec < sec);

@@ -197,4 +197,30 @@ describe('server API', () => {
     expect(run.findings.some((f: { step: string }) => f.step.startsWith('9-review'))).toBe(false);
     expect(await (await call('/api/cases/clinic/runs/r2/diagram.svg')).text()).toBe('<svg/>');
   });
+
+  it('runs an advisory model review for the exact revision without recording Human Review', async () => {
+    const artifact = {
+      schemaVersion: '1.0.0', status: 'PROPOSED', caseId: 'clinic', runId: 'r2', revision: 1,
+      callId: 'call-1', createdAt: '2026-12-01T00:00:00.000Z', provenance: 'LLM_PROPOSAL', model: 'qwen3:4b',
+      recommendation: 'revision_recommended', summary: 'Check a source link.', findings: [],
+      sourceAudit: { unknownSourceIds: [], duplicateSourceIds: [], unknownRecordIds: [], entailment: 'NOT_MEASURED' },
+      call: { attempts: 1, latencyMs: 1, cached: false, usage: { promptTokens: 1, completionTokens: 1, totalTokens: 2, reasoningTokens: null, cachedTokens: null } },
+      providerFindings: [], humanDecision: null,
+    } as const;
+    server = testServer(['clinic'], { runLlmReview: async () => artifact as any });
+    ({ root, jobs, store } = server);
+    cookie = await server.signUp('review@example.org');
+    userId = (await (await call('/api/auth/me')).json() as any).user.id;
+    await builtRun('r2');
+
+    expect((await call('/api/cases/clinic/runs/r2/llm-review', { body: { revision: 0 } })).status).toBe(409);
+    const response = await call('/api/cases/clinic/runs/r2/llm-review', { body: { revision: 1 } });
+    expect(response.status).toBe(200);
+    expect((await response.json() as any).artifact).toEqual(artifact);
+    const run = runOf(store, 'clinic', 'r2');
+    expect(await run.json('10-llm-review/rev-1/output.json')).toEqual(artifact);
+    expect(await run.json('10-llm-review/rev-1/calls/call-1/output.json')).toEqual(artifact);
+    expect(await run.json('9-review/reviews.json')).toBeNull();
+    expect((await (await call('/api/cases/clinic/runs/r2')).json() as any).llmReview).toEqual(artifact);
+  });
 });

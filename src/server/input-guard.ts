@@ -1,0 +1,81 @@
+import type { Context, MiddlewareHandler } from 'hono';
+import { z } from 'zod';
+import { MAX_REVIEW_ITERATIONS } from '../pipeline/llm-review.js';
+
+// Shapes and limits of the request bodies the API accepts. A body that does not fit is answered
+// with 400 (or 413 when too large) and the field it fails on, before a route reads or writes anything.
+
+/** Largest JSON body for any /api route (a new case's input is the largest legitimate one). */
+export const MAX_BODY_BYTES = 2 * 1024 * 1024;
+export const MAX_COMMENT_CHARS = 4000;
+export const MAX_ANSWER_CHARS = 4000;
+export const MAX_ANSWERS = 300;
+
+const revision = z.number().int().min(0).max(1000);
+
+export const LlmReviewRequest = z.strictObject({
+  revision,
+  maxIterations: z.number().int().min(1).max(MAX_REVIEW_ITERATIONS).optional(),
+});
+
+export const HandoffRequest = z.strictObject({ revision });
+
+/** Only the size limits; the shape of a review is checked by step 9, which records refused submissions. */
+export const ReviewLimits = z.object({
+  comment: z.unknown().refine((v) => typeof v !== 'string' || v.length <= MAX_COMMENT_CHARS, `comment is longer than ${MAX_COMMENT_CHARS} characters`),
+});
+
+/** Only the size limits; blank or unknown answers are dropped by the route as before. */
+export const AnswersLimits = z.object({
+  answers: z.unknown().refine((v) => !Array.isArray(v) || v.length <= MAX_ANSWERS, `at most ${MAX_ANSWERS} answers`)
+    .refine((v) => !Array.isArray(v) || v.every((a) => typeof a?.answer !== 'string' || a.answer.length <= MAX_ANSWER_CHARS),
+      `an answer is longer than ${MAX_ANSWER_CHARS} characters`),
+});
+
+/** The parsed body, or a 400 response naming the first field that fails. */
+export async function parseBody<T extends z.ZodType>(c: Context, schema: T): Promise<{ ok: true; data: z.infer<T> } | { ok: false; response: Response }> {
+  const raw = await c.req.json().catch(() => undefined);
+  const parsed = schema.safeParse(raw ?? {});
+  if (parsed.success) return { ok: true, data: parsed.data };
+  const issue = parsed.error.issues[0];
+  const field = issue?.path.join('.') || undefined;
+  return { ok: false, response: c.json({ error: `Invalid request${field ? ` (${field})` : ''}: ${issue?.message ?? 'bad body'}`, field }, 400) };
+}
+
+/** Refuses bodies above `maxBytes` by Content-Length, and by actual size when the length is not declared. */
+export function bodySizeGuard(maxBytes = MAX_BODY_BYTES): MiddlewareHandler {
+  return async (c, next) => {
+    if (c.req.method === 'GET' || c.req.method === 'HEAD' || c.req.method === 'OPTIONS') return next();
+    const declared = Number(c.req.header('content-length') ?? NaN);
+    if (Number.isFinite(declared) && declared > maxBytes) return c.json({ error: `Request body is larger than ${maxBytes} bytes.` }, 413);
+    if (!Number.isFinite(declared)) {
+      const body = await c.req.raw.clone().arrayBuffer();
+      if (body.byteLength > maxBytes) return c.json({ error: `Request body is larger than ${maxBytes} bytes.` }, 413);
+    }
+    return next();
+  };
+}
+
+/** One in-flight job per key, plus a minimum gap between starts per user. */
+export class InFlight {
+  private readonly running = new Set<string>();
+  private readonly lastStart = new Map<string, number>();
+  constructor(private readonly minGapMs: number, private readonly maxConcurrent: number, private readonly now: () => number = Date.now) {}
+
+  /** null when the job may start (and is now counted); otherwise why not. */
+  begin(key: string, user: string): { status: 409 | 429; error: string } | null {
+    if (this.running.has(key)) return { status: 409, error: 'A model review of this run is already in progress.' };
+    if (this.running.size >= this.maxConcurrent) return { status: 409, error: 'The local model is busy with another review. Try again when it has finished.' };
+    const last = this.lastStart.get(user);
+    if (last !== undefined && this.now() - last < this.minGapMs) {
+      return { status: 429, error: `Wait ${Math.ceil((this.minGapMs - (this.now() - last)) / 1000)} s before starting another review.` };
+    }
+    this.running.add(key);
+    this.lastStart.set(user, this.now());
+    return null;
+  }
+
+  end(key: string) {
+    this.running.delete(key);
+  }
+}
