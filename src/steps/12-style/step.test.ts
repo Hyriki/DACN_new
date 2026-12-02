@@ -220,8 +220,23 @@ describe('S1 and S2', () => {
     input.stores = [];
     input.mustLinks = [];
     const { rec } = run(input);
-    expect(rec.signals).toEqual({});
+    const neutral = { value: 0.5, n: 0 };
+    expect(rec.signals).toEqual({ async_share: neutral, shared_store_share: neutral, crossing_atomic_share: neutral });
     for (const r of rec.l1) expect(r.sf).toBe(0.5);
+  });
+
+  it('keeps a signal with no observations in SF as a neutral 0.5 instead of dropping it', () => {
+    const input = clone(workedExample);
+    input.edges = Array.from({ length: 10 }, (_, i) => ({ from: `Q${(i % 4) + 1}`, to: `Q${((i + 1) % 4) + 1}`, mode: 'ASYNC' }));
+    input.stores = [];
+    input.mustLinks = [];
+    const { rec } = run(input);
+    expect(rec.signals.shared_store_share).toEqual({ value: 0.5, n: 0 });
+    const sf = Object.fromEntries(rec.l1.map((r) => [r.style, r.sf]));
+    // async 10/10: event_driven f' = 11/12, service_based f' = 1/12; the two empty signals add 0.5 each.
+    expect(sf.event_driven).toBeCloseTo((11 / 12 + 0.5 + 0.5) / 3, 12);
+    expect(sf.service_based).toBeCloseTo((1 / 12 + 0.5 + 0.5) / 3, 12);
+    expect(rec.l1.find((r) => r.style === 'event_driven')!.sfParts).toEqual({ async_share: 11 / 12, shared_store_share: 0.5, crossing_atomic_share: 0.5 });
   });
 });
 

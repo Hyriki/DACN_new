@@ -98,10 +98,16 @@ export function bookFilter(k: Knowledge, chars: { name: string; weight: number; 
 
 // S3 structural fit -----------------------------------------------------------------------------
 
-/** SF(s) = mean over signals of f' = (n·f + 1)/(n + 2); f = v, 1 − v or 0.5 by the style's direction. No signals → 0.5. */
+/**
+ * SF(s) = mean over the signals of E8 (structural_fit_directions.csv) of f' = (n·f + 1)/(n + 2), where
+ * f = v, 1 − v or 0.5 by the style's direction. The mean always runs over every signal in E8, with
+ * equal weights (E9): a signal that is missing or has n = 0 counts as f' = 0.5 (see structureSignals
+ * in step.ts). No structure data at all therefore gives SF = 0.5 for every style.
+ */
 export function structuralFit(k: Knowledge, style: Style, signals: Record<string, Signal>): { sf: number; parts: Record<string, number> } {
   const parts: Record<string, number> = {};
-  for (const [name, { value, n }] of Object.entries(signals)) {
+  for (const name of Object.keys(k.directions)) {
+    const { value, n } = signals[name] ?? { value: 0.5, n: 0 };
     const d = k.directions[name]?.[style] ?? 0;
     const f = d === 1 ? value : d === -1 ? 1 - value : 0.5;
     parts[name] = (n * f + 1) / (n + 2);

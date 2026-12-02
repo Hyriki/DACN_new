@@ -257,15 +257,22 @@ const toRecord = (sw: ScopeWeights): Record<string, number> => Object.fromEntrie
 
 // Structure signals (report 3.4.2), over relations that cross quanta ------------------------------
 
+/**
+ * The three structure signals of report 3.4.2, always all three. Convention: a signal with no
+ * observations (no crossing edge of known mode, no store, no must-link) is n = 0 with value 0.5, so
+ * it scores f' = (0·f + 1)/(0 + 2) = 0.5 for every style. It stays in the mean of SF as a neutral
+ * term and is never dropped: dropping it would give the remaining signals all the weight of SF.
+ */
 function structureSignals(
   edges: StyleInput['edges'], stores: StyleInput['stores'], mustLinks: StyleInput['mustLinks'],
 ): Record<string, Signal> {
-  const out: Record<string, Signal> = {};
+  const share = (hits: number, n: number): Signal => ({ value: n > 0 ? hits / n : 0.5, n });
   const crossing = edges.filter((e) => e.from !== e.to && e.mode !== 'UNKNOWN');
-  if (crossing.length) out.async_share = { value: crossing.filter((e) => e.mode === 'ASYNC').length / crossing.length, n: crossing.length };
-  if (stores.length) out.shared_store_share = { value: stores.filter((s) => s.policy === 'KEEP_SHARED' && new Set(s.quanta).size > 1).length / stores.length, n: stores.length };
-  if (mustLinks.length) out.crossing_atomic_share = { value: mustLinks.filter((m) => m.quanta[0] !== m.quanta[1]).length / mustLinks.length, n: mustLinks.length };
-  return out;
+  return {
+    async_share: share(crossing.filter((e) => e.mode === 'ASYNC').length, crossing.length),
+    shared_store_share: share(stores.filter((s) => s.policy === 'KEEP_SHARED' && new Set(s.quanta).size > 1).length, stores.length),
+    crossing_atomic_share: share(mustLinks.filter((m) => m.quanta[0] !== m.quanta[1]).length, mustLinks.length),
+  };
 }
 
 // Diagnostics -----------------------------------------------------------------------------------

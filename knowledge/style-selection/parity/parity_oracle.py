@@ -87,14 +87,17 @@ for i in range(N):
                "quanta": sorted(set(rnd.sample(ids, rnd.randint(1, min(3, nq)))))} for j in range(rnd.randint(0, nq))]
     must = [{"id": f"M{j}", "quanta": [rnd.choice(ids), rnd.choice(ids)]} for j in range(rnd.randint(0, nq))]
 
-    signals = {}
+    # Convention (report 3.4.2, as in the TS stage): all three signals always; n = 0 → (0.5, 0), a neutral 0.5.
     crossing = [e for e in edges if e["from"] != e["to"] and e["mode"] != "UNKNOWN"]
-    if crossing:
-        signals["async_share"] = (sum(e["mode"] == "ASYNC" for e in crossing) / len(crossing), len(crossing))
-    if stores:
-        signals["shared_store_share"] = (sum(s["policy"] == "KEEP_SHARED" and len(s["quanta"]) > 1 for s in stores) / len(stores), len(stores))
-    if must:
-        signals["crossing_atomic_share"] = (sum(m["quanta"][0] != m["quanta"][1] for m in must) / len(must), len(must))
+
+    def share(hits, n):
+        return (hits / n if n else 0.5, n)
+
+    signals = {
+        "async_share": share(sum(e["mode"] == "ASYNC" for e in crossing), len(crossing)),
+        "shared_store_share": share(sum(s["policy"] == "KEEP_SHARED" and len(s["quanta"]) > 1 for s in stores), len(stores)),
+        "crossing_atomic_share": share(sum(m["quanta"][0] != m["quanta"][1] for m in must), len(must)),
+    }
 
     res = run(ev, sys_w, {q["id"]: {c["name"]: c["weight"] for c in q["characteristics"]} for q in quanta}, signals,
               system_context=py_ctx(sys_profile, org, system),

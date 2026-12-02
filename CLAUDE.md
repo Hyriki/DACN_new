@@ -128,7 +128,7 @@ Bản đồ đầy đủ và bảng "Where to fix what" (mục Developer guide) 
 - [x] `7-restructure` — Patch ops, tối đa 2 vòng 7 → 5–6 (bước: một lượt; vòng lặp ở `pipeline/refine.ts`)
 - [x] `8-render` — Validate model → PlantUML → SVG (code cố định, không LLM)
 - [x] `9-review` — User review, accept/reject theo revision (code, không LLM; ghi từ UI qua `pipeline/review-run.ts`)
-- [x] `12-style` — Stage 4.6 style selection (report style v0.13, Beta scale, compatibility v3): S0 weights → S1 gate → S2 book filter → L1 (U_char + SF) → L2 per quantum → bundle, L2-V cards, decision. Code, không LLM. Input là quantum profile viết tay (4.5 chưa có); chạy bằng `pnpm style`, chưa nối vào run/UI. Dữ liệu ở `knowledge/style-selection/`; test so với số của engine Python (worked example §5)
+- [x] `12-style` — Stage 4.6 style selection (report style v0.13, Beta scale, compatibility v3): S0 weights → S1 gate → S2 book filter → L1 (U_char + SF) → L2 per quantum → bundle, L2-V cards, decision. Code, không LLM. Input là quantum profile viết tay (4.5 chưa có); chạy bằng `pnpm style`, chưa nối vào run/UI. Dữ liệu ở `knowledge/style-selection/`; test so với số của engine Python (worked example §5). Quy ước bổ sung cho report: SF luôn lấy trung bình đủ 3 tín hiệu, tín hiệu không có quan sát nào là n = 0, value 0.5 (f' = 0.5), không bị bỏ khỏi trung bình
 
 Thứ tự build: `8-render` và `0-input` trước (deterministic), sau đó 1–6 chạy một lượt bằng CLI, rồi mới đến vòng lặp, revision và UI.
 

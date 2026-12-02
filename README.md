@@ -215,6 +215,11 @@ The one difference is deliberate: with book evidence only, N is 2 exactly, but t
 1.9999999999999998 and raises `LOW_EVIDENCE` (5 times in the 60 profiles); the TS stage compares thresholds with a
 1e-9 margin.
 
+One convention fills a gap in the design: the structural fit SF averages **all three** structure signals, and a
+signal with no observations (no crossing edge of known mode, no store or no must-link) counts as n = 0, value 0.5,
+so f' = 0.5 for every style. It is never dropped from the mean, since that would hand its share of SF to the other
+signals. The parity fixture follows the same rule; 30 of its 60 profiles have at least one empty signal.
+
 ## Project structure
 
 ```text
