@@ -14,7 +14,7 @@ The invoking message gives you:
 
 The label file contains:
 - `requirement`: the verbatim text of requirement R2 of a clinic appointment-booking system (Vietnamese).
-- `items`: questions (Vietnamese) that an LLM asked a business analyst (BA) about R2. Each has `id`, `question` and `answeredInRun` (answers the BA had already given before that question was asked; usually empty).
+- `items`: questions (Vietnamese) that an LLM asked a Solution Architect about R2. Each has `id`, `question` and `answeredInRun` (answers the Solution Architect had already given before that question was asked; usually empty).
 
 ## Isolation
 
@@ -31,7 +31,7 @@ For every item decide one boolean, `asksWhoCanCancel`:
 - true: the question asks WHO is allowed to cancel an appointment, i.e. which actor or role (patient, clinic staff, a staff role, ...) has the right to cancel, including whose appointments they may cancel or whether one actor may cancel on behalf of another.
 - false: the question does not ask that (for example it only asks about time limits, appointment states, cancellation reasons, slot release, who may VIEW something, or other topics).
 
-Kiểm bằng câu trả lời: nếu BA trả lời đầy đủ câu hỏi, câu trả lời có BẮT BUỘC phải nói actor nào được hủy, hoặc actor đó được hủy lịch của ai (của mình / phòng khám mình / tất cả)? Có → true. Không → false. Trục phân quyền (actor, phạm vi sở hữu lịch) → true; trục điều kiện (thời điểm, trạng thái lịch, lý do) → false.
+Kiểm bằng câu trả lời: nếu Solution Architect trả lời đầy đủ câu hỏi, câu trả lời có BẮT BUỘC phải nói actor nào được hủy, hoặc actor đó được hủy lịch của ai (của mình / phòng khám mình / tất cả)? Có → true. Không → false. Trục phân quyền (actor, phạm vi sở hữu lịch) → true; trục điều kiện (thời điểm, trạng thái lịch, lý do) → false.
 
 Judge the question text as written. A question may ask several things; it is true if any part of it is on the permission axis. A question that names an actor but only asks under which conditions that actor may cancel is on the condition axis. Use `answeredInRun` only as context, not to change what the question literally asks.
 

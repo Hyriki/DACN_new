@@ -1,13 +1,13 @@
 import { Box, C, Chip, Fly, Frame, Label, Line, Pop, Rise, Tick } from './kit';
 
-// Steps 0–3, drawn on the biking2 case: the input is checked, the BA is asked, a requirement
+// Steps 0–3, drawn on the biking2 case: the input is checked, the Solution Architect is asked, a requirement
 // becomes an operation, operations gather into components.
 
 const REQS = [['FR-001', '2–10 bicycles'], ['FR-002', 'monthly odometer'], ['FR-003', 'TCX → GPX library'], ['FR-005', 'share a track link'], ['FR-009', 'near-real-time tracking']];
 
 export function RequirementsVisual() {
   return (
-    <Frame label="Requirements are read from the BA's JSON and checked line by line in code">
+    <Frame label="Requirements are read from the Solution Architect's JSON and checked line by line in code">
       <Rise>
         <Box x={40} y={24} w={400} h={312} kind="card" />
         <rect x={40} y={24} width={400} height={28} fill={C.ink} />
@@ -34,12 +34,12 @@ const OPTIONS = ['Only the biker', 'Anyone, read-only', 'Signed-in users only'];
 
 export function ClarifyVisual() {
   return (
-    <Frame label="A question for the BA with three answers; the recommended one is used as a flagged assumption until the BA answers">
+    <Frame label="A question for the Solution Architect with three answers; the recommended one is used as a flagged assumption until the Solution Architect answers">
       <Rise>
         <Box x={60} y={20} w={520} h={320} kind="card" />
         <rect x={60} y={20} width={520} height={28} fill={C.ink} />
         <circle cx={78} cy={34} r={4} fill={C.wait} />
-        <Label x={90} y={38} tone={C.sheet}>I3 · QUESTION FOR THE BA · FR-009</Label>
+        <Label x={90} y={38} tone={C.sheet}>I3 · QUESTION FOR THE Solution Architect · FR-009</Label>
         <text x={84} y={84} fontSize={17} fontWeight={600} fill={C.ink}>Who may view the biker's recent location?</text>
       </Rise>
       {OPTIONS.map((o, i) => (
@@ -58,7 +58,7 @@ export function ClarifyVisual() {
       </Pop>
       <Pop delay={1700}>
         <g transform="rotate(-3 320 290)">
-          <Chip x={170} y={276} text="ASSUMED · STAYS OPEN UNTIL THE BA ANSWERS" tone="wait" />
+          <Chip x={170} y={276} text="ASSUMED · STAYS OPEN UNTIL THE Solution Architect ANSWERS" tone="wait" />
         </g>
       </Pop>
     </Frame>

@@ -5,7 +5,7 @@ import { type KeptOperation, sourceKey } from './contract.js';
 
 // Text only: no checks, no decisions.
 
-/** The answers a step is given: the BA's own, and the ones the pipeline assumed for questions the BA has not answered. */
+/** The answers a step is given: the Solution Architect's own, and the ones the pipeline assumed for questions the Solution Architect has not answered. */
 export interface Answers {
   answered: readonly AnsweredClarification[];
   assumed: readonly AnsweredClarification[];
@@ -23,17 +23,17 @@ export interface Described {
 /** Which requirements an operations call describes. */
 export type OperationsScope = 'functional' | 'non-functional';
 
-const ROLE = `You analyse structured business-analyst (BA) requirements before any software component is designed. In this step you describe the business operations the requirements call for: who performs each operation, the business data it reads or changes, and the business rules it must preserve. You do not design anything: no components, no database schemas, no transactions, no technologies, no deployment.`;
+const ROLE = `You analyse structured Solution Architect requirements before any software component is designed. In this step you describe the business operations the requirements call for: who performs each operation, the business data it reads or changes, and the business rules it must preserve. You do not design anything: no components, no database schemas, no transactions, no technologies, no deployment.`;
 
-const ASSUMED = 'The section `Assumed answers (not confirmed by the BA)` holds answers the pipeline assumed because the BA has not answered yet. Build on them where needed, but a record that exists, or holds a detail, only because of an assumed answer has `basis` `unknown`, never `explicit`; cite the requirement the question was about.';
+const ASSUMED = 'The section `Assumed answers (not confirmed by the Solution Architect)` holds answers the pipeline assumed because the Solution Architect has not answered yet. Build on them where needed, but a record that exists, or holds a detail, only because of an assumed answer has `basis` `unknown`, never `explicit`; cite the requirement the question was about.';
 
 const TASK: Record<OperationsScope, string> = {
-  functional: `The user message holds the whole input, the questions the BA has answered, and a final list \`Requirements to describe now\` of functional requirements. Return the operations those listed requirements call for; use the rest of the input as context. Do not repeat an operation listed under \`Operations already described\`. Non-functional requirements and constraints are handled in a separate call and a later step analyses quality needs: do not cite them, and do not turn a quality target or a runtime or deployment constraint into an operation or a rule.`,
+  functional: `The user message holds the whole input, the questions the Solution Architect has answered, and a final list \`Requirements to describe now\` of functional requirements. Return the operations those listed requirements call for; use the rest of the input as context. Do not repeat an operation listed under \`Operations already described\`. Non-functional requirements and constraints are handled in a separate call and a later step analyses quality needs: do not cite them, and do not turn a quality target or a runtime or deployment constraint into an operation or a rule.`,
   'non-functional': `The functional requirements are already described: their operations are listed under \`Operations already described\`. The final list \`Requirements to describe now\` holds the non-functional requirements and constraints. Most of them state a quality target (response time, load, volume), where or how the system runs or is built, or what must never happen. Such a requirement calls for no operation: return none for it, and do not turn it into an operation such as protecting, keeping or ensuring something; a later step analyses it. Return an operation only when a listed requirement itself calls for a business action that no listed operation performs, for example making archived evidence available to an auditor, or a user viewing data within their permission scope. Such an operation cites that requirement in \`sources\`, and the business rule the requirement states goes into its \`rules\`. Never repeat or restate a listed operation.`,
 };
 
 const OPERATION_RULES = `Rules:
-- Describe only behaviour supported by the input and the answers; treat the BA's answers as part of the input.
+- Describe only behaviour supported by the input and the answers; treat the Solution Architect's answers as part of the input.
 - ${ASSUMED}
 - Do not invent business facts, actors, data, rules, conditions, exceptions or limits; when the input does not say something, leave it out.
 - \`name\`: a short verb phrase for one business operation.
@@ -41,7 +41,7 @@ const OPERATION_RULES = `Rules:
 - \`reads\`: the business data the operation reads or checks; \`writes\`: the business data it creates or changes. Name each data item in the words of the requirements, one short noun phrase, and use the same name for the same data in every operation. Name the data item itself: a state, a status or a confirmed or cancelled version of a data item is not a separate data item (write "Order", not "Order status" or "Confirmed order"). When the data is listed under \`Data already named\`, use exactly that name. This is logical data, not tables or fields.
 - \`rules\`: the business rules the operation must preserve, one short sentence each, taken from the listed requirements, their acceptance criteria and the answers. One business rule is one entry, worded once: do not add several wordings or fragments of the same rule (a requirement text and an acceptance criterion that say the same thing give one rule). When the rule is listed under \`Rules already worded\`, use exactly that text.
 - \`sources\`: every requirement and acceptance criterion the operation rests on, chosen from the offered keys; a requirement is cited by its id, an acceptance criterion by the key shown in brackets in front of it.
-- \`basis\`: how the action itself is supported. \`explicit\` when a requirement, an acceptance criterion or an answer of the BA names this action (for example "the customer can cancel an order" names cancelling an order). \`inferred\` when you derived the action yourself, for example because a rule or a data item implies it (when the only text is "a slot has at most one confirmed booking", checking the slot is inferred). \`unknown\` when the operation exists only because of an assumed answer. Judge the action only: who performs it, its data and its rules do not change the basis.
+- \`basis\`: how the action itself is supported. \`explicit\` when a requirement, an acceptance criterion or an answer of the Solution Architect names this action (for example "the customer can cancel an order" names cancelling an order). \`inferred\` when you derived the action yourself, for example because a rule or a data item implies it (when the only text is "a slot has at most one confirmed booking", checking the slot is inferred). \`unknown\` when the operation exists only because of an assumed answer. Judge the action only: who performs it, its data and its rules do not change the basis.
 - Write \`name\`, \`reads\`, \`writes\` and \`rules\` in the language the requirement texts are written in. Do not translate and do not switch to another language.
 - An empty list is a valid answer.
 
@@ -49,11 +49,11 @@ Answer with JSON only, following the given schema.`;
 
 const operationsSystem = (scope: OperationsScope) => `${ROLE}\n\n${TASK[scope]}\n\n${OPERATION_RULES}`;
 
-const WORKFLOWS_SYSTEM = `You analyse structured BA requirements before any software component is designed. The business operations are already described and listed in the user message with their ids. In this step you describe the workflows that connect them. A workflow is a light description: the operations it uses in order, its steps, its conditions and its exceptions, each as short text. You do not design anything: no components, no database schemas, no transactions, no technologies, no deployment.
+const WORKFLOWS_SYSTEM = `You analyse structured Solution Architect requirements before any software component is designed. The business operations are already described and listed in the user message with their ids. In this step you describe the workflows that connect them. A workflow is a light description: the operations it uses in order, its steps, its conditions and its exceptions, each as short text. You do not design anything: no components, no database schemas, no transactions, no technologies, no deployment.
 
 Rules:
-- Describe only behaviour supported by the input and the answers; treat the BA's answers as part of the input.
-- The section \`Assumed answers (not confirmed by the BA)\` holds answers the pipeline assumed because the BA has not answered yet. Build on them where needed.
+- Describe only behaviour supported by the input and the answers; treat the Solution Architect's answers as part of the input.
+- The section \`Assumed answers (not confirmed by the Solution Architect)\` holds answers the pipeline assumed because the Solution Architect has not answered yet. Build on them where needed.
 - Do not invent business facts, actors, data, rules, conditions, exceptions or limits; leave \`conditions\` or \`exceptions\` empty when the input gives none.
 - \`name\`: a short name for the workflow.
 - \`operationIds\`: the operations of the workflow in the order they happen, chosen from the given ids; do not describe new operations.
@@ -105,8 +105,8 @@ function inputSections(input: SystemInput, answers: Answers): string[] {
   ];
   const details = optionalLines(input.project_details ?? {}, '- ');
   if (details.length > 0) sections.push(section('Project details', details));
-  if (answers.answered.length > 0) sections.push(section('Questions already answered by the BA', answerLines(answers.answered)));
-  if (answers.assumed.length > 0) sections.push(section('Assumed answers (not confirmed by the BA)', answerLines(answers.assumed)));
+  if (answers.answered.length > 0) sections.push(section('Questions already answered by the Solution Architect', answerLines(answers.answered)));
+  if (answers.assumed.length > 0) sections.push(section('Assumed answers (not confirmed by the Solution Architect)', answerLines(answers.assumed)));
   return sections;
 }
 

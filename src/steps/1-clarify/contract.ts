@@ -7,7 +7,7 @@ const Text = z.string().regex(/\S/, { error: 'must not be empty or whitespace-on
 /** What the LLM may choose from. `unknown` is not offered; normalize maps any other value to it. */
 export const LlmKind = ClarificationKind.exclude(['unknown']);
 export const LlmNeededBy = NeededBy.exclude(['unknown']);
-/** How many options a question for the BA carries. */
+/** How many options a question for the Solution Architect carries. */
 export const OPTION_COUNT = 3;
 /** Position of the recommended option, counted from 1 as the LLM reads the list; "none" when nothing is asked. */
 export const LlmRecommended = z.enum(['1', '2', '3', 'none']);

@@ -52,7 +52,7 @@ function figure(detail: RunDetail, key: StepKey, totalReq: number | null): Figur
   if (key === '1-clarify') {
     if (!rowOf(detail, key)) return { sub: '', tone: 'muted' };
     const asked = detail.issues.filter((i) => i.question !== null).length;
-    return status === 'waiting' ? { sub: `${plural(asked, 'question')} · awaiting BA`, tone: 'wait' } : { sub: plural(asked, 'question'), tone: 'muted' };
+    return status === 'waiting' ? { sub: `${plural(asked, 'question')} · awaiting Solution Architect`, tone: 'wait' } : { sub: plural(asked, 'question'), tone: 'muted' };
   }
   if (key === '8-render') return { sub: '◆ Initial component', tone: status === 'done' ? 'accent' : 'muted' };
   if (key === '9-review') {
@@ -101,7 +101,7 @@ function foldedStation(stage: StageMeta, detail: RunDetail | null): Station {
   const sub = status === 'done' ? `${range} · done`
     : status === 'running' ? 'running'
     : status === 'failed' ? 'failed'
-    : status === 'waiting' ? (stage.sec === '4.2' ? 'awaiting BA' : 'awaiting review')
+    : status === 'waiting' ? (stage.sec === '4.2' ? 'awaiting Solution Architect' : 'awaiting review')
     : stage.diagram ? `◆ ${stage.diagram}` : `steps ${range}`;
   const subTone: SubTone = status === 'waiting' ? 'wait' : status === 'failed' ? 'bad' : status === 'running' ? 'accent' : 'muted';
   return { id: `stage-${stage.sec}`, view: foldedTarget(stage, detail), mark: stage.sec, shape: 'stage', name: stage.short, sub, subTone, status, selected: false };

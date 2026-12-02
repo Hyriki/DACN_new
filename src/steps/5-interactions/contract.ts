@@ -77,7 +77,7 @@ const enumOf = (values: readonly string[]) => z.enum(values as [string, ...strin
  */
 export const NO_ID = 'none';
 
-/** Schema of the relationships call. Both lists must be non-empty; `unknown` is offered for basis (an interaction that needs the BA). */
+/** Schema of the relationships call. Both lists must be non-empty; `unknown` is offered for basis (an interaction that needs the Solution Architect). */
 export function buildRelationshipsSchema(componentIds: readonly string[], operationIds: readonly string[], requirementIds: readonly string[]) {
   return z.strictObject({
     relationships: z.array(

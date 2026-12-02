@@ -7,7 +7,7 @@ import { WorkflowAnalysis } from '../../contracts/workflows.js';
 import { buildTargetTable, targetKey } from './contract.js';
 import { type MappingOptions, type MappingResult, mapRequirements } from './step.js';
 
-// Step 4 against the real provider: 4 runs (clinic with the BA answers × 3, mama-crm × 1).
+// Step 4 against the real provider: 4 runs (clinic with the Solution Architect answers × 3, mama-crm × 1).
 // 6 LLM calls when nothing is retried (1 per clinic run, 3 for mama-crm), below the default LLM_MAX_CALLS of 20.
 // Run with `LIVE_LLM=1 pnpm vitest run src/steps/4-mapping`.
 // Artefacts go to out/live/4-mapping/<timestamp>/<run name>/.
@@ -100,7 +100,7 @@ afterAll(() => {
 });
 
 describe('4-mapping (live)', { timeout: 15 * 60_000 }, () => {
-  it('A. clinic x 3 with the BA answers: ok, no unmapped target, enough covered criteria', async () => {
+  it('A. clinic x 3 with the Solution Architect answers: ok, no unmapped target, enough covered criteria', async () => {
     const samples: number = clinicExpect.samples;
     expect(Number.isInteger(samples) && samples > 0, 'samples is a positive integer').toBe(true);
     const results: MappingResult[] = [];

@@ -55,7 +55,7 @@ const caseOf = (name: string) => (name.startsWith('C') ? 'mama-crm' : 'clinic');
 const GERMAN = /[äöüß]|\b(welche|wie|und|der|wird|ist|nicht|oder|für)\b/i;
 const minIssuesOf = (name: string): number => (name.startsWith('C') ? mamaCrmGold.minIssues : gold.minIssues);
 
-/** Questions for the BA that carry three options and a recommended one among them, out of all questions asked. */
+/** Questions for the Solution Architect that carry three options and a recommended one among them, out of all questions asked. */
 function optionShare(result: ClarifyResult): { complete: number; asked: number; share: number } {
   const asked = result.issues.filter((i) => i.question !== null);
   const complete = asked.filter((i) => i.options.length === 3 && i.recommended !== null && i.recommended < 3).length;

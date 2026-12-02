@@ -8,13 +8,13 @@ import { targetKey } from './contract.js';
 
 // Text only: no checks, no decisions.
 
-const SYSTEM = `You check how well the first logical component model of a software system represents its structured business-analyst (BA) requirements. The components are already proposed and listed in the user message with their ids, their operations and their responsibilities. In this step you assign each listed target (a requirement as a whole, or one of its acceptance criteria) to the component responsibilities that carry it, and you judge whether those responsibilities state the whole obligation. You do not change the components.
+const SYSTEM = `You check how well the first logical component model of a software system represents its structured Solution Architect requirements. The components are already proposed and listed in the user message with their ids, their operations and their responsibilities. In this step you assign each listed target (a requirement as a whole, or one of its acceptance criteria) to the component responsibilities that carry it, and you judge whether those responsibilities state the whole obligation. You do not change the components.
 
 ${PIPELINE_CONTEXT}
 
 ${definitions('responsibility', 'systemWide')}
 
-The user message holds the whole input, the questions the BA has already answered, the components, and a final list \`Targets to map now\`. Return exactly one record for each listed target: each requirement as a whole and each of its acceptance criteria separately. Use the rest of the input as context.
+The user message holds the whole input, the questions the Solution Architect has already answered, the components, and a final list \`Targets to map now\`. Return exactly one record for each listed target: each requirement as a whole and each of its acceptance criteria separately. Use the rest of the input as context.
 
 Rules:
 - \`target\`: the key of the target, chosen from the given keys. A requirement is named by its id, an acceptance criterion by the key shown in brackets in front of it.
@@ -24,7 +24,7 @@ Rules:
 - \`status\`: \`covered\` when the listed responsibilities state the whole obligation; \`partial\` when they state only part of it; \`not_covered\` when no responsibility states it; \`system_wide\` when the requirement is system-wide as defined above. For a \`system_wide\` target, responsibilities it directly restricts may be listed as supporting.
 - A responsibility that cites the requirement id is not by itself coverage: the text of the responsibility must actually state the obligation.
 - \`uncovered\`: one sentence stating the part of the obligation that no responsibility represents. Required for \`partial\` and \`not_covered\`; null otherwise.
-- Judge only on the input, the answers and the listed components; treat the BA's answers as part of the input. Do not invent business facts, responsibilities, components or technologies, and do not propose changes to the components.
+- Judge only on the input, the answers and the listed components; treat the Solution Architect's answers as part of the input. Do not invent business facts, responsibilities, components or technologies, and do not propose changes to the components.
 - ${ASSUMED_ANSWERS_RULE.plain}
 - Write \`uncovered\` in the language the requirement texts are written in. Do not translate.
 
@@ -66,7 +66,7 @@ function inputSections(input: SystemInput, answers: StepAnswers): string[] {
   ];
   const details = optionalLines(input.project_details ?? {}, '- ');
   if (details.length > 0) sections.push(section('Project details', details));
-  if (answers.answered.length > 0) sections.push(section('Questions already answered by the BA', answerLines(answers.answered)));
+  if (answers.answered.length > 0) sections.push(section('Questions already answered by the Solution Architect', answerLines(answers.answered)));
   const assumed = answers.assumed ?? [];
   if (assumed.length > 0) sections.push(section(ASSUMED_ANSWERS_TITLE, answerLines(assumed)));
   return sections;

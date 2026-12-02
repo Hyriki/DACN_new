@@ -19,11 +19,11 @@ import { checkPatch, checkRemap, emptyComponent, emptyInput, notAList, notRemapp
 const STEP = '7-restructure';
 
 export interface RestructureOptions {
-  /** Questions the BA has already answered. */
+  /** Questions the Solution Architect has already answered. */
   answered?: readonly AnsweredClarification[];
-  /** Answers the pipeline assumed for questions the BA has not answered (pipeline/answers.ts); never the BA's. */
+  /** Answers the pipeline assumed for questions the Solution Architect has not answered (pipeline/answers.ts); never the Solution Architect's. */
   assumed?: readonly AnsweredClarification[];
-  /** Issues earlier passes declined or turned into BA questions; an issue that restates one gets the same decision. */
+  /** Issues earlier passes declined or turned into Solution Architect questions; an issue that restates one gets the same decision. */
   settled?: readonly SettledIssue[];
   /** Where this step's artefacts go; every call gets its own sub-directory. */
   artefactDir: string;

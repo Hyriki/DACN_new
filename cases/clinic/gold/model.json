@@ -108,7 +108,7 @@
       "capability": "đọc lịch hẹn để hiển thị",
       "sourceRequirementIds": [],
       "basis": "unknown",
-      "rationale": "Input không nói dữ liệu được xem có bao gồm lịch hẹn hay không; cần BA làm rõ."
+      "rationale": "Input không nói dữ liệu được xem có bao gồm lịch hẹn hay không; cần Solution Architect làm rõ."
     }
   ]
 }

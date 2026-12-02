@@ -3,13 +3,13 @@ import { api } from '../../api/client';
 import type { Issue } from '../../api/types';
 import { useRun } from '../../run/context';
 
-// The BA's answers to step 1: what was asked, what has been chosen, typed or already sent, whether
+// The Solution Architect's answers to step 1: what was asked, what has been chosen, typed or already sent, whether
 // the run still takes answers, and sending them (which starts steps 2-9). An answer is always
-// text: the option the BA picked, or their own words. A question left unanswered goes on with
+// text: the option the Solution Architect picked, or their own words. A question left unanswered goes on with
 // its recommended option as an assumption (src/pipeline/answers.ts).
 
 export interface Answers {
-  /** Issues with a question for the BA. */
+  /** Issues with a question for the Solution Architect. */
   asked: Issue[];
   /** Design alternatives: noted by step 1, never asked. */
   recorded: Issue[];
@@ -19,7 +19,7 @@ export interface Answers {
   valueOf: (issue: Issue) => string;
   isAnswered: (issue: Issue) => boolean;
   /**
-   * The option assumed for a question without a BA answer; null when there is none. Before the
+   * The option assumed for a question without a Solution Architect answer; null when there is none. Before the
    * build it is the recommended option; once the run has a model it is what the pipeline did.
    */
   assumedFor: (issue: Issue) => string | null;

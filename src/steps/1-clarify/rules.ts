@@ -17,11 +17,11 @@ export const RULES = {
   /** design_alternative with a question. The question is set to null. */
   QUESTION_ON_DESIGN: 'STEP1-QUESTION-ON-DESIGN',
   /**
-   * A question for the BA without exactly OPTION_COUNT options. Fewer than two: the options are
+   * A question for the Solution Architect without exactly OPTION_COUNT options. Fewer than two: the options are
    * removed and the question is asked as an open one. More: the first OPTION_COUNT are kept.
    */
   OPTIONS: 'STEP1-OPTIONS',
-  /** A question with options but no recommended one among them: nothing is assumed when the BA does not answer. */
+  /** A question with options but no recommended one among them: nothing is assumed when the Solution Architect does not answer. */
   NO_RECOMMENDATION: 'STEP1-NO-RECOMMENDATION',
   /** Options or a recommendation on an issue that asks nothing. They are removed. */
   OPTIONS_WITHOUT_QUESTION: 'STEP1-OPTIONS-WITHOUT-QUESTION',
@@ -78,7 +78,7 @@ export function emptyResult(requirementCount: number): IssueFinding {
 }
 
 /**
- * The options of one issue, fixed in place: a question for the BA carries exactly OPTION_COUNT
+ * The options of one issue, fixed in place: a question for the Solution Architect carries exactly OPTION_COUNT
  * options and names one of them as recommended; an issue that asks nothing carries none.
  */
 function checkOptions(issue: LlmIssue, index: number): IssueFinding[] {
@@ -87,7 +87,7 @@ function checkOptions(issue: LlmIssue, index: number): IssueFinding[] {
     if (issue.options.length > 0 || issue.recommended !== null) {
       issue.options = [];
       issue.recommended = null;
-      findings.push(finding(RULES.OPTIONS_WITHOUT_QUESTION, index, '/options', "Fields 'options' and 'recommended' were cleared because the issue asks the BA nothing."));
+      findings.push(finding(RULES.OPTIONS_WITHOUT_QUESTION, index, '/options', "Fields 'options' and 'recommended' were cleared because the issue asks the Solution Architect nothing."));
     }
     return findings;
   }
@@ -104,7 +104,7 @@ function checkOptions(issue: LlmIssue, index: number): IssueFinding[] {
   }
   if (issue.recommended === null || issue.recommended >= issue.options.length) {
     issue.recommended = null;
-    findings.push(finding(RULES.NO_RECOMMENDATION, index, '/recommended', "Field 'recommended' names none of the options, so nothing is assumed when the BA does not answer this question."));
+    findings.push(finding(RULES.NO_RECOMMENDATION, index, '/recommended', "Field 'recommended' names none of the options, so nothing is assumed when the Solution Architect does not answer this question."));
   }
   return findings;
 }
@@ -141,10 +141,10 @@ export function checkIssues(records: readonly unknown[], requirementIds: readonl
     }
     if (issue.kind === 'design_alternative' && issue.question !== null) {
       issue.question = null;
-      findings.push(finding(RULES.QUESTION_ON_DESIGN, index, '/question', "Field 'question' was set to null because a design_alternative is recorded, not asked to the BA."));
+      findings.push(finding(RULES.QUESTION_ON_DESIGN, index, '/question', "Field 'question' was set to null because a design_alternative is recorded, not asked to the Solution Architect."));
     }
     if ((issue.kind === 'business_gap' || issue.kind === 'conflict') && issue.question === null) {
-      findings.push(finding(RULES.NO_QUESTION, index, '/question', `Field 'question' is null on a ${issue.kind}, so there is nothing to ask the BA.`));
+      findings.push(finding(RULES.NO_QUESTION, index, '/question', `Field 'question' is null on a ${issue.kind}, so there is nothing to ask the Solution Architect.`));
     }
     findings.push(...checkOptions(issue, index));
     if (issue.requirementIds.length === 0) {

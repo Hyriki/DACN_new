@@ -1,5 +1,5 @@
 {
-  "note": "Output mong muốn của bước 3-components cho case clinic, viết tay từ cases/clinic/input.json, cases/clinic/answers.json và analysis trong cases/clinic/gold/2-workflows.json (không phải kết quả chạy LLM). Đây là kỳ vọng viết tay, cần chủ đồ án review trước khi dùng làm chuẩn. Ba component, responsibilities và boundaryRationale lấy nguyên từ cases/clinic/gold/model.json; operationIds là phần bước này thêm. C2 (Kiểm soát truy cập) không gom operation nào vì nó mang trách nhiệm kỹ thuật mà R4 yêu cầu. Không thêm business fact nào ngoài input và câu trả lời của BA. ID theo đúng cách code của bước này cấp.",
+  "note": "Output mong muốn của bước 3-components cho case clinic, viết tay từ cases/clinic/input.json, cases/clinic/answers.json và analysis trong cases/clinic/gold/2-workflows.json (không phải kết quả chạy LLM). Đây là kỳ vọng viết tay, cần chủ đồ án review trước khi dùng làm chuẩn. Ba component, responsibilities và boundaryRationale lấy nguyên từ cases/clinic/gold/model.json; operationIds là phần bước này thêm. C2 (Kiểm soát truy cập) không gom operation nào vì nó mang trách nhiệm kỹ thuật mà R4 yêu cầu. Không thêm business fact nào ngoài input và câu trả lời của Solution Architect. ID theo đúng cách code của bước này cấp.",
   "output": {
     "components": [
       {

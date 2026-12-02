@@ -2,7 +2,7 @@ import type { OpenQuestion } from '../../api/types';
 import { useRun } from '../../run/context';
 import { Sheet } from '../../ui';
 
-// The BA questions that are still unanswered and so may change the model. A question the pipeline
+// The Solution Architect questions that are still unanswered and so may change the model. A question the pipeline
 // went on with by assuming its recommended option shows that assumption. Focusing a component in
 // the diagram narrows the list to the questions that touch it.
 
@@ -24,14 +24,14 @@ export function OpenQuestions({ names, focus, onFocus }: OpenQuestionsProps) {
   const shown = focus ? open.filter((q) => q.componentIds.includes(focus)) : open;
   const assumedCount = open.filter((q) => q.assumedAnswer).length;
   const nothing = !recorded ? 'This run predates open questions in model.json, so which questions are still open is unknown. See the questions in Clarify.'
-    : open.length === 0 ? 'No questions left; the diagram needs nothing more from the BA.'
+    : open.length === 0 ? 'No questions left; the diagram needs nothing more from the Solution Architect.'
     : 'No questions touch this component.';
 
   return (
     <Sheet className="flex min-h-0 flex-col lg:flex-shrink">
       <div className="flex flex-none flex-wrap items-baseline justify-between gap-x-2.5 gap-y-1 border-b border-line px-3.5 pb-2 pt-2.5">
         <h2 className="m-0 text-lead font-semibold">
-          {recorded ? <><span className={open.length ? 'text-wait' : ''}>{open.length}</span> open question{open.length === 1 ? '' : 's'} for the BA</> : 'Open questions for the BA'}
+          {recorded ? <><span className={open.length ? 'text-wait' : ''}>{open.length}</span> open question{open.length === 1 ? '' : 's'} for the Solution Architect</> : 'Open questions for the Solution Architect'}
           {assumedCount > 0 && <span className="ml-2 font-mono text-tag font-normal text-wait">{assumedCount} assumed</span>}
         </h2>
         <button type="button" onClick={() => go('1-clarify')} className={`${LINK} text-meta`}>See in Clarify</button>

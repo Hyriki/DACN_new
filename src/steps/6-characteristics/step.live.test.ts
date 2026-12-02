@@ -8,7 +8,7 @@ import { WorkflowAnalysis } from '../../contracts/workflows.js';
 import { RULES } from './rules.js';
 import { analyseCharacteristics, type CharacteristicsOptions, type CharacteristicsResult } from './step.js';
 
-// Step 6 against the real provider: 4 runs (clinic with the BA answers × 3, mama-crm × 1).
+// Step 6 against the real provider: 4 runs (clinic with the Solution Architect answers × 3, mama-crm × 1).
 // At most 8 LLM calls when nothing is retried (2 per run), below the default LLM_MAX_CALLS of 20.
 // Run with `LIVE_LLM=1 pnpm vitest run src/steps/6-characteristics`.
 // Artefacts go to out/live/6-characteristics/<timestamp>/<run name>/.
@@ -101,7 +101,7 @@ afterAll(() => {
 });
 
 describe('6-characteristics (live)', { timeout: 20 * 60_000 }, () => {
-  it('A. clinic x 3 with the BA answers: ok, every NFR and constraint analysed, no unsupported split', async () => {
+  it('A. clinic x 3 with the Solution Architect answers: ok, every NFR and constraint analysed, no unsupported split', async () => {
     const samples: number = clinicExpect.samples;
     expect(Number.isInteger(samples) && samples > 0, 'samples is a positive integer').toBe(true);
     const results: CharacteristicsResult[] = [];

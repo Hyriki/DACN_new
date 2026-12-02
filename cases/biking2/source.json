@@ -17,7 +17,7 @@
   },
   "converted_on": "2026-11-29",
   "rules": {
-    "R1": "KB item of type FR or NFR -> same list, id and text copied byte-for-byte, priority = details.priority, acceptance_criteria = [] (the source has none). details.priority \"not_specified\" -> null, the input contract's \"the BA has not given a priority\".",
+    "R1": "KB item of type FR or NFR -> same list, id and text copied byte-for-byte, priority = details.priority, acceptance_criteria = [] (the source has none). details.priority \"not_specified\" -> null, the input contract's \"the Solution Architect has not given a priority\".",
     "R2": "KB constraint with details.mandatory = true -> constraints, priority \"must\".",
     "R3": "KB constraint with details.mandatory = false -> non_functional_requirements with priority \"should\", because the input contract only allows mandatory constraints. The id is kept. Not used in this case: every KB constraint has mandatory = true.",
     "R4": "title = case.json title; context = requirements.json context; actors = actor names in source order."

@@ -23,7 +23,7 @@ export const LlmAddResponsibility = z.strictObject({ componentId: z.string(), te
 export const LlmUpdateRationale = z.strictObject({ componentId: z.string(), boundaryRationale: Text, reason: Text, issueIds });
 export const LlmAddRelationship = z.strictObject({ from: z.string(), to: z.string(), capability: Text, requirementIds: z.array(z.string()), basis: Basis, rationale: Text, issueIds });
 export const LlmDropRelationship = z.strictObject({ relationshipId: z.string(), reason: Text, issueIds });
-/** `question` empty: the issue is declined; non-empty: it needs the BA, and the question goes to the BA instead of a change. */
+/** `question` empty: the issue is declined; non-empty: it needs the Solution Architect, and the question goes to the Solution Architect instead of a change. */
 export const LlmDecline = z.strictObject({ issueId: z.string(), reason: Text, question: z.string() });
 
 export type LlmNewComponent = z.infer<typeof LlmNewComponent>;

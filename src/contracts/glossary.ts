@@ -9,7 +9,7 @@ export const PIPELINE_CONTEXT =
 
 export const TERMS = {
   question:
-    'A question for the BA asks for one decision or one missing fact, in one sentence. Separate decisions are separate questions.',
+    'A question for the Solution Architect asks for one decision or one missing fact, in one sentence. Separate decisions are separate questions.',
   operation:
     'An operation is one business action that an actor or the system performs, with the business data it reads or changes and the business rules it preserves.',
   component:
@@ -19,7 +19,7 @@ export const TERMS = {
   dependency:
     'A dependency means that component `from` needs a capability that component `to` provides in order to carry out one of its responsibilities. Shared data, or two operations being adjacent steps of a workflow, does not by itself establish a dependency. Components that apply a shared policy or rule depend on the component that holds it; that component does not depend on them in order to act on their data.',
   basis:
-    '`basis` says how a record is supported. `explicit`: a requirement, an acceptance criterion or an answer of the BA states this very obligation or fact, in its own or other words. `inferred`: a design reading of what they state, for example an obligation of a component holding a shared rule, derived from a rule stated elsewhere. `unknown`: it rests on an assumed answer, or the input does not say whether it holds, so the BA must clarify. A dependency is `explicit` only when the text names the exchange between the two parts itself; a dependency derived from a rule or an obligation (for example "a user sees only their own records") is `inferred`.',
+    '`basis` says how a record is supported. `explicit`: a requirement, an acceptance criterion or an answer of the Solution Architect states this very obligation or fact, in its own or other words. `inferred`: a design reading of what they state, for example an obligation of a component holding a shared rule, derived from a rule stated elsewhere. `unknown`: it rests on an assumed answer, or the input does not say whether it holds, so the Solution Architect must clarify. A dependency is `explicit` only when the text names the exchange between the two parts itself; a dependency derived from a rule or an obligation (for example "a user sees only their own records") is `inferred`.',
   qualityNeed:
     'A quality need is an expectation on how well the system performs an action (performance, scalability, availability, security, privacy, data integrity, modifiability and so on), with the conditions it holds under. It is analysed per action in the characteristics step, not turned into a responsibility.',
   systemWide:
@@ -29,14 +29,14 @@ export const TERMS = {
 export type Term = keyof typeof TERMS;
 
 /** Title of the prompt section holding the answers the pipeline assumed (pipeline/answers.ts, docs/adr/0003). */
-export const ASSUMED_ANSWERS_TITLE = 'Assumed answers (not confirmed by the BA)';
+export const ASSUMED_ANSWERS_TITLE = 'Assumed answers (not confirmed by the Solution Architect)';
 
-const ASSUMED_HOLDS = `The section \`${ASSUMED_ANSWERS_TITLE}\` holds answers the pipeline assumed because the BA has not answered yet.`;
+const ASSUMED_HOLDS = `The section \`${ASSUMED_ANSWERS_TITLE}\` holds answers the pipeline assumed because the Solution Architect has not answered yet.`;
 
 /** How a step reads that section: `basis` for a step whose records carry a basis, `plain` for the others. */
 export const ASSUMED_ANSWERS_RULE = {
   basis: `${ASSUMED_HOLDS} Build on them where needed, but a record that exists, or holds a detail, only because of an assumed answer has \`basis\` \`unknown\`, never \`explicit\`; cite the requirement the question was about.`,
-  plain: `${ASSUMED_HOLDS} Build on them where needed, but do not treat them as stated by the BA.`,
+  plain: `${ASSUMED_HOLDS} Build on them where needed, but do not treat them as stated by the Solution Architect.`,
 } as const;
 
 /** A "Definitions:" block holding the given terms, in the given order. */

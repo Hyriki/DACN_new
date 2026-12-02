@@ -12,7 +12,7 @@ interface QuestionCardProps {
   value: string;
   /** False once the run no longer takes answers: the answer is shown, not edited. */
   editable: boolean;
-  /** The option the run goes on with when the BA gives no answer; null when nothing is assumed. */
+  /** The option the run goes on with when the Solution Architect gives no answer; null when nothing is assumed. */
   assumed: string | null;
   onType: (text: string) => void;
   /** The neighbours, for the two buttons; undefined at either end. */

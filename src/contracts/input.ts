@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-// Structured BA requirements (report, Chapter 3 / PFR-01).
+// Structured Solution Architect requirements (report, Chapter 3 / PFR-01).
 // Shape only: cross-field checks (unique IDs, metric permutation, constraint
 // priority, unique actors) live in steps/0-input/rules.ts.
 // Unknown values are explicit `null`; an empty or whitespace-only string is
@@ -47,7 +47,7 @@ const requirementFields = {
 
 export const Requirement = z.strictObject({
   ...requirementFields,
-  /** `null` means the BA has not given a priority. Never filled in by code. */
+  /** `null` means the Solution Architect has not given a priority. Never filled in by code. */
   priority: Priority.nullable(),
 });
 export type Requirement = z.infer<typeof Requirement>;

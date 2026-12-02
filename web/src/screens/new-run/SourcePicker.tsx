@@ -33,7 +33,7 @@ export function SourcePicker({ cases, source, onCase, onGive, onDiscard, name, o
       <DropZone onFile={async (f) => give(await f.text(), f.name)} pasting={paste !== null} onTogglePaste={() => setPaste(paste === null ? '' : null)} />
       {paste !== null && (
         <div className="grid gap-2">
-          <textarea rows={6} aria-label="Structured BA requirements JSON" placeholder='{ "title": "…", "functional_requirements": [ … ] }'
+          <textarea rows={6} aria-label="Structured Solution Architect requirements JSON" placeholder='{ "title": "…", "functional_requirements": [ … ] }'
             value={paste} onChange={(e) => setPaste(e.target.value)} className={cx(INPUT, 'font-mono text-meta')} />
           <div><Button size="sm" variant="ink" disabled={paste.trim() === ''} onClick={() => give(paste, 'Pasted JSON')}>Use this JSON</Button></div>
         </div>
@@ -74,7 +74,7 @@ function DropZone({ onFile, pasting, onTogglePaste }: { onFile: (file: File) => 
   return (
     <div onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)} onDrop={drop}
       className={cx('flex min-h-[72px] flex-wrap items-center justify-center gap-x-3 gap-y-2 rounded-[2px] border-[1.5px] border-dashed p-2.5 text-center', over ? 'border-accent bg-accent-soft' : 'border-rule bg-wash')}>
-      <span className="text-ink-2">Drop a structured BA requirements file (.json) here, or</span>
+      <span className="text-ink-2">Drop a structured Solution Architect requirements file (.json) here, or</span>
       <input ref={picker} type="file" accept=".json,application/json" className="sr-only" aria-label="Choose a JSON file"
         onChange={(e) => { take(e.target.files?.[0]); e.target.value = ''; }} />
       <Button size="sm" onClick={() => picker.current?.click()}>Choose file</Button>

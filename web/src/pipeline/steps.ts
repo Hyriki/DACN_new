@@ -15,8 +15,8 @@ export interface StepMeta {
 }
 
 export const STEPS: StepMeta[] = [
-  { key: '0-input', n: 0, title: 'Input', short: 'Input', report: '3.2', llm: false, loop: false, what: 'Checks the structured BA requirements in code: schema, duplicate IDs, metric priorities. Only this step may block the pipeline.' },
-  { key: '1-clarify', n: 1, title: 'Clarify', short: 'Clarify', report: '4.2', llm: true, loop: false, what: 'The LLM finds ambiguities, conflicts and missing business facts, then asks the BA clarification questions. Design alternatives are recorded, never asked.' },
+  { key: '0-input', n: 0, title: 'Input', short: 'Input', report: '3.2', llm: false, loop: false, what: 'Checks the structured Solution Architect requirements in code: schema, duplicate IDs, metric priorities. Only this step may block the pipeline.' },
+  { key: '1-clarify', n: 1, title: 'Clarify', short: 'Clarify', report: '4.2', llm: true, loop: false, what: 'The LLM finds ambiguities, conflicts and missing business facts, then asks the Solution Architect clarification questions. Design alternatives are recorded, never asked.' },
   { key: '2-workflows', n: 2, title: 'Workflows & operations', short: 'Workflows', report: '4.3.1', llm: true, loop: false, what: 'Actors, operations, data and business rules, grouped into workflows with steps, conditions and exceptions. Every record has a source requirement.' },
   { key: '3-components', n: 3, title: 'Initial components', short: 'Components', report: '4.3.2', llm: true, loop: false, what: 'Groups operations and responsibilities into candidate components, each with a boundary rationale.' },
   { key: '4-mapping', n: 4, title: 'Requirement mapping', short: 'Mapping', report: '4.3.3', llm: true, loop: false, what: 'Maps each requirement and acceptance criterion to a responsibility; code computes coverage and the unmapped list.' },

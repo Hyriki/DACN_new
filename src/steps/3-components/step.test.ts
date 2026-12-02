@@ -279,11 +279,11 @@ describe('prompt.ts', () => {
   it.each([
     ['components', (assumed: AnsweredClarification[]) => buildComponentsMessages(clinic, { answered, assumed }, analysis)],
     ['responsibilities', (assumed: AnsweredClarification[]) => buildResponsibilitiesMessages(clinic, { answered, assumed }, analysis, kept)],
-  ])('%s message shows assumed answers in their own section right after the BA answers, only when there are some', (_name, build) => {
+  ])('%s message shows assumed answers in their own section right after the Solution Architect answers, only when there are some', (_name, build) => {
     const text = user(build(assumedSlot));
     const heading = `## ${ASSUMED_ANSWERS_TITLE}`;
-    expect(ASSUMED_ANSWERS_TITLE).toBe('Assumed answers (not confirmed by the BA)');
-    const baAt = text.indexOf('## Questions already answered by the BA');
+    expect(ASSUMED_ANSWERS_TITLE).toBe('Assumed answers (not confirmed by the Solution Architect)');
+    const baAt = text.indexOf('## Questions already answered by the Solution Architect');
     const at = text.indexOf(heading);
     expect(baAt).toBeGreaterThan(0);
     expect(at).toBeGreaterThan(baAt);
@@ -294,10 +294,10 @@ describe('prompt.ts', () => {
     expect(user(build([]))).not.toContain(heading);
   });
 
-  it('system prompts say how to read assumed answers: basis unknown for responsibilities, not stated by the BA for components', () => {
+  it('system prompts say how to read assumed answers: basis unknown for responsibilities, not stated by the Solution Architect for components', () => {
     const [c] = buildComponentsMessages(clinic, { answered: [] }, analysis);
     expect(c!.content).toContain(ASSUMED_ANSWERS_RULE.plain);
-    expect(c!.content).toContain("treat the BA's answers as part of the input");
+    expect(c!.content).toContain("treat the Solution Architect's answers as part of the input");
     // biking2 benchmark (29/11/2026): purposes stated assumed answers as fact while the responsibilities said unknown.
     expect(c!.content).toContain('Keep details that come only from an assumed answer');
     const [r] = buildResponsibilitiesMessages(clinic, { answered: [] }, analysis, kept);
