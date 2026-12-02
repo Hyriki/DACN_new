@@ -187,10 +187,19 @@ export interface QuantumStatus {
       candidates: number; feasible_found?: number | null; pareto?: number | null; recommended_candidate?: string | null;
       search_status?: string | null; backend?: string | null; groups?: string[][] | null;
       round?: number; leader_origin?: 'SOLVER' | 'LLM' | 'BOTH'; llm_valid?: number; llm_agrees_with_leader?: boolean; cross_quantum_sync?: string[];
+      options?: QuantumOption[]; tied_with_leader?: number;
     } | null;
   } | null;
   receiptError: string | null;
   shaMatches: boolean | null;
+}
+
+/** One candidate grouping that Quantum Studio returns for the package (receipt `optimizer.options`). */
+export interface QuantumOption {
+  rank: number; id: string; origin: 'SOLVER' | 'LLM' | 'BOTH'; pareto: boolean;
+  groups: string[][]; group_names?: string[][]; score: number;
+  vector: { sync_cross: number; data_split: number; async_shared: number; characteristic_spread: number; characteristic_mix: number };
+  rationale?: string | null; tradeoff?: string | null;
 }
 
 /** The progress of a run, rewritten by run-case after every step. */

@@ -5,6 +5,7 @@ import { QUANTUM_SUBSTEPS, type QuantumSubstepKey } from '../../pipeline/stages'
 import { useRun } from '../../run/context';
 import { Button, cx } from '../../ui';
 import { QuantumHandoffPanel } from './QuantumHandoffPanel';
+import { QuantumOptions } from './QuantumOptions';
 
 const POLL_MS = 4000;
 const STEP_MARK = { done: '✓', available: '→', waiting: '…', failed: '✕', idle: '', locked: '🔒' } as const;
@@ -21,6 +22,7 @@ export function QuantumStageScreen({ step: stepKey = 'handoff' }: { step?: Quant
 
   // Quantum writes receipts as the reviewer works there; follow them while a package is open.
   const following = progress.sent && !progress.refused;
+  const optimizer = progress.optimized ? detail.quantum?.receipt?.optimizer : null;
   useEffect(() => {
     if (!following) return;
     const timer = window.setInterval(() => { void reload(); }, POLL_MS);
@@ -67,6 +69,7 @@ export function QuantumStageScreen({ step: stepKey = 'handoff' }: { step?: Quant
           <QuantumHandoffPanel progress={progress} studioUrl={studioUrl} />
         </aside>
       </div>
+      {optimizer?.options?.length ? <QuantumOptions options={optimizer.options} tied={optimizer.tied_with_leader} round={progress.round} /> : null}
     </Scroll>
   );
 }

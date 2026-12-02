@@ -87,6 +87,27 @@ describe('quantum handoff through the shared folder', () => {
     expect((await quantumStatus('/unused', run, dir)).receiptError).toContain('unexpected shape');
   });
 
+  it('reads the candidate options Quantum returns, and drops only a malformed list', async () => {
+    const run = await clinicRun();
+    const record = await sendQuantumHandoff('/unused', run, 0, new Date(), dir);
+    mkdirSync(join(dir, 'receipts'), { recursive: true });
+    const path = join(dir, 'receipts', `${record.handoffId}.json`);
+    const option = { rank: 1, id: 'P004', origin: 'BOTH', pareto: true, groups: [['C1', 'C2'], ['C3']], group_names: [['Đặt lịch', 'Hủy lịch'], ['Tra cứu']],
+      score: 0, vector: { sync_cross: 0, data_split: 0, async_shared: 0, characteristic_spread: 0, characteristic_mix: 0 }, rationale: 'C3 chỉ đọc (R4).' };
+    const receipt = {
+      handoff_id: record.handoffId, package_sha256: record.packageSha256, stage: 'OPTIMIZED', updated_at: '2026-12-01T02:00:00Z',
+      events: [{ stage: 'OPTIMIZED', at: '2026-12-01T02:00:00Z' }],
+      optimizer: { candidates: 1, recommended_candidate: 'P004', tied_with_leader: 1, options: [option] },
+    };
+    writeFileSync(path, JSON.stringify(receipt));
+    expect((await quantumStatus('/unused', run, dir)).receipt?.optimizer?.options).toEqual([option]);
+    writeFileSync(path, JSON.stringify({ ...receipt, optimizer: { ...receipt.optimizer, options: [{ ...option, vector: 'bad' }] } }));
+    const kept = await quantumStatus('/unused', run, dir);
+    expect(kept.receiptError).toBeNull();
+    expect(kept.receipt?.optimizer).toMatchObject({ recommended_candidate: 'P004' });
+    expect(kept.receipt?.optimizer?.options).toBeUndefined();
+  });
+
   it('uses <repo>/.runtime/quantum-handoff unless QUANTUM_HANDOFF_DIR is set', () => {
     expect(handoffDir('/repo/DACN_new', {})).toBe(resolve('/repo/.runtime/quantum-handoff'));
     expect(handoffDir('/repo/DACN_new', { QUANTUM_HANDOFF_DIR: '/shared/q' })).toBe(resolve('/shared/q'));

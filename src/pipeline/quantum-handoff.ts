@@ -169,6 +169,22 @@ const ReceiptEvent = z.object({
   round: ROUND.nullable().optional(),
 }).passthrough();
 
+/** One candidate grouping Quantum returns for the package (ranked frontier first). */
+export const QuantumOption = z.object({
+  rank: z.number().int().min(1).max(50),
+  id: z.string().max(80),
+  origin: z.enum(['SOLVER', 'LLM', 'BOTH']),
+  pareto: z.boolean(),
+  groups: z.array(z.array(z.string().max(80)).max(60)).max(60),
+  group_names: z.array(z.array(z.string().max(120)).max(60)).max(60).optional(),
+  score: z.number().int(),
+  vector: z.object({ sync_cross: z.number().int(), data_split: z.number().int(), async_shared: z.number().int(),
+    characteristic_spread: z.number().int(), characteristic_mix: z.number().int() }),
+  rationale: z.string().max(400).nullable().optional(),
+  tradeoff: z.string().max(400).nullable().optional(),
+});
+export type QuantumOption = z.infer<typeof QuantumOption>;
+
 export const Receipt = z.object({
   handoff_id: z.string().regex(HANDOFF_ID),
   package_sha256: z.string().regex(/^[0-9a-f]{64}$/).nullable().optional(),
@@ -184,6 +200,10 @@ export const Receipt = z.object({
     pareto: z.number().int().nonnegative().nullable().optional(), recommended_candidate: z.string().max(80).nullable().optional(),
     search_status: z.string().max(80).nullable().optional(), backend: z.string().max(80).nullable().optional(),
     groups: z.array(z.array(z.string().max(80)).max(60)).max(60).nullable().optional(),
+    /** Candidates for the reviewer to choose from; a malformed list is dropped, the rest of the receipt is kept. */
+    options: z.array(QuantumOption).max(10).optional().catch(undefined),
+    /** Ranked candidates with the leader's exact cost vector: >1 means the leader is only the tie-break. */
+    tied_with_leader: z.number().int().nonnegative().optional().catch(undefined),
   }).passthrough().nullable().optional(),
 }).passthrough();
 export type Receipt = z.infer<typeof Receipt>;
