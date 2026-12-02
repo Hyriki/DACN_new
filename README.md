@@ -165,7 +165,8 @@ pnpm style <quanta.json> --review <answers.json> --decide <decision.json>       
 ```
 
 It writes `input.json`, `output.json` (weights, L1 ranking, bundles, review cards, diagnostics), `findings.json`
-and an append-only `decisions.json` to `out/style/<system id>/`.
+and an append-only `decisions.json` to `out/style/<system id>/`. [`docs/style-selection-formulas.md`](docs/style-selection-formulas.md)
+explains every number it prints, in plain words, on the worked example.
 
 > **Graphviz** (`brew install graphviz`) gives step 8 the `dot` layout. Without it step 8 falls back to `smetana`
 > and records the finding `STEP8-LAYOUT-FALLBACK`. `pnpm test` needs neither a database nor an LLM.
@@ -237,7 +238,8 @@ cases/        Inputs, gold fixtures and reference models per case
 knowledge/    Read-only data of stage 4.6: book stars, Model A, practice cases and guidelines, compatibility v3,
               expert parameters, and the report §5 worked example with the reference engine's numbers
 eval/         Measurement scripts
-docs/         report.pdf (the design) and adr/ (architecture decisions, one page each)
+docs/         report.pdf (the design), adr/ (architecture decisions, one page each) and
+              style-selection-formulas.md (the 4.6 formulas explained)
 tools/        plantuml.jar (downloaded, not committed)
 ```
 
