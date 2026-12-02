@@ -4,7 +4,7 @@ import { serve } from '@hono/node-server';
 import { serveStatic } from '@hono/node-server/serve-static';
 import { openRunStore } from '../store/pg-run-store.js';
 import { openUserStore } from '../store/pg-user-store.js';
-import { createApp } from './app.js';
+import { createApp, isLocalAppUrl } from './app.js';
 import { githubFromEnv } from './github.js';
 import { createJobRunner } from './jobs.js';
 
@@ -21,6 +21,11 @@ const users = await openUserStore();
 // .env has been read by openRunStore. GitHub sign-in only when GITHUB_CLIENT_ID and GITHUB_CLIENT_SECRET are set.
 const github = githubFromEnv();
 const appUrl = process.env.APP_URL?.trim() || undefined;
+if (process.env.LOCAL_DEMO_AUTH === '1') {
+  console.warn(isLocalAppUrl(appUrl)
+    ? 'LOCAL_DEMO_AUTH=1: /api/auth/demo signs anyone in without a password. Local demo only.'
+    : `LOCAL_DEMO_AUTH=1 ignored: APP_URL (${appUrl}) is not a local address.`);
+}
 const app = createApp(ROOT, createJobRunner(ROOT, store), store, users, {
   github,
   appUrl,

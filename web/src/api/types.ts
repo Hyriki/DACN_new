@@ -159,7 +159,7 @@ export interface LlmReviewArtifact {
     maxIterations: number;
     iterations: LlmReviewIteration[];
     selectedIteration: number | null;
-    stopReason: 'converged' | 'no_progress' | 'max_iterations' | 'unavailable';
+    stopReason: 'converged' | 'no_progress' | 'max_iterations' | 'unavailable' | 'context_budget';
     gate: 'PASSED' | 'PASSED_WITH_WARNINGS' | 'FAILED' | 'NOT_RUN';
     remainingIssues: ReviewGateIssue[];
   };

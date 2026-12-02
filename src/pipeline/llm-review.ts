@@ -4,10 +4,11 @@ import { z } from 'zod';
 import { SystemInput } from '../contracts/input.js';
 import { callStructured, type StructuredCall, type StructuredResult } from '../llm/structured.js';
 import { loadConfigFromProcess, type LlmConfig } from '../llm/config.js';
+import { RULES } from '../llm/rules.js';
 import type { RunHandle } from '../store/run-store.js';
 import {
-  assessReview, buildTraceIndex, deterministicPrechecks, guardReviewPackage, PLACEHOLDER_ID, repairReview,
-  type GateIssue, type GuardFlag, type InputGuardReport, type Precheck, type ReviewPackage, type TraceIndex,
+  approxTokens, assessReview, buildTraceIndex, deterministicPrechecks, guardReviewPackage, PLACEHOLDER_ID, repairReview,
+  type GateIssue, type InputGuardReport, type Precheck, type ReviewPackage, type TraceIndex,
 } from './llm-review-guard.js';
 
 // Stage 4.4 advisory review: a bounded loop of fresh local-model calls. Each answer is checked by
@@ -62,9 +63,19 @@ export const DEFAULT_REVIEW_ITERATIONS = 3;
 export const MAX_REVIEW_ITERATIONS = 4;
 /** Context window assumed for the local model when LLM_CONTEXT_TOKENS is not set. */
 export const DEFAULT_CONTEXT_TOKENS = 16_384;
+/**
+ * Output cap of the first try of each round, sized for a local model with a 16k window. When the
+ * provider cuts the answer at this cap (LLM-TRUNCATED), the round is tried once more with the
+ * configured LLM_MAX_OUTPUT_TOKENS, so a provider that writes longer answers still gets through.
+ */
 const REVIEW_OUTPUT_TOKENS = 4096;
 /** Room for the system prompt and one round of feedback plus the previous answer. */
 const PROMPT_OVERHEAD_TOKENS = 2500;
+/**
+ * Ollama cuts a prompt longer than num_ctx without an error and then reports about num_ctx prompt
+ * tokens. A reported count at or above this share of the window is treated as a cut prompt.
+ */
+const CUT_PROMPT_SHARE = 0.95;
 
 export type ReviewStatus = 'PROPOSED' | 'UNAVAILABLE' | 'INVALID_OUTPUT';
 type Usage = StructuredResult['usage'];
@@ -111,7 +122,8 @@ export interface LlmReviewArtifact {
     iterations: LlmReviewIteration[];
     /** 1-based index of the answer kept; null when no call gave a usable answer. */
     selectedIteration: number | null;
-    stopReason: 'converged' | 'no_progress' | 'max_iterations' | 'unavailable';
+    /** context_budget: the next round would not fit the context window, or the provider cut a prompt. */
+    stopReason: 'converged' | 'no_progress' | 'max_iterations' | 'unavailable' | 'context_budget';
     /** PASSED: no issue; PASSED_WITH_WARNINGS: soft issues only; FAILED: a hard issue remains in the kept answer. */
     gate: 'PASSED' | 'PASSED_WITH_WARNINGS' | 'FAILED' | 'NOT_RUN';
     remainingIssues: GateIssue[];
@@ -284,6 +296,10 @@ export async function runLlmReview({
     { role: 'user', content: JSON.stringify(pkg) },
   ];
   const userChars = base[1]!.content.length;
+  const promptText = (list: StructuredCall['messages']) => list.map((message) => message.content).join('\n');
+  // Provider tokens per estimated token, learned from the first answer: the 3-chars-per-token
+  // estimate is low for some tokenizers (Claude counted 1.8x more on clinic). Never below 1.
+  let tokenScale = 1;
   const schema = reviewSchemaFor(sourceIds, [...trace.recordIds]);
   const iterations: LlmReviewIteration[] = [];
   let messages = base;
@@ -298,24 +314,59 @@ export async function runLlmReview({
   const budget = { used: 0 };
 
   for (let index = 1; index <= maxIterations; index += 1) {
-    const artefactDir = join(root, '.runtime', 'llm-review', run.caseName, run.runId, `rev-${revision}`, loopId, `iter-${index}`);
-    mkdirSync(artefactDir, { recursive: true });
-    const structured = await call({
-      step: '10-llm-review', name: `component_review_iter_${index}`, schema, messages, artefactDir,
-      useCache: false, sample: Date.now() + index, maxOutputTokens: outputTokens,
-    }, { config, budget });
-    await storeEvidence(run, artefactDir, `10-llm-review/rev-${revision}/calls/${loopId}/iter-${index}`);
-    usage = addUsage(usage, structured.usage);
-    attempts += structured.attempts;
-    latencyMs += structured.latencyMs;
-    providerFindings.push(...structured.findings);
-    if (index === 1) flagProviderTruncation(report.flags, structured.usage.promptTokens, userChars);
+    if (index > 1) {
+      // The guard sized round 1 only; later rounds also carry the previous answer and the feedback.
+      const needed = Math.ceil(approxTokens(promptText(messages)) * tokenScale) + outputTokens;
+      if (needed > window) {
+        report.flags.push({
+          code: 'INPUT-TOO-LARGE', severity: 'warn', recordIds: [],
+          message: `Round ${index} would need about ${needed} tokens with its output, more than the ${window}-token context window; the loop stopped after round ${index - 1}. Raise LLM_CONTEXT_TOKENS (and OLLAMA_CONTEXT_LENGTH) for more rounds.`,
+        });
+        stopReason = 'context_budget';
+        break;
+      }
+    }
+    const callOnce = async (maxOutputTokens: number, suffix: string) => {
+      const artefactDir = join(root, '.runtime', 'llm-review', run.caseName, run.runId, `rev-${revision}`, loopId, `iter-${index}${suffix}`);
+      mkdirSync(artefactDir, { recursive: true });
+      const result = await call({
+        step: '10-llm-review', name: `component_review_iter_${index}${suffix}`, schema, messages, artefactDir,
+        useCache: false, sample: Date.now() + index, maxOutputTokens,
+      }, { config, budget });
+      await storeEvidence(run, artefactDir, `10-llm-review/rev-${revision}/calls/${loopId}/iter-${index}${suffix}`);
+      usage = addUsage(usage, result.usage);
+      attempts += result.attempts;
+      latencyMs += result.latencyMs;
+      providerFindings.push(...result.findings);
+      return result;
+    };
+    const first = await callOnce(outputTokens, '');
+    const truncated = !first.data && first.findings.some((finding) => finding.ruleId === RULES.TRUNCATED);
+    const retried = truncated && config.maxOutputTokens > outputTokens ? await callOnce(config.maxOutputTokens, '-long') : null;
+    const structured = retried ?? first;
 
     const record: LlmReviewIteration = {
       index, status: 'UNAVAILABLE', issues: [], score: null, findings: 0,
-      attempts: structured.attempts, latencyMs: structured.latencyMs, usage: structured.usage, providerFindings: structured.findings,
+      attempts: first.attempts + (retried?.attempts ?? 0),
+      latencyMs: first.latencyMs + (retried?.latencyMs ?? 0),
+      usage: retried ? addUsage(first.usage, retried.usage) : first.usage,
+      providerFindings: [...first.findings, ...(retried?.findings ?? [])],
     };
     iterations.push(record);
+
+    const promptTokens = structured.usage.promptTokens;
+    if (promptCut(promptTokens, window, index === 1 ? userChars : null)) {
+      // An answer to a cut prompt reviewed only part of the model: never keep it.
+      report.flags.push({
+        code: 'INPUT-TOO-LARGE', severity: 'warn', recordIds: [],
+        message: `Round ${index}: the provider reported ${promptTokens} prompt tokens (context window ${window}, about ${userChars} characters of input): the prompt was probably cut by the model's context window, so this answer was not kept. Set OLLAMA_CONTEXT_LENGTH (e.g. 16384) on the Ollama server and LLM_CONTEXT_TOKENS to match.`,
+      });
+      record.issues = [{ code: 'REVIEW-PROMPT-CUT', level: 'hard', findingIndex: null, message: `The provider probably cut the prompt (${promptTokens} prompt tokens).` }];
+      stopReason = 'context_budget';
+      break;
+    }
+    if (index === 1 && promptTokens > 0) tokenScale = Math.max(1, promptTokens / approxTokens(promptText(messages)));
+
     if (!structured.data) {
       // callStructured already retried; a further loop call would fail the same way.
       if (!best) stopReason = 'unavailable';
@@ -350,10 +401,11 @@ export async function runLlmReview({
   };
   if (!best) {
     const invalid = iterations.some((item) => item.status === 'INVALID_OUTPUT');
+    const lastStop = stopReason === 'context_budget' ? 'context_budget' : invalid ? 'max_iterations' : 'unavailable';
     return {
       ...common, status: invalid ? 'INVALID_OUTPUT' : 'UNAVAILABLE', provenance: 'NONE', recommendation: null, summary: null, findings: [],
       sourceAudit: { unknownSourceIds: [], duplicateSourceIds: [], unknownRecordIds: [], droppedReferences: [], entailment: 'NOT_MEASURED' },
-      loop: { maxIterations, iterations, selectedIteration: null, stopReason: invalid ? 'max_iterations' : 'unavailable', gate: 'NOT_RUN', remainingIssues: [] },
+      loop: { maxIterations, iterations, selectedIteration: null, stopReason: lastStop, gate: 'NOT_RUN', remainingIssues: [] },
     };
   }
   const repaired = repairReview(best.review, trace);
@@ -369,12 +421,14 @@ export async function runLlmReview({
   };
 }
 
-/** Ollama cuts a prompt longer than num_ctx without an error; a token count far below the text size shows it. */
-function flagProviderTruncation(flags: GuardFlag[], promptTokens: number, userChars: number) {
-  if (promptTokens > 0 && promptTokens < userChars / 6) {
-    flags.push({
-      code: 'INPUT-TOO-LARGE', severity: 'warn', recordIds: [],
-      message: `The provider reported ${promptTokens} prompt tokens for about ${userChars} characters of input: the prompt was probably cut by the model's context window. Set OLLAMA_CONTEXT_LENGTH (e.g. 16384) on the Ollama server.`,
-    });
-  }
+/**
+ * Whether the provider probably cut the prompt. Ollama cuts a prompt longer than num_ctx without an
+ * error and then reports about num_ctx prompt tokens, so a count that fills the window is the sign.
+ * `userChars` is given for the first round only: there a count far below the text size also shows a
+ * cut. Later rounds share their prefix with round 1, and Ollama does not count a cached prefix.
+ */
+export function promptCut(promptTokens: number, window: number, userChars: number | null): boolean {
+  if (promptTokens <= 0) return false;
+  if (promptTokens >= window * CUT_PROMPT_SHARE) return true;
+  return userChars !== null && promptTokens < userChars / 6;
 }

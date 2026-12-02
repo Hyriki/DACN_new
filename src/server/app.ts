@@ -34,13 +34,28 @@ const BUSY = 'Another run is in progress. Try again when it has finished.';
 /** Failed sign-ins per address before it is blocked for 15 minutes (per email it is 5). */
 const IP_MAX_FAILURES = 50;
 const readJson = (path: string): any => JSON.parse(readFileSync(path, 'utf8'));
+
+/** True when APP_URL is unset or its host is a loopback name or address; false for anything else, including a bad URL. */
+export function isLocalAppUrl(appUrl: string | undefined): boolean {
+  if (appUrl === undefined || appUrl.trim() === '') return true;
+  try {
+    const host = new URL(appUrl).hostname.toLowerCase();
+    return host === 'localhost' || host.endsWith('.localhost') || host === '[::1]' || /^127(\.\d{1,3}){3}$/.test(host);
+  } catch {
+    return false;
+  }
+}
 /** A case or run name that is not a plain name; answered with 400 before anything is read. */
 class BadName extends Error {}
 
 export interface AuthOptions {
   /** Sign-in with GitHub; null or absent: only email and password. */
   github?: GithubConfig | null;
-  /** Enables the no-account local demo entry. The production server never enables this. */
+  /**
+   * LOCAL_DEMO_AUTH=1: GET /api/auth/demo signs anyone in as demo@local.test without a password.
+   * Honoured only while APP_URL is unset or points at this machine (isLocalAppUrl), so a server
+   * with a public address never offers it, whatever the environment says.
+   */
   localDemoAuth?: boolean;
   /** APP_URL: the public address, for the GitHub callback and the Origin check. */
   appUrl?: string | undefined;
@@ -100,7 +115,7 @@ export function createApp(root: string, jobs: JobRunner, store: RunStore, users:
   app.use('/api/*', requireUser(users, now));
   app.get('/api/health', (c) => c.json({ ok: true }));
   app.get('/api/auth/demo', async (c) => {
-    if (!auth.localDemoAuth) return c.notFound();
+    if (!auth.localDemoAuth || !isLocalAppUrl(auth.appUrl)) return c.notFound();
     const email = 'demo@local.test';
     const existing = await users.userByEmail(email);
     const demoUser = existing ?? await users.createUser({
@@ -297,6 +312,12 @@ export function createApp(root: string, jobs: JobRunner, store: RunStore, users:
       const artifact = await (auth.runLlmReview ?? runLlmReview)({ root, run, revision, ...(maxIterations ? { maxIterations } : {}) });
       await run.writeJson(`10-llm-review/rev-${revision}/calls/${artifact.callId}/output.json`, artifact);
       await run.writeJson(`10-llm-review/rev-${revision}/output.json`, artifact);
+      if (artifact.status !== 'PROPOSED') {
+        // Stored as evidence, but the review did not happen: say so with an error status.
+        const cause = artifact.providerFindings.at(-1)?.message ?? artifact.loop.iterations.at(-1)?.issues[0]?.message;
+        const error = `The model gave no usable review (${artifact.status}, ${artifact.loop.stopReason})${cause ? `: ${cause}` : '.'}`;
+        return c.json({ error, status: artifact.status, artifact }, 502);
+      }
       return c.json({ artifact });
     } catch (error) {
       if (error instanceof LlmReviewBlocked) return c.json({ error: error.message, status: 'BLOCKED_BY_INPUT_GUARD', inputGuard: error.inputGuard }, 422);

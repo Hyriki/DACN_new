@@ -42,16 +42,41 @@ export async function parseBody<T extends z.ZodType>(c: Context, schema: T): Pro
   return { ok: false, response: c.json({ error: `Invalid request${field ? ` (${field})` : ''}: ${issue?.message ?? 'bad body'}`, field }, 400) };
 }
 
-/** Refuses bodies above `maxBytes` by Content-Length, and by actual size when the length is not declared. */
+/**
+ * Refuses bodies above `maxBytes`. A declared Content-Length is trusted (the HTTP server stops
+ * reading at it). Without one (chunked), the body is read chunk by chunk and the request is
+ * refused as soon as the count passes the limit, so no more than `maxBytes` is ever held in
+ * memory. This runs before sign-in is checked, so it must stay bounded for anonymous callers.
+ */
 export function bodySizeGuard(maxBytes = MAX_BODY_BYTES): MiddlewareHandler {
   return async (c, next) => {
     if (c.req.method === 'GET' || c.req.method === 'HEAD' || c.req.method === 'OPTIONS') return next();
-    const declared = Number(c.req.header('content-length') ?? NaN);
-    if (Number.isFinite(declared) && declared > maxBytes) return c.json({ error: `Request body is larger than ${maxBytes} bytes.` }, 413);
-    if (!Number.isFinite(declared)) {
-      const body = await c.req.raw.clone().arrayBuffer();
-      if (body.byteLength > maxBytes) return c.json({ error: `Request body is larger than ${maxBytes} bytes.` }, 413);
+    const tooLarge = () => c.json({ error: `Request body is larger than ${maxBytes} bytes.` }, 413);
+    const length = c.req.header('content-length');
+    if (length !== undefined && c.req.header('transfer-encoding') === undefined) {
+      const declared = Number(length);
+      return Number.isFinite(declared) && declared <= maxBytes ? next() : tooLarge();
     }
+    const body = c.req.raw.body;
+    if (!body) return next();
+    const reader = body.getReader();
+    const chunks: Uint8Array[] = [];
+    let size = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > maxBytes) {
+        await reader.cancel().catch(() => {});
+        return tooLarge();
+      }
+      chunks.push(value);
+    }
+    const buffer = new Uint8Array(size);
+    let offset = 0;
+    for (const chunk of chunks) { buffer.set(chunk, offset); offset += chunk.byteLength; }
+    // The stream is consumed; later handlers read the counted copy.
+    c.req.raw = new Request(c.req.raw, { body: buffer });
     return next();
   };
 }

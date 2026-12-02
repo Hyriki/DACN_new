@@ -74,6 +74,35 @@ describe('model review guard', () => {
     expect(await run.json('10-llm-review/rev-0/output.json')).toMatchObject({ loop: { stopReason: 'converged' } });
   });
 
+  it('answers 502 when the model gave no usable review, and still stores the attempt', async () => {
+    const run = await start({ runLlmReview: async () => artifact({
+      status: 'UNAVAILABLE', provenance: 'NONE', recommendation: null, summary: null,
+      providerFindings: [{ ruleId: 'LLM-TRUNCATED', severity: 'blocking', path: '/', message: 'Output was cut at the token limit' }],
+      loop: { maxIterations: 3, iterations: [], selectedIteration: null, stopReason: 'unavailable', gate: 'NOT_RUN', remainingIssues: [] },
+    } as Partial<LlmReviewArtifact>) });
+    const res = await call(`${RUN}/llm-review`, { body: { revision: 0 } });
+    expect(res.status).toBe(502);
+    const body = await res.json() as any;
+    expect(body).toMatchObject({ status: 'UNAVAILABLE', artifact: { status: 'UNAVAILABLE' } });
+    expect(body.error).toContain('cut at the token limit');
+    expect(await run.json('10-llm-review/rev-0/output.json')).toMatchObject({ status: 'UNAVAILABLE' });
+  });
+
+  it('releases the review lock after a 422 or a 503, and refuses a second run while another is busy', async () => {
+    const { LlmReviewBlocked, LlmReviewUnavailable } = await import('../pipeline/llm-review.js');
+    let mode: 'block' | 'fail' | 'ok' = 'block';
+    await start({ runLlmReview: async () => {
+      if (mode === 'block') throw new LlmReviewBlocked('too large', { flags: [], approxTokens: 1, budgetTokens: 1, compaction: 'none' });
+      if (mode === 'fail') throw new LlmReviewUnavailable('offline');
+      return artifact();
+    } });
+    expect((await call(`${RUN}/llm-review`, { body: { revision: 0 } })).status).toBe(422);
+    mode = 'fail';
+    expect((await call(`${RUN}/llm-review`, { body: { revision: 0 } })).status).toBe(503);
+    mode = 'ok';
+    expect((await call(`${RUN}/llm-review`, { body: { revision: 0 } })).status).toBe(200);
+  });
+
   it('allows one review at a time and spaces out starts per user', async () => {
     let release!: () => void;
     const gate = new Promise<void>((resolve) => { release = resolve; });
@@ -104,6 +133,48 @@ describe('model review guard', () => {
     await start();
     const res = await call('/api/check-input', { body: { input: 'x'.repeat(2 * 1024 * 1024 + 10) } });
     expect(res.status).toBe(413);
+  });
+
+  it('refuses a declared Content-Length above the limit without reading the body', async () => {
+    await start();
+    const res = await server.app.request('/api/check-input', {
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'Content-Length': String(2 * 1024 * 1024 + 1), Cookie: cookie }, body: '{}',
+    });
+    expect(res.status).toBe(413);
+  });
+
+  /** A chunked body (no Content-Length), as an anonymous client could send it. */
+  const chunked = (chunks: number, chunkBytes: number) => {
+    let sent = 0;
+    const stream = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        if (sent >= chunks) return controller.close();
+        sent += 1;
+        controller.enqueue(new Uint8Array(chunkBytes).fill(0x20));
+      },
+    });
+    return { stream, sent: () => sent };
+  };
+
+  it('stops reading a chunked body as soon as it passes the limit, before sign-in is checked', async () => {
+    await start();
+    const body = chunked(1000, 64 * 1024); // 64 MB offered
+    const res = await server.app.request(new Request('http://localhost/api/check-input', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: body.stream, duplex: 'half',
+    } as RequestInit));
+    expect(res.status).toBe(413);
+    expect(body.sent()).toBeLessThan(40); // ~2 MB read, not 64 MB
+  });
+
+  it('passes a small chunked body on to the route', async () => {
+    await start();
+    const text = JSON.stringify({ revision: 0, maxIterations: 9 });
+    const stream = new ReadableStream<Uint8Array>({ start(controller) { controller.enqueue(new TextEncoder().encode(text)); controller.close(); } });
+    const res = await server.app.request(new Request(`http://localhost${RUN}/llm-review`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', Cookie: cookie }, body: stream, duplex: 'half',
+    } as RequestInit));
+    expect(res.status).toBe(400); // the route read the body and refused maxIterations
+    expect(await res.json()).toMatchObject({ field: 'maxIterations' });
   });
 });
 

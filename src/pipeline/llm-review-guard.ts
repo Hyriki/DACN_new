@@ -193,7 +193,9 @@ export function deterministicPrechecks(requirementIds: string[], model: Record<s
     }
   }
   for (const record of asList(asObject(mapping).mappings)) {
-    if (Array.isArray(record.componentIds) && record.componentIds.length) sourcesOf(record).forEach((id) => covered.add(id));
+    // A system_wide mapping has no component by design (step 4: the requirement constrains the whole system).
+    const traced = (Array.isArray(record.componentIds) && record.componentIds.length) || record.status === 'system_wide';
+    if (traced) sourcesOf(record).forEach((id) => covered.add(id));
   }
   for (const id of requirementIds) {
     if (!covered.has(id)) checks.push({ code: 'GAP-REQUIREMENT-UNMAPPED', recordIds: [id], message: `Requirement ${id} is not traced to any component.`, provenance: 'DETERMINISTIC_CHECK' });
@@ -232,7 +234,7 @@ export interface ReviewShape {
 export interface GateIssue {
   code: 'REVIEW-UNKNOWN-SOURCE' | 'REVIEW-UNKNOWN-RECORD' | 'REVIEW-CITATION-NOT-LINKED' | 'REVIEW-DUPLICATE-SOURCE'
     | 'REVIEW-NO-CITATION' | 'REVIEW-PLACEHOLDER-ID' | 'REVIEW-RECOMMENDATION-MISMATCH' | 'REVIEW-EMPTY-TEXT' | 'REVIEW-PRECHECK-UNADDRESSED'
-    | 'REVIEW-DUPLICATE-FINDING' | 'REVIEW-SCHEMA';
+    | 'REVIEW-DUPLICATE-FINDING' | 'REVIEW-SCHEMA' | 'REVIEW-PROMPT-CUT';
   level: 'hard' | 'soft';
   findingIndex: number | null;
   message: string;

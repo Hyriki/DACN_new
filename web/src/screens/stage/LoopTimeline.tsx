@@ -16,6 +16,7 @@ const STOP: Record<Loop['stopReason'], string> = {
   no_progress: 'stopped: no further improvement',
   max_iterations: 'stopped: round limit reached',
   unavailable: 'stopped: model unavailable',
+  context_budget: 'stopped: context window full',
 };
 
 export function LoopTimeline({ loop }: { loop: Loop }) {

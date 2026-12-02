@@ -7,6 +7,7 @@ import { toProviderSchema } from '../llm/schema.js';
 import type { StructuredCall, StructuredResult } from '../llm/structured.js';
 import { MemoryRunStore } from '../store/memory-run-store.js';
 import { runOf } from '../store/run-store.js';
+import { deterministicPrechecks } from './llm-review-guard.js';
 import { LlmReviewBlocked, runLlmReview } from './llm-review.js';
 
 const config = loadConfig({ LLM_BASE_URL: 'http://127.0.0.1:11434/v1', LLM_API_KEY: 'ollama', LLM_MODEL: 'qwen3:4b' });
@@ -163,15 +164,67 @@ describe('review input guard', () => {
     expect(model.calls).toHaveLength(0);
   });
 
-  it('warns when the provider reports far fewer prompt tokens than the input size', async () => {
+  it('does not keep an answer when the provider reports a prompt that fills the window (Ollama cut it)', async () => {
     const run = await setup();
-    const model = scripted({ ...reply(fixed), usage: { ...usage, promptTokens: 50 } });
+    const model = scripted({ ...reply(fixed), usage: { ...usage, promptTokens: 16_380 } });
     const artifact = await runLlmReview({ root, run, revision: 2, config, callStructured: model.fn });
     expect(artifact.inputGuard.flags.some((f) => f.message.includes('OLLAMA_CONTEXT_LENGTH'))).toBe(true);
+    expect(artifact).toMatchObject({ status: 'UNAVAILABLE', provenance: 'NONE' });
+    expect(artifact.loop).toMatchObject({ stopReason: 'context_budget', selectedIteration: null });
+    expect(artifact.loop.iterations[0]!.issues[0]!.code).toBe('REVIEW-PROMPT-CUT');
+  });
+
+  it('checks every round for a cut prompt and keeps the earlier answer when a later one was cut', async () => {
+    const run = await setup();
+    const model = scripted(reply(wrong), { ...reply(fixed), usage: { ...usage, promptTokens: 16_300 } });
+    const artifact = await runLlmReview({ root, run, revision: 2, config, callStructured: model.fn });
+    expect(model.calls).toHaveLength(2);
+    expect(artifact.loop).toMatchObject({ selectedIteration: 1, stopReason: 'context_budget' });
+  });
+
+  it('stops before a later round that would not fit, using the token count the provider reported', async () => {
+    const run = await setup();
+    const estimate = (call: StructuredCall) => Math.ceil(call.messages.map((m) => m.content).join('\n').length / 3);
+    const probe = scripted(reply(fixed));
+    await runLlmReview({ root, run, revision: 2, config, callStructured: probe.fn });
+    const e = estimate(probe.calls[0]!);
+    // The provider counts 4x the estimate. The window holds round 1 (not a cut prompt) and passes
+    // the guard, but round 2 (4x of a longer prompt + 4096 output) cannot fit.
+    const window = Math.max(Math.ceil((4 * e) / 0.9), e + 6700);
+    const model = scripted((call) => ({ ...reply(wrong), usage: { ...usage, promptTokens: 4 * estimate(call) } }), reply(fixed));
+    const artifact = await runLlmReview({ root, run, revision: 2, config, callStructured: model.fn, contextTokens: window });
+    expect(model.calls).toHaveLength(1);
+    expect(artifact.loop).toMatchObject({ stopReason: 'context_budget', selectedIteration: 1 });
+    expect(artifact.inputGuard.flags.some((f) => f.message.includes('Round 2 would need'))).toBe(true);
+  });
+
+  it('tries a round once more with the configured output cap when the answer was cut at 4096 tokens', async () => {
+    const run = await setup();
+    const cut: StructuredResult = { ok: false, findings: [{ ruleId: 'LLM-TRUNCATED', severity: 'blocking', path: '/', message: 'cut' }], usage, latencyMs: 5, attempts: 1, cached: false };
+    const model = scripted(cut, reply(fixed));
+    const artifact = await runLlmReview({ root, run, revision: 2, config, callStructured: model.fn });
+    expect(model.calls.map((c) => c.maxOutputTokens)).toEqual([4096, config.maxOutputTokens]);
+    expect(artifact).toMatchObject({ status: 'PROPOSED' });
+    expect(artifact.loop.iterations).toHaveLength(1);
+    expect(artifact.loop.iterations[0]!.attempts).toBe(2);
   });
 
   it('rejects a revision that is not the current model', async () => {
     const run = await setup();
     await expect(runLlmReview({ root, run, revision: 1, config, callStructured: scripted(reply(fixed)).fn })).rejects.toThrow('not the current component model');
+  });
+});
+
+describe('deterministic prechecks', () => {
+  const model = { components: [{ id: 'C1', responsibilities: [{ id: 'C1.R1', sourceRequirementIds: ['R1'] }] }], relationships: [] };
+  const mapping = (status: string, componentIds: string[]) => ({ mappings: [{ id: 'M1', target: { requirementId: 'R5', criterionIndex: null }, status, componentIds }] });
+  const unmapped = (checks: ReturnType<typeof deterministicPrechecks>) => checks.filter((c) => c.code === 'GAP-REQUIREMENT-UNMAPPED').flatMap((c) => c.recordIds);
+
+  it('counts a system_wide mapping as traced although it names no component', () => {
+    expect(unmapped(deterministicPrechecks(['R1', 'R5'], model, mapping('system_wide', []), null))).toEqual([]);
+  });
+
+  it('still flags a requirement whose mapping is not_covered', () => {
+    expect(unmapped(deterministicPrechecks(['R1', 'R5'], model, mapping('not_covered', []), null))).toEqual(['R5']);
   });
 });
