@@ -108,6 +108,35 @@ describe('quantum handoff through the shared folder', () => {
     expect(kept.receipt?.optimizer?.options).toBeUndefined();
   });
 
+  it('reads the quantum count options and the guarded choice, and drops only a malformed count', async () => {
+    const run = await clinicRun();
+    const record = await sendQuantumHandoff('/unused', run, 0, new Date(), dir);
+    mkdirSync(join(dir, 'receipts'), { recursive: true });
+    const path = join(dir, 'receipts', `${record.handoffId}.json`);
+    const vector = { sync_cross: 0, data_split: 0, async_shared: 1, characteristic_spread: 0, characteristic_mix: 1 };
+    const option = (label: 'A' | 'B' | 'C', k: number, groups: string[][]) => ({ option: label, k, id: `P00${k}`, groups, score: 2 * k, vector,
+      sources: [`LLM k=${k}`], tradeoff: 'So với A: SYNC qua ranh giới +1.', llm_rationale: null });
+    const count = {
+      model: 'qwen3:4b',
+      proposals: [{ llm_count: 3, guarded_count: 2, guard_reason: 'Chỉ có 2 cụm SYNC.', rationale: 'Ba bộ đặc tính.', checks: [],
+        criteria: [{ rule_id: 'S69-DEFINITION', assessment: 'C1, C2 gọi SYNC.', evidence_ids: ['E1'] }] }],
+      options: [option('A', 1, [['C1', 'C2', 'C3']]), option('B', 2, [['C1', 'C2'], ['C3']])],
+      selection: { option: 'B', modified: true, groups: [['C1'], ['C2', 'C3']], k: 2, score: 5, vector, guard_status: 'PASSED_WITH_WARNINGS',
+        guard_warnings: ['E1 C1→C2 là SYNC nhưng nằm ở hai quantum (S69-DEFINITION).'], actor: 'Sang', rationale: 'Tách C1.',
+        recorded_at: 'x', state: 'STALE', recheck_status: 'PASSED_WITH_WARNINGS', recheck_findings: ['E2 cắt SYNC'] },
+    };
+    const receipt = { handoff_id: record.handoffId, package_sha256: record.packageSha256, stage: 'OPTIMIZED', updated_at: 'x',
+      events: [{ stage: 'OPTIMIZED', at: 'x' }], optimizer: { candidates: 1, recommended_candidate: 'P001', quantum_count: count } };
+    writeFileSync(path, JSON.stringify(receipt));
+    expect((await quantumStatus('/unused', run, dir)).receipt?.optimizer?.quantum_count).toMatchObject({
+      options: [{ option: 'A' }, { option: 'B', k: 2 }], selection: { option: 'B', modified: true, state: 'STALE' } });
+    // A choice the guard blocked can never be recorded as chosen.
+    writeFileSync(path, JSON.stringify({ ...receipt, optimizer: { ...receipt.optimizer, quantum_count: { ...count, selection: { ...count.selection, guard_status: 'BLOCKED' } } } }));
+    const kept = await quantumStatus('/unused', run, dir);
+    expect(kept.receiptError).toBeNull();
+    expect(kept.receipt?.optimizer?.quantum_count).toBeUndefined();
+  });
+
   it('uses <repo>/.runtime/quantum-handoff unless QUANTUM_HANDOFF_DIR is set', () => {
     expect(handoffDir('/repo/DACN_new', {})).toBe(resolve('/repo/.runtime/quantum-handoff'));
     expect(handoffDir('/repo/DACN_new', { QUANTUM_HANDOFF_DIR: '/shared/q' })).toBe(resolve('/shared/q'));

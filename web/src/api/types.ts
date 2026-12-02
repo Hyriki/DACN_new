@@ -187,7 +187,7 @@ export interface QuantumStatus {
       candidates: number; feasible_found?: number | null; pareto?: number | null; recommended_candidate?: string | null;
       search_status?: string | null; backend?: string | null; groups?: string[][] | null;
       round?: number; leader_origin?: 'SOLVER' | 'LLM' | 'BOTH'; llm_valid?: number; llm_agrees_with_leader?: boolean; cross_quantum_sync?: string[];
-      options?: QuantumOption[]; tied_with_leader?: number;
+      options?: QuantumOption[]; tied_with_leader?: number; quantum_count?: QuantumCount;
     } | null;
   } | null;
   receiptError: string | null;
@@ -200,6 +200,19 @@ export interface QuantumOption {
   groups: string[][]; group_names?: string[][]; score: number;
   vector: { sync_cross: number; data_split: number; async_shared: number; characteristic_spread: number; characteristic_mix: number };
   rationale?: string | null; tradeoff?: string | null;
+}
+
+/** Studio step 6a: LLM count proposals (Chapter 4 rules) → guard → three options → the reviewer's guarded choice. */
+export interface QuantumCount {
+  model?: string;
+  proposals: { llm_count: number; guarded_count: number; guard_reason: string; rationale: string; checks: string[];
+    criteria: { rule_id: string; assessment: string; evidence_ids: string[] }[] }[];
+  options: { option: 'A' | 'B' | 'C'; k: number; id: string; groups: string[][]; group_names?: string[][]; score: number;
+    vector: QuantumOption['vector']; sources: string[]; guard_ok?: boolean; tradeoff: string; llm_rationale?: string | null }[];
+  selection?: { option: 'A' | 'B' | 'C' | null; modified: boolean; groups: string[][]; k: number; score: number;
+    vector: QuantumOption['vector']; guard_status: 'PASSED' | 'PASSED_WITH_WARNINGS'; guard_warnings: string[]; actor: string;
+    rationale: string; recorded_at: string; state: 'CONFIRMED' | 'STALE';
+    recheck_status?: 'PASSED' | 'PASSED_WITH_WARNINGS' | 'BLOCKED'; recheck_findings?: string[] };
 }
 
 /** The progress of a run, rewritten by run-case after every step. */

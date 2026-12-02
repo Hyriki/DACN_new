@@ -5,6 +5,7 @@ import { QUANTUM_SUBSTEPS, type QuantumSubstepKey } from '../../pipeline/stages'
 import { useRun } from '../../run/context';
 import { Button, cx } from '../../ui';
 import { QuantumHandoffPanel } from './QuantumHandoffPanel';
+import { QuantumCountSheet } from './QuantumCount';
 import { QuantumOptions } from './QuantumOptions';
 
 const POLL_MS = 4000;
@@ -69,6 +70,7 @@ export function QuantumStageScreen({ step: stepKey = 'handoff' }: { step?: Quant
           <QuantumHandoffPanel progress={progress} studioUrl={studioUrl} />
         </aside>
       </div>
+      {optimizer?.quantum_count ? <QuantumCountSheet count={optimizer.quantum_count} /> : null}
       {optimizer?.options?.length ? <QuantumOptions options={optimizer.options} tied={optimizer.tied_with_leader} round={progress.round} /> : null}
     </Scroll>
   );

@@ -185,6 +185,36 @@ export const QuantumOption = z.object({
 });
 export type QuantumOption = z.infer<typeof QuantumOption>;
 
+const Vector = z.object({ sync_cross: z.number().int(), data_split: z.number().int(), async_shared: z.number().int(),
+  characteristic_spread: z.number().int(), characteristic_mix: z.number().int() });
+
+const Groups = z.array(z.array(z.string().max(120)).max(60)).max(60);
+const Criterion = z.object({ rule_id: z.string().max(40), assessment: z.string().max(240), evidence_ids: z.array(z.string().max(80)).max(10) });
+
+/** Studio step 6a: the LLM proposes 2–4 quantum counts on the Chapter 4 rules, a guard caps each against the SYNC
+ *  clusters, code keeps three options, the reviewer picks one (optionally edited) after the guard re-verified it. */
+export const QuantumCount = z.object({
+  model: z.string().max(80).optional(),
+  proposals: z.array(z.object({
+    llm_count: z.number().int().min(1).max(50), guarded_count: z.number().int().min(1).max(50),
+    guard_reason: z.string().max(400), rationale: z.string().max(400), checks: z.array(z.string().max(400)).max(6),
+    criteria: z.array(Criterion).max(5),
+  })).max(4),
+  options: z.array(z.object({
+    option: z.enum(['A', 'B', 'C']), k: z.number().int().min(1).max(50), id: z.string().max(80),
+    groups: Groups, group_names: Groups.optional(), score: z.number().int(), vector: Vector,
+    sources: z.array(z.string().max(120)).max(8), guard_ok: z.boolean().optional(), tradeoff: z.string().max(400), llm_rationale: z.string().max(400).nullable().optional(),
+  })).max(3),
+  selection: z.object({
+    option: z.enum(['A', 'B', 'C']).nullable(), modified: z.boolean(), groups: Groups, k: z.number().int().min(1).max(50),
+    score: z.number().int(), vector: Vector, guard_status: z.enum(['PASSED', 'PASSED_WITH_WARNINGS']),
+    guard_warnings: z.array(z.string().max(400)).max(60), actor: z.string().max(100), rationale: z.string().max(1000),
+    recorded_at: z.string().max(64), state: z.enum(['CONFIRMED', 'STALE']),
+    recheck_status: z.enum(['PASSED', 'PASSED_WITH_WARNINGS', 'BLOCKED']).optional(), recheck_findings: z.array(z.string().max(400)).max(8).optional(),
+  }).optional(),
+}).passthrough();
+export type QuantumCount = z.infer<typeof QuantumCount>;
+
 export const Receipt = z.object({
   handoff_id: z.string().regex(HANDOFF_ID),
   package_sha256: z.string().regex(/^[0-9a-f]{64}$/).nullable().optional(),
@@ -204,6 +234,8 @@ export const Receipt = z.object({
     options: z.array(QuantumOption).max(10).optional().catch(undefined),
     /** Ranked candidates with the leader's exact cost vector: >1 means the leader is only the tie-break. */
     tied_with_leader: z.number().int().nonnegative().optional().catch(undefined),
+    /** Quantum count decided in Studio step 6a; malformed → dropped, the receipt is kept. */
+    quantum_count: QuantumCount.optional().catch(undefined),
   }).passthrough().nullable().optional(),
 }).passthrough();
 export type Receipt = z.infer<typeof Receipt>;
