@@ -23,7 +23,7 @@ Implement đoạn đầu pipeline: từ **structured BA requirements (JSON)** đ
 - Case `clinic`: nhỏ (5 requirement, tiếng Việt). Dùng cho test code, gold fixture đầy đủ và smoke test.
 - Case `mama-crm`: 51 requirement, tiếng Anh, lấy từ dev case-000003 của Architecture KB. Dùng để chạy LLM thật ngay từ bước LLM đầu tiên: đo kích thước output, tỉ lệ record giữ được, chi phí. Nguồn gốc và quy tắc chuyển đổi nằm trong `cases/mama-crm/source.json`.
 - Không sửa tay `input.json` của case. Architecture KB (`~/Documents/Architecture-KB-Results`) chỉ đọc; reference architecture trong KB là để so sánh, không phải đáp án.
-- **Ngoài phạm vi lúc này:** knowledge retrieval (4.4), quantum (4.5), style, integration, deployment diagram. Không viết code cho các phần này.
+- **Ngoài phạm vi lúc này:** knowledge retrieval (4.4), quantum (4.5), integration, deployment diagram. Không viết code cho các phần này. Style (4.6) có engine chạy bằng CLI từ 02/12/2026 (`src/steps/12-style/`).
 
 Xong khi:
 
@@ -128,6 +128,7 @@ Bản đồ đầy đủ và bảng "Where to fix what" (mục Developer guide) 
 - [x] `7-restructure` — Patch ops, tối đa 2 vòng 7 → 5–6 (bước: một lượt; vòng lặp ở `pipeline/refine.ts`)
 - [x] `8-render` — Validate model → PlantUML → SVG (code cố định, không LLM)
 - [x] `9-review` — User review, accept/reject theo revision (code, không LLM; ghi từ UI qua `pipeline/review-run.ts`)
+- [x] `12-style` — Stage 4.6 style selection (report style v0.13, Beta scale, compatibility v3): S0 weights → S1 gate → S2 book filter → L1 (U_char + SF) → L2 per quantum → bundle, L2-V cards, decision. Code, không LLM. Input là quantum profile viết tay (4.5 chưa có); chạy bằng `pnpm style`, chưa nối vào run/UI. Dữ liệu ở `knowledge/style-selection/`; test so với số của engine Python (worked example §5)
 
 Thứ tự build: `8-render` và `0-input` trước (deterministic), sau đó 1–6 chạy một lượt bằng CLI, rồi mới đến vòng lặp, revision và UI.
 

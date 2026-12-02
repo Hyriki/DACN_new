@@ -1,0 +1,81 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { writeArtefact } from '../core/artefacts.js';
+import type { DecisionRecord } from '../steps/12-style/contract.js';
+import { loadKnowledge } from '../steps/12-style/knowledge.js';
+import { decide, recommendStyles } from '../steps/12-style/step.js';
+
+// pnpm style <quanta.json> [--review <answers.json>] [--decide <decision.json>] [--out <dir>]
+// Stage 4.6, architecture style selection, on a quantum profile. Stage 4.5 (quanta) is not built
+// yet, so this is not a run of the pipeline and nothing goes to the run store: artefacts are
+// written to out/style/<system id>/ (input.json, review.json, output.json, findings.json,
+// decisions.json). Decisions are appended; earlier ones are kept.
+
+const ROOT = fileURLToPath(new URL('../../', import.meta.url));
+
+function args(argv: string[]) {
+  const positional: string[] = [];
+  const flags: Record<string, string> = {};
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i]!;
+    if (a.startsWith('--')) flags[a.slice(2)] = argv[++i] ?? '';
+    else positional.push(a);
+  }
+  return { positional, flags };
+}
+
+const readJson = (path: string): unknown => JSON.parse(readFileSync(path, 'utf8'));
+
+function main(): number {
+  const { positional, flags } = args(process.argv.slice(2));
+  const profilePath = positional[0];
+  if (!profilePath) {
+    console.error('Usage: pnpm style <quanta.json> [--review <answers.json>] [--decide <decision.json>] [--out <dir>]');
+    return 2;
+  }
+  const input = readJson(profilePath);
+  const review = flags.review ? readJson(flags.review) : { answers: [] };
+  const result = recommendStyles(input, loadKnowledge(), review);
+
+  const systemId = (input as { system?: { id?: unknown } })?.system?.id;
+  const outDir = resolve(flags.out ?? join(ROOT, 'out/style', typeof systemId === 'string' && /^[\w.-]+$/.test(systemId) ? systemId : 'unnamed'));
+  writeArtefact(outDir, 'input.json', input);
+  writeArtefact(outDir, 'review.json', review);
+  writeArtefact(outDir, 'output.json', result.recommendation);
+  const findings = [...result.findings];
+
+  const rec = result.recommendation;
+  if (flags.decide && rec) {
+    const decisionsPath = join(outDir, 'decisions.json');
+    const earlier = existsSync(decisionsPath) ? (readJson(decisionsPath) as DecisionRecord[]) : [];
+    const decision = decide(rec, earlier, readJson(flags.decide), new Date());
+    findings.push(...decision.findings);
+    if (decision.ok) writeArtefact(outDir, 'decisions.json', decision.decisions);
+    console.log(decision.ok ? `decision ${decision.record!.id}: ${decision.record!.decision} ${decision.record!.l1 ?? ''}` : 'decision NOT recorded');
+  }
+  writeArtefact(outDir, 'findings.json', findings);
+
+  if (!rec) {
+    console.log('FAILED: nothing recommended');
+  } else {
+    console.log(`${rec.state} — ${rec.system.name || rec.system.id}`);
+    for (const r of rec.l1) {
+      console.log(`  L1 ${r.rank}. ${r.style.padEnd(18)} U_L1 ${r.uL1.toFixed(3)}  U_char ${r.uChar.toFixed(3)}  SF ${r.sf.toFixed(3)}  N ${r.n.toFixed(2)}  ${r.flags.join(' ')}`);
+    }
+    for (const b of rec.bundles) {
+      console.log(`  ${b.id} ${b.l1.padEnd(16)} B ${b.b.toFixed(3)}  Q ${b.q?.toFixed(3) ?? '—'}  coherence ${b.coherence.toFixed(3)}  distinct L2 ${b.distinctL2}  ${b.flags.join(' ')}`);
+      for (const c of b.quanta) {
+        const best = c.best ? `${c.best.style} (Fit ${c.best.fit.toFixed(3)}, C ${c.best.c}, Final ${c.best.final.toFixed(3)})` : '—';
+        console.log(`      ${c.quantumId.padEnd(8)} ${best}${c.forced ? ' [architect]' : ''}  ${c.flags.join(' ')}`);
+      }
+    }
+    const required = rec.cards.filter((c) => c.required && !c.answered).length;
+    console.log(`  review cards: ${rec.cards.length}, required and open: ${required}`);
+  }
+  console.log(`${findings.length} findings → ${outDir}`);
+  for (const f of findings.filter((x) => x.severity !== 'info')) console.log(`  [${f.severity}] ${f.ruleId} ${f.path}: ${f.message}`);
+  return rec && !findings.some((f) => f.severity === 'blocking') ? 0 : 1;
+}
+
+process.exitCode = main();
