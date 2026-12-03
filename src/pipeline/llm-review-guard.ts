@@ -98,8 +98,11 @@ const count = (value: unknown, key: string) => {
  * Sanitizes the review package and, if it does not fit the context budget, drops the least
  * needed parts in a fixed order. Throws `InputTooLarge` when even the compact form does not fit:
  * a silently truncated prompt (Ollama cuts at num_ctx) would make the review look complete when it is not.
+ * `hint` names the settings that raise the budget for the provider in use.
  */
-export function guardReviewPackage(raw: ReviewPackage, budgetTokens: number): { pkg: ReviewPackage; report: InputGuardReport } {
+export function guardReviewPackage(
+  raw: ReviewPackage, budgetTokens: number, hint = 'Raise LLM_CONTEXT_TOKENS.',
+): { pkg: ReviewPackage; report: InputGuardReport } {
   const flags: GuardFlag[] = [];
   if (raw.requirements.length === 0) flags.push({ code: 'INPUT-NO-REQUIREMENTS', severity: 'block', message: 'The run has no source requirements to review against.', recordIds: [] });
   if (!Array.isArray(raw.components_and_responsibilities) || raw.components_and_responsibilities.length === 0) {
@@ -129,7 +132,7 @@ export function guardReviewPackage(raw: ReviewPackage, budgetTokens: number): { 
   }
   if (tokens > budgetTokens) {
     flags.push({ code: 'INPUT-TOO-LARGE', severity: 'block',
-      message: `Review input needs about ${tokens} tokens but the budget is ${budgetTokens}. Raise LLM_CONTEXT_TOKENS (and OLLAMA_CONTEXT_LENGTH on the Ollama server).`, recordIds: [] });
+      message: `Review input needs about ${tokens} tokens but the budget is ${budgetTokens}. ${hint}`, recordIds: [] });
   }
   return { pkg, report: { flags, approxTokens: tokens, budgetTokens, compaction } };
 }
