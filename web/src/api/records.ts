@@ -60,7 +60,9 @@ export interface Operation {
   workflowIds: string[];
   basis: Basis;
 }
-export interface DataRecord { id: string; name: string; readBy: string[]; writtenBy: string[] }
+export type DataPolicy = 'keep_shared' | 'splittable' | 'unknown';
+/** policy and policyReason are absent in runs stored before they existed: read as unknown. */
+export interface DataRecord { id: string; name: string; readBy: string[]; writtenBy: string[]; policy?: DataPolicy; policyReason?: string | null }
 export interface Rule { id: string; text: string; operationIds: string[] }
 export interface Workflow {
   id: string;
