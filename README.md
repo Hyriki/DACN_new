@@ -25,8 +25,8 @@ fact, and nothing is decided without the reviewer.
 
 > **Status.** Stages 4.2 (requirement analysis and clarification) and 4.3 (initial component model) of the design
 > are implemented end to end. The style-selection engine of stage 4.6 runs from the command line on a quantum
-> profile (`pnpm style`). Stages 4.4 (advisory LLM review), 4.5 (quantum identification, API only: the screens
-> are not rewritten yet) and 4.6 (style recommendation on the accepted revision) run as unreleased previews;
+> profile (`pnpm style`). Stages 4.4 (advisory LLM review), 4.5 (quantum identification: reviewed rounds,
+> candidates and a confirmed selection) and 4.6 (style recommendation on the accepted revision) run as unreleased previews;
 > stages 4.4–4.8 are shown as locked in the UI.
 
 ## Contents
@@ -361,6 +361,7 @@ the directory it is given; the pipeline stores them after every step under the s
 | Weights, review cards or the decision wrong | `out/style/<system>/output.json`, `findings.json` | `steps/12-style/step.ts`, by `STEP12-` rule ID |
 | Stage 4.5 proposal wrong (an edge, store or label missing, a wrong mode or ISO characteristic) | `11-quantum/rev-<n>/proposal.json`, then `round-<r>/review.json` | `pipeline/quantum-proposal.ts` (from the run's artefacts, the ISO/IEC 25010 table, applying a review) |
 | Stage 4.5 round refused, or options, guard or selection wrong | `/api/cases/<case>/runs/<run>/quantum`, then `round-<r>/problem.json`, `analysis.json`, `options.json`, `guard.json` | rounds, LLM calls, selection: `pipeline/quantum-run.ts`; problem clean-up: `steps/11-quantum/normalize.ts`; solver: `steps/11-quantum/solver.ts`; count options: `steps/11-quantum/count.ts`; guard and recheck: `steps/11-quantum/guard.ts` |
+| Stage 4.5 screen wrong or refusing | `/api/cases/<case>/runs/<run>/quantum` | wrong response: `pipeline/quantum-run.ts`, `pipeline/quantum-proposal.ts`; right response: `web/src/screens/11-quantum/` (the track's 4.5 stations: `web/src/pipeline/quantum.ts`) |
 | Stage 4.6 refuses a run's 4.5 selection, or takes the wrong quanta, modes or stores | `11-quantum/rev-<n>/selection.json`, the selection round's `problem.json` | `pipeline/style-profile.ts`; STALE: `pipeline/quantum-run.ts` `confirmedQuantum` |
 | Stage 4.6 screen wrong or refusing | `/api/cases/<case>/runs/<run>/style`, the run's `12-style/rev-<n>/` artefacts | wrong response: `pipeline/style-run.ts`, `pipeline/style-profile.ts`; right response: `web/src/screens/12-style/` |
 | A step ran but its artefacts are not in the database | table `artefacts` | `store/scratch.ts`, then `store/pg-run-store.ts` |
@@ -422,7 +423,7 @@ replay is how a run is made repeatable.
 
 - Implemented: report stages 4.2–4.3, from requirements to a reviewed initial component diagram, and the style
   selection engine of 4.6, on a hand-written quantum profile or on one built from a run (`pnpm style --run`).
-  4.4 (advisory LLM review), 4.5 (quantum identification, through the API; its screens are not rewritten yet) and
+  4.4 (advisory LLM review), 4.5 (quantum identification: round review, candidates, guarded selection) and
   4.6 (style recommendation, review cards and decision, on a run's accepted revision) run as unreleased previews;
   integration and the deployment diagram are not implemented. 4.6 also runs from the command line. Its profile
   takes the quanta of the confirmed 4.5 selection (only while it is CURRENT), step 6's needs per quantum, and the

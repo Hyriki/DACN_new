@@ -31,7 +31,7 @@ export function KeepApartEditor({ pairs, components, readOnly, onChange }: Props
   return (
     <Sheet strip={['Step 5 · Keep apart', `${pairs.length} pairs`]}>
       <div className="grid gap-2 px-3.5 py-2.5 text-meta">
-        {pairs.length === 0 && <p className="m-0 text-muted">No pair. Add one when two components must never share a quantum.</p>}
+        {pairs.length === 0 && <p className="m-0 text-muted">No pair.{readOnly ? '' : ' Add one when two components must never share a quantum.'}</p>}
         {pairs.length > 0 && (
           <ul className="m-0 grid list-none gap-1 p-0">
             {pairs.map((p, i) => (

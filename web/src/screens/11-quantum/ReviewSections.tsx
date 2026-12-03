@@ -27,7 +27,7 @@ export function ReviewSections({ proposal, draft, changed, names, readOnly, setD
         onChange={(id, mode) => setDraft((d) => ({ ...d, modes: { ...d.modes, [id]: mode } }))} />
       <LabelsEditor labels={proposal.labels} drafts={draft.labels} changed={changed.labels} components={proposal.components} readOnly={readOnly}
         onChange={(id, label) => setDraft((d) => ({ ...d, labels: { ...d.labels, [id]: label } }))} />
-      <div className="grid gap-3.5 xl:grid-cols-2">
+      <div className="grid items-start gap-3.5 xl:grid-cols-2">
         <StoresList stores={proposal.stores} keepShared={draft.keepShared} names={names} readOnly={readOnly}
           onChange={(id, keep) => setDraft((d) => ({ ...d, keepShared: { ...d.keepShared, [id]: keep } }))} />
         <KeepApartEditor pairs={draft.keepApart} components={proposal.components} readOnly={readOnly}

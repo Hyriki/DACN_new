@@ -59,7 +59,8 @@ export function buildTrack(detail: RunDetail | null, view: ViewId, totalReq: num
     else if (stage.sec === '4.5' && quantumFocus) {
       const from = stations.length;
       for (const step of QUANTUM_SUBSTEPS) stations.push(quantumStation(step, detail, view, quantum));
-      bracket = { from, to: stations.length - 1, label: `STAGE 4.5 · ${stage.name.toUpperCase()}`, preview: !stage.released };
+      // Two stations right of the middle: the full name would run into the legend on the right.
+      bracket = { from, to: stations.length - 1, label: `STAGE 4.5 · ${stage.short.toUpperCase()}`, preview: !stage.released };
     }
     else if (stage.integrated) stations.push(integratedStation(stage, detail, view, quantum));
     else if (!stage.released) stations.push(lockedStation(stage, view));
