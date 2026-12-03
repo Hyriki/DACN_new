@@ -24,8 +24,9 @@ number, and labels each record `explicit`, `inferred` or `unknown`. Nothing the 
 fact, and nothing is decided without the reviewer.
 
 > **Status.** Stages 4.2 (requirement analysis and clarification) and 4.3 (initial component model) of the design
-> are implemented end to end. Stages 4.4–4.8 — knowledge-based refinement through to the deployment diagram — are
-> planned and shown as locked in the UI.
+> are implemented end to end. The style-selection engine of stage 4.6 runs from the command line on a quantum
+> profile (`pnpm style`). Stages 4.4 (advisory LLM review) and 4.5 (Quantum Studio handoff) run as unreleased
+> previews; stages 4.4–4.8 are shown as locked in the UI.
 
 ## Contents
 
@@ -93,6 +94,7 @@ flowchart LR
 | `7-restructure` | Patch operations on the model; loops back to 5–6 at most twice | ✓ | 4.3.5 |
 | `8-render` | Model → PlantUML → SVG; checks the drawing against the model | – | 4.3.6 |
 | `9-review` | Accept / reject a revision with a comment, appended per revision | – | 4.3.6 |
+| `12-style` | From a quantum profile: top 3 system styles (L1), one style per quantum (L2) each, ranked bundles, review cards, decision | – | 4.6 |
 
 Every LLM step follows the same contract: **prompt → strict JSON Schema call → normalize → validate per record →
 code assigns IDs**. Checks come in three layers with three consequences:
@@ -155,6 +157,20 @@ Three cases ship with the repo: `clinic` (5 requirements, Vietnamese, hand-writt
 `mama-crm` (51 requirements) and `biking2` (34 requirements), both converted from the public
 [arc42 examples](https://github.com/arc42/examples.arc42.org-site) with their reference architectures for comparison.
 
+Stage 4.6 (architecture style selection) runs on a quantum profile — quanta with their characteristics, the edges,
+stores and local-transaction must-links between them — without an LLM:
+
+```bash
+pnpm style knowledge/style-selection/worked-example/quanta.json                    # report §5, 4 quanta
+pnpm style <quanta.json> --review <answers.json> --decide <decision.json>          # L2-V answers, then approve
+```
+
+It writes `input.json`, `output.json` (weights, L1 ranking, bundles, review cards, diagnostics), `findings.json`
+and an append-only `decisions.json` to `out/style/<system id>/`. Each decision records the hash of the
+recommendation it was made on, and that recommendation, with its input and review answers, is kept in
+`recommendations/<hash>.json`, so a later run does not lose it. [`docs/style-selection-formulas.md`](docs/style-selection-formulas.md)
+explains every number it prints, in plain words, on the worked example.
+
 > **Graphviz** (`brew install graphviz`) gives step 8 the `dot` layout. Without it step 8 falls back to `smetana`
 > and records the finding `STEP8-LAYOUT-FALLBACK`. `pnpm test` needs neither a database nor an LLM.
 
@@ -190,6 +206,46 @@ pnpm eval:stability biking2 --runs <run-a>,<run-b>,<run-c>
 It writes a Markdown report and `out/eval/stability/<timestamp>-<case>/summary.json`, and counts only runs that
 called the LLM fresh, so replayed runs cannot inflate stability.
 
+The style stage (4.6) is checked against the reference engine of its design (the Python engine behind the style
+report, v0.13) on 60 seeded random quantum profiles of 2–6 quanta, stored with the engine's results in
+`knowledge/style-selection/parity/cases.json`:
+
+```bash
+pnpm eval:style      # agreement per level and run time; the same check runs in pnpm test
+```
+
+| | Result |
+|---|:---:|
+| Profiles where every number agrees with the engine to 1e-9 | 60 / 60 |
+| Same L1 order · same bundle order | 60 / 60 · 60 / 60 |
+| Same L2 style per quantum and system style | 696 / 696 |
+| Report §5 worked example and §3.4.2 scenario B | reproduced |
+| Time per run, with the 27-setting sensitivity sweep and review cards | 2–4 ms (4 quanta), 18 ms (40 quanta) |
+
+The one difference is deliberate: with book evidence only, N is 2 exactly, but the engine's float sum gives
+1.9999999999999998 and raises `LOW_EVIDENCE` (5 times in the 60 profiles); the TS stage compares thresholds with a
+1e-9 margin.
+
+What the parity covers, and what it does not:
+
+| Checked against the engine | Checked only by `src/steps/12-style/step.test.ts` |
+|---|---|
+| Evidence pooling (book, Model A, practice cases, guidelines), U_char and N | Extracting the structure signals from edges, stores and must-links: the generator computes them with the same formula as `structureSignals` and passes them to the engine |
+| Structural fit SF from given signals, U_L1, L1 order | The S1 deployment-unit gate (`deploymentUnits`) and `gaps`, which the generator never produces |
+| L2 Fit, C, Final, exclusions, the L2_TOSS_UP / WEAK_COMPAT / LOW_FIT flags | S0 weights from H/M/L, S2 veto and filter, the interface and structure flags the engine does not have |
+| Bundles: Q, B, coherence, distinct L2 styles | L2-V review cards and answers, and the architect's decision |
+
+The engine is not in this repo: it lives in the stage's deliverables (`style_selection/engine`). The fixture was
+produced with `l2_bundle.py` sha256 `e18717207be1…` and `s3_pooling.py` sha256 `e1ac29b501c3…`, reading this repo's
+`knowledge/style-selection/` rather than the engine's own copy of the data, and rerunning
+`knowledge/style-selection/parity/parity_oracle.py <engine dir> cases.json 60 20261202` reproduces it byte for byte.
+
+One convention fills a gap in the design: the structural fit SF averages **all three** structure signals, and a
+signal with no observations (no crossing edge of known mode, no store or no must-link) counts as n = 0, value 0.5,
+so f' = 0.5 for every style. It is never dropped from the mean, since that would hand its share of SF to the other
+signals. The generator applies the same rule when it computes the signals, so the parity does not test this
+convention; `step.test.ts` does. 30 of the 60 profiles have at least one empty signal.
+
 ## Project structure
 
 ```text
@@ -201,11 +257,14 @@ src/          Pipeline and API (Node, TypeScript)
   pipeline/     The only place that knows the order of the steps; the 7 → 5–6 loop; answers and assumptions
   store/        Where runs and accounts live: RunStore and UserStore on PostgreSQL, and in memory for tests
   server/       HTTP API for the UI (Hono): accounts and sessions, per-user access, run-case in a child process
-  cli/          Entry points: run-case, render, db, user
+  cli/          Entry points: run-case, render, style, db, user
 web/          UI (Vite + React + Tailwind CSS v4), one folder per screen
 cases/        Inputs, gold fixtures and reference models per case
+knowledge/    Read-only data of stage 4.6: book stars, Model A, practice cases and guidelines, compatibility v3,
+              expert parameters, and the report §5 worked example with the reference engine's numbers
 eval/         Measurement scripts
-docs/         report.pdf (the design) and adr/ (architecture decisions, one page each)
+docs/         report.pdf (the design), adr/ (architecture decisions, one page each) and
+              style-selection-formulas.md (the 4.6 formulas explained)
 tools/        plantuml.jar (downloaded, not committed)
 ```
 
@@ -234,8 +293,10 @@ only; inside `web/src`, screens never import each other (shared parts live in `r
 | `step.test.ts` | Tests without the LLM, on `cases/*/gold` |
 | `step.live.test.ts` | Calls the real LLM for this step only, with the previous step's gold as input |
 
-Steps without an LLM (0, 8, 9) have no `prompt.ts` or `normalize.ts`. `8-render` uses `contracts/model.ts` and adds
+Steps without an LLM (0, 8, 9, 12) have no `prompt.ts` or `normalize.ts`. `8-render` uses `contracts/model.ts` and adds
 `generate.ts` (model → PlantUML, pure) and `render.ts` (the only file that shells out to `plantuml.jar`).
+`12-style` adds `knowledge.ts` (reads `knowledge/style-selection/`), `evidence.ts` (Beta pooling of the evidence per
+style and characteristic) and `rank.ts` (S1 gate, S2 book filter, L1 with structural fit, L2, bundles).
 
 </details>
 
@@ -290,6 +351,8 @@ the directory it is given; the pipeline stores them after every step under the s
 | Timeouts, retries, provider errors | `request.json`, `attempts.jsonl` | `llm/` |
 | Missing options, or the wrong question assumed | `1-clarify/output.json`, then `model.json` | `steps/1-clarify/`; which questions are assumed: `pipeline/answers.ts` |
 | Review blocked or recorded wrongly | `9-review/<time>/findings.json` | `steps/9-review/rules.ts` |
+| A style score differs from the report's engine | `out/style/<system>/output.json` (`l1[].contributions`) | data or parameter: `knowledge/style-selection/`; pooling: `steps/12-style/evidence.ts`; gate, L1, L2, bundle: `steps/12-style/rank.ts` |
+| Weights, review cards or the decision wrong | `out/style/<system>/output.json`, `findings.json` | `steps/12-style/step.ts`, by `STEP12-` rule ID |
 | A step ran but its artefacts are not in the database | table `artefacts` | `store/scratch.ts`, then `store/pg-run-store.ts` |
 | Run history missing or wrong columns | `/api/cases/<case>/history` | `server/run-view.ts`, then `web/src/screens/history/` |
 | Sign-in, sign-up or session answers 401 / 403 / 429 unexpectedly | the `/api/auth/...` response | `server/auth-routes.ts`, `server/guard.ts` (session, CSRF), `server/session.ts`, `server/rate-limit.ts` |
@@ -347,8 +410,12 @@ replay is how a run is made repeatable.
 
 ## Scope and limitations
 
-- Implemented: report stages 4.2–4.3, from requirements to a reviewed initial component diagram. Knowledge
-  retrieval (4.4), quantum analysis (4.5), architectural style, integration and the deployment diagram are not.
+- Implemented: report stages 4.2–4.3, from requirements to a reviewed initial component diagram, and the style
+  selection engine of 4.6 on a hand-written quantum profile. 4.4 (advisory LLM review) and 4.5 (handoff to
+  Quantum Studio) run as unreleased previews; integration and the deployment diagram are not implemented. 4.6 is
+  not wired into runs or the UI yet: 4.5 returns quantum groups of component ids, and nothing turns them into the
+  profile 4.6 reads (characteristics per quantum, edge modes, store policies). Step 6 qualities such as security
+  or data_integrity are not in the style vocabulary; 4.6 reports them as `STEP12-UNKNOWN-CHARACTERISTIC`.
 - Clarification blocks downstream work by batch of questions rather than by scope; resume works per step, not per
   record; review accepts or rejects a whole revision with a comment rather than conditionally.
 - LLM judgement on ambiguous items varies between runs; results are reported with their stability, and the platform

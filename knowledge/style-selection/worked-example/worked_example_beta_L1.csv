@@ -1,0 +1,5 @@
+L1,U_char,N,SF,U_L1,flags
+event_driven,0.704,2.07,0.655,0.694,
+microservices,0.614,2.28,0.617,0.614,
+space_based,0.562,2.0,0.655,0.581,
+service_based,0.55,2.0,0.429,0.526,

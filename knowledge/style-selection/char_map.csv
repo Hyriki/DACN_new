@@ -1,0 +1,32 @@
+characteristic,book_row,strength,basis
+deployability,deployability,1,book row (Richards & Ford 2020 star table)
+elasticity,elasticity,1,book row
+evolutionary,evolutionary,1,book row
+fault_tolerance,fault_tolerance,1,book row; ISO Reliability / fault tolerance
+modularity,modularity,1,book row; ISO Maintainability / modularity
+overall_cost,overall_cost,1,book row
+performance,performance,1,book row; ISO Performance efficiency / time behaviour; DACN performance
+reliability,reliability,1,book row; ISO Reliability / faultlessness; DACN reliability
+scalability,scalability,1,book row; ISO Flexibility / scalability; DACN scalability (spec 4.2)
+scalability,elasticity,0.5,ISO Flexibility / scalability; DACN scalability (spec 4.2)
+simplicity,simplicity,1,book row
+testability,testability,1,book row; ISO Maintainability / testability
+capacity,scalability,0.5,ISO Performance efficiency / capacity (spec 4.2)
+availability,fault_tolerance,0.5,ISO Reliability / availability; DACN availability (spec 4.2)
+availability,reliability,0.5,ISO Reliability / availability; DACN availability (spec 4.2)
+recoverability,fault_tolerance,0.5,ISO Reliability / recoverability (spec 4.2)
+modifiability,evolutionary,0.5,ISO Maintainability / modifiability; DACN modifiability (spec 4.2)
+modifiability,modularity,0.5,ISO Maintainability / modifiability; DACN modifiability (spec 4.2)
+installability,deployability,0.5,ISO Flexibility / installability (spec 4.2)
+deployment,deployability,0.5,DACN deployment (spec 4.2)
+adaptability,evolutionary,0.5,ISO Flexibility / adaptability (spec 4.2)
+maintainability,modularity,0.5,top-level ISO label: its sub-characteristic rows with strength x 0.5 (spec 4.2)
+maintainability,testability,0.5,top-level ISO label: its sub-characteristic rows with strength x 0.5 (spec 4.2)
+maintainability,evolutionary,0.25,top-level ISO label: modifiability row with strength x 0.5 (spec 4.2)
+performance_efficiency,performance,0.5,top-level ISO label: time behaviour row with strength x 0.5 (spec 4.2)
+performance_efficiency,scalability,0.25,top-level ISO label: capacity row with strength x 0.5 (spec 4.2)
+flexibility,scalability,0.5,top-level ISO label: scalability row with strength x 0.5 (spec 4.2)
+flexibility,deployability,0.25,top-level ISO label: installability row with strength x 0.5 (spec 4.2)
+flexibility,evolutionary,0.25,top-level ISO label: adaptability row with strength x 0.5 (spec 4.2)
+cost,overall_cost,1,alias of the book row
+evolvability,evolutionary,1,alias of the book row

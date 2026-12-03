@@ -1,0 +1,41 @@
+id,key,value,note
+E1,m_book,2,strength of one book star rating
+E1,m_model_a_extracted,2,Model A row with status EXTRACTED
+E1,m_model_a_derived,1,Model A row with status DERIVED
+E1,m_model_a_measured,3,Model A row with status MEASURED
+E1,m_case_max,0.5,strength of a practice case before confidence and similarity
+E1,m_guideline,0.5,strength of a guideline before its confidence
+E2,alpha,1,Beta prior strength (alpha = beta)
+E3,delta,0.15,S2 keep band below the best fit
+E4,k_min,5,minimum styles kept by S2
+E5,cov_min,0.5,coverage below which S2 is advisory only
+E6,n_min,2,LOW_EVIDENCE when N is below this
+E6,toss_up,0.02,TOSS_UP gap between rank 3 and 4 (star scale)
+E7,eta,0.2,share of structural fit in U_L1
+E7,sweep_eta,0,sensitivity sweep value
+E7,sweep_eta,0.2,sensitivity sweep value
+E7,sweep_eta,0.35,sensitivity sweep value
+E11,inherited,scalability,characteristic a quantum inherits from L1
+E11,inherited,elasticity,characteristic a quantum inherits from L1
+E11,inherited,deployability,characteristic a quantum inherits from L1
+E11,inherited,fault_tolerance,characteristic a quantum inherits from L1
+E11,inherited,availability,characteristic a quantum inherits from L1
+E12,pi,0.25,compatibility penalty (star scale)
+E12,sweep_pi,0.15,sensitivity sweep value
+E12,sweep_pi,0.25,sensitivity sweep value
+E12,sweep_pi,0.4,sensitivity sweep value
+E13,l2_toss_up,0.02,L2_TOSS_UP gap (star scale)
+E13,weak_compat,0.7,WEAK_COMPAT when C is below this
+E13,low_fit,0.5,LOW_FIT when Fit is below this (star scale)
+E14,mu,0.5,share of U_L1 in the bundle score
+E14,sweep_mu,0.3,sensitivity sweep value
+E14,sweep_mu,0.5,sensitivity sweep value
+E14,sweep_mu,0.7,sensitivity sweep value
+E17,c_natural,0.85,natural level cut-off
+E17,c_conditional,0.6,conditional level cut-off
+E17,c_min,0.4,excluded below this
+E19,answer_fits_naturally,1.0,C for the answer Fits naturally
+E19,answer_extra_effort,0.7,C for the answer Works with extra effort
+E19,answer_risky,0.45,C for the answer Risky
+E19,answer_should_not,0.1,C for the answer Should not be done
+E21,alternatives_shown,5,alternatives shown per review card

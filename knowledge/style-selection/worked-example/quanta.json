@@ -1,0 +1,165 @@
+{
+  "system": {
+    "id": "worked-example",
+    "name": "Style report §5 worked example (4 quanta, scenario A)"
+  },
+  "characteristics": [
+    {
+      "name": "scalability",
+      "weight": 0.35
+    },
+    {
+      "name": "evolutionary",
+      "weight": 0.25
+    },
+    {
+      "name": "fault_tolerance",
+      "weight": 0.2
+    },
+    {
+      "name": "overall_cost",
+      "weight": 0.2
+    }
+  ],
+  "quanta": [
+    {
+      "id": "Q1",
+      "label": "Catalog/Search",
+      "characteristics": [
+        {
+          "name": "performance",
+          "weight": 0.45
+        },
+        {
+          "name": "scalability",
+          "weight": 0.35
+        },
+        {
+          "name": "simplicity",
+          "weight": 0.2
+        }
+      ]
+    },
+    {
+      "id": "Q2",
+      "label": "Order/Payment",
+      "characteristics": [
+        {
+          "name": "reliability",
+          "weight": 0.45
+        },
+        {
+          "name": "testability",
+          "weight": 0.3
+        },
+        {
+          "name": "fault_tolerance",
+          "weight": 0.25
+        }
+      ]
+    },
+    {
+      "id": "Q3",
+      "label": "Notification",
+      "characteristics": [
+        {
+          "name": "elasticity",
+          "weight": 0.4
+        },
+        {
+          "name": "fault_tolerance",
+          "weight": 0.35
+        },
+        {
+          "name": "overall_cost",
+          "weight": 0.25
+        }
+      ]
+    },
+    {
+      "id": "Q4",
+      "label": "Reporting/ETL",
+      "characteristics": [
+        {
+          "name": "simplicity",
+          "weight": 0.4
+        },
+        {
+          "name": "overall_cost",
+          "weight": 0.35
+        },
+        {
+          "name": "evolutionary",
+          "weight": 0.25
+        }
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "from": "Q2",
+      "to": "Q3",
+      "mode": "ASYNC"
+    },
+    {
+      "from": "Q2",
+      "to": "Q4",
+      "mode": "ASYNC"
+    },
+    {
+      "from": "Q1",
+      "to": "Q4",
+      "mode": "ASYNC"
+    },
+    {
+      "from": "Q3",
+      "to": "Q4",
+      "mode": "ASYNC"
+    },
+    {
+      "from": "Q1",
+      "to": "Q2",
+      "mode": "SYNC"
+    }
+  ],
+  "stores": [
+    {
+      "id": "S-catalog",
+      "policy": "SPLITTABLE",
+      "quanta": [
+        "Q1"
+      ]
+    },
+    {
+      "id": "S-orders",
+      "policy": "KEEP_SHARED",
+      "quanta": [
+        "Q2",
+        "Q4"
+      ]
+    },
+    {
+      "id": "S-notify",
+      "policy": "SPLITTABLE",
+      "quanta": [
+        "Q3"
+      ]
+    }
+  ],
+  "mustLinks": [
+    {
+      "id": "M1",
+      "quanta": [
+        "Q2",
+        "Q2"
+      ]
+    },
+    {
+      "id": "M2",
+      "quanta": [
+        "Q2",
+        "Q2"
+      ]
+    }
+  ]
+}
