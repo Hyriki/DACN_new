@@ -1,6 +1,6 @@
 // What src/server/app.ts returns about cases and runs. The server hands out what the pipeline
 // stored, so screens read every field defensively. The records of the steps are in records.ts;
-// runs, the 4.4 review and the 4.5 Quantum handoff are in types/, all re-exported from here.
+// runs, the 4.4 review, the 4.5 Quantum handoff and 4.6 style are in types/, all re-exported from here.
 
 import type { Answer, Issue } from './records';
 import type { QuantumStatus } from './types/quantum';
@@ -11,6 +11,7 @@ export * from './records';
 export * from './types/quantum';
 export * from './types/review';
 export * from './types/run';
+export * from './types/style';
 
 /** Everything one run screen reads. */
 export interface RunDetail extends RunBrief {

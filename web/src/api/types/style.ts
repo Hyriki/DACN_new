@@ -1,0 +1,99 @@
+import type { Finding } from './run';
+
+// Stage 4.6, architecture style selection (src/steps/12-style/contract.ts, src/pipeline/style-run.ts), as
+// GET/POST /api/cases/:case/runs/:run/style return it. Only the fields the screen reads are mirrored.
+
+export const STYLES = [
+  'layered', 'modular_monolith', 'pipeline', 'microkernel', 'service_based',
+  'event_driven', 'space_based', 'orchestration_soa', 'microservices',
+] as const;
+export type Style = (typeof STYLES)[number];
+
+export const REVIEW_ANSWERS = ['fits_naturally', 'extra_effort', 'risky', 'should_not'] as const;
+export type ReviewAnswerValue = (typeof REVIEW_ANSWERS)[number];
+export const REASON_CODES = ['AGREE', 'RC1', 'RC2', 'RC3', 'RC4', 'RC5', 'RC6'] as const;
+export type ReasonCode = (typeof REASON_CODES)[number];
+export const CONFIDENCES = ['guess', 'fairly_sure', 'very_sure'] as const;
+export type Confidence = (typeof CONFIDENCES)[number];
+export const SCOPES = ['project', 'shared'] as const;
+export type AnswerScope = (typeof SCOPES)[number];
+
+/** The architect's answer on one review card (L2-V); the server checks it and reports findings. */
+export interface ReviewAnswer {
+  l1: Style;
+  quantumId: string;
+  /** The L2 style the card proposed when it was answered. */
+  l2: Style;
+  answer: ReviewAnswerValue;
+  reasons: { code: ReasonCode; text: string }[];
+  confidence: Confidence;
+  scope: AnswerScope;
+  alternative: Style | null;
+  explanation: string;
+}
+
+export interface L1Row { style: Style; rank: number; uChar: number; n: number; sf: number; uL1: number; flags: string[] }
+export interface L2Candidate { style: Style; fit: number; c: number; final: number; cOverridden: boolean }
+
+export interface QuantumChoice {
+  quantumId: string;
+  /** Null when no L2 style is admissible (STEP12-NO-L2). */
+  best: L2Candidate | null;
+  /** The architect picked this style on a review card. */
+  forced: boolean;
+  flags: string[];
+}
+
+export interface Bundle { id: string; rank: number; l1: Style; uL1: number; q: number | null; b: number; quanta: QuantumChoice[]; flags: string[] }
+
+export interface ReviewCard {
+  id: string;
+  l1: Style;
+  quantumId: string;
+  proposed: Style;
+  characteristics: { name: string; weight: number }[];
+  checks: { id: string; via: string; question: string; status: string; answer: string }[];
+  conflicts: number;
+  sourceSupport: boolean;
+  whatIf: { answer: ReviewAnswerValue; value: number; chosen: Style; tie: boolean }[];
+  alternatives: { style: Style; final: number; fit: number; c: number }[];
+  moreAlternatives: number;
+  required: boolean;
+  answered: boolean;
+}
+
+export interface StyleRecommendation {
+  state: 'RECOMMENDED' | 'INCOMPATIBLE';
+  system: { id: string; name: string };
+  assumptions: string[];
+  l1: L1Row[];
+  top3: Style[];
+  bundles: Bundle[];
+  cards: ReviewCard[];
+}
+
+export interface DecisionRecord {
+  id: string;
+  decision: 'HUMAN_APPROVED' | 'HUMAN_REJECTED';
+  l1: Style | null;
+  comment: string | null;
+  recommendationHash: string;
+  decidedAt: string;
+}
+
+export interface StyleProfileInfo { groupsFrom: 'quantum_studio' | 'given'; groups: string[][]; notes: string[]; computedAt: string }
+
+export interface StyleStatus {
+  revision: number | null;
+  /** The revision has a Human Review "accept" (stage 4.4). */
+  accepted: boolean;
+  profile: StyleProfileInfo | null;
+  input: { quanta?: { id: string; label?: string }[] } | null;
+  answers: ReviewAnswer[];
+  recommendation: StyleRecommendation | null;
+  findings: Finding[];
+  decisions: DecisionRecord[];
+}
+
+export interface StyleDecisionRequest { decision: DecisionRecord['decision']; l1: Style | null; comment: string }
+export interface StyleDecisionResult { ok: boolean; record: DecisionRecord | null; findings: Finding[]; status: StyleStatus }

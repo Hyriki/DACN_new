@@ -1,0 +1,19 @@
+import { describe, expect, it } from 'vitest';
+import { fmt3, reasonLabel, styleName } from './names';
+
+describe('stage 4.6 names', () => {
+  it('writes style ids as readable names', () => {
+    expect(styleName('event_driven')).toBe('Event-driven');
+    expect(styleName('orchestration_soa')).toBe('Orchestration-driven SOA');
+    expect(styleName('modular_monolith')).toBe('Modular monolith');
+    expect(styleName('cell_based')).toBe('Cell-based');
+    expect(styleName(null)).toBe('–');
+  });
+  it('keeps scores to 3 decimals and words AGREE only', () => {
+    expect(fmt3(0.12345)).toBe('0.123');
+    expect(fmt3(1)).toBe('1.000');
+    expect(fmt3(null)).toBe('–');
+    expect(reasonLabel('AGREE')).toBe('Agree with the card');
+    expect(reasonLabel('RC3')).toBe('RC3');
+  });
+});
