@@ -1,0 +1,2 @@
+system_style_L1,quantum_style_L2,source,locator,claim,check
+microservices,layered,"Richardson, C. (2018). Microservices Patterns. Manning",ch. on hexagonal / layered service internals,"A microservice is commonly built internally as a layered or hexagonal application",not re-checked in this session

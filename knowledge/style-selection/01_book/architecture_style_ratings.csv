@@ -1,0 +1,9 @@
+architecture_style,deployment_model,partitioning_type,number_of_quanta,deployability,elasticity,evolutionary,fault_tolerance,modularity,overall_cost,performance,reliability,scalability,simplicity,testability
+Layered,Monolithic,Technical,1,0.2,0.2,0.2,0.2,0.2,1.0,0.4,0.6,0.2,1.0,0.4
+Pipeline,Monolithic,Technical,1,0.4,0.2,0.6,0.2,0.6,1.0,0.4,0.6,0.2,1.0,0.6
+Microkernel,Monolithic,Domain and technical,1,0.6,0.2,0.6,0.2,0.6,1.0,0.6,0.6,0.2,0.8,0.6
+Service-based,Distributed,Domain,1 to many,0.8,0.4,0.6,0.8,0.8,0.8,0.6,0.8,0.6,0.6,0.8
+Event-driven,Distributed,Technical,1 to many,0.6,0.6,1.0,1.0,0.8,0.6,1.0,0.6,1.0,0.2,0.4
+Space-based,Distributed,Domain and technical,1 to many,0.6,1.0,0.6,0.6,0.6,0.4,1.0,0.8,1.0,0.2,0.2
+Orchestration-driven service-oriented,Distributed,Technical,1,0.2,0.6,0.2,0.6,0.6,0.2,0.4,0.4,0.8,0.2,0.2
+Microservices,Distributed,Domain,1 to many,0.8,1.0,1.0,0.8,1.0,0.2,0.4,0.8,1.0,0.2,0.8

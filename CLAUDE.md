@@ -23,7 +23,7 @@ Implement đoạn đầu pipeline: từ **structured Solution Architect requirem
 - Case `clinic`: nhỏ (5 requirement, tiếng Việt). Dùng cho test code, gold fixture đầy đủ và smoke test.
 - Case `mama-crm`: 51 requirement, tiếng Anh, lấy từ dev case-000003 của Architecture KB. Dùng để chạy LLM thật ngay từ bước LLM đầu tiên: đo kích thước output, tỉ lệ record giữ được, chi phí. Nguồn gốc và quy tắc chuyển đổi nằm trong `cases/mama-crm/source.json`.
 - Không sửa tay `input.json` của case. Architecture KB (`~/Documents/Architecture-KB-Results`) chỉ đọc; reference architecture trong KB là để so sánh, không phải đáp án.
-- **Ngoài phạm vi lúc này:** knowledge retrieval (4.4), quantum (4.5), style, integration, deployment diagram. Không viết code cho các phần này.
+- **Ngoài phạm vi lúc này:** knowledge retrieval (4.4), quantum (4.5), integration, deployment diagram. Không viết code cho các phần này. Style (4.6) có engine chạy bằng CLI từ 02/12/2026 (`src/steps/12-style/`).
 
 Xong khi:
 
@@ -52,7 +52,7 @@ Mỗi dòng dưới đây là một sai lầm đã xảy ra và quy tắc thay t
 | Canonical schema 126 KB; provider trả HTTP 400 vì schema, phải viết thêm schema compiler | **Schema gửi provider chỉ dùng tập con đơn giản**: object phẳng, array, string, enum có type. Không `oneOf`, `const`, `pattern`, `format` |
 | Node `action` thiếu `action_id` thì từ chối cả response, rồi siết schema thêm | Lỗi ở một record thì **cách ly record đó + ghi finding**, phần còn lại đi tiếp |
 | Mỗi mốc: build wheel, venv mới, so hash, seal evidence, biên bản audit | **Một mốc = commit nhỏ + test pass.** Không wheel, không seal, không evidence archive, không handoff report |
-| Tài liệu thiết kế 40–80 KB cho từng phần trước khi code | Tài liệu chỉ gồm `README.md`, `CONTRIBUTING.md`, `CLAUDE.md`, `docs/adr/*` (mỗi ADR tối đa một trang); README, CONTRIBUTING và ADR viết bằng tiếng Anh (29/11/2026). Không tạo file `.md` khác nếu chưa được yêu cầu |
+| Tài liệu thiết kế 40–80 KB cho từng phần trước khi code | Tài liệu chỉ gồm `README.md`, `CONTRIBUTING.md`, `CLAUDE.md`, `docs/adr/*` (mỗi ADR tối đa một trang), và `docs/style-selection-formulas.md` (giải thích công thức của 4.6, tạo theo yêu cầu 02/12/2026); README, CONTRIBUTING, ADR và file giải thích này viết bằng tiếng Anh (29/11/2026). Không tạo file `.md` khác nếu chưa được yêu cầu |
 | Code chia theo lớp hạ tầng (H1/H2/H3, store, policy, builders); một lỗi của LLM phải lần qua nhiều module | Code chia theo **bước của pipeline**; một lỗi dẫn về đúng một thư mục bước và một file |
 
 Khi output của LLM rớt, xử lý theo thứ tự: (1) rule này có nên là finding không; (2) normalizer có xử lý được không; (3) bớt field hoặc chia nhỏ call; (4) sửa prompt. Thêm rule, thêm field hay thêm version là lựa chọn cuối cùng và phải có số liệu từ log.
@@ -128,6 +128,7 @@ Bản đồ đầy đủ và bảng "Where to fix what" (mục Developer guide) 
 - [x] `7-restructure` — Patch ops, tối đa 2 vòng 7 → 5–6 (bước: một lượt; vòng lặp ở `pipeline/refine.ts`)
 - [x] `8-render` — Validate model → PlantUML → SVG (code cố định, không LLM)
 - [x] `9-review` — User review, accept/reject theo revision (code, không LLM; ghi từ UI qua `pipeline/review-run.ts`)
+- [x] `12-style` — Stage 4.6 style selection (report style v0.13, Beta scale, compatibility v3): S0 weights → S1 gate → S2 book filter → L1 (U_char + SF) → L2 per quantum → bundle, L2-V cards, decision. Code, không LLM. Input là quantum profile viết tay: 4.5 trả về nhóm component id từ Quantum Studio nhưng chưa có bước dựng profile từ đó (characteristic theo quantum, mode của edge, policy của store); chạy bằng `pnpm style`, chưa nối vào run/UI. Characteristic không nguồn nào chấm (security, data_integrity... của bước 6) sinh `STEP12-UNKNOWN-CHARACTERISTIC`; system không còn characteristic nào được chấm thì INCOMPATIBLE. Dữ liệu ở `knowledge/style-selection/`; test so với số của engine Python (worked example §5). Quy ước bổ sung cho report: SF luôn lấy trung bình đủ 3 tín hiệu, tín hiệu không có quan sát nào là n = 0, value 0.5 (f' = 0.5), không bị bỏ khỏi trung bình
 
 Thứ tự build: `8-render` và `0-input` trước (deterministic), sau đó 1–6 chạy một lượt bằng CLI, rồi mới đến vòng lặp, revision và UI.
 
