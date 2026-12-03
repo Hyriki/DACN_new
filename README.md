@@ -25,8 +25,8 @@ fact, and nothing is decided without the reviewer.
 
 > **Status.** Stages 4.2 (requirement analysis and clarification) and 4.3 (initial component model) of the design
 > are implemented end to end. The style-selection engine of stage 4.6 runs from the command line on a quantum
-> profile (`pnpm style`). Stages 4.4 (advisory LLM review) and 4.5 (Quantum Studio handoff) run as unreleased
-> previews; stages 4.4–4.8 are shown as locked in the UI.
+> profile (`pnpm style`). Stages 4.4 (advisory LLM review), 4.5 (Quantum Studio handoff) and 4.6 (style
+> recommendation on the accepted revision) run as unreleased previews; stages 4.4–4.8 are shown as locked in the UI.
 
 ## Contents
 
@@ -355,6 +355,7 @@ the directory it is given; the pipeline stores them after every step under the s
 | Review blocked or recorded wrongly | `9-review/<time>/findings.json` | `steps/9-review/rules.ts` |
 | A style score differs from the report's engine | `out/style/<system>/output.json` (`l1[].contributions`) | data or parameter: `knowledge/style-selection/`; pooling: `steps/12-style/evidence.ts`; gate, L1, L2, bundle: `steps/12-style/rank.ts` |
 | Weights, review cards or the decision wrong | `out/style/<system>/output.json`, `findings.json` | `steps/12-style/step.ts`, by `STEP12-` rule ID |
+| Stage 4.6 screen wrong or refusing | `/api/cases/<case>/runs/<run>/style`, the run's `12-style/rev-<n>/` artefacts | wrong response: `pipeline/style-run.ts`, `pipeline/style-profile.ts`; right response: `web/src/screens/12-style/` |
 | A step ran but its artefacts are not in the database | table `artefacts` | `store/scratch.ts`, then `store/pg-run-store.ts` |
 | Run history missing or wrong columns | `/api/cases/<case>/history` | `server/run-view.ts`, then `web/src/screens/history/` |
 | Sign-in, sign-up or session answers 401 / 403 / 429 unexpectedly | the `/api/auth/...` response | `server/auth-routes.ts`, `server/guard.ts` (session, CSRF), `server/session.ts`, `server/rate-limit.ts` |
@@ -414,8 +415,9 @@ replay is how a run is made repeatable.
 
 - Implemented: report stages 4.2–4.3, from requirements to a reviewed initial component diagram, and the style
   selection engine of 4.6, on a hand-written quantum profile or on one built from a run (`pnpm style --run`).
-  4.4 (advisory LLM review) and 4.5 (handoff to Quantum Studio) run as unreleased previews; integration and the
-  deployment diagram are not implemented. 4.6 runs from the command line, not from runs or the UI. Its profile
+  4.4 (advisory LLM review), 4.5 (handoff to Quantum Studio) and 4.6 (style recommendation, review cards and
+  decision, on a run's accepted revision) run as unreleased previews; integration and the deployment diagram are
+  not implemented. 4.6 also runs from the command line. Its profile
   takes the quanta Quantum Studio confirmed, step 6's needs per quantum, each relationship's mode and each data
   item's store policy (ADR 0005). Step 6 qualities such as security or data_integrity are not in the style
   vocabulary; 4.6 reports them as `STEP12-UNKNOWN-CHARACTERISTIC`.

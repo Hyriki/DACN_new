@@ -29,7 +29,7 @@ export function AnswerForm({ card, draft, onChange }: Props) {
       {draft.l2 !== card.proposed && <p className="m-0 text-meta text-ink-2">Answered for {styleName(draft.l2)}, the style first proposed; your answer changed the choice.</p>}
       <div role="radiogroup" aria-label="Answer" className="grid grid-cols-2 gap-1">
         {REVIEW_ANSWERS.map((a) => (
-          <label key={a} className={cx('cursor-pointer border px-2 py-1 text-meta', draft.answer === a ? 'border-accent bg-accent-soft font-semibold text-accent' : 'border-line')}>
+          <label key={a} className={cx('cursor-pointer border px-2 py-1 text-meta has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-accent-halo', draft.answer === a ? 'border-accent bg-accent-soft font-semibold text-accent' : 'border-line')}>
             <input type="radio" name={name} className="sr-only" checked={draft.answer === a} onChange={() => set({ answer: a })} />{ANSWER_LABEL[a]}
           </label>
         ))}

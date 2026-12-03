@@ -18,9 +18,11 @@ export function CardFacts({ card }: { card: ReviewCard }) {
         </p>
       </div>
       {card.checks.length > 0 && (
-        <div>
-          <div className={TAG}>CHECKS{card.conflicts > 0 ? ` · ${card.conflicts} failed` : ''}</div>
-          <ul className="m-0 grid list-none gap-1 p-0">
+        <details open={card.conflicts > 0}>
+          <summary className={cx('cursor-pointer', TAG, card.conflicts > 0 && 'text-bad')}>
+            CHECKS ({card.checks.length}{card.conflicts > 0 ? ` · ${card.conflicts} failed` : ''})
+          </summary>
+          <ul className="m-0 mt-1 grid list-none gap-1 p-0">
             {card.checks.map((c) => (
               <li key={c.id} className="grid grid-cols-[64px_minmax(0,1fr)] gap-2">
                 <span className={cx('font-mono text-tag uppercase', CHECK_TONE[c.status] ?? 'text-ink-2')}>{c.status}</span>
@@ -28,7 +30,7 @@ export function CardFacts({ card }: { card: ReviewCard }) {
               </li>
             ))}
           </ul>
-        </div>
+        </details>
       )}
       <div>
         <div className={TAG}>WHAT EACH ANSWER WOULD CHANGE</div>
