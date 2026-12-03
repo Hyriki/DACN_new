@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import type { SystemInput } from '../../contracts/input.js';
 import { ConcernKind, ScenarioKind, ScenarioStatus } from '../../contracts/interactions.js';
-import { Basis } from '../../contracts/model.js';
+import { Basis, RelationshipMode } from '../../contracts/model.js';
 import type { SourceRef } from '../../contracts/workflows.js';
 
 /** Non-empty and not whitespace-only. */
@@ -18,6 +18,7 @@ export const LlmRelationship = z.strictObject({
   operationIds: z.array(z.string()),
   requirementIds: z.array(z.string()),
   basis: Basis,
+  mode: RelationshipMode,
   rationale: Text.nullable(),
 });
 export type LlmRelationship = z.infer<typeof LlmRelationship>;
@@ -77,7 +78,7 @@ const enumOf = (values: readonly string[]) => z.enum(values as [string, ...strin
  */
 export const NO_ID = 'none';
 
-/** Schema of the relationships call. Both lists must be non-empty; `unknown` is offered for basis (an interaction that needs the BA). */
+/** Schema of the relationships call. Both lists must be non-empty; `unknown` is offered for basis (an interaction that needs the BA) and for mode (the input does not show whether the caller waits). */
 export function buildRelationshipsSchema(componentIds: readonly string[], operationIds: readonly string[], requirementIds: readonly string[]) {
   return z.strictObject({
     relationships: z.array(
@@ -88,6 +89,7 @@ export function buildRelationshipsSchema(componentIds: readonly string[], operat
         operationIds: z.array(enumOf(operationIds)),
         requirementIds: z.array(enumOf(requirementIds)),
         basis: Basis,
+        mode: RelationshipMode,
         rationale: z.string(),
       }),
     ),

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { Basis, ComponentKind } from './model.js';
+import { Basis, ComponentKind, RelationshipMode } from './model.js';
 
 // Patch operations on the component model, as core/patch.ts applies them.
 // Never sent to the LLM. Ids of new components, responsibilities and
@@ -25,6 +25,7 @@ export const PatchOp = z.discriminatedUnion('op', [
     capability: Text,
     sourceRequirementIds: z.array(z.string()),
     basis: Basis,
+    mode: RelationshipMode,
     rationale: z.string().nullable(),
   }),
 ]);

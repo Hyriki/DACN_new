@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import type { SystemInput } from '../../contracts/input.js';
 import { MappingStatus } from '../../contracts/mapping.js';
-import { Basis, ComponentKind } from '../../contracts/model.js';
+import { Basis, ComponentKind, RelationshipMode } from '../../contracts/model.js';
 import type { SourceRef } from '../../contracts/workflows.js';
 
 /** Non-empty and not whitespace-only. */
@@ -21,7 +21,7 @@ export const LlmMove = z.strictObject({ id: z.string(), toComponentId: z.string(
 export const LlmMergeResponsibility = z.strictObject({ responsibilityId: z.string(), intoResponsibilityId: z.string(), reason: Text, issueIds });
 export const LlmAddResponsibility = z.strictObject({ componentId: z.string(), text: Text, requirementIds: z.array(z.string()), basis: Basis, reason: Text, issueIds });
 export const LlmUpdateRationale = z.strictObject({ componentId: z.string(), boundaryRationale: Text, reason: Text, issueIds });
-export const LlmAddRelationship = z.strictObject({ from: z.string(), to: z.string(), capability: Text, requirementIds: z.array(z.string()), basis: Basis, rationale: Text, issueIds });
+export const LlmAddRelationship = z.strictObject({ from: z.string(), to: z.string(), capability: Text, requirementIds: z.array(z.string()), basis: Basis, mode: RelationshipMode, rationale: Text, issueIds });
 export const LlmDropRelationship = z.strictObject({ relationshipId: z.string(), reason: Text, issueIds });
 /** `question` empty: the issue is declined; non-empty: it needs the BA, and the question goes to the BA instead of a change. */
 export const LlmDecline = z.strictObject({ issueId: z.string(), reason: Text, question: z.string() });
@@ -87,7 +87,7 @@ export interface PatchIds {
   issueIds: readonly string[];
 }
 
-/** Schema of the patch call. Components are named by their id or by one of NEW_KEYS. `unknown` is offered for basis. */
+/** Schema of the patch call. Components are named by their id or by one of NEW_KEYS. `unknown` is offered for basis and mode. */
 export function buildPatchSchema(ids: PatchIds) {
   const component = enumOf([...ids.componentIds, ...NEW_KEYS]);
   const existing = enumOf(ids.componentIds);
@@ -100,7 +100,7 @@ export function buildPatchSchema(ids: PatchIds) {
     addResponsibilities: z.array(z.strictObject({ componentId: component, text: z.string(), requirementIds: requirements, basis: Basis, reason: z.string(), issueIds: issues })),
     updateRationales: z.array(z.strictObject({ componentId: existing, boundaryRationale: z.string(), reason: z.string(), issueIds: issues })),
     addRelationships: z.array(
-      z.strictObject({ from: component, to: component, capability: z.string(), requirementIds: requirements, basis: Basis, rationale: z.string(), issueIds: issues }),
+      z.strictObject({ from: component, to: component, capability: z.string(), requirementIds: requirements, basis: Basis, mode: RelationshipMode, rationale: z.string(), issueIds: issues }),
     ),
     dropRelationships: z.array(z.strictObject({ relationshipId: enumOf(ids.relationshipIds), reason: z.string(), issueIds: issues })),
     declined: z.array(z.strictObject({ issueId: enumOf(ids.issueIds), reason: z.string(), question: z.string() })),

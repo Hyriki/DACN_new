@@ -20,7 +20,7 @@ function deepFreeze<T>(value: T): T {
 deepFreeze(model);
 
 const comp = (m: PatchModel, id: string) => m.components.find((c) => c.id === id)!;
-const rel = (o: Partial<Extract<PatchOp, { op: 'add_relationship' }>> = {}): PatchOp => ({ op: 'add_relationship', from: 'C1', to: 'C3', capability: 'x', sourceRequirementIds: [], basis: 'inferred', rationale: null, ...o });
+const rel = (o: Partial<Extract<PatchOp, { op: 'add_relationship' }>> = {}): PatchOp => ({ op: 'add_relationship', from: 'C1', to: 'C3', capability: 'x', sourceRequirementIds: [], basis: 'inferred', mode: 'unknown', rationale: null, ...o });
 
 describe('core/patch.ts', () => {
   it('an empty patch returns an equal model and does not mutate', () => {
@@ -74,10 +74,10 @@ describe('core/patch.ts', () => {
     expect(comp(out, 'C1').responsibilities.map((r) => r.id)).toEqual(['C1.R1', 'C1.R2', 'C1.R3', 'C1.R5']);
   });
 
-  it('add_relationship: next REL number; self, duplicate pair and unknown ends rejected', () => {
-    const { model: out, outcomes } = applyPatch(model, [rel(), rel(), rel({ to: 'C1' }), rel({ to: 'C9' }), rel({ from: 'C3', to: 'C2' })]);
+  it('add_relationship: next REL number, mode carried; self, duplicate pair and unknown ends rejected', () => {
+    const { model: out, outcomes } = applyPatch(model, [rel({ mode: 'async' }), rel(), rel({ to: 'C1' }), rel({ to: 'C9' }), rel({ from: 'C3', to: 'C2' })]);
     expect(outcomes.map((o) => (o.status === 'applied' ? o.subjectIds[0] : o.reason))).toEqual(['REL4', 'duplicate_pair', 'self_dependency', 'unknown_component', 'duplicate_pair']);
-    expect(out.relationships.at(-1)).toEqual({ id: 'REL4', from: 'C1', to: 'C3', capability: 'x', sourceRequirementIds: [], basis: 'inferred', rationale: null, operationIds: [], workflowIds: [] });
+    expect(out.relationships.at(-1)).toEqual({ id: 'REL4', from: 'C1', to: 'C3', capability: 'x', sourceRequirementIds: [], basis: 'inferred', mode: 'async', rationale: null, operationIds: [], workflowIds: [] });
   });
 
   it('a removed relationship number is not reused', () => {
