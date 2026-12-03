@@ -48,7 +48,7 @@ export const CharacteristicRecord = z.strictObject({
   effect: Text,
   /** How meeting it can be verified later. */
   verification: Text.nullable(),
-  /** A question for the BA when a goal or condition this analysis needs is missing. */
+  /** A question for the Solution Architect when a goal or condition this analysis needs is missing. */
   question: Text.nullable(),
 });
 export type CharacteristicRecord = z.infer<typeof CharacteristicRecord>;

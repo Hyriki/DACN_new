@@ -18,7 +18,7 @@ const FILTER_OF: Record<RunState, Exclude<Filter, 'all'>> = {
 export const FILTERS: { id: Filter; text: string }[] = [
   { id: 'all', text: 'All' },
   { id: 'done', text: 'Done' },
-  { id: 'awaiting_answers', text: 'Awaiting BA' },
+  { id: 'awaiting_answers', text: 'Awaiting Solution Architect' },
   { id: 'running', text: 'Running' },
   { id: 'failed', text: 'Failed / stopped' },
 ];

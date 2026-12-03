@@ -18,7 +18,7 @@ const RETRY_SAMPLE_OFFSET = 1000;
 const isWrapperFile = (name: string) => ['request.json', 'raw.json', 'attempts.jsonl'].includes(name) || /^raw\.attempt-\d+\.json$/.test(name);
 
 export interface ClarifyOptions {
-  /** Questions the BA has already answered; they are not asked again. */
+  /** Questions the Solution Architect has already answered; they are not asked again. */
   answered?: readonly AnsweredClarification[];
   /** Where this step's artefacts go (the wrapper writes request.json and raw.json there too). */
   artefactDir: string;

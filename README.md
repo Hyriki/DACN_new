@@ -2,7 +2,7 @@
 
 # Component Model Studio
 
-**From structured business-analyst requirements to a reviewed UML component diagram — with every component traced back to the requirement it comes from.**
+**From structured Solution Architect requirements to a reviewed UML component diagram — with every component traced back to the requirement it comes from.**
 
 [![CI](https://github.com/XuanSang2005/DACN_new/actions/workflows/ci.yml/badge.svg)](https://github.com/XuanSang2005/DACN_new/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-1f4fe0.svg)](LICENSE)
@@ -10,17 +10,17 @@
 ![Node](https://img.shields.io/badge/node-%E2%89%A524-339933?logo=node.js&logoColor=white)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-runs-4169e1?logo=postgresql&logoColor=white)
 
-<img src="docs/images/result.png" alt="The result screen: an initial component diagram with open BA questions pinned to the components they affect, and the review panel" width="900">
+<img src="docs/images/result.png" alt="The result screen: an initial component diagram with open Solution Architect questions pinned to the components they affect, and the review panel" width="900">
 
 </div>
 
 Component Model Studio is the implementation of a capstone project at Ho Chi Minh City University of Technology
-(HCMUT): *An Automated Platform for Generating UML Component and Deployment Diagrams from Business Analyst
-Requirements*. It takes a BA's requirements as structured JSON, asks the BA what is missing, and builds an
+(HCMUT): *An Automated Platform for Generating UML Component and Deployment Diagrams from Solution Architect
+Requirements*. It takes a Solution Architect's requirements as structured JSON, asks the Solution Architect what is missing, and builds an
 **initial logical component model** step by step with an LLM — then renders it with PlantUML for a human to review.
 
 The LLM only proposes. Code assigns every ID, checks every reference, derives every reverse relation and coverage
-number, and labels each record `explicit`, `inferred` or `unknown`. Nothing the BA did not say is presented as a
+number, and labels each record `explicit`, `inferred` or `unknown`. Nothing the Solution Architect did not say is presented as a
 fact, and nothing is decided without the reviewer.
 
 > **Status.** Stages 4.2 (requirement analysis and clarification) and 4.3 (initial component model) of the design
@@ -42,8 +42,8 @@ fact, and nothing is decided without the reviewer.
 
 - **Traceable by construction.** Every component, responsibility and dependency carries its source requirements, or
   is labelled `inferred` / `unknown`. Coverage of requirements and acceptance criteria is computed, not claimed.
-- **Clarification first.** Step 1 finds gaps and conflicts and asks the BA, with three answer options and a
-  recommended one per question. If the BA skips a question, the pipeline goes on with the recommended option as a
+- **Clarification first.** Step 1 finds gaps and conflicts and asks the Solution Architect, with three answer options and a
+  recommended one per question. If the Solution Architect skips a question, the pipeline goes on with the recommended option as a
   flagged *assumption*: records that rest on it are `unknown`, and the question stays open on the diagram
   ([ADR 0003](docs/adr/0003-question-options-and-assumed-answers.md)).
 - **Small, checked LLM calls.** Each step makes a few small structured-output calls (strict JSON Schema generated
@@ -59,7 +59,7 @@ fact, and nothing is decided without the reviewer.
   runs and cost from the stored runs, without calling the LLM.
 
 <p align="center">
-  <img src="docs/images/clarify.png" alt="The clarification screen: questions for the BA with three options and a recommended one" width="49%">
+  <img src="docs/images/clarify.png" alt="The clarification screen: questions for the Solution Architect with three options and a recommended one" width="49%">
   <img src="docs/images/history.png" alt="The run history screen: every run of a case with its state, result, open questions and cost" width="49%">
 </p>
 
@@ -67,10 +67,10 @@ fact, and nothing is decided without the reviewer.
 
 ```mermaid
 flowchart LR
-  IN[/"BA requirements<br/>(JSON)"/] --> S0[0 · Validate input]
+  IN[/"Solution Architect requirements<br/>(JSON)"/] --> S0[0 · Validate input]
   S0 --> S1[1 · Clarify]
-  S1 -->|questions| BA((BA))
-  BA -->|answers, or recommended<br/>option as assumption| S2[2 · Operations<br/>& workflows]
+  S1 -->|questions| SA((Solution Architect))
+  SA -->|answers, or recommended<br/>option as assumption| S2[2 · Operations<br/>& workflows]
   S2 --> S3[3 · Components]
   S3 --> S4[4 · Mapping]
   S4 --> S5[5 · Interactions]
@@ -168,7 +168,7 @@ Three cases ship with the repo: `clinic` (5 requirements, Vietnamese, hand-writt
 ## Evaluation
 
 A benchmark on `biking2` — a case none of the prompts were tuned on — compared three runs of the previous version
-with three runs of the current one. The BA answered nothing, so every model rests partly on assumptions. Two
+with three runs of the current one. The Solution Architect answered nothing, so every model rests partly on assumptions. Two
 independent LLM judges graded the six final models blind, against the requirements and the published reference
 architecture.
 
@@ -259,7 +259,7 @@ the directory it is given; the pipeline stores them after every step under the s
     findings.json        violations by rule ID
   model.json             final component model, with openQuestions (and assumedAnswer where one was used)
   diagram.puml, diagram.svg
-  answers.json           answers the BA picked or typed in the UI
+  answers.json           answers the Solution Architect picked or typed in the UI
   9-review/reviews.json  accept/reject decisions, append-only
 ```
 
@@ -309,8 +309,8 @@ from the wrapper (`src/llm/rules.ts`): `LLM-BUDGET`, `LLM-HTTP-ERROR` (429 and 5
 
 | File | What it is |
 |---|---|
-| `input.json` | Structured BA requirements. Never edited by hand once it exists |
-| `answers.json` | Questions the BA has answered: `{ note, answers: [{ question, requirementIds, answer }] }` |
+| `input.json` | Structured Solution Architect requirements. Never edited by hand once it exists |
+| `answers.json` | Questions the Solution Architect has answered: `{ note, answers: [{ question, requirementIds, answer }] }` |
 | `source.json` | Origin and conversion rules, for a case taken from elsewhere |
 | `gold/<step>.json` | Hand-written expected output of that step (`{ note, output }`); the input of the next step's tests |
 | `gold/<step>.expect.json` | What the live test of that step checks |

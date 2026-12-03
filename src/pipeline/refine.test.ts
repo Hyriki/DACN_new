@@ -31,7 +31,7 @@ interface Script {
   changes?: Record<number, boolean>;
   /** Revisions on which step 5 has a blocking finding. */
   block5?: number[];
-  /** Revisions on which step 7 asks the BA about CN1 (and changes the model only if `changes` says so). */
+  /** Revisions on which step 7 asks the Solution Architect about CN1 (and changes the model only if `changes` says so). */
   askBa?: number[];
 }
 
@@ -59,7 +59,7 @@ function fakeSteps(script: Script = {}) {
         : model;
       const revisedMapping = { ...map, coverage: { ...map.coverage, covered: map.coverage.covered + (changed ? 1 : 0) } };
       const changes = ask ? [{ id: 'CHG1', kind: 'ask_ba' as const, subjectIds: ['CN1'], reason: `Input không nói (rev ${model.revision}).`, issueIds: ['CN1'] }] : [];
-      const questions = ask ? [{ issueId: 'CN1', issueText: 'concern', question: `Hỏi BA ở rev ${model.revision}?` }] : [];
+      const questions = ask ? [{ issueId: 'CN1', issueText: 'concern', question: `Hỏi Solution Architect ở rev ${model.revision}?` }] : [];
       const open = changed || ask ? [] : ['CN1'];
       return { ...base, ok: true, changed, output: { model: next, mapping: revisedMapping, issues: [ISSUE], changes, openIssueIds: open, questions } } as RestructureResult;
     },
@@ -118,34 +118,34 @@ describe('refine', () => {
   it('every issue declined or asked about, nothing changed: settled, not no_progress; the questions come out', async () => {
     const { result, seen } = await run({ issues: { 0: [ISSUE] }, changes: { 0: false }, askBa: [0] });
     expect(order(seen)).toEqual(['5@rev-0', '6@rev-0', '7@rev-0']);
-    expect(result).toMatchObject({ stopped: 'settled', openIssueIds: [], questions: [{ issueId: 'CN1', question: 'Hỏi BA ở rev 0?' }] });
+    expect(result).toMatchObject({ stopped: 'settled', openIssueIds: [], questions: [{ issueId: 'CN1', question: 'Hỏi Solution Architect ở rev 0?' }] });
   });
 
   it('a later pass receives what earlier passes settled, and questions accumulate', async () => {
     const { result, seen } = await run({ issues: { 0: [ISSUE], 1: [ISSUE] }, changes: { 0: true, 1: false }, askBa: [0, 1] });
     const sevens = seen.filter((s) => s.step === '7');
     expect(sevens[0]!.settled).toEqual([]);
-    const first = { issueId: 'CN1', source: 'concern', issueText: 'concern', decision: 'ask_ba', reason: 'Input không nói (rev 0).', question: 'Hỏi BA ở rev 0?' };
+    const first = { issueId: 'CN1', source: 'concern', issueText: 'concern', decision: 'ask_ba', reason: 'Input không nói (rev 0).', question: 'Hỏi Solution Architect ở rev 0?' };
     expect(sevens[1]!.settled).toEqual([first]);
     // Steps 5-6 see nothing on revision 0 and the settled issues on the recheck, so they do not raise them again.
     expect(seen.filter((s) => s.step === '5' || s.step === '6').map((s) => s.settled)).toEqual([undefined, undefined, [first], [first]]);
-    expect(result.questions.map((q) => q.question)).toEqual(['Hỏi BA ở rev 0?', 'Hỏi BA ở rev 1?']);
+    expect(result.questions.map((q) => q.question)).toEqual(['Hỏi Solution Architect ở rev 0?', 'Hỏi Solution Architect ở rev 1?']);
     expect(result.stopped).toBe('settled');
   });
 
-  it('a question asked again by a later pass reaches the BA once', async () => {
+  it('a question asked again by a later pass reaches the Solution Architect once', async () => {
     const steps = fakeSteps({ issues: { 0: [ISSUE], 1: [ISSUE] }, changes: { 0: true, 1: false }, askBa: [0, 1] }).steps;
     const restructure = steps.restructure;
     steps.restructure = async (...args) => {
       const r = await restructure(...args);
-      return { ...r, output: { ...r.output, questions: r.output.questions.map((q) => ({ ...q, question: ' Hỏi  BA? ' })) } };
+      return { ...r, output: { ...r.output, questions: r.output.questions.map((q) => ({ ...q, question: ' Hỏi  Solution Architect? ' })) } };
     };
     const result = await refine(input, analysis, components, mapping, { answered: [], runDir: '/run' }, steps);
     expect(result.questions).toHaveLength(1);
   });
 
-  it("gives steps 5-7 the BA's answers and the assumed ones apart, on every revision", async () => {
-    const answered = [{ question: 'BA?', requirementIds: ['R1'], answer: 'Của BA.' }];
+  it("gives steps 5-7 the Solution Architect's answers and the assumed ones apart, on every revision", async () => {
+    const answered = [{ question: 'Solution Architect?', requirementIds: ['R1'], answer: 'Của Solution Architect.' }];
     const assumed = [{ question: 'Giả định?', requirementIds: ['R2'], answer: 'Được giả định.' }];
     const got: unknown[] = [];
     const steps = fakeSteps({ issues: { 0: [ISSUE] } }).steps;

@@ -8,7 +8,7 @@ A review of 7 clinic runs on 2026-11-18 and 2026-11-19 (Kimi K3 and Claude Opus 
 
 - Dependencies were labelled `explicit` in 3 of 4 complete runs; the gold has no `explicit` dependency.
 - NFR R3 (p95 ≤ 2 seconds) became a responsibility of every component in 3 of 4 Claude runs.
-- Responsibilities duplicated obligations; a single question to the BA bundled 3–4 sub-questions.
+- Responsibilities duplicated obligations; a single question to the Solution Architect bundled 3–4 sub-questions.
 - "Responsibility" was defined only in step 3, while steps 4, 5 and 7 also use or create responsibilities. `too_broad` / `too_narrow` in step 5 had no definition.
 
 Report 4.3 has grouping and splitting criteria (4.3.2, 4.3.5), says that step 5 checks "overly broad or narrow boundaries" and that step 7 performs split / merge, but gives no merge criteria and no definition of too broad / too narrow.

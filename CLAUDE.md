@@ -1,6 +1,6 @@
 # DACN_new
 
-Đồ án chuyên ngành (HCMUT): **An Automated Platform for Generating UML Component and Deployment Diagrams from Business Analyst Requirements**.
+Đồ án chuyên ngành (HCMUT): **An Automated Platform for Generating UML Component and Deployment Diagrams from Solution Architect Requirements**.
 Thiết kế gốc nằm trong report, Chương 3 (input, PFR/PQR) và Chương 4 (4.2, 4.3). Khi code lệch với report, ghi lại lý do; không tự sửa thiết kế.
 
 **Report nằm trong repo: `docs/report.pdf`** (bản `report-quantum-flow-revised.pdf`, 10/11/2026, 41 trang PDF). Đọc mục tương ứng trước khi viết contract của một bước; không đoán thiết kế từ `DACN_old`. Trang PDF = số trang in + 3:
@@ -17,7 +17,7 @@ Thiết kế gốc nằm trong report, Chương 3 (input, PFR/PQR) và Chương 
 
 ## Mục tiêu hiện tại
 
-Implement đoạn đầu pipeline: từ **structured BA requirements (JSON)** đến **initial component diagram** (model JSON → PlantUML → SVG) đã qua user review. Tương ứng report 4.2 (S01) và 4.3 (S02).
+Implement đoạn đầu pipeline: từ **structured Solution Architect requirements (JSON)** đến **initial component diagram** (model JSON → PlantUML → SVG) đã qua user review. Tương ứng report 4.2 (S01) và 4.3 (S02).
 
 - Người làm: một mình. Hạn: khoảng 11/12/2026 (1 tháng tính từ 11/11/2026).
 - Case `clinic`: nhỏ (5 requirement, tiếng Việt). Dùng cho test code, gold fixture đầy đủ và smoke test.
@@ -169,14 +169,14 @@ Nếu cuối tuần 2 diagram của clinic chưa hợp lý: cắt UI còn trang 
 1. Coverage: tỉ lệ acceptance criterion được map, kèm kiểm tra tay một mẫu.
 2. Unsupported edges: tỉ lệ dependency không có source.
 3. Seeded-gap recall: xoá một business rule, đo platform có hỏi đúng chỗ.
-4. Question precision: câu hỏi thật sự cần BA trên tổng số câu hỏi.
+4. Question precision: câu hỏi thật sự cần Solution Architect trên tổng số câu hỏi.
 5. Stability: 3 lần chạy cùng input, so cách gom requirement vào component.
 6. Chi phí: thời gian và token mỗi run.
 
 ## Quy ước
 
 - Trả lời bằng tiếng Việt, giữ nguyên thuật ngữ kỹ thuật tiếng Anh. Code, identifier, commit message bằng tiếng Anh.
-- Không bịa business fact. Thiếu thì thành câu hỏi cho BA hoặc `unknown`. Câu hỏi bước 1 kèm 3 option; BA bỏ qua thì pipeline đi tiếp bằng option recommended nhưng ghi đó là giả định (`assumedAnswer`), câu hỏi vẫn mở, không bao giờ ghi thành câu trả lời của BA (ADR 0003).
+- Không bịa business fact. Thiếu thì thành câu hỏi cho Solution Architect hoặc `unknown`. Câu hỏi bước 1 kèm 3 option; Solution Architect bỏ qua thì pipeline đi tiếp bằng option recommended nhưng ghi đó là giả định (`assumedAnswer`), câu hỏi vẫn mở, không bao giờ ghi thành câu trả lời của Solution Architect (ADR 0003).
 - Thay đổi nhỏ, có test đi kèm. Hỏi trước khi thêm dependency mới.
 - Báo cáo ngắn: đã làm gì, chạy LLM thật ra sao, còn gì hỏng.
 

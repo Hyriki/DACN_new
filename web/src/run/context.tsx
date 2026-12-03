@@ -7,7 +7,7 @@ import type { Requirement, RunDetail, SystemInput } from '../api/types';
 // whenever the run gains a row or changes state.
 
 export interface Drafts {
-  /** BA answers by step 1 issue id. */
+  /** Solution Architect answers by step 1 issue id. */
   answers: Record<string, string>;
   /** Step 9 review comment. */
   comment: string;

@@ -123,7 +123,7 @@ describe('model review guard', () => {
     expect(await res.json()).toMatchObject({ status: 'BLOCKED_BY_INPUT_GUARD', inputGuard: { approxTokens: 99999 } });
   });
 
-  it('caps Human Review comments and BA answers', async () => {
+  it('caps Human Review comments and Solution Architect answers', async () => {
     await start();
     expect((await call(`${RUN}/reviews`, { body: { revision: 0, decision: 'accept', comment: 'x'.repeat(4001) } })).status).toBe(400);
     expect((await call(`${RUN}/answers`, { body: { answers: [{ issueId: 'I1', answer: 'x'.repeat(4001) }] } })).status).toBe(400);

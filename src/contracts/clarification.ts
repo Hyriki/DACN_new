@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
-// Clarification issues: what a step found unclear in the BA input, and what
-// the BA has already answered. Shape only; ids are assigned by code.
+// Clarification issues: what a step found unclear in the Solution Architect input, and what
+// the Solution Architect has already answered. Shape only; ids are assigned by code.
 
 /** Non-empty and not whitespace-only. */
 const Text = z.string().regex(/\S/, { error: 'must not be empty or whitespace-only' });
@@ -29,14 +29,14 @@ export const ClarificationRecord = z.strictObject({
   /** null for design_alternative: recorded, not asked. */
   question: Text.nullable(),
   /**
-   * Answers the BA can pick from, proposed with the question (step 1 asks for three). The BA may
+   * Answers the Solution Architect can pick from, proposed with the question (step 1 asks for three). The Solution Architect may
    * always answer in their own words instead. Empty when nothing is asked, and on records made
    * before options existed.
    */
   options: z.array(Text).default([]),
   /**
-   * Index into `options` of the answer the pipeline goes on with when the BA gives none. That
-   * answer is an assumption, never a BA answer: the question stays open (OpenQuestion.assumedAnswer).
+   * Index into `options` of the answer the pipeline goes on with when the Solution Architect gives none. That
+   * answer is an assumption, never a Solution Architect answer: the question stays open (OpenQuestion.assumedAnswer).
    * null: nothing is assumed.
    */
   recommended: z.number().int().min(0).nullable().default(null),
@@ -48,7 +48,7 @@ export const ClarificationRecord = z.strictObject({
 });
 export type ClarificationRecord = z.infer<typeof ClarificationRecord>;
 
-/** One entry of cases/<case>/answers.json: a question the BA has already answered. */
+/** One entry of cases/<case>/answers.json: a question the Solution Architect has already answered. */
 export const AnsweredClarification = z.strictObject({
   question: Text,
   requirementIds: z.array(z.string()),
@@ -57,8 +57,8 @@ export const AnsweredClarification = z.strictObject({
 export type AnsweredClarification = z.infer<typeof AnsweredClarification>;
 
 /**
- * The answers a step of 2-7 builds on: the BA's own, and apart from them the recommended options
- * the pipeline assumed for questions the BA has not answered (pipeline/answers.ts, docs/adr/0003).
+ * The answers a step of 2-7 builds on: the Solution Architect's own, and apart from them the recommended options
+ * the pipeline assumed for questions the Solution Architect has not answered (pipeline/answers.ts, docs/adr/0003).
  */
 export interface StepAnswers {
   answered: readonly AnsweredClarification[];
@@ -66,7 +66,7 @@ export interface StepAnswers {
 }
 
 /**
- * A question the BA has not answered when the model is drawn (model.json `openQuestions`),
+ * A question the Solution Architect has not answered when the model is drawn (model.json `openQuestions`),
  * with the records that may change once it is answered. Built by code (pipeline/).
  */
 export const OpenQuestion = z.strictObject({
@@ -75,8 +75,8 @@ export const OpenQuestion = z.strictObject({
   requirementIds: z.array(z.string()),
   question: Text,
   /**
-   * The recommended option the pipeline went on with because the BA gave no answer: an
-   * assumption the BA has not confirmed. null when nothing was assumed.
+   * The recommended option the pipeline went on with because the Solution Architect gave no answer: an
+   * assumption the Solution Architect has not confirmed. null when nothing was assumed.
    */
   assumedAnswer: Text.nullable().default(null),
   neededBy: NeededBy,

@@ -266,24 +266,24 @@ describe('prompt.ts', () => {
     const text = user(buildOperationsMessages(clinic, none, batch, nothing, 'functional'));
     expect(text).not.toContain(answered[0]!.answer);
     expect(text).not.toContain(answered[0]!.question);
-    expect(text).not.toContain('## Questions already answered by the BA');
-    expect(text).not.toContain('## Assumed answers (not confirmed by the BA)');
+    expect(text).not.toContain('## Questions already answered by the Solution Architect');
+    expect(text).not.toContain('## Assumed answers (not confirmed by the Solution Architect)');
   });
 
-  it('assumed answers: own section right after the BA answers, same line format', () => {
+  it('assumed answers: own section right after the Solution Architect answers, same line format', () => {
     const both = { answered, assumed: [{ question: 'Q2?', requirementIds: ['R1', 'R4'], answer: 'A2.' }] };
     for (const text of [user(buildOperationsMessages(clinic, both, batch, nothing, 'functional')), user(buildWorkflowsMessages(clinic, both, kept))]) {
       const titles = text.split('\n').filter((l) => l.startsWith('## '));
-      expect(titles.indexOf('## Assumed answers (not confirmed by the BA)')).toBe(titles.indexOf('## Questions already answered by the BA') + 1);
-      expect(sectionOf(text, 'Assumed answers (not confirmed by the BA)')).toBe('1. [R1, R4] Question: Q2?\n   Answer: A2.');
-      expect(sectionOf(text, 'Questions already answered by the BA')).toBe(`1. [R2] Question: ${answered[0]!.question}\n   Answer: ${answered[0]!.answer}`);
+      expect(titles.indexOf('## Assumed answers (not confirmed by the Solution Architect)')).toBe(titles.indexOf('## Questions already answered by the Solution Architect') + 1);
+      expect(sectionOf(text, 'Assumed answers (not confirmed by the Solution Architect)')).toBe('1. [R1, R4] Question: Q2?\n   Answer: A2.');
+      expect(sectionOf(text, 'Questions already answered by the Solution Architect')).toBe(`1. [R2] Question: ${answered[0]!.question}\n   Answer: ${answered[0]!.answer}`);
     }
   });
 
-  it('assumed answers without BA answers: only the assumed section', () => {
+  it('assumed answers without Solution Architect answers: only the assumed section', () => {
     const text = user(buildOperationsMessages(clinic, assumedOnly, batch, nothing, 'functional'));
-    expect(text).not.toContain('## Questions already answered by the BA');
-    expect(sectionOf(text, 'Assumed answers (not confirmed by the BA)')).toContain(answered[0]!.answer);
+    expect(text).not.toContain('## Questions already answered by the Solution Architect');
+    expect(sectionOf(text, 'Assumed answers (not confirmed by the Solution Architect)')).toContain(answered[0]!.answer);
   });
 
   it('batch section is last, one id per line, in order', () => {
@@ -329,7 +329,7 @@ describe('prompt.ts', () => {
 
   it('system prompts name the fields, forbid inventing and explain assumed answers', () => {
     const assumedRule =
-      'The section `Assumed answers (not confirmed by the BA)` holds answers the pipeline assumed because the BA has not answered yet. Build on them where needed, but a record that exists, or holds a detail, only because of an assumed answer has `basis` `unknown`, never `explicit`; cite the requirement the question was about.';
+      'The section `Assumed answers (not confirmed by the Solution Architect)` holds answers the pipeline assumed because the Solution Architect has not answered yet. Build on them where needed, but a record that exists, or holds a detail, only because of an assumed answer has `basis` `unknown`, never `explicit`; cite the requirement the question was about.';
     for (const scope of ['functional', 'non-functional'] as const) {
       const o = buildOperationsMessages(clinic, none, batch, nothing, scope)[0]!.content;
       for (const word of ['name', 'actors', 'sources', 'reads', 'writes', 'rules', 'basis', 'explicit', 'inferred', 'unknown', 'system', 'Do not invent', 'Data already named', 'Rules already worded', assumedRule]) expect(o).toContain(word);
@@ -337,7 +337,7 @@ describe('prompt.ts', () => {
       expect(o).not.toContain('restricts an operation');
     }
     const w = buildWorkflowsMessages(clinic, none, kept)[0]!.content;
-    for (const word of ['operationIds', 'steps', 'conditions', 'exceptions', 'sources', 'Do not invent', 'Assumed answers (not confirmed by the BA)']) expect(w).toContain(word);
+    for (const word of ['operationIds', 'steps', 'conditions', 'exceptions', 'sources', 'Do not invent', 'Assumed answers (not confirmed by the Solution Architect)']) expect(w).toContain(word);
   });
 
   it('the two operations scopes ask for different things', () => {
@@ -481,12 +481,12 @@ describe('calls', () => {
     expect(text(llm.calls[2]!)).toContain('## Rules already worded\n- Một slot.\n- Khác.\n\n');
   });
 
-  it('assumed answers reach every call and input.json, apart from the BA answers', async () => {
+  it('assumed answers reach every call and input.json, apart from the Solution Architect answers', async () => {
     const assumed: AnsweredClarification[] = [{ question: 'Ai xác nhận lịch?', requirementIds: ['R1'], answer: 'Hệ thống tự xác nhận.' }];
     const llm = fakeLlm([ops(op()), wfs(wf())]);
     await analyseWorkflows(clinic, { artefactDir: dir, answered, assumed }, llm.deps);
     for (const c of llm.calls) {
-      expect(text(c)).toContain('## Assumed answers (not confirmed by the BA)\n1. [R1] Question: Ai xác nhận lịch?\n   Answer: Hệ thống tự xác nhận.');
+      expect(text(c)).toContain('## Assumed answers (not confirmed by the Solution Architect)\n1. [R1] Question: Ai xác nhận lịch?\n   Answer: Hệ thống tự xác nhận.');
       expect(text(c)).toContain(answered[0]!.answer);
     }
     expect(readOut('input.json')).toEqual({ input: clinic, answered, assumed });

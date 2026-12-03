@@ -1,5 +1,5 @@
 {
-  "note": "Output mong muốn của bước 5-interactions cho case clinic, viết tay từ cases/clinic/input.json, cases/clinic/answers.json, analysis trong cases/clinic/gold/2-workflows.json, output trong cases/clinic/gold/3-components.json và cases/clinic/gold/4-mapping.json (không phải kết quả chạy LLM). Đây là kỳ vọng viết tay, cần chủ đồ án review trước khi dùng làm chuẩn. Ba relationship lấy nguyên từ cases/clinic/gold/model.json; operationIds là phần bước này thêm, workflowIds do code suy ra. Mỗi workflow có một scenario chính và một scenario ngoại lệ. Hai scenario hủy lịch là partial và not_covered vì chưa responsibility nào nêu điều BA đã trả lời (chỉ bệnh nhân được hủy lịch hẹn của chính mình); concern CN1 ghi lại thiếu sót đó để bước 7 xử lý. REL3 không thuộc scenario nào nên code sinh finding info STEP5-UNUSED-RELATIONSHIP. Không thêm business fact nào ngoài input và câu trả lời của BA.",
+  "note": "Output mong muốn của bước 5-interactions cho case clinic, viết tay từ cases/clinic/input.json, cases/clinic/answers.json, analysis trong cases/clinic/gold/2-workflows.json, output trong cases/clinic/gold/3-components.json và cases/clinic/gold/4-mapping.json (không phải kết quả chạy LLM). Đây là kỳ vọng viết tay, cần chủ đồ án review trước khi dùng làm chuẩn. Ba relationship lấy nguyên từ cases/clinic/gold/model.json; operationIds là phần bước này thêm, workflowIds do code suy ra. Mỗi workflow có một scenario chính và một scenario ngoại lệ. Hai scenario hủy lịch là partial và not_covered vì chưa responsibility nào nêu điều Solution Architect đã trả lời (chỉ bệnh nhân được hủy lịch hẹn của chính mình); concern CN1 ghi lại thiếu sót đó để bước 7 xử lý. REL3 không thuộc scenario nào nên code sinh finding info STEP5-UNUSED-RELATIONSHIP. Không thêm business fact nào ngoài input và câu trả lời của Solution Architect.",
   "output": {
     "relationships": [
       {
@@ -44,7 +44,7 @@
         "capability": "đọc lịch hẹn để hiển thị",
         "sourceRequirementIds": [],
         "basis": "unknown",
-        "rationale": "Input không nói dữ liệu được xem có bao gồm lịch hẹn hay không; cần BA làm rõ.",
+        "rationale": "Input không nói dữ liệu được xem có bao gồm lịch hẹn hay không; cần Solution Architect làm rõ.",
         "operationIds": [],
         "workflowIds": []
       }
@@ -147,7 +147,7 @@
         "relationshipIds": [
           "REL2"
         ],
-        "walkthrough": "Theo câu trả lời của BA, nhân viên phòng khám không được hủy lịch. Kiểm soát truy cập xác định được vai trò của người yêu cầu, nhưng không responsibility nào từ chối yêu cầu hủy của nhân viên.",
+        "walkthrough": "Theo câu trả lời của Solution Architect, nhân viên phòng khám không được hủy lịch. Kiểm soát truy cập xác định được vai trò của người yêu cầu, nhưng không responsibility nào từ chối yêu cầu hủy của nhân viên.",
         "status": "not_covered",
         "uncovered": "Chưa responsibility nào từ chối yêu cầu hủy lịch của nhân viên phòng khám.",
         "assumptions": []
@@ -214,7 +214,7 @@
         "sourceRequirementIds": [
           "R2"
         ],
-        "description": "Chưa responsibility nào nêu rằng chỉ bệnh nhân được hủy lịch hẹn của chính mình và nhân viên phòng khám không được hủy lịch, như BA đã trả lời cho R2."
+        "description": "Chưa responsibility nào nêu rằng chỉ bệnh nhân được hủy lịch hẹn của chính mình và nhân viên phòng khám không được hủy lịch, như Solution Architect đã trả lời cho R2."
       }
     ]
   }

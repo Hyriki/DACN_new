@@ -9,7 +9,7 @@ that keep it easy to debug, and what a good pull request looks like.
   records. If code has to deviate from it, say why in the pull request and, for a lasting decision, in an ADR.
 - **The LLM proposes; code decides structure.** Code assigns IDs, checks references, derives reverse relations,
   coverage and revisions. A prompt never asks the model for something code can compute.
-- **Never invent business facts.** Missing information becomes a question for the BA or an `unknown` label.
+- **Never invent business facts.** Missing information becomes a question for the Solution Architect or an `unknown` label.
 - **Small changes with tests.** One concern per pull request, tests included.
 
 ## Setup

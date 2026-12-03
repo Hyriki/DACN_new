@@ -1,6 +1,6 @@
 {
   "name": "dacn",
-  "description": "Generates a traceable initial UML component model from structured business-analyst requirements, with LLM steps checked by code and a human review.",
+  "description": "Generates a traceable initial UML component model from structured Solution Architect requirements, with LLM steps checked by code and a human review.",
   "private": true,
   "license": "MIT",
   "author": "Truong Xuan Sang",

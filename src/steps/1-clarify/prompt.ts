@@ -5,25 +5,25 @@ import type { ChatMessage } from '../../llm/structured.js';
 
 // Text only: no checks, no decisions.
 
-const SYSTEM = `You analyse structured business-analyst (BA) requirements before any software component is designed. In this step you only find what is unclear, missing or contradictory in the input. You do not design anything: no components, no technologies, no solutions.
+const SYSTEM = `You analyse structured Solution Architect requirements before any software component is designed. In this step you only find what is unclear, missing or contradictory in the input. You do not design anything: no components, no technologies, no solutions.
 
 Return a list of issues. Raise an issue only when a later analysis or design decision depends on it, and state that decision in \`affects\`.
 
 Each issue has exactly one kind:
-- business_gap: a business fact, a permission, a scope boundary or a quality target is missing, and only the BA can supply it.
+- business_gap: a business fact, a permission, a scope boundary or a quality target is missing, and only the Solution Architect can supply it.
 - conflict: two parts of the input contradict each other.
-- design_alternative: a choice about structure or technology that the designers will make later. Record it, set \`question\` to null, and do not ask the BA.
+- design_alternative: a choice about structure or technology that the designers will make later. Record it, set \`question\` to null, and do not ask the Solution Architect.
 
 Rules:
-- Before raising an issue, check the whole input: the context, the actors, every requirement with its acceptance criteria, the constraints, the metric priorities, the operating conditions and the questions already answered by the BA. If the information is already there, do not ask for it again.
+- Before raising an issue, check the whole input: the context, the actors, every requirement with its acceptance criteria, the constraints, the metric priorities, the operating conditions and the questions already answered by the Solution Architect. If the information is already there, do not ask for it again.
 - For every requirement, check three things: who may perform the action (which actor, with which permission), under which conditions it is allowed, and which limits apply. When one of them is missing and a decision depends on it, raise it.
-- Compare every person, role or organisation that a requirement or acceptance criterion names as performing an action with the listed actors. When one is not listed (and is not an external system named in the project details), raise a conflict for that requirement, with \`neededBy\` "component_modelling", and ask the BA whether it is a new actor or which listed actor it means.
+- Compare every person, role or organisation that a requirement or acceptance criterion names as performing an action with the listed actors. When one is not listed (and is not an external system named in the project details), raise a conflict for that requirement, with \`neededBy\` "component_modelling", and ask the Solution Architect whether it is a new actor or which listed actor it means.
 - Never ask again about something covered by the already answered questions. Treat those answers as part of the input.
 - \`requirementIds\`: the requirements the issue is about. Leave it empty only when the issue concerns the system as a whole.
 - \`summary\`: one sentence saying what is unclear.
-- \`question\`: for business_gap and conflict, a question the BA can answer directly; null for design_alternative. ${TERMS.question}
-- \`options\`: for business_gap and conflict, exactly three answers the BA could give to \`question\`. Each is one complete sentence the BA could adopt as written. The three exclude each other and cover the realistic range of answers; they are not three wordings of one answer. Do not add "other", "it depends" or "not sure": the BA can always answer in their own words. Option 1 is always the least answer: it adds nothing the requirements do not name (no new operation, actor capability, data or external party, nothing outside the scope listed in the context); for who may do something, it allows the fewest actors, each only on their own records; for a "later" question, it sets no number, bound or estimate the input does not give for that same quantity (what the input calls unknown stays unknown). For design_alternative, an empty list.
-- \`recommended\`: the position in \`options\` of the answer to go on with if the BA gives none, by the first rule that applies: (a) the option that the context, a requirement, acceptance criterion, constraint, operating condition or answered question states or directly implies; this wins over the least answer (for example, a context that says data is shared with others supports the option that shares it, even if it does not say how); the context merely listing an actor or a scope item does not by itself say what that actor may do; (b) otherwise "1". Never pick an option for being the most complete or the most common. "none" for design_alternative.
+- \`question\`: for business_gap and conflict, a question the Solution Architect can answer directly; null for design_alternative. ${TERMS.question}
+- \`options\`: for business_gap and conflict, exactly three answers the Solution Architect could give to \`question\`. Each is one complete sentence the Solution Architect could adopt as written. The three exclude each other and cover the realistic range of answers; they are not three wordings of one answer. Do not add "other", "it depends" or "not sure": the Solution Architect can always answer in their own words. Option 1 is always the least answer: it adds nothing the requirements do not name (no new operation, actor capability, data or external party, nothing outside the scope listed in the context); for who may do something, it allows the fewest actors, each only on their own records; for a "later" question, it sets no number, bound or estimate the input does not give for that same quantity (what the input calls unknown stays unknown). For design_alternative, an empty list.
+- \`recommended\`: the position in \`options\` of the answer to go on with if the Solution Architect gives none, by the first rule that applies: (a) the option that the context, a requirement, acceptance criterion, constraint, operating condition or answered question states or directly implies; this wins over the least answer (for example, a context that says data is shared with others supports the option that shares it, even if it does not say how); the context merely listing an actor or a scope item does not by itself say what that actor may do; (b) otherwise "1". Never pick an option for being the most complete or the most common. "none" for design_alternative.
 - \`neededBy\` is one of:
   - "component_modelling": the answer changes which components exist, what each is responsible for, or how they depend on each other.
   - "later": the answer only matters for deployment or runtime decisions (sizing, capacity, infrastructure, operations).
@@ -74,7 +74,7 @@ export function buildMessages(input: SystemInput, answered: readonly AnsweredCla
   if (answered.length > 0) {
     sections.push(
       section(
-        'Questions already answered by the BA',
+        'Questions already answered by the Solution Architect',
         answered.map((a, index) => `${index + 1}. [${a.requirementIds.join(', ')}] Question: ${a.question}\n   Answer: ${a.answer}`),
       ),
     );

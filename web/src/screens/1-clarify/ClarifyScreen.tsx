@@ -7,7 +7,7 @@ import { QuestionList, Recorded } from './QuestionList';
 import { useAnswers, type Answers } from './useAnswers';
 import { plural } from '../../pipeline/format';
 
-// Step 1: the questions the LLM asks the BA. The list is on the left, one question at a time on
+// Step 1: the questions the LLM asks the Solution Architect. The list is on the left, one question at a time on
 // the right with three proposed answers and "Other", and the bar at the bottom sends the answers
 // and starts steps 2-9. A question left unanswered goes on with its recommended option, marked
 // as an assumption.
@@ -23,10 +23,10 @@ export function ClarifyScreen() {
 
   const head = (
     <PageHead tag="Step 1 · Clarify · report 4.2"
-      title={asked.length ? `${plural(asked.length, 'question')} for the BA` : ran ? 'No questions for the BA' : 'Clarify has not run'}
+      title={asked.length ? `${plural(asked.length, 'question')} for the Solution Architect` : ran ? 'No questions for the Solution Architect' : 'Clarify has not run'}
       lead={editable
         ? 'The LLM asks where business facts are missing and proposes three answers to each question. The pipeline waits here until you send.'
-        : 'The LLM asks where business facts are missing and proposes three answers to each question. A question the BA has not answered stays an open question of the model, even when the pipeline went on with an assumed answer.'} />
+        : 'The LLM asks where business facts are missing and proposes three answers to each question. A question the Solution Architect has not answered stays an open question of the model, even when the pipeline went on with an assumed answer.'} />
   );
 
   if (!current) {
@@ -63,17 +63,17 @@ function AnswerBar({ answers }: { answers: Answers }) {
   const count = asked.filter(isAnswered).length;
   const assumed = asked.filter((i) => assumedFor(i) !== null).length;
   const rest = editable
-    ? assumed > 0 ? `${plural(assumed, 'unanswered question')} will take the recommended option as an assumed answer, not confirmed by the BA.` : 'Send any time; questions left blank become open questions.'
+    ? assumed > 0 ? `${plural(assumed, 'unanswered question')} will take the recommended option as an assumed answer, not confirmed by the Solution Architect.` : 'Send any time; questions left blank become open questions.'
     : assumed > 0 ? `${plural(assumed, 'question')} took the recommended option as an assumed answer. To answer more, start a new run.` : 'This run is past the answering step; to answer more, start a new run.';
   return (
     <BottomBar>
-      <div role="img" aria-label={`BA answered ${count} of ${asked.length} questions; ${assumed} assumed`} className="flex flex-wrap gap-[3px]">
+      <div role="img" aria-label={`Solution Architect answered ${count} of ${asked.length} questions; ${assumed} assumed`} className="flex flex-wrap gap-[3px]">
         {asked.map((i) => (
           <span key={i.id} className={cx('h-2.5 w-[22px] border-[1.5px]', isAnswered(i) ? 'border-accent bg-accent' : assumedFor(i) ? 'border-dashed border-accent bg-accent-soft' : 'border-rule bg-sheet')} />
         ))}
       </div>
       <span>
-        <b className="font-semibold">BA answered {count}/{asked.length}.</b>{' '}
+        <b className="font-semibold">Solution Architect answered {count}/{asked.length}.</b>{' '}
         <span className="text-ink-2">{rest}</span>
       </span>
       {error && <span role="alert" className="text-bad">{error}</span>}

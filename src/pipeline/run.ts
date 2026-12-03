@@ -21,11 +21,11 @@ import { toComponentModel } from './to-model.js';
 // One run of a case: steps 0-8 chained on live outputs. Every step reads what the previous step
 // produced in this run, not the gold fixture. This file is the order of the steps; nothing else is.
 //
-// Phases. `all`: steps 0-8. `clarify`: steps 0-1 only, so the BA can answer step 1's questions
+// Phases. `all`: steps 0-8. `clarify`: steps 0-1 only, so the Solution Architect can answer step 1's questions
 // (the UI does this). `build`: steps 0 and 2-8 in the same run, with those answers.
-// Answers for steps 2-7: the BA's (the file of `answersFile`, else the run's own answers.json
+// Answers for steps 2-7: the Solution Architect's (the file of `answersFile`, else the run's own answers.json
 // written by the UI, else cases/<case>/answers.json), and apart from them, for every step 1
-// question the BA left unanswered and that component modelling needs, its recommended option as
+// question the Solution Architect left unanswered and that component modelling needs, its recommended option as
 // an assumption (answers.ts). Step 1 always runs without answers.
 // Steps 5-7 loop (refine.ts): at most 2 restructure passes, each followed by steps 5-6 on the new
 // revision. Step 8 draws the latest revision.
@@ -41,7 +41,7 @@ export interface RunCaseOptions {
   phase: Phase;
   /** Replay cached LLM responses; every call is new without it. */
   useCache: boolean;
-  /** A file of BA answers that wins over the run's and the case's. */
+  /** A file of Solution Architect answers that wins over the run's and the case's. */
   answersFile?: string;
   /** The repository root, where cases/ is. */
   root: URL;
@@ -73,7 +73,7 @@ export async function runCase(options: RunCaseOptions, run: RunHandle, scratch: 
   const given = await readAnswers(options, run, caseFile('answers.json'));
   const fromBa = given ? AnsweredClarification.array().parse(given.answers) : [];
 
-  // Step 1: what the platform would ask the BA before any answer. The build phase reuses the
+  // Step 1: what the platform would ask the Solution Architect before any answer. The build phase reuses the
   // clarify phase's step 1 in the same run instead of asking again. Its issues are kept so that
   // what stays unanswered reaches the model.
   let issues: ClarificationRecord[] = [];
@@ -89,13 +89,13 @@ export async function runCase(options: RunCaseOptions, run: RunHandle, scratch: 
     const asked = await run.json('1-clarify/output.json');
     if (asked) issues = ClarificationRecord.array().parse(asked.issues);
   }
-  // A question the BA left unanswered goes on with its recommended option, as an assumption.
+  // A question the Solution Architect left unanswered goes on with its recommended option, as an assumption.
   const { answered, assumedAnswers, assumed } = resolveAnswers(issues, fromBa);
   const answers = { answered, assumed: assumedAnswers };
   const later = issues.filter((i) => assumed.has(i.id) && i.neededBy === 'later').map((i) => i.id);
   const assumedIds = [...assumed.keys()].filter((id) => !later.includes(id));
   console.log(
-    `  answers given to steps 2-7: ${answered.length} from the BA (${given?.from ?? 'none'}), ${assumedAnswers.length} assumed from the recommended option (${assumedIds.join(', ') || '-'}); assumed but needed only later, not given: ${later.join(', ') || '-'}`,
+    `  answers given to steps 2-7: ${answered.length} from the Solution Architect (${given?.from ?? 'none'}), ${assumedAnswers.length} assumed from the recommended option (${assumedIds.join(', ') || '-'}); assumed but needed only later, not given: ${later.join(', ') || '-'}`,
   );
 
   // Step 2
@@ -125,12 +125,12 @@ export async function runCase(options: RunCaseOptions, run: RunHandle, scratch: 
   });
   progress.loop = { stopped: loop.stopped, revision: loop.model.revision, openIssueIds: loop.openIssueIds };
   console.log(`  loop stopped: ${loop.stopped} at revision ${loop.model.revision}; open issues: ${loop.openIssueIds.join(', ') || '-'}`);
-  for (const q of loop.questions) console.log(`  question for the BA (${q.issueId}): ${q.question}`);
+  for (const q of loop.questions) console.log(`  question for the Solution Architect (${q.issueId}): ${q.question}`);
 
   // Step 8: no LLM.
   const model = toComponentModel(loop.model);
   const open = openQuestions(issues, fromBa, model, loop.questions, assumed);
-  console.log(`  open questions for the BA: ${open.map((q) => (q.assumedAnswer === null ? q.id : `${q.id} (assumed)`)).join(', ') || '-'}`);
+  console.log(`  open questions for the Solution Architect: ${open.map((q) => (q.assumedAnswer === null ? q.id : `${q.id} (assumed)`)).join(', ') || '-'}`);
   writeArtefact(scratch.root, 'model.json', { revision: loop.model.revision, stopped: loop.stopped, openIssueIds: loop.openIssueIds, questions: loop.questions, openQuestions: open, ...model });
   const step8 = await draw(input, model, open.length, scratch);
   await progress.add({ step: '8-render', ok: step8.ok, summary: `${step8.displayed.componentIds.length} comps, ${step8.displayed.relationshipIds.length} rel drawn`, findings: step8.findings });
@@ -141,7 +141,7 @@ export async function runCase(options: RunCaseOptions, run: RunHandle, scratch: 
   return progress.finish(step8.ok && loop.stopped !== 'blocked' ? 0 : 1);
 }
 
-/** The BA's answers for steps 2-7 and where they came from; null when there are none anywhere. */
+/** The Solution Architect's answers for steps 2-7 and where they came from; null when there are none anywhere. */
 async function readAnswers(options: RunCaseOptions, run: RunHandle, caseAnswers: string): Promise<{ from: string; answers: unknown } | null> {
   const fromFile = (file: string) => ({ from: file, answers: JSON.parse(readFileSync(file, 'utf8')).answers as unknown });
   if (options.answersFile !== undefined) return fromFile(options.answersFile);

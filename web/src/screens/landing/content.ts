@@ -14,8 +14,8 @@ export type Actor = 'code' | 'llm' | 'person';
 export interface Step { mark: string; name: string; line: string; actor: Actor }
 
 export const STEPS: Step[] = [
-  { mark: '0', name: 'Requirements', line: 'Structured BA input, validated.', actor: 'code' },
-  { mark: '1', name: 'Clarify', line: 'The BA answers what is open.', actor: 'person' },
+  { mark: '0', name: 'Requirements', line: 'Structured Solution Architect input, validated.', actor: 'code' },
+  { mark: '1', name: 'Clarify', line: 'The Solution Architect answers what is open.', actor: 'person' },
   { mark: '2', name: 'Operations', line: 'Who does what, with which data.', actor: 'llm' },
   { mark: '3', name: 'Components', line: 'A first grouping.', actor: 'llm' },
   { mark: '4', name: 'Mapping', line: 'Every criterion placed.', actor: 'llm' },
@@ -38,7 +38,7 @@ export const FIGURES: Figure[] = [
 
 export const FEATURES: { title: string; line: string }[] = [
   { title: 'Traced', line: 'Every element names its requirement.' },
-  { title: 'Asked, not guessed', line: 'Gaps become questions for the BA.' },
+  { title: 'Asked, not guessed', line: 'Gaps become questions for the Solution Architect.' },
   { title: 'Assumptions flagged', line: 'Never passed off as answers.' },
   { title: 'Checked by code', line: 'IDs and references, on every call.' },
   { title: 'Revisions kept', line: 'Patch, review, never overwrite.' },

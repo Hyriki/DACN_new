@@ -4,8 +4,8 @@ import type { BaQuestion } from '../contracts/restructure.js';
 import { questionKey } from './answers.js';
 
 /**
- * What the BA has not answered when the model is drawn: the step 1 questions
- * without a BA answer of the same text (what the UI writes), then the questions
+ * What the Solution Architect has not answered when the model is drawn: the step 1 questions
+ * without a Solution Architect answer of the same text (what the UI writes), then the questions
  * step 7 raised. A step 1 question the pipeline went on with by assuming its
  * recommended option (`assumed`, from answers.ts) is still open: it carries
  * that assumption. A step 1 question also names the records resting on one of
