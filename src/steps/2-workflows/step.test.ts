@@ -5,12 +5,12 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import type { AnsweredClarification } from '../../contracts/clarification.js';
 import type { Finding } from '../../contracts/finding.js';
 import { SystemInput } from '../../contracts/input.js';
-import { DataRecord, OperationRecord, RuleRecord, SourceRef, SYSTEM_ACTOR, WorkflowAnalysis, WorkflowRecord } from '../../contracts/workflows.js';
+import { DataPolicy, DataRecord, OperationRecord, RuleRecord, SourceRef, SYSTEM_ACTOR, WorkflowAnalysis, WorkflowRecord } from '../../contracts/workflows.js';
 import { toProviderSchema } from '../../llm/schema.js';
 import type { StructuredCall, StructuredResult } from '../../llm/structured.js';
-import { buildOperationsSchema, buildSourceTable, buildWorkflowsSchema, functionalKeys, type KeptOperation, sourceKey } from './contract.js';
-import { normalizeOperation, normalizeOperations, normalizeWorkflow, normalizeWorkflows } from './normalize.js';
-import { buildOperationsMessages, buildWorkflowsMessages, type Described } from './prompt.js';
+import { buildDataPolicySchema, buildOperationsSchema, buildSourceTable, buildWorkflowsSchema, functionalKeys, type KeptOperation, sourceKey } from './contract.js';
+import { normalizeDataPolicies, normalizeDataPolicy, normalizeOperation, normalizeOperations, normalizeWorkflow, normalizeWorkflows } from './normalize.js';
+import { buildDataPolicyMessages, buildOperationsMessages, buildWorkflowsMessages, type Described } from './prompt.js';
 import { RULES } from './rules.js';
 import { analyseWorkflows } from './step.js';
 
@@ -47,6 +47,8 @@ type Script = Array<Record<string, unknown> | 'fail'>;
 interface FakeOptions {
   /** Answer of the operations-nfr call; it does not take a script entry. Default: no operation. */
   nfr?: Record<string, unknown> | 'fail';
+  /** Answer of the data-policy call; it does not take a script entry. Default: every offered data id with policy unknown. */
+  policy?: Record<string, unknown> | 'fail';
   /** Wrapper findings added to every ok answer. */
   findings?: Finding[];
   writeFiles?: boolean;
@@ -54,15 +56,23 @@ interface FakeOptions {
   track?: { inFlight: number; max: number };
 }
 
+/** The data ids the data-policy schema offers. */
+const offeredDataIds = (call: StructuredCall): string[] => (toProviderSchema(call.schema) as any).properties.data.items.properties.id.enum;
+
 /**
- * Fake callStructured: the n-th call other than operations-nfr gets script[n] (the last entry
- * repeats); operations-nfr gets options.nfr. 'fail' is a timeout.
+ * Fake callStructured: the n-th call other than operations-nfr and data-policy gets script[n] (the last entry
+ * repeats); operations-nfr gets options.nfr, data-policy options.policy. 'fail' is a timeout.
  */
 function fakeLlm(script: Script, options: FakeOptions = {}) {
   const calls: StructuredCall[] = [];
   let scripted = 0;
   const callStructured = async (call: StructuredCall): Promise<StructuredResult> => {
-    const entry = call.name === 'operations-nfr' ? (options.nfr ?? ops()) : script[Math.min(scripted++, script.length - 1)]!;
+    const entry =
+      call.name === 'operations-nfr'
+        ? (options.nfr ?? ops())
+        : call.name === 'data-policy'
+          ? (options.policy ?? { data: offeredDataIds(call).map((id) => ({ id, policy: 'unknown', reason: '' })) })
+          : script[Math.min(scripted++, script.length - 1)]!;
     calls.push(call);
     if (options.track) {
       options.track.inFlight++;
@@ -421,20 +431,20 @@ describe('calls', () => {
   const batchOf = (c: StructuredCall) => c.messages[1]!.content.split('## Requirements to describe now\n')[1]!.split('\n').map((l) => l.slice(2));
   const text = (c: StructuredCall) => c.messages[1]!.content;
 
-  it('clinic: operations-1 (R1, R2), operations-nfr (R3, R4, R5), then workflows, all with step 2-workflows', async () => {
+  it('clinic: operations-1 (R1, R2), operations-nfr (R3, R4, R5), workflows, then data-policy, all with step 2-workflows', async () => {
     const llm = fakeLlm([ops(op()), wfs(wf())]);
     await analyseWorkflows(clinic, { artefactDir: dir, answered }, llm.deps);
-    expect(llm.calls.map((c) => c.name)).toEqual(['operations-1', 'operations-nfr', 'workflows']);
+    expect(llm.calls.map((c) => c.name)).toEqual(['operations-1', 'operations-nfr', 'workflows', 'data-policy']);
     expect(batchOf(llm.calls[0]!)).toEqual(['R1', 'R2']);
     expect(batchOf(llm.calls[1]!)).toEqual(['R3', 'R4', 'R5']);
     for (const c of llm.calls) expect(c.step).toBe('2-workflows');
     expect(llm.calls[0]!.messages[0]!.content).not.toBe(llm.calls[1]!.messages[0]!.content);
   });
 
-  it('mama-crm: the 19 functional requirements in one batch, the 32 others in one call, then workflows', async () => {
+  it('mama-crm: the 19 functional requirements in one batch, the 32 others in one call, workflows, then data-policy', async () => {
     const llm = fakeLlm([ops(op({ name: 'Op 1', sources: ['FR-001'] })), wfs(wf())], { nfr: ops(op({ name: 'Op 2', sources: ['NFR-SEC-002'] })) });
     await analyseWorkflows(mamaCrm, { artefactDir: dir }, llm.deps);
-    expect(llm.calls.map((c) => c.name)).toEqual(['operations-1', 'operations-nfr', 'workflows']);
+    expect(llm.calls.map((c) => c.name)).toEqual(['operations-1', 'operations-nfr', 'workflows', 'data-policy']);
     expect(batchOf(llm.calls[0]!)).toEqual(mamaCrm.functional_requirements.map((r) => r.id));
     expect(batchOf(llm.calls[1]!)).toEqual([...mamaCrm.non_functional_requirements, ...mamaCrm.constraints].map((r) => r.id));
     expect(batchOf(llm.calls[1]!)).toHaveLength(32);
@@ -448,7 +458,7 @@ describe('calls', () => {
     const script: Script = [ops(op({ name: 'Op 1', sources: ['FR-001'] })), ops(op({ name: 'Op 2', sources: ['FR-011'] })), wfs(wf())];
     const llm = fakeLlm(script);
     await analyseWorkflows(mamaCrm, { artefactDir: dir, batchSize: 10 }, llm.deps);
-    expect(llm.calls.map((c) => c.name)).toEqual(['operations-1', 'operations-2', 'operations-nfr', 'workflows']);
+    expect(llm.calls.map((c) => c.name)).toEqual(['operations-1', 'operations-2', 'operations-nfr', 'workflows', 'data-policy']);
     const fr = mamaCrm.functional_requirements.map((r) => r.id);
     expect(batchOf(llm.calls[0]!)).toEqual(fr.slice(0, 10));
     expect(batchOf(llm.calls[1]!)).toEqual(fr.slice(10));
@@ -459,14 +469,14 @@ describe('calls', () => {
   it('batchSize 1 on clinic gives two functional calls and one non-functional call', async () => {
     const llm = fakeLlm([ops(op()), ops(op({ name: 'B' })), wfs(wf())]);
     await analyseWorkflows(clinic, { artefactDir: dir, batchSize: 1 }, llm.deps);
-    expect(llm.calls.map((c) => c.name)).toEqual(['operations-1', 'operations-2', 'operations-nfr', 'workflows']);
+    expect(llm.calls.map((c) => c.name)).toEqual(['operations-1', 'operations-2', 'operations-nfr', 'workflows', 'data-policy']);
   });
 
   it('no non-functional call when there is no non-functional requirement or constraint', async () => {
     const input = { ...structuredClone(clinic), non_functional_requirements: [], constraints: [] };
     const llm = fakeLlm([ops(op()), wfs(wf())]);
     await analyseWorkflows(input, { artefactDir: dir }, llm.deps);
-    expect(llm.calls.map((c) => c.name)).toEqual(['operations-1', 'workflows']);
+    expect(llm.calls.map((c) => c.name)).toEqual(['operations-1', 'workflows', 'data-policy']);
   });
 
   it('later calls get the data names and rule texts already used, each once', async () => {
@@ -520,7 +530,7 @@ describe('calls', () => {
     const track = { inFlight: 0, max: 0 };
     const llm = fakeLlm([ops(op()), ops(op({ name: 'B' })), wfs(wf())], { track, nfr: ops(op({ name: 'C' })) });
     await analyseWorkflows(clinic, { artefactDir: dir, batchSize: 1 }, llm.deps);
-    expect(llm.calls).toHaveLength(4);
+    expect(llm.calls).toHaveLength(5);
     expect(track.max).toBe(1);
   });
 
@@ -552,9 +562,9 @@ describe('rules', () => {
   };
   const covering = [op({ sources: ['R1'] }), op({ name: 'Xem hồ sơ', sources: ['R2'] })];
 
-  it('RULES: thirteen ids of the form STEP2-NAME', () => {
+  it('RULES: sixteen ids of the form STEP2-NAME', () => {
     const values = Object.values(RULES);
-    expect(values).toHaveLength(13);
+    expect(values).toHaveLength(16);
     for (const v of values) expect(v).toMatch(/^STEP2-[A-Z]+(-[A-Z]+)*$/);
   });
 
@@ -763,6 +773,182 @@ describe('rules', () => {
 });
 
 // ---------------------------------------------------------------------------
+describe('data policy', () => {
+  // Two operations over three data items: Slot (D1), Lịch hẹn (D2), Lịch sử hủy (D3).
+  const twoOps = ops(
+    op({ name: 'Xác nhận đặt lịch', sources: ['R1'], reads: ['Slot'], writes: ['Lịch hẹn'], rules: ['Tối đa một lịch được xác nhận cho một slot.'] }),
+    op({ name: 'Hủy lịch hẹn', sources: ['R2'], reads: ['Lịch hẹn'], writes: ['Lịch hẹn', 'Slot', 'Lịch sử hủy'], rules: ['Hủy lịch giải phóng slot.'] }),
+  );
+  const workflows = wfs(wf({ operationIds: ['OP1', 'OP2'] }));
+  const run = async (policy: FakeOptions['policy'], extra: Partial<FakeOptions> = {}) => {
+    const llm = fakeLlm([twoOps, workflows], { ...extra, ...(policy === undefined ? {} : { policy }) });
+    const result = await analyseWorkflows(clinic, { artefactDir: dir, answered }, llm.deps);
+    return { ...result, llm };
+  };
+  const policyCall = (llm: { calls: StructuredCall[] }) => llm.calls.find((c) => c.name === 'data-policy')!;
+  const policies = (r: { output: WorkflowAnalysis }) => r.output.data.map((d) => [d.id, d.policy, d.policyReason]);
+
+  describe('contract', () => {
+    it('DataRecord: a stored record without policy reads as unknown with no reason', () => {
+      expect(DataRecord.parse({ id: 'D1', name: 'Slot', readBy: [], writtenBy: [] })).toEqual({ id: 'D1', name: 'Slot', readBy: [], writtenBy: [], policy: 'unknown', policyReason: null });
+      expect(DataRecord.parse({ id: 'D1', name: 'Slot', readBy: [], writtenBy: [], policy: 'keep_shared', policyReason: 'x' })).toMatchObject({ policy: 'keep_shared', policyReason: 'x' });
+      expect(DataRecord.safeParse({ id: 'D1', name: 'Slot', readBy: [], writtenBy: [], policy: 'shared' }).success).toBe(false);
+      expect(DataPolicy.options).toEqual(['keep_shared', 'splittable', 'unknown']);
+    });
+
+    it('a recorded output stored before the field existed (mama-crm gold) still parses, every policy unknown', () => {
+      const raw = readJson('mama-crm/gold/2-workflows.json').analysis;
+      expect(raw.data.every((d: object) => !('policy' in d))).toBe(true);
+      const parsed = WorkflowAnalysis.parse(raw);
+      expect(parsed.data.length).toBeGreaterThan(0);
+      for (const d of parsed.data) expect([d.policy, d.policyReason]).toEqual(['unknown', null]);
+    });
+
+    it('provider schema: one data list; id from the given ids, policy with unknown, reason a string', () => {
+      const json: any = toProviderSchema(buildDataPolicySchema(['D1', 'D2']));
+      expect(Object.keys(json.properties)).toEqual(['data']);
+      const item = json.properties.data.items;
+      expect([...item.required].sort()).toEqual(['id', 'policy', 'reason']);
+      expect(item.properties.id.enum).toEqual(['D1', 'D2']);
+      expect(item.properties.policy.enum).toEqual(['keep_shared', 'splittable', 'unknown']);
+      expect(item.properties.reason.type).toBe('string');
+    });
+  });
+
+  describe('normalize', () => {
+    const ids = ['D1', 'D2'];
+    it('canonical id, folded policy, trimmed reason', () => {
+      expect(normalizeDataPolicy({ id: ' d1 ', policy: ' Keep Shared ', reason: ' Vì R1. ' }, ids)).toEqual({ id: 'D1', policy: 'keep_shared', reason: 'Vì R1.' });
+      expect(normalizeDataPolicy({ id: 'D2', policy: 'keep-shared', reason: 'x' }, ids)).toMatchObject({ policy: 'keep_shared' });
+      expect(normalizeDataPolicy({ id: 'D2', policy: 'SPLITTABLE', reason: 'x' }, ids)).toMatchObject({ policy: 'splittable' });
+    });
+    it('a policy outside the list becomes unknown and is marked; a missing or null reason becomes empty', () => {
+      expect(normalizeDataPolicy({ id: 'D1', policy: 'shared', reason: null }, ids)).toEqual({ id: 'D1', policy: 'unknown', reason: '', replaced: { policy: 'shared' } });
+      expect(normalizeDataPolicy({ id: 'D1', policy: 'unknown' }, ids)).toEqual({ id: 'D1', policy: 'unknown', reason: '' });
+      expect(normalizeDataPolicy({ id: 'D9', policy: 'unknown', reason: '', replaced: 1 }, ids)).toEqual({ id: 'D9', policy: 'unknown', reason: '' });
+    });
+    it('anything else passes on; the list is null when it is not an array', () => {
+      expect(normalizeDataPolicy('D1', ids)).toBe('D1');
+      expect(normalizeDataPolicy({ id: 1, policy: 2 }, ids)).toEqual({ id: 1, policy: 2, reason: '' });
+      expect(normalizeDataPolicies({ data: 'x' }, ids)).toBeNull();
+      expect(normalizeDataPolicies(undefined, ids)).toBeNull();
+      expect(normalizeDataPolicies({ data: [{ id: 'd2', policy: 'Splittable', reason: '' }] }, ids)).toEqual([{ id: 'D2', policy: 'splittable', reason: '' }]);
+    });
+  });
+
+  describe('request', () => {
+    it('comes last, after workflows; offers the data ids; lists each data item with operation names and their rules', async () => {
+      const r = await run(undefined);
+      const call = policyCall(r.llm);
+      expect(r.llm.calls.at(-1)).toBe(call);
+      expect(call.step).toBe('2-workflows');
+      expect(call.artefactDir).toBe(join(dir, 'data-policy'));
+      expect(toProviderSchema(call.schema)).toEqual(toProviderSchema(buildDataPolicySchema(['D1', 'D2', 'D3'])));
+      expect(call.messages).toEqual(buildDataPolicyMessages(clinic, { answered, assumed: [] }, r.output));
+      const text = call.messages[1]!.content;
+      for (const req of requirementsOf(clinic)) expect(text).toContain(req.text);
+      expect(text).toContain(answered[0]!.answer);
+      expect(text).toContain(
+        '## Data\n[D1] Slot\n  read by: Xác nhận đặt lịch\n  changed by: Hủy lịch hẹn\n  rules of these operations:\n    - Tối đa một lịch được xác nhận cho một slot.\n    - Hủy lịch giải phóng slot.\n',
+      );
+      expect(text).toContain('[D3] Lịch sử hủy\n  read by: (not provided)\n  changed by: Hủy lịch hẹn\n  rules of these operations:\n    - Hủy lịch giải phóng slot.');
+      const titles = text.split('\n').filter((l) => l.startsWith('## '));
+      expect(titles.slice(-2)).toEqual(['## Data', '## Output language']);
+      expect(text).toContain(`(the first one is "${clinic.functional_requirements[0]!.text}")`);
+    });
+
+    it('system prompt defines the three values, stays on business consistency and asks for the input language', () => {
+      const system = buildDataPolicyMessages(clinic, { answered: [], assumed: [] }, { operations: [], data: [], rules: [] })[0]!.content;
+      for (const word of ['`keep_shared`', '`splittable`', '`unknown`', 'consistent, current version', 'no databases', 'no transactions', 'Do not invent', 'Assumed answers (not confirmed by the BA)', 'language the requirement texts']) {
+        expect(system).toContain(word);
+      }
+    });
+
+    it('no call when there is no data; no call when the run is already stopped', async () => {
+      const noData = fakeLlm([ops(op({ reads: [], writes: [] })), wfs(wf())]);
+      const r = await analyseWorkflows(clinic, { artefactDir: dir }, noData.deps);
+      expect(noData.calls.map((c) => c.name)).toEqual(['operations-1', 'operations-nfr', 'workflows']);
+      expect(r.output.data).toEqual([]);
+      expect(r.calls).toBe(3);
+      const failed = fakeLlm([twoOps, 'fail']);
+      await analyseWorkflows(clinic, { artefactDir: dir }, failed.deps);
+      expect(failed.calls.map((c) => c.name)).toEqual(['operations-1', 'operations-nfr', 'workflows']);
+    });
+  });
+
+  describe('rules', () => {
+    it('clean answer: every policy applied, the reason kept only for keep_shared and splittable, no finding', async () => {
+      const r = await run({
+        data: [
+          { id: 'D1', policy: 'keep_shared', reason: 'Một slot có tối đa một lịch được xác nhận.' },
+          { id: 'D2', policy: 'keep_shared', reason: '' },
+          { id: 'D3', policy: 'unknown', reason: 'Không rõ.' },
+        ],
+      });
+      expect(policies(r)).toEqual([
+        ['D1', 'keep_shared', 'Một slot có tối đa một lịch được xác nhận.'],
+        ['D2', 'keep_shared', null],
+        ['D3', 'unknown', null],
+      ]);
+      expect(r.findings).toEqual([]);
+      expect(readOut('normalized.json').data).toHaveLength(3);
+      expect(readOut('output.json').data).toEqual(r.output.data);
+    });
+
+    it('POLICY-MISSING: a data item the answer leaves out is unknown, with a warning on that data item', async () => {
+      const r = await run({ data: [{ id: 'D1', policy: 'keep_shared', reason: 'x' }, { id: 'D3', policy: 'splittable', reason: 'y' }] });
+      expect(policies(r)).toEqual([['D1', 'keep_shared', 'x'], ['D2', 'unknown', null], ['D3', 'splittable', 'y']]);
+      expect(r.findings).toEqual([{ ruleId: RULES.POLICY_MISSING, severity: 'warning', path: '/data', recordId: 'D2', message: expect.stringContaining('D2') }]);
+      expect(r.ok).toBe(true);
+    });
+
+    it('DUPLICATE-POLICY: the first record of an id wins, the later one is dropped with an info finding', async () => {
+      const r = await run({ data: [{ id: 'D1', policy: 'keep_shared', reason: 'first' }, { id: 'd1', policy: 'splittable', reason: 'second' }, { id: 'D2', policy: 'splittable', reason: '' }, { id: 'D3', policy: 'splittable', reason: '' }] });
+      expect(policies(r)[0]).toEqual(['D1', 'keep_shared', 'first']);
+      expect(r.findings).toEqual([{ ruleId: RULES.DUPLICATE_POLICY, severity: 'info', path: '/data/1/id', recordId: 'D1', message: expect.any(String) }]);
+    });
+
+    it('UNKNOWN-VALUE: an odd policy word is folded; one outside the list is unknown with a warning', async () => {
+      const r = await run({ data: [{ id: 'D1', policy: 'Keep Shared', reason: 'x' }, { id: 'D2', policy: 'maybe', reason: 'y' }, { id: 'D3', policy: ' SPLITTABLE', reason: 'z' }] });
+      expect(policies(r)).toEqual([['D1', 'keep_shared', 'x'], ['D2', 'unknown', null], ['D3', 'splittable', 'z']]);
+      expect(r.findings).toEqual([{ ruleId: RULES.UNKNOWN_VALUE, severity: 'warning', path: '/data/1/policy', recordId: 'D2', message: expect.stringContaining('"maybe"') }]);
+    });
+
+    it('UNKNOWN-DATA and SCHEMA: an unknown id or a broken record is dropped, so its data item is missing', async () => {
+      const r = await run({ data: [{ id: 'D9', policy: 'splittable', reason: '' }, { id: 'D1', reason: 'no policy' }, { id: 'D2', policy: 'splittable', reason: '' }, { id: 'D3', policy: 'splittable', reason: '' }] });
+      expect(r.findings.map((f) => [f.ruleId, f.severity, f.path, f.recordId])).toEqual([
+        [RULES.UNKNOWN_DATA, 'warning', '/data/0/id', undefined],
+        [RULES.SCHEMA, 'warning', '/data/1', undefined],
+        [RULES.POLICY_MISSING, 'warning', '/data', 'D1'],
+      ]);
+      expect(policies(r)[0]).toEqual(['D1', 'unknown', null]);
+    });
+
+    it('SCHEMA list: data not an array is a warning, every data item is missing', async () => {
+      const r = await run({ data: 'none' });
+      expect(r.ok).toBe(true);
+      expect(r.findings.map((f) => [f.ruleId, f.severity, f.recordId])).toEqual([
+        [RULES.SCHEMA, 'warning', undefined],
+        [RULES.POLICY_MISSING, 'warning', 'D1'],
+        [RULES.POLICY_MISSING, 'warning', 'D2'],
+        [RULES.POLICY_MISSING, 'warning', 'D3'],
+      ]);
+      expect(r.output.data.every((d) => d.policy === 'unknown')).toBe(true);
+    });
+
+    it('a failed data-policy call does not stop the run: its blocking finding becomes a warning, every policy unknown', async () => {
+      const r = await run('fail');
+      expect(r.ok).toBe(true);
+      expect(r.calls).toBe(4);
+      expect(r.findings[0]).toMatchObject({ ruleId: 'LLM-TIMEOUT', severity: 'warning' });
+      expect(byRule(r.findings, RULES.POLICY_MISSING).map((f) => f.recordId)).toEqual(['D1', 'D2', 'D3']);
+      expect(r.output.operations).toHaveLength(2);
+      expect(r.output.workflows).toHaveLength(1);
+    });
+  });
+});
+
+// ---------------------------------------------------------------------------
 describe('ids and derived relations', () => {
   const run = async (script: Script) => {
     const llm = fakeLlm(script);
@@ -820,7 +1006,7 @@ describe('result and failure paths', () => {
   it('clean run sums usage and latency', async () => {
     const llm = fakeLlm([ops(op()), wfs(wf())]);
     const r = await analyseWorkflows(clinic, { artefactDir: dir }, llm.deps);
-    expect(r).toMatchObject({ ok: true, calls: 3, latencyMs: 15, usage: { promptTokens: 300, completionTokens: 120, totalTokens: 420, reasoningTokens: 75, cachedTokens: null } });
+    expect(r).toMatchObject({ ok: true, calls: 4, latencyMs: 20, usage: { promptTokens: 400, completionTokens: 160, totalTokens: 560, reasoningTokens: 100, cachedTokens: null } });
     expect(r.ok).toBe(!r.findings.some((f) => f.severity === 'blocking'));
   });
 
@@ -831,7 +1017,7 @@ describe('result and failure paths', () => {
     expect(r.ok).toBe(true);
     expect(r.findings[0]).toEqual(wrapper);
     expect(r.findings[1]!.ruleId).toBe(RULES.UNKNOWN_ACTOR);
-    expect(r.findings.filter((f) => f.ruleId === 'LLM-FENCED-JSON')).toHaveLength(3);
+    expect(r.findings.filter((f) => f.ruleId === 'LLM-FENCED-JSON')).toHaveLength(4);
   });
 
   it('first operations call fails: its findings only, no further call', async () => {
@@ -897,13 +1083,14 @@ describe('artefacts', () => {
   it('clean run: step files at the top, one sub-directory per call', async () => {
     const llm = fakeLlm([ops(op({ name: '  Xác nhận ', sources: ['R1'] })), ops(op({ name: ' B ', sources: ['R2'] })), wfs(wf())], { writeFiles: true, nfr: ops(op({ name: 'C ', sources: ['R4'] })) });
     const result = await analyseWorkflows(clinic, { artefactDir: dir, answered, batchSize: 1 }, llm.deps);
-    expect(llm.calls.map((c) => c.artefactDir)).toEqual([join(dir, 'operations-1'), join(dir, 'operations-2'), join(dir, 'operations-nfr'), join(dir, 'workflows')]);
+    expect(llm.calls.map((c) => c.artefactDir)).toEqual([join(dir, 'operations-1'), join(dir, 'operations-2'), join(dir, 'operations-nfr'), join(dir, 'workflows'), join(dir, 'data-policy')]);
     for (const c of llm.calls) expect(existsSync(join(c.artefactDir, 'raw.json'))).toBe(true);
     expect(readOut('operations-1/raw.json')).toEqual(ops(op({ name: '  Xác nhận ', sources: ['R1'] })));
     expect(readOut('input.json')).toEqual({ input: clinic, answered, assumed: [] });
     expect(readOut('normalized.json')).toEqual({
       operations: [op({ name: 'Xác nhận', sources: ['R1'] }), op({ name: 'B', sources: ['R2'] }), op({ name: 'C', sources: ['R4'] })],
       workflows: [wf()],
+      data: result.output.data.map((d) => ({ id: d.id, policy: 'unknown', reason: '' })),
     });
     expect(readOut('output.json')).toEqual({ ...result.output, calls: result.calls });
     expect(readOut('findings.json')).toEqual(result.findings);
@@ -975,6 +1162,14 @@ describe('gold fixture', () => {
     for (const r of o.rules) expect(r.operationIds).toEqual(o.operations.filter((x) => x.ruleIds.includes(r.id)).map((x) => x.id));
   });
 
+  it('slot and appointment data are keep_shared (R1, R2 criterion 2); history and read-only data are splittable; every policy has a reason', () => {
+    const policyOf = (name: string) => analysis.data.find((d) => d.name === name)!.policy;
+    expect(policyOf('Slot')).toBe('keep_shared');
+    expect(policyOf('Lịch hẹn')).toBe('keep_shared');
+    for (const name of ['Lịch sử hủy', 'Hồ sơ bệnh nhân', 'Dữ liệu phòng khám']) expect(policyOf(name)).toBe('splittable');
+    for (const d of analysis.data) expect(d.policyReason?.trim()).toBeTruthy();
+  });
+
   it('states what the input and the answers state', () => {
     const cited = (id: string) => analysis.operations.filter((x) => x.sources.some((s) => s.requirementId === id));
     expect(cited('R1').length).toBeGreaterThan(0);
@@ -1003,7 +1198,8 @@ describe('gold fixture', () => {
     const isFunctional = (o: { sources: string[] }) => o.sources.every((key) => functional.has(table.refs.get(key)!.requirementId));
     // Kept order is functional calls first, so the gold must list its functional operations first.
     expect(operations.map(isFunctional)).toEqual([...operations.filter(isFunctional), ...operations.filter((o) => !isFunctional(o))].map(isFunctional));
-    const llm = fakeLlm([{ operations: operations.filter(isFunctional) }, { workflows }], { nfr: { operations: operations.filter((o) => !isFunctional(o)) } });
+    const policy = { data: analysis.data.map((d) => ({ id: d.id, policy: d.policy, reason: d.policyReason ?? '' })) };
+    const llm = fakeLlm([{ operations: operations.filter(isFunctional) }, { workflows }], { nfr: { operations: operations.filter((o) => !isFunctional(o)) }, policy });
     const result = await analyseWorkflows(clinic, { artefactDir: dir, answered }, llm.deps);
     expect(result.output).toEqual(analysis);
     expect(result.ok).toBe(true);
