@@ -4,7 +4,7 @@ import { HEAD, ROW } from '../../records/table';
 import { cx, StateDot, stateText, TAG } from '../../ui';
 import { shortModel, started, took } from './history';
 
-// One line per run: when it started, its state, what it produced, what is still open for the BA,
+// One line per run: when it started, its state, what it produced, what is still open for the Solution Architect,
 // the review decision and what the LLM cost. A line is a link that opens the run.
 
 const COLS = 'grid-cols-[minmax(150px,1.3fr)_minmax(130px,1fr)_minmax(150px,1.2fr)_minmax(110px,0.9fr)_minmax(80px,0.6fr)_minmax(120px,0.9fr)_minmax(140px,1fr)]';

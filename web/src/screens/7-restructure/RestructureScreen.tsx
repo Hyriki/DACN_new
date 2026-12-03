@@ -38,7 +38,7 @@ export function RestructureScreen({ rev: asked }: LoopScreenProps) {
       <Tabs tabs={[
         { id: 'changes', label: 'Change log', count: out.changes.length, content: <ChangeLog changes={out.changes} names={names} /> },
         { id: 'issues', label: 'Input issues', count: out.issues.length, content: <IssueList out={out} /> },
-        { id: 'questions', label: 'Questions for the BA', count: out.questions?.length ?? 0, content: <QuestionList out={out} /> },
+        { id: 'questions', label: 'Questions for the Solution Architect', count: out.questions?.length ?? 0, content: <QuestionList out={out} /> },
       ]} />
     </StepPage>
   );

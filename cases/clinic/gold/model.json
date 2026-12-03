@@ -111,7 +111,7 @@
       "sourceRequirementIds": [],
       "basis": "unknown",
       "mode": "unknown",
-      "rationale": "Input không nói dữ liệu được xem có bao gồm lịch hẹn hay không; cần BA làm rõ."
+      "rationale": "Input không nói dữ liệu được xem có bao gồm lịch hẹn hay không; cần Solution Architect làm rõ."
     }
   ]
 }

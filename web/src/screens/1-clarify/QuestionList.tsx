@@ -7,16 +7,16 @@ interface QuestionListProps {
   /** Id of the question open on the right. */
   currentId: string;
   isAnswered: (issue: Issue) => boolean;
-  /** The option assumed for a question without a BA answer; null when there is none. */
+  /** The option assumed for a question without a Solution Architect answer; null when there is none. */
   assumedFor: (issue: Issue) => string | null;
   onPick: (id: string) => void;
 }
 
 type Mark = 'answered' | 'assumed' | 'open';
-const MARK_TEXT: Record<Mark, string> = { answered: 'answered by the BA', assumed: 'recommended option assumed', open: 'unanswered' };
+const MARK_TEXT: Record<Mark, string> = { answered: 'answered by the Solution Architect', assumed: 'recommended option assumed', open: 'unanswered' };
 
 /**
- * Every question of step 1 on one line each. The box is filled once the BA has answered, dashed
+ * Every question of step 1 on one line each. The box is filled once the Solution Architect has answered, dashed
  * with a dot while the recommended option would be assumed, and empty when nothing can be.
  */
 export function QuestionList({ asked, recorded, currentId, isAnswered, assumedFor, onPick }: QuestionListProps) {

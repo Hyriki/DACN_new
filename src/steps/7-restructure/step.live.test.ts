@@ -9,7 +9,7 @@ import { MappingOutput } from '../../contracts/mapping.js';
 import { WorkflowAnalysis } from '../../contracts/workflows.js';
 import { restructure, type RestructureResult } from './step.js';
 
-// Step 7 against the real provider: clinic with the BA answers × 3 (one pass each, 2 calls when
+// Step 7 against the real provider: clinic with the Solution Architect answers × 3 (one pass each, 2 calls when
 // something changes). mama-crm's recorded fixtures leave no open issue, so its run makes no call.
 // Run with `LIVE_LLM=1 pnpm vitest run src/steps/7-restructure`.
 // Artefacts go to out/live/7-restructure/<timestamp>/<run name>/.
@@ -88,7 +88,7 @@ afterAll(() => {
 });
 
 describe('7-restructure (live)', { timeout: 20 * 60_000 }, () => {
-  it('A. clinic x 3 with the BA answers: ok, changed, every issue answered, R2 covered', async () => {
+  it('A. clinic x 3 with the Solution Architect answers: ok, changed, every issue answered, R2 covered', async () => {
     const samples: number = expectation.samples;
     const results: RestructureResult[] = [];
     for (let sample = 0; sample < samples; sample += 1) results.push(await run(`clinic-${sample}`, clinic, { answered: answers.answers, sample }));

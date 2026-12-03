@@ -3,7 +3,7 @@ import type { Check } from './useCandidate';
 import { plural } from '../../pipeline/format';
 
 const PASSED = [
-  'Matches the structured BA requirements schema',
+  'Matches the structured Solution Architect requirements schema',
   'No duplicate IDs or actors',
   'Valid metric and constraint priorities',
 ];

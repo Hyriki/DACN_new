@@ -4,7 +4,7 @@ import type { Finding } from '../contracts/finding.js';
 import { writeArtefact } from '../core/artefacts.js';
 import { validateInput } from '../steps/0-input/step.js';
 
-// A new case from the UI: structured BA requirements checked by step 0, then written once as
+// A new case from the UI: structured Solution Architect requirements checked by step 0, then written once as
 // cases/<name>/input.json, exactly as given. An existing case is never overwritten: its
 // input.json is not edited after it exists (CLAUDE.md).
 

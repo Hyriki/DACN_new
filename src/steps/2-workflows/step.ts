@@ -15,9 +15,9 @@ const STEP = '2-workflows';
 const DEFAULT_BATCH_SIZE = 20;
 
 export interface WorkflowsOptions {
-  /** Questions the BA has answered, in the BA's own words. */
+  /** Questions the Solution Architect has answered, in the Solution Architect's own words. */
   answered?: readonly AnsweredClarification[];
-  /** Answers the pipeline assumed (the recommended option) for questions the BA has not answered yet. */
+  /** Answers the pipeline assumed (the recommended option) for questions the Solution Architect has not answered yet. */
   assumed?: readonly AnsweredClarification[];
   /** Where this step's artefacts go; every call gets its own sub-directory. */
   artefactDir: string;

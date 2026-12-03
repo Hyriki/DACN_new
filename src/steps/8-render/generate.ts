@@ -13,7 +13,7 @@ export interface GenerateOptions {
    * internal components, a dashed arrow for a dependency with an external system.
    */
   layout?: Layout;
-  /** How many questions the BA has not answered; said in the legend. Their text is in model.json, not drawn. */
+  /** How many questions the Solution Architect has not answered; said in the legend. Their text is in model.json, not drawn. */
   openQuestions?: number;
 }
 
@@ -58,7 +58,7 @@ const ARROW: Record<Basis, string> = {
 const COLOR: Record<Basis, string> = { explicit: '#000000', inferred: '#888888', unknown: '#D9480F' };
 
 const BASIS_LINE =
-  'Colour = basis: <color:#000000>black</color> explicit (stated in a requirement), <color:#888888>grey</color> inferred (derived), <color:#D9480F>orange (?)</color> unknown (needs BA confirmation).';
+  'Colour = basis: <color:#000000>black</color> explicit (stated in a requirement), <color:#888888>grey</color> inferred (derived), <color:#D9480F>orange (?)</color> unknown (needs Solution Architect confirmation).';
 /** Appended to a link label and a table capability; an unknown mode adds nothing. */
 const MODE_MARK: Record<RelationshipMode, string> = { sync: ' «sync»', async: ' «async»', unknown: '' };
 const MODE_LINE = '«sync»: the dependent component waits for the answer. «async»: it hands the work on and goes on without waiting. No mark: not known.';
@@ -152,7 +152,7 @@ export function generate(rawModel: unknown, options: GenerateOptions): Generated
 
   const modeLines = model.relationships.some((r) => r.mode !== 'unknown') ? [`  ${MODE_LINE}`] : [];
   const open = options.openQuestions ?? 0;
-  const questionLines = open === 0 ? [] : [`  <b>Open questions for the BA: ${open}.</b> The diagram may change once they are answered.`];
+  const questionLines = open === 0 ? [] : [`  <b>Open questions for the Solution Architect: ${open}.</b> The diagram may change once they are answered.`];
 
   const lines = ['@startuml'];
   if (layout === 'smetana') lines.push('!pragma layout smetana');

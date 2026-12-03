@@ -328,7 +328,7 @@ describe('8-render open questions', () => {
   it('says in the legend of both layouts how many are open', () => {
     for (const layout of ['smetana', 'dot'] as const) {
       const { puml } = generate(small, { title: TITLE, layout, openQuestions: 8 });
-      expect(puml.slice(puml.indexOf('legend '), puml.indexOf('endlegend'))).toContain('Open questions for the BA: 8.');
+      expect(puml.slice(puml.indexOf('legend '), puml.indexOf('endlegend'))).toContain('Open questions for the Solution Architect: 8.');
     }
   });
 

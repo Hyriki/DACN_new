@@ -2,7 +2,7 @@
 // (<step>/output.json). The contracts themselves are in src/contracts/ and src/steps/<step>/contract.ts;
 // these are the fields the screens use.
 
-/** How a record is grounded: stated in a requirement, derived, or waiting on the BA. */
+/** How a record is grounded: stated in a requirement, derived, or waiting on the Solution Architect. */
 export type Basis = 'explicit' | 'inferred' | 'unknown';
 
 /** Whether the consumer waits for the provider; absent in runs stored before the field existed (read as unknown). */
@@ -44,7 +44,7 @@ export interface Issue {
   question: string | null;
   /** Answers proposed with the question (three); absent on runs made before options existed. */
   options?: string[];
-  /** Index into `options` of the answer the pipeline assumes when the BA gives none. */
+  /** Index into `options` of the answer the pipeline assumes when the Solution Architect gives none. */
   recommended?: number | null;
   neededBy: string;
 }

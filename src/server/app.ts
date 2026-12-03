@@ -19,7 +19,7 @@ import { startSession, type AppEnv } from './session.js';
 // The HTTP API of the UI (README "UI"): the routes and what each may do. Cases are files
 // (cases/<case>/input.json); runs are in the run store and are shown through run-view.ts.
 // The pipeline itself runs in a child process (jobs.ts). This file writes three things only:
-// a new case (pipeline/add-case.ts), the BA's answers of a run, and step 9 decisions
+// a new case (pipeline/add-case.ts), the Solution Architect's answers of a run, and step 9 decisions
 // (pipeline/review-run.ts).
 // Every route but /api/auth/* and /api/health needs a session, and a user sees only their own
 // cases and runs plus the shipped example cases (docs/adr/0004-accounts-and-per-user-data.md);
@@ -257,8 +257,8 @@ export function createApp(root: string, jobs: JobRunner, store: RunStore, users:
     return startJob(c, { caseName, runId, phase: 'clarify', useCache: body?.useCache !== false }, (job) => c.json({ run: runId, job }, 201));
   });
 
-  // The BA's answers to step 1, then steps 2-8 with them. Blank answers are left out:
-  // that question stays unanswered, as if the BA skipped it.
+  // The Solution Architect's answers to step 1, then steps 2-8 with them. Blank answers are left out:
+  // that question stays unanswered, as if the Solution Architect skipped it.
   app.post('/api/cases/:case/runs/:run/answers', async (c) => {
     const run = runOf(c);
     if (!(await view.exists(run))) return c.json({ error: 'run not found' }, 404);

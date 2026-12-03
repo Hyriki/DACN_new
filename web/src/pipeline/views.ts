@@ -15,7 +15,7 @@ const isView = (v: string): v is ViewId =>
   v === 'result' || QUANTUM_SUBSTEPS.some((step) => step.view === v) || REFINEMENT_SUBSTEPS.some((step) => step.view === v) || (v.startsWith('stage-') && STAGES.some((s) => !s.released && `stage-${s.sec}` === v)) || STEPS.some((s) => s.key === v && viewOfStep(s.key) === v);
 
 /**
- * The view a route shows. Without a step it follows the run: the questions while the BA is
+ * The view a route shows. Without a step it follows the run: the questions while the Solution Architect is
  * awaited, the step being run, the result once there is a model, else the last step that wrote something.
  */
 export function resolveView(step: string, detail: RunDetail): ViewId {

@@ -17,9 +17,9 @@ describe('buildTrack', () => {
     expect(t).toMatchObject({ reached: -1, released: 4, loop: null, bracket: { from: 0, to: 1 } });
   });
 
-  it('a clarified run waits on the BA at step 1', () => {
+  it('a clarified run waits on the Solution Architect at step 1', () => {
     const t = buildTrack(detail({ state: 'awaiting_answers', phase: 'clarify', issues: [ISSUE], summary: { loop: null, rows: [row('0-input'), row('1-clarify')] } }), '1-clarify', 5);
-    expect(t.stations[1]).toMatchObject({ status: 'waiting', selected: true, sub: '1 question · awaiting BA', subTone: 'wait' });
+    expect(t.stations[1]).toMatchObject({ status: 'waiting', selected: true, sub: '1 question · awaiting Solution Architect', subTone: 'wait' });
     expect(t.reached).toBe(1);
   });
 

@@ -239,7 +239,7 @@ describe('prompt.ts', () => {
   const third = buildConcernsMessages(clinic, { answered }, analysis, components, mapping, gold.relationships, gold.scenarios);
   const all = [first, second, third];
   const headingsOf = (text: string) => text.split('\n').filter((l) => l.startsWith('## '));
-  const INPUT_HEADINGS = ['## Context', '## Actors', '## Functional requirements', '## Non-functional requirements', '## Constraints', '## Operating conditions', '## Questions already answered by the BA', '## Operations', '## Workflows', '## Components'];
+  const INPUT_HEADINGS = ['## Context', '## Actors', '## Functional requirements', '## Non-functional requirements', '## Constraints', '## Operating conditions', '## Questions already answered by the Solution Architect', '## Operations', '## Workflows', '## Components'];
 
   it('returns system then user', () => {
     for (const m of all) expect(m.map((x) => x.role)).toEqual(['system', 'user']);
@@ -288,7 +288,7 @@ describe('prompt.ts', () => {
     expect(user).not.toContain('- [R1] covered');
   });
 
-  it('assumed answers get their own section right after the BA answers in all three calls', () => {
+  it('assumed answers get their own section right after the Solution Architect answers in all three calls', () => {
     const assumed: AnsweredClarification[] = [{ question: 'Ai tạo slot khám?', requirementIds: ['R1'], answer: 'Nhân viên phòng khám tạo slot.' }];
     const given = { answered, assumed };
     const withAssumed = [
@@ -299,16 +299,16 @@ describe('prompt.ts', () => {
     const heading = `## ${ASSUMED_ANSWERS_TITLE}`;
     for (const m of withAssumed) {
       const headings = headingsOf(m[1]!.content);
-      expect(headings[headings.indexOf('## Questions already answered by the BA') + 1]).toBe(heading);
+      expect(headings[headings.indexOf('## Questions already answered by the Solution Architect') + 1]).toBe(heading);
       expect(m[1]!.content).toContain(`${heading}\n1. [R1] Question: Ai tạo slot khám?\n   Answer: Nhân viên phòng khám tạo slot.`);
     }
     for (const m of all) expect(m[1]!.content).not.toContain(heading);
   });
 
-  it('system prompts say how to read assumed answers: basis unknown for dependencies, not stated by the BA elsewhere', () => {
+  it('system prompts say how to read assumed answers: basis unknown for dependencies, not stated by the Solution Architect elsewhere', () => {
     expect(first[0]!.content).toContain(ASSUMED_ANSWERS_RULE.basis);
     for (const m of [second, third]) expect(m[0]!.content).toContain(ASSUMED_ANSWERS_RULE.plain);
-    for (const m of all) expect(m[0]!.content).toContain("treat the BA's answers as part of the input");
+    for (const m of all) expect(m[0]!.content).toContain("treat the Solution Architect's answers as part of the input");
   });
 
   it('the step passes assumed answers to every call and writes them into input.json', async () => {
@@ -322,15 +322,15 @@ describe('prompt.ts', () => {
   it('an empty dependency list shows (none); no answers, no answers section', () => {
     const user = buildScenariosMessages(clinic, { answered: [] }, analysis, components, [])[1]!.content;
     expect(user).toContain('## Dependencies\n(none)');
-    expect(user).not.toContain('## Questions already answered by the BA');
+    expect(user).not.toContain('## Questions already answered by the Solution Architect');
   });
 
   it('settled issues appear for scenarios and concerns only on a recheck', () => {
-    const settled = [{ issueId: 'CN7', source: 'concern' as const, issueText: 'Kết quả không đạt.', decision: 'decline' as const, reason: 'BA chưa nói.', question: null }];
+    const settled = [{ issueId: 'CN7', source: 'concern' as const, issueText: 'Kết quả không đạt.', decision: 'decline' as const, reason: 'Solution Architect chưa nói.', question: null }];
     const plainScenarios = buildScenariosMessages(clinic, { answered }, analysis, components, gold.relationships);
     const recheck = buildScenariosMessages(clinic, { answered }, analysis, components, gold.relationships, settled);
     expect(plainScenarios[1]!.content).not.toContain('Settled in earlier passes');
-    expect(recheck[1]!.content).toContain('## Settled in earlier passes\n- (declined) Kết quả không đạt.\n  reason: BA chưa nói.');
+    expect(recheck[1]!.content).toContain('## Settled in earlier passes\n- (declined) Kết quả không đạt.\n  reason: Solution Architect chưa nói.');
     const concerns = buildConcernsMessages(clinic, { answered }, analysis, components, mapping, gold.relationships, gold.scenarios, settled);
     expect(concerns[1]!.content).toContain('## Settled in earlier passes');
     expect(recheck[0]!.content).toContain('Do not add a scenario only to show one of them again');

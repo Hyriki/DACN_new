@@ -10,7 +10,7 @@ export interface ValidateInputResult {
 }
 
 /**
- * Step 0: programmatic validation of structured BA requirements (report 4.2, PFR-01).
+ * Step 0: programmatic validation of structured Solution Architect requirements (report 4.2, PFR-01).
  * Pure: does not call an LLM, does not repair or mutate `raw`, reports every error.
  */
 export function validateInput(raw: unknown): ValidateInputResult {

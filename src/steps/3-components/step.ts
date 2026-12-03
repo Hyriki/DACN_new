@@ -15,9 +15,9 @@ import { checkComponents, checkResponsibilities, emptyInput, emptyResult, noResp
 const STEP = '3-components';
 
 export interface ComponentsOptions {
-  /** Questions the BA has already answered. */
+  /** Questions the Solution Architect has already answered. */
   answered?: readonly AnsweredClarification[];
-  /** Answers the pipeline assumed for questions the BA has not answered (pipeline/answers.ts); never the BA's. */
+  /** Answers the pipeline assumed for questions the Solution Architect has not answered (pipeline/answers.ts); never the Solution Architect's. */
   assumed?: readonly AnsweredClarification[];
   /** Where this step's artefacts go; every call gets its own sub-directory. */
   artefactDir: string;

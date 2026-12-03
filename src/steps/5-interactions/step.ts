@@ -18,9 +18,9 @@ import { type Checked, checkConcerns, checkGraph, checkRelationships, checkScena
 const STEP = '5-interactions';
 
 export interface InteractionsOptions {
-  /** Questions the BA has already answered. */
+  /** Questions the Solution Architect has already answered. */
   answered?: readonly AnsweredClarification[];
-  /** Answers the pipeline assumed for questions the BA has not answered (pipeline/answers.ts); never the BA's. */
+  /** Answers the pipeline assumed for questions the Solution Architect has not answered (pipeline/answers.ts); never the Solution Architect's. */
   assumed?: readonly AnsweredClarification[];
   /**
    * The relationships of the current model, for a recheck after step 7: the
@@ -28,7 +28,7 @@ export interface InteractionsOptions {
    * through these, keeping their ids. Absent on the first pass.
    */
   relationships?: readonly InteractionRecord[];
-  /** Issues earlier passes declined or asked the BA about; the scenario and concern calls do not raise them again. */
+  /** Issues earlier passes declined or asked the Solution Architect about; the scenario and concern calls do not raise them again. */
   settled?: readonly SettledIssue[];
   /** Where this step's artefacts go; every call gets its own sub-directory. */
   artefactDir: string;

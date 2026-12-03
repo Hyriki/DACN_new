@@ -6,7 +6,7 @@ import { cx } from './cx';
 
 const STATE: Record<RunState, { text: string; dot: string }> = {
   running: { text: 'running', dot: 'bg-accent animate-pulse' },
-  awaiting_answers: { text: 'awaiting BA', dot: 'bg-wait' },
+  awaiting_answers: { text: 'awaiting Solution Architect', dot: 'bg-wait' },
   done: { text: 'done', dot: 'bg-ink' },
   failed: { text: 'failed', dot: 'bg-bad' },
   interrupted: { text: 'stopped', dot: 'bg-bad' },
@@ -25,7 +25,7 @@ export const BasisMark = ({ basis }: { basis: Basis | string }) => (
 const LEGEND = [
   { basis: 'explicit', text: 'explicit: stated in a requirement' },
   { basis: 'inferred', text: 'inferred: derived' },
-  { basis: 'unknown', text: 'unknown: needs BA confirmation' },
+  { basis: 'unknown', text: 'unknown: needs Solution Architect confirmation' },
 ];
 export const BasisLegend = () => (
   <span className="inline-flex flex-wrap gap-x-4 gap-y-1 text-meta text-ink-2">

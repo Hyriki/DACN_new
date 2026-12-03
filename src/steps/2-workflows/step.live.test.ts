@@ -4,7 +4,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { SystemInput } from '../../contracts/input.js';
 import { analyseWorkflows, type WorkflowsOptions, type WorkflowsResult } from './step.js';
 
-// Step 2 against the real provider: 5 runs (clinic with the BA answers × 3, clinic with the same
+// Step 2 against the real provider: 5 runs (clinic with the Solution Architect answers × 3, clinic with the same
 // answer given as an assumed one × 1, mama-crm × 1). 20 LLM calls when nothing is retried (4 per run:
 // functional operations, non-functional operations, workflows, data-policy), below the default LLM_MAX_CALLS of 40.
 // Run with `LIVE_LLM=1 pnpm vitest run src/steps/2-workflows`.
@@ -94,7 +94,7 @@ afterAll(() => {
 });
 
 describe('2-workflows (live)', { timeout: 15 * 60_000 }, () => {
-  it('A. clinic x 3 with the BA answers: ok, minimum counts, R1/R2/R4 cited', async () => {
+  it('A. clinic x 3 with the Solution Architect answers: ok, minimum counts, R1/R2/R4 cited', async () => {
     const samples: number = clinicExpect.samples;
     const mustCover: string[] = clinicExpect.mustCoverRequirementIds;
     const results: WorkflowsResult[] = [];
@@ -112,7 +112,7 @@ describe('2-workflows (live)', { timeout: 15 * 60_000 }, () => {
     }
   });
 
-  it('C. clinic x 1 with the BA answer given as an assumed one: ok, minimum counts, R1/R2/R4 cited', async () => {
+  it('C. clinic x 1 with the Solution Architect answer given as an assumed one: ok, minimum counts, R1/R2/R4 cited', async () => {
     const result = await run('clinic-assumed-0', clinic, { assumed: answers.answers, sample: 0 });
     check(result, clinicExpect);
     for (const id of clinicExpect.mustCoverRequirementIds as string[]) {

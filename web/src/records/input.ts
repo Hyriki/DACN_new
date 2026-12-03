@@ -1,6 +1,6 @@
 import type { Requirement, SystemInput } from '../api/types';
 
-// Structured BA requirements as the UI reads them.
+// Structured Solution Architect requirements as the UI reads them.
 
 /**
  * Reads a candidate input defensively: it may be a dropped file that step 0 has not accepted,

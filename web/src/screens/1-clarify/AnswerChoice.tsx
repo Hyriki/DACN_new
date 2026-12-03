@@ -3,16 +3,16 @@ import type { Issue } from '../../api/types';
 import { cx, INPUT } from '../../ui';
 import { recommendedOf } from './useAnswers';
 
-// The answer to one question: three options proposed with it, or the BA's own words ("Other").
+// The answer to one question: three options proposed with it, or the Solution Architect's own words ("Other").
 // Nothing chosen means the pipeline goes on with the recommended option as an assumption.
 
 interface AnswerChoiceProps {
   issue: Issue;
-  /** The answer so far: the text of the chosen option, the BA's own words, or '' for none. */
+  /** The answer so far: the text of the chosen option, the Solution Architect's own words, or '' for none. */
   value: string;
   /** False once the run no longer takes answers: the outcome is shown, not edited. */
   editable: boolean;
-  /** The option the run goes on with when the BA gives no answer; null when nothing is assumed. */
+  /** The option the run goes on with when the Solution Architect gives no answer; null when nothing is assumed. */
   assumed: string | null;
   onType: (text: string) => void;
 }
@@ -41,7 +41,7 @@ export function AnswerChoice({ issue, value, editable, assumed, onType }: Answer
 
   return (
     <div className="grid gap-1.5">
-      <div className="text-meta font-semibold">BA's answer</div>
+      <div className="text-meta font-semibold">Solution Architect's answer</div>
       <div role="radiogroup" aria-label="Choose an answer" className="grid gap-1.5">
         {options.map((option) => (
           <Choice key={option} on={!other && value === option} onPick={() => pick(option)} tag={option === recommended ? 'Recommended' : null}>{option}</Choice>
@@ -49,13 +49,13 @@ export function AnswerChoice({ issue, value, editable, assumed, onType }: Answer
         <Choice on={other} onPick={pickOther} tag={null}>Other: own answer</Choice>
       </div>
       {other && (
-        <textarea aria-label="Other answer" key={issue.id} rows={2} autoFocus placeholder="BA's answer" value={custom ? value : ''}
+        <textarea aria-label="Other answer" key={issue.id} rows={2} autoFocus placeholder="Solution Architect's answer" value={custom ? value : ''}
           onChange={(e) => onType(e.target.value)} className={cx(INPUT, 'resize-none !border-accent')} />
       )}
       {nothingChosen && (
         <p className="m-0 text-meta text-ink-2">
           {recommended
-            ? 'None chosen: the pipeline goes on with the recommended option and records it as an assumed answer, not confirmed by the BA.'
+            ? 'None chosen: the pipeline goes on with the recommended option and records it as an assumed answer, not confirmed by the Solution Architect.'
             : 'None chosen: this becomes an open question, marked on the diagram.'}
         </p>
       )}
@@ -74,11 +74,11 @@ function Choice({ on, onPick, tag, children }: { on: boolean; onPick: () => void
   );
 }
 
-/** After the answers were sent: which answer the run works with, and whether the BA gave it. */
+/** After the answers were sent: which answer the run works with, and whether the Solution Architect gave it. */
 function Outcome({ options, assumed, value, custom }: { options: string[]; assumed: string | null; value: string; custom: boolean }) {
   return (
     <div className="grid gap-1.5">
-      <div className="text-meta font-semibold">BA's answer</div>
+      <div className="text-meta font-semibold">Solution Architect's answer</div>
       <ul className="m-0 grid list-none gap-1.5 p-0">
         {options.map((option) => {
           const chosen = value === option;
@@ -87,7 +87,7 @@ function Outcome({ options, assumed, value, custom }: { options: string[]; assum
             <li key={option} className={cx(ROW, chosen ? 'border-2 border-ink' : isAssumed ? 'border-2 border-dashed border-wait' : 'border border-line text-ink-2')}>
               <span aria-hidden className={cx('mt-[3px] size-3.5 rounded-full', chosen ? 'bg-ink' : isAssumed ? 'border-2 border-wait' : 'border border-rule')} />
               <span className={cx((chosen || isAssumed) && 'font-semibold text-ink')}>{option}</span>
-              {chosen && <span className={TAG}>BA chose</span>}
+              {chosen && <span className={TAG}>Solution Architect chose</span>}
               {isAssumed && <span className={cx(TAG, 'text-wait')}>assumed · not confirmed</span>}
             </li>
           );
@@ -96,7 +96,7 @@ function Outcome({ options, assumed, value, custom }: { options: string[]; assum
           <li className={cx(ROW, 'border-2 border-ink')}>
             <span aria-hidden className="mt-[3px] size-3.5 rounded-full bg-ink" />
             <span className="font-semibold">{value}</span>
-            <span className={TAG}>BA's own answer</span>
+            <span className={TAG}>Solution Architect's own answer</span>
           </li>
         )}
       </ul>
@@ -105,12 +105,12 @@ function Outcome({ options, assumed, value, custom }: { options: string[]; assum
   );
 }
 
-/** A question without options (older runs, or step 1 could not propose any): the BA's own words only. */
+/** A question without options (older runs, or step 1 could not propose any): the Solution Architect's own words only. */
 function OpenAnswer({ value, editable, onType }: { value: string; editable: boolean; onType: (text: string) => void }) {
   if (editable) {
     return (
       <div className="grid gap-1.5">
-        <label htmlFor="answer" className="text-meta font-semibold">BA's answer</label>
+        <label htmlFor="answer" className="text-meta font-semibold">Solution Architect's answer</label>
         <textarea id="answer" rows={3} value={value} onChange={(e) => onType(e.target.value)}
           placeholder="Leave blank if unknown: it becomes an open question, marked on the diagram."
           className={cx(INPUT, 'resize-none !border-accent')} />
@@ -119,7 +119,7 @@ function OpenAnswer({ value, editable, onType }: { value: string; editable: bool
   }
   return (
     <div>
-      <div className="text-meta font-semibold">BA's answer</div>
+      <div className="text-meta font-semibold">Solution Architect's answer</div>
       {value
         ? <p className="m-0 mt-1 border-[1.5px] border-ink bg-sheet px-3 py-2 font-medium">{value}</p>
         : <p className="m-0 mt-1 font-mono text-meta text-wait">unanswered · open question</p>}

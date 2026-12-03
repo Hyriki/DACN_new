@@ -8,7 +8,7 @@ import { NEW_KEYS, targetKey } from './contract.js';
 
 // Text only: no checks, no decisions.
 
-const PATCH_SYSTEM = `You revise the first logical component model of a software system built from structured business-analyst (BA) requirements. The model (components with their operations and responsibilities, and the dependencies between them) and the issues that the earlier analysis left open are listed in the user message with their ids. In this step you propose the smallest set of changes that answers the issues. Code applies your changes in a fixed order and checks every id.
+const PATCH_SYSTEM = `You revise the first logical component model of a software system built from structured Solution Architect requirements. The model (components with their operations and responsibilities, and the dependencies between them) and the issues that the earlier analysis left open are listed in the user message with their ids. In this step you propose the smallest set of changes that answers the issues. Code applies your changes in a fixed order and checks every id.
 
 ${PIPELINE_CONTEXT}
 
@@ -24,14 +24,14 @@ Answer with these lists; any of them may be empty:
 - \`updateRationales\`: a new boundary rationale for an existing component whose operations or responsibilities change.
 - \`addRelationships\`: a missing dependency: \`from\` needs the capability that \`to\` provides. Add one only when an issue shows that a responsibility of \`from\` cannot be carried out without \`to\`. A rule about who may act or which data someone may see does not by itself make one component depend on another. At most one per ordered pair; never one that already exists. \`basis\` as defined above.
 - \`dropRelationships\`: a listed dependency the model does not need: no responsibility of \`from\` needs what \`to\` provides, or another dependency already carries it.
-- \`declined\`: an issue you do not act on, with the reason. When the issue needs a business fact that the input and the answers do not give (what happens when something fails, who may do something, which limit applies), the BA must supply it: write one question for the BA in \`question\` and change nothing for that issue. Otherwise leave \`question\` empty, for example for a proposal whose trade-offs outweigh its benefit.
+- \`declined\`: an issue you do not act on, with the reason. When the issue needs a business fact that the input and the answers do not give (what happens when something fails, who may do something, which limit applies), the Solution Architect must supply it: write one question for the Solution Architect in \`question\` and change nothing for that issue. Otherwise leave \`question\` empty, for example for a proposal whose trade-offs outweigh its benefit.
 
 Rules:
 - Every change names in \`issueIds\` the issues it answers. Answer every issue with at least one change or one decline.
 - Prefer the smallest change: add a missing responsibility before moving or splitting anything.
 - When an issue says that responsibilities overlap or state one obligation more than once, merge them; moving one of them leaves the overlap in place.
-- Never answer a missing business fact with a responsibility that states it, guesses it, or says that the BA must decide it; ask the BA in \`declined\` instead.
-- \`Settled in earlier passes\` lists issues that earlier passes declined or asked the BA about. An open issue that restates one of them gets the same decision: decline it again with the same reason, or ask the same question.
+- Never answer a missing business fact with a responsibility that states it, guesses it, or says that the Solution Architect must decide it; ask the Solution Architect in \`declined\` instead.
+- \`Settled in earlier passes\` lists issues that earlier passes declined or asked the Solution Architect about. An open issue that restates one of them gets the same decision: decline it again with the same reason, or ask the same question.
 - Do not restate what the model already holds, and do not invent business facts, requirements, technologies or deployment.
 - ${ASSUMED_ANSWERS_RULE.basis}
 - In every text field, refer to components, operations and requirements by their names or in plain words, not by their ids.
@@ -39,7 +39,7 @@ Rules:
 
 Answer with JSON only, following the given schema.`;
 
-const REMAP_SYSTEM = `You check how well the revised logical component model of a software system represents its structured business-analyst (BA) requirements. The components and their responsibilities are listed in the user message with their ids. Return exactly one record for each target in \`Targets to map now\` (a requirement as a whole, or one of its acceptance criteria).
+const REMAP_SYSTEM = `You check how well the revised logical component model of a software system represents its structured Solution Architect requirements. The components and their responsibilities are listed in the user message with their ids. Return exactly one record for each target in \`Targets to map now\` (a requirement as a whole, or one of its acceptance criteria).
 
 ${definitions('responsibility', 'systemWide')}
 
@@ -49,7 +49,7 @@ Rules:
 - \`status\`: \`covered\` when the listed responsibilities state the whole obligation; \`partial\` when only part; \`not_covered\` when none; \`system_wide\` when the requirement is system-wide as defined above.
 - A responsibility that cites the requirement id is not by itself coverage: its text must actually state the obligation.
 - \`uncovered\`: one sentence stating the part no responsibility represents. Required for \`partial\` and \`not_covered\`; null otherwise.
-- Judge only on the input, the answers and the listed components; treat the BA's answers as part of the input. Do not invent business facts.
+- Judge only on the input, the answers and the listed components; treat the Solution Architect's answers as part of the input. Do not invent business facts.
 - ${ASSUMED_ANSWERS_RULE.plain}
 - Write \`uncovered\` in the language the requirement texts are written in. Do not translate.
 
@@ -92,7 +92,7 @@ function inputSections(input: SystemInput, answers: StepAnswers): string[] {
   ];
   const details = optionalLines(input.project_details ?? {}, '- ');
   if (details.length > 0) sections.push(section('Project details', details));
-  if (answers.answered.length > 0) sections.push(section('Questions already answered by the BA', answerLines(answers.answered)));
+  if (answers.answered.length > 0) sections.push(section('Questions already answered by the Solution Architect', answerLines(answers.answered)));
   const assumed = answers.assumed ?? [];
   if (assumed.length > 0) sections.push(section(ASSUMED_ANSWERS_TITLE, answerLines(assumed)));
   return sections;
@@ -162,7 +162,7 @@ export function buildPatchMessages(
     dependencySection(model),
     section(
       'Settled in earlier passes',
-      settled.map((s) => (s.decision === 'ask_ba' ? `- (asked the BA) ${s.issueText}\n  question: ${s.question}` : `- (declined) ${s.issueText}\n  reason: ${s.reason}`)),
+      settled.map((s) => (s.decision === 'ask_ba' ? `- (asked the Solution Architect) ${s.issueText}\n  question: ${s.question}` : `- (declined) ${s.issueText}\n  reason: ${s.reason}`)),
     ),
     section('Open issues', issues.map((i) => `- [${i.id}] (${i.source}) ${i.text}`)),
     ...languageSection(input, 'name, purpose, rationale, responsibility, capability and reason'),

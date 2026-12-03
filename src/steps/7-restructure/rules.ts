@@ -182,7 +182,7 @@ export interface PlannedChange {
   reason: string;
   /** For a decline: the issue declined. */
   declined: string | null;
-  /** For a decline that needs the BA: the question; null otherwise. */
+  /** For a decline that needs the Solution Architect: the question; null otherwise. */
   question: string | null;
 }
 

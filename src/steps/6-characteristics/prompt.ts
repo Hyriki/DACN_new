@@ -10,11 +10,11 @@ import type { ChatMessage } from '../../llm/structured.js';
 
 // Text only: no checks, no decisions.
 
-const CONTEXT = `You analyse the architectural characteristics of the first logical component model of a software system built from structured business-analyst (BA) requirements. The business operations, the components with their operations and responsibilities, and the dependencies between the components are already listed in the user message with their ids.
+const CONTEXT = `You analyse the architectural characteristics of the first logical component model of a software system built from structured Solution Architect requirements. The business operations, the components with their operations and responsibilities, and the dependencies between the components are already listed in the user message with their ids.
 
 ${PIPELINE_CONTEXT}`;
 
-const COMMON_RULES = `- Judge only on the input, the answers and the listed model; treat the BA's answers as part of the input. Do not invent business facts, targets, loads, numbers or technologies the input does not state.
+const COMMON_RULES = `- Judge only on the input, the answers and the listed model; treat the Solution Architect's answers as part of the input. Do not invent business facts, targets, loads, numbers or technologies the input does not state.
 - ${ASSUMED_ANSWERS_RULE.plain}
 - In every text field, refer to components, operations and requirements by their names or in plain words. Do not write their ids in these texts; ids belong only in the id fields.`;
 
@@ -35,7 +35,7 @@ Rules:
 - \`architectural\`: true only when meeting the need affects which components exist, which operations sit together, the dependencies between components or how they coordinate; false otherwise, including a constraint that only restricts technology, platform or deployment choices.
 - \`effect\`: one or two sentences explaining why the need does or does not affect boundaries, dependencies or coordination. When operations of one component have different needs, say which operations differ and how.
 - \`verification\`: how meeting the goal can be checked later; null when the input gives no basis for it.
-- \`question\`: one question for the BA when a goal or condition this analysis needs is missing; null otherwise. Do not ask about details that only matter for deployment sizing.
+- \`question\`: one question for the Solution Architect when a goal or condition this analysis needs is missing; null otherwise. Do not ask about details that only matter for deployment sizing.
 - The metric priorities rank performance metrics only; they do not rank all characteristics.
 ${COMMON_RULES}
 - Write \`name\`, \`goal\`, \`conditions\`, \`effect\`, \`verification\` and \`question\` in the language the requirement texts are written in. Do not translate and do not switch to another language.
@@ -54,7 +54,7 @@ Rules:
 - \`reason\`: why the needs of the moving operations differ from those that stay.
 - \`benefit\`: how the new boundary could help. It does not prove that the parts can scale or be deployed independently.
 - \`tradeoffs\`: the costs compared with keeping the operations together, one sentence each: new dependencies, data freshness, coordination cost, rules that must stay consistent.
-- \`assumptions\`: each fact the proposal assumes that the input and the BA's answers do not state, one sentence each; empty when there is none.
+- \`assumptions\`: each fact the proposal assumes that the input and the Solution Architect's answers do not state, one sentence each; empty when there is none.
 ${COMMON_RULES}
 - Write \`reason\`, \`benefit\`, \`tradeoffs\` and \`assumptions\` in the language the requirement texts are written in. Do not translate and do not switch to another language.
 
@@ -99,7 +99,7 @@ function inputSections(input: SystemInput, answers: StepAnswers): string[] {
   ];
   const details = optionalLines(input.project_details ?? {}, '- ');
   if (details.length > 0) sections.push(section('Project details', details));
-  if (answers.answered.length > 0) sections.push(section('Questions already answered by the BA', answerLines(answers.answered)));
+  if (answers.answered.length > 0) sections.push(section('Questions already answered by the Solution Architect', answerLines(answers.answered)));
   const assumed = answers.assumed ?? [];
   if (assumed.length > 0) sections.push(section(ASSUMED_ANSWERS_TITLE, answerLines(assumed)));
   return sections;
@@ -176,10 +176,10 @@ const messages = (system: string, sections: string[]): ChatMessage[] => [
   { role: 'user', content: sections.join('\n\n') },
 ];
 
-/** Issues earlier passes declined or asked the BA about; shown only on a recheck. */
+/** Issues earlier passes declined or asked the Solution Architect about; shown only on a recheck. */
 function settledSection(settled: readonly SettledIssue[]): string[] {
   if (settled.length === 0) return [];
-  return [section('Settled in earlier passes', settled.map((s) => (s.decision === 'ask_ba' ? `- (asked the BA) ${s.issueText}\n  question: ${s.question}` : `- (declined) ${s.issueText}\n  reason: ${s.reason}`)))];
+  return [section('Settled in earlier passes', settled.map((s) => (s.decision === 'ask_ba' ? `- (asked the Solution Architect) ${s.issueText}\n  question: ${s.question}` : `- (declined) ${s.issueText}\n  reason: ${s.reason}`)))];
 }
 
 export function buildCharacteristicsMessages(

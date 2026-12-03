@@ -11,11 +11,11 @@ import { sourceKey } from './contract.js';
 
 // Text only: no checks, no decisions.
 
-const CONTEXT = `You analyse the first logical component model of a software system built from structured business-analyst (BA) requirements. The components, with their responsibilities and the business operations grouped into each, are already proposed and listed in the user message with their ids, together with the operations, workflows, data and business rules they rest on.
+const CONTEXT = `You analyse the first logical component model of a software system built from structured Solution Architect requirements. The components, with their responsibilities and the business operations grouped into each, are already proposed and listed in the user message with their ids, together with the operations, workflows, data and business rules they rest on.
 
 ${PIPELINE_CONTEXT}`;
 
-const COMMON_RULES = `- Judge only on the input, the answers and the listed model; treat the BA's answers as part of the input. Do not invent business facts, components, responsibilities or technologies.
+const COMMON_RULES = `- Judge only on the input, the answers and the listed model; treat the Solution Architect's answers as part of the input. Do not invent business facts, components, responsibilities or technologies.
 - In every text field, refer to components, responsibilities, operations, workflows and requirements by their names or in plain words. Do not write their ids in these texts; ids belong only in the id fields.`;
 
 const RELATIONSHIPS_SYSTEM = `${CONTEXT} In this step you state the dependencies between the components. You do not change the components or their responsibilities.
@@ -42,7 +42,7 @@ Answer with JSON only, following the given schema.`;
 const SCENARIOS_SYSTEM = `${CONTEXT} The dependencies between the components are listed too. In this step you walk through representative scenarios to check whether the responsibilities and the dependencies handle them. You do not change the model.
 
 Rules:
-- For each workflow, walk through its normal flow, and each exception that the workflow lists or that a requirement, an acceptance criterion, a business rule or an answer of the BA implies. Add a scenario for a requirement, criterion or rule that no workflow covers.
+- For each workflow, walk through its normal flow, and each exception that the workflow lists or that a requirement, an acceptance criterion, a business rule or an answer of the Solution Architect implies. Add a scenario for a requirement, criterion or rule that no workflow covers.
 - Do not write a scenario for a requirement that constrains the system as a whole (a quality target such as response time, a load condition, or a constraint on where or how the system runs). Those are analysed in a later step, not walked through here.
 - \`workflowId\`: the workflow walked through, chosen from the given ids; \`none\` for a scenario that comes from a requirement or a rule alone.
 - \`kind\`: \`normal\` for the expected flow, \`exception\` for a condition that is not met, a conflict or a refused action.
@@ -52,8 +52,8 @@ Rules:
 - \`walkthrough\`: a few sentences stating which component does what, and through which dependency it relies on another.
 - \`status\`: \`covered\` when the listed responsibilities and dependencies handle the whole scenario; \`partial\` when they handle only part of it; \`not_covered\` when no responsibility handles it. A responsibility that cites the requirement is not by itself coverage: its text must actually handle the step.
 - \`uncovered\`: one sentence stating what no responsibility or dependency handles. Required for \`partial\` and \`not_covered\`; null for \`covered\`.
-- \`assumptions\`: each fact the walkthrough had to assume that the input and the BA's answers do not state, one sentence each; empty when there is none. They are recorded for review, not as requirements.
-- When the user message lists \`Settled in earlier passes\`, those gaps were already declined or asked of the BA. Do not add a scenario only to show one of them again.
+- \`assumptions\`: each fact the walkthrough had to assume that the input and the Solution Architect's answers do not state, one sentence each; empty when there is none. They are recorded for review, not as requirements.
+- When the user message lists \`Settled in earlier passes\`, those gaps were already declined or asked of the Solution Architect. Do not add a scenario only to show one of them again.
 - ${ASSUMED_ANSWERS_RULE.plain}
 ${COMMON_RULES}
 - Write \`name\`, \`walkthrough\`, \`uncovered\` and \`assumptions\` in the language the requirement texts are written in. Do not translate and do not switch to another language.
@@ -67,7 +67,7 @@ ${definitions('responsibility')}
 ${BOUNDARY_CRITERIA}
 
 Each concern has exactly one kind:
-- missing_responsibility: an obligation stated by a requirement, an acceptance criterion, a business rule or an answer of the BA that no responsibility states.
+- missing_responsibility: an obligation stated by a requirement, an acceptance criterion, a business rule or an answer of the Solution Architect that no responsibility states.
 - overlapping_responsibility: two or more responsibilities, usually of different components, state the same obligation.
 - too_broad: a component is too broad as stated in the component boundaries above.
 - too_narrow: a component, or a pair of components, is too narrow as stated in the component boundaries above.
@@ -78,7 +78,7 @@ Rules:
 - \`componentIds\`, \`responsibilityIds\`, \`requirementIds\`: the components, responsibilities and requirements concerned, chosen from the given ids.
 - \`description\`: one or two sentences stating the problem. State the problem; do not design the new component model.
 - Do not raise a concern about technologies, deployment or runtime sizing.
-- When the user message lists \`Settled in earlier passes\`, do not raise a concern that restates one of them: an earlier pass already declined it or asked the BA about it.
+- When the user message lists \`Settled in earlier passes\`, do not raise a concern that restates one of them: an earlier pass already declined it or asked the Solution Architect about it.
 - ${ASSUMED_ANSWERS_RULE.plain}
 ${COMMON_RULES}
 - An empty list is a valid answer when there is nothing to raise.
@@ -124,7 +124,7 @@ function inputSections(input: SystemInput, answers: StepAnswers): string[] {
   ];
   const details = optionalLines(input.project_details ?? {}, '- ');
   if (details.length > 0) sections.push(section('Project details', details));
-  if (answers.answered.length > 0) sections.push(section('Questions already answered by the BA', answerLines(answers.answered)));
+  if (answers.answered.length > 0) sections.push(section('Questions already answered by the Solution Architect', answerLines(answers.answered)));
   const assumed = answers.assumed ?? [];
   if (assumed.length > 0) sections.push(section(ASSUMED_ANSWERS_TITLE, answerLines(assumed)));
   return sections;
@@ -235,10 +235,10 @@ const messages = (system: string, sections: string[]): ChatMessage[] => [
   { role: 'user', content: sections.join('\n\n') },
 ];
 
-/** Issues earlier passes declined or asked the BA about; shown only on a recheck. */
+/** Issues earlier passes declined or asked the Solution Architect about; shown only on a recheck. */
 function settledSection(settled: readonly SettledIssue[]): string[] {
   if (settled.length === 0) return [];
-  return [section('Settled in earlier passes', settled.map((s) => (s.decision === 'ask_ba' ? `- (asked the BA) ${s.issueText}\n  question: ${s.question}` : `- (declined) ${s.issueText}\n  reason: ${s.reason}`)))];
+  return [section('Settled in earlier passes', settled.map((s) => (s.decision === 'ask_ba' ? `- (asked the Solution Architect) ${s.issueText}\n  question: ${s.question}` : `- (declined) ${s.issueText}\n  reason: ${s.reason}`)))];
 }
 
 export function buildRelationshipsMessages(input: SystemInput, answers: StepAnswers, analysis: WorkflowAnalysis, components: ComponentsOutput): ChatMessage[] {

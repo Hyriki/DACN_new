@@ -19,11 +19,11 @@ const STEP = '6-characteristics';
 const PRIORITY_ORDER: readonly Priority[] = ['must', 'should', 'could'];
 
 export interface CharacteristicsOptions {
-  /** Questions the BA has already answered. */
+  /** Questions the Solution Architect has already answered. */
   answered?: readonly AnsweredClarification[];
-  /** Answers the pipeline assumed for questions the BA has not answered (pipeline/answers.ts); never the BA's. */
+  /** Answers the pipeline assumed for questions the Solution Architect has not answered (pipeline/answers.ts); never the Solution Architect's. */
   assumed?: readonly AnsweredClarification[];
-  /** Issues earlier passes declined or asked the BA about; the proposals call does not propose a declined move again. */
+  /** Issues earlier passes declined or asked the Solution Architect about; the proposals call does not propose a declined move again. */
   settled?: readonly SettledIssue[];
   /** Where this step's artefacts go; every call gets its own sub-directory. */
   artefactDir: string;
