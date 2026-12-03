@@ -3,7 +3,7 @@ import type { DecisionRecord, StyleRecommendation } from '../steps/12-style/cont
 import { type Knowledge, loadKnowledge } from '../steps/12-style/knowledge.js';
 import { decide, recommendStyles } from '../steps/12-style/step.js';
 import type { RunHandle } from '../store/run-store.js';
-import { readReviews } from './review-run.js';
+import { currentRevision, isAccepted } from './revision-artefacts.js';
 import { styleProfile, StyleProfileRefused } from './style-profile.js';
 
 // Stage 4.6 on a run, for the UI: compute the style recommendation of the model's revision, take the
@@ -15,7 +15,7 @@ import { styleProfile, StyleProfileRefused } from './style-profile.js';
 export { StyleProfileRefused };
 
 export interface StyleProfileInfo {
-  groupsFrom: 'quantum_studio' | 'given';
+  groupsFrom: 'stage_4_5' | 'given';
   groups: string[][];
   notes: string[];
   computedAt: string;
@@ -35,15 +35,6 @@ export interface StyleStatus {
 }
 
 const dirOf = (revision: number) => `12-style/rev-${revision}`;
-
-async function currentRevision(run: RunHandle): Promise<number | null> {
-  const model = await run.json<{ revision?: unknown }>('model.json');
-  return typeof model?.revision === 'number' ? model.revision : null;
-}
-
-async function isAccepted(run: RunHandle, revision: number): Promise<boolean> {
-  return [...await readReviews(run)].reverse().find((r) => r.revision === revision)?.decision === 'accept';
-}
 
 /** The accepted revision 4.6 works on, or a refusal that says what is missing. */
 async function acceptedRevision(run: RunHandle): Promise<number> {
@@ -77,10 +68,10 @@ async function writeResult(run: RunHandle, revision: number, input: unknown, rev
   return result;
 }
 
-/** A new profile (quanta from Quantum Studio, or `groups` by hand) and its recommendation, with no answers yet. */
-export async function computeStyle(root: string, run: RunHandle, groups?: string[][], now = new Date(), k = loadKnowledge()): Promise<StyleStatus> {
+/** A new profile (quanta from the confirmed stage 4.5 selection, or `groups` by hand) and its recommendation, with no answers yet. */
+export async function computeStyle(run: RunHandle, groups?: string[][], now = new Date(), k = loadKnowledge()): Promise<StyleStatus> {
   const revision = await acceptedRevision(run);
-  const profile = await styleProfile(root, run, groups);
+  const profile = await styleProfile(run, groups);
   const info: StyleProfileInfo = { groupsFrom: profile.groupsFrom, groups: profile.groups, notes: profile.notes, computedAt: now.toISOString() };
   await run.writeJson(`${dirOf(revision)}/profile.json`, info);
   await run.writeJson(`${dirOf(revision)}/input.json`, profile.input);

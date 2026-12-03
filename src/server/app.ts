@@ -5,7 +5,10 @@ import { prepareCase, checkInput, writeCase, type AddCaseResult } from '../pipel
 import { reviewRun } from '../pipeline/review-run.js';
 import { answerStyleCards, computeStyle, decideStyle, StyleProfileRefused, styleStatus } from '../pipeline/style-run.js';
 import { LlmReviewBlocked, LlmReviewUnavailable, runLlmReview, type LlmReviewArtifact } from '../pipeline/llm-review.js';
-import { HandoffRefused, quantumStatus, sendQuantumHandoff, type HandoffRecord, type QuantumStatus } from '../pipeline/quantum-handoff.js';
+import {
+  checkPartition, confirmPartition, QuantumBadRequest, QuantumLlmFailed, QuantumRefused, quantumStatus, recordRound, runCount, runPartitions,
+  startNextRound, type QuantumDeps,
+} from '../pipeline/quantum-run.js';
 import { runOf, type RunStore } from '../store/run-store.js';
 import type { PublicUser, UserStore } from '../store/user-store.js';
 import { authRoutes } from './auth-routes.js';
@@ -13,7 +16,10 @@ import { githubRoutes, type GithubConfig } from './github.js';
 import { csrfGuard, requireUser } from './guard.js';
 import { BusyError, type JobRunner, type JobSpec, type ActiveJob } from './jobs.js';
 import { LoginLimiter } from './rate-limit.js';
-import { AnswersLimits, bodySizeGuard, HandoffRequest, InFlight, LlmReviewRequest, parseBody, ReviewLimits, StyleAnswersLimits, StyleDecisionLimits, StyleRequest } from './input-guard.js';
+import {
+  AnswersLimits, bodySizeGuard, InFlight, LlmReviewRequest, parseBody, QuantumCallRequest, QuantumGuardRequest, QuantumNextRoundRequest,
+  QuantumRoundRequest, QuantumSelectionRequest, ReviewLimits, StyleAnswersLimits, StyleDecisionLimits, StyleRequest,
+} from './input-guard.js';
 import { createRunView } from './run-view.js';
 import { startSession, type AppEnv } from './session.js';
 
@@ -69,10 +75,9 @@ export interface AuthOptions {
 export interface AppOptions extends AuthOptions {
   /** Test seam for the local advisory review. Production uses the configured Ollama-compatible provider. */
   runLlmReview?: (input: { root: string; run: ReturnType<typeof runOf>; revision: number; maxIterations?: number }) => Promise<LlmReviewArtifact>;
-  /** Test seams for the Quantum handoff folder (default: <repo>/.runtime/quantum-handoff). */
-  sendQuantumHandoff?: (root: string, run: ReturnType<typeof runOf>, revision: number) => Promise<HandoffRecord>;
-  quantumStatus?: (root: string, run: ReturnType<typeof runOf>) => Promise<QuantumStatus>;
-  /** Minimum gap between two model reviews started by one user; default 5 s. */
+  /** Test seam for the two LLM calls of stage 4.5 (default: steps/11-quantum/step.ts). */
+  quantumDeps?: Partial<QuantumDeps>;
+  /** Minimum gap between two model calls (4.4 review, 4.5 partitions or count) started by one user; default 5 s. */
   reviewGapMs?: number;
 }
 
@@ -93,7 +98,7 @@ export function createApp(root: string, jobs: JobRunner, store: RunStore, users:
     return job && (await store.runOwner(job.caseName, job.runId)) === user.id ? job : null;
   };
   const busy = async () => jobs.active() !== null || (await view.external()) !== null;
-  // One local model: one review at a time over the whole server, and not twice in a row by one user.
+  // One model: one call (4.4 review, 4.5 partitions or count) at a time over the whole server, and not twice in a row by one user.
   const reviews = new InFlight(auth.reviewGapMs ?? 5000, 1);
 
   const startJob = async (c: Context<AppEnv>, spec: JobSpec, ok: (job: ActiveJob) => Response) => {
@@ -220,8 +225,7 @@ export function createApp(root: string, jobs: JobRunner, store: RunStore, users:
   app.get('/api/cases/:case/runs/:run', async (c) => {
     const run = runOf(c);
     if (!(await view.exists(run))) return c.json({ error: 'run not found' }, 404);
-    const quantum = await (auth.quantumStatus ?? quantumStatus)(root, run).catch(() => null);
-    return c.json({ ...await view.detail(run, await visibleJob(c.get('user'))), quantum });
+    return c.json(await view.detail(run, await visibleJob(c.get('user'))));
   });
 
   // One JSON artefact of the run, by the path it was stored under, e.g. files/5-interactions/rev-1/output.json.
@@ -330,31 +334,79 @@ export function createApp(root: string, jobs: JobRunner, store: RunStore, users:
     }
   });
 
-  // Stage 4.5: build the package on the server and put it in Quantum Studio's inbox folder.
-  app.post('/api/cases/:case/runs/:run/quantum-handoff', async (c) => {
-    const run = runOf(c);
-    if (!(await view.exists(run))) return c.json({ error: 'run not found' }, 404);
-    if ((await view.state(run)) === 'running') return c.json({ error: 'run is still running' }, 409);
-    const body = await parseBody(c, HandoffRequest);
+  // Stage 4.5: quantum identification on the accepted revision (pipeline/quantum-run.ts). A refusal (no accepted
+  // revision, round already recorded, nothing computed yet, stale guard) is 409 with the reason; a body naming
+  // things that do not exist is 400; a provider that gives no usable answer is 502 and nothing is recorded.
+  const quantumRoute = (handler: (run: ReturnType<typeof runOf>, c: Context<AppEnv>) => Promise<Response>) =>
+    async (c: Context<AppEnv>) => {
+      const run = runOf(c);
+      if (!(await view.exists(run))) return c.json({ error: 'run not found' }, 404);
+      if ((await view.state(run)) === 'running') return c.json({ error: 'run is still running' }, 409);
+      try {
+        return await handler(run, c);
+      } catch (error) {
+        if (error instanceof QuantumRefused) return c.json({ error: error.message }, 409);
+        if (error instanceof QuantumBadRequest) return c.json({ error: error.message }, 400);
+        if (error instanceof QuantumLlmFailed) return c.json({ error: error.message, findings: error.findings }, 502);
+        throw error;
+      }
+    };
+
+  /** One of the two LLM calls, in-process like the 4.4 review: one model call at a time, provider errors as JSON. */
+  const quantumCall = (call: typeof runPartitions) => quantumRoute(async (run, c) => {
+    const body = await parseBody(c, QuantumCallRequest);
     if (!body.ok) return body.response;
+    const key = `${run.caseName}/${run.runId}/quantum`;
+    const refused = reviews.begin(key, c.get('user').id, 'quantum model call');
+    if (refused) return c.json({ error: refused.error }, refused.status);
     try {
-      const handoff = await (auth.sendQuantumHandoff ?? sendQuantumHandoff)(root, run, body.data.revision);
-      return c.json({ handoff }, 201);
+      const useCache = (await run.summary())?.useCache !== false;
+      return c.json(await call(run, { useCache, deps: auth.quantumDeps }));
     } catch (error) {
-      if (error instanceof HandoffRefused) return c.json({ error: error.message }, 409);
-      throw error;
+      if (error instanceof QuantumRefused || error instanceof QuantumBadRequest || error instanceof QuantumLlmFailed) throw error;
+      console.error(error);
+      const message = error instanceof Error && error.message ? error.message : 'unknown error';
+      return c.json({ error: `The model call could not be completed: ${message}`, status: 'UNAVAILABLE' }, 503);
+    } finally {
+      reviews.end(key);
     }
   });
 
-  // What Quantum Studio reported back for the latest package of this run.
-  app.get('/api/cases/:case/runs/:run/quantum-status', async (c) => {
+  app.get('/api/cases/:case/runs/:run/quantum', async (c) => {
     const run = runOf(c);
     if (!(await view.exists(run))) return c.json({ error: 'run not found' }, 404);
-    return c.json(await (auth.quantumStatus ?? quantumStatus)(root, run));
+    return c.json(await quantumStatus(run));
   });
 
+  app.post('/api/cases/:case/runs/:run/quantum/rounds', quantumRoute(async (run, c) => {
+    const body = await parseBody(c, QuantumRoundRequest);
+    if (!body.ok) return body.response;
+    return c.json(await recordRound(run, body.data), 201);
+  }));
+
+  app.post('/api/cases/:case/runs/:run/quantum/partitions', quantumCall(runPartitions));
+  app.post('/api/cases/:case/runs/:run/quantum/count', quantumCall(runCount));
+
+  app.post('/api/cases/:case/runs/:run/quantum/guard', quantumRoute(async (run, c) => {
+    const body = await parseBody(c, QuantumGuardRequest);
+    if (!body.ok) return body.response;
+    return c.json(await checkPartition(run, body.data));
+  }));
+
+  app.post('/api/cases/:case/runs/:run/quantum/selection', quantumRoute(async (run, c) => {
+    const body = await parseBody(c, QuantumSelectionRequest);
+    if (!body.ok) return body.response;
+    return c.json(await confirmPartition(run, body.data), 201);
+  }));
+
+  app.post('/api/cases/:case/runs/:run/quantum/next-round', quantumRoute(async (run, c) => {
+    const body = await parseBody(c, QuantumNextRoundRequest);
+    if (!body.ok) return body.response;
+    return c.json(await startNextRound(run, body.data.feedback), 201);
+  }));
+
   // Stage 4.6: style recommendation on the accepted revision (code only, no LLM). A refusal (no accepted
-  // revision, no confirmed quanta, nothing computed yet) is 409 with the reason.
+  // revision, no confirmed or a STALE 4.5 selection, nothing computed yet) is 409 with the reason.
   const styleRoute = (handler: (run: ReturnType<typeof runOf>, c: Context<AppEnv>) => Promise<Response>) =>
     async (c: Context<AppEnv>) => {
       const run = runOf(c);
@@ -377,7 +429,7 @@ export function createApp(root: string, jobs: JobRunner, store: RunStore, users:
   app.post('/api/cases/:case/runs/:run/style', styleRoute(async (run, c) => {
     const body = await parseBody(c, StyleRequest);
     if (!body.ok) return body.response;
-    return c.json(await computeStyle(root, run, body.data.groups), 201);
+    return c.json(await computeStyle(run, body.data.groups), 201);
   }));
 
   app.post('/api/cases/:case/runs/:run/style/answers', styleRoute(async (run, c) => {

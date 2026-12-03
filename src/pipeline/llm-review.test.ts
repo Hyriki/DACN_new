@@ -241,7 +241,7 @@ describe('review input guard', () => {
 });
 
 describe('review of a later revision', () => {
-  it('reviews the mapping, interactions and characteristics of the requested revision, as the handoff sends them', async () => {
+  it('reviews the mapping, interactions and characteristics of the requested revision', async () => {
     const run = await setup(undefined, 1);
     const mappingOf = (id: string) => ({ mappings: [{ id, target: { requirementId: 'R1', criterionIndex: null }, status: 'covered', componentIds: ['C1'] }] });
     await run.writeJson('4-mapping/output.json', mappingOf('M-REV0'));

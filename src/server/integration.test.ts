@@ -1,19 +1,17 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { readFileSync, rmSync } from 'node:fs';
+import { afterEach, describe, expect, it } from 'vitest';
 import type { LlmReviewArtifact } from '../pipeline/llm-review.js';
+import type { QuantumDeps } from '../pipeline/quantum-run.js';
 import { runOf } from '../store/run-store.js';
 import { testServer } from './test-kit.js';
 
-// Stage 4.4/4.5 routes: the guarded model review and the Quantum handoff through the shared folder.
+// Stage 4.4/4.5/4.6 routes: the guarded model review, the quantum rounds and the style stage.
 
 const gold = (name: string) => JSON.parse(readFileSync(new URL(`../../cases/clinic/gold/${name}.json`, import.meta.url), 'utf8'));
 const input = JSON.parse(readFileSync(new URL('../../cases/clinic/input.json', import.meta.url), 'utf8'));
 
 let server: ReturnType<typeof testServer>;
 let cookie: string;
-let shared: string;
 const call = (path: string, init?: Parameters<typeof server.call>[1]) => server.call(path, init, cookie);
 const RUN = '/api/cases/clinic/runs/r1';
 
@@ -45,14 +43,8 @@ async function start(options: Parameters<typeof testServer>[1] = {}) {
   return run;
 }
 
-beforeEach(() => {
-  shared = mkdtempSync(join(tmpdir(), 'quantum-shared-'));
-  process.env.QUANTUM_HANDOFF_DIR = shared;
-});
 afterEach(() => {
-  delete process.env.QUANTUM_HANDOFF_DIR;
   rmSync(server.root, { recursive: true, force: true });
-  rmSync(shared, { recursive: true, force: true });
 });
 
 describe('model review guard', () => {
@@ -179,23 +171,117 @@ describe('model review guard', () => {
   });
 });
 
-describe('quantum handoff routes', () => {
-  it('sends only an accepted revision, then shows Quantum’s receipt on the run', async () => {
+describe('quantum routes (stage 4.5)', () => {
+  const WHO = { actor: 'reviewer', rationale: 'Checked.' };
+
+  /** Fakes of the two LLM calls; `mode` switches them to a provider failure or a crash. */
+  function fakeDeps() {
+    const state = { mode: 'ok' as 'ok' | 'fail' | 'throw', useCache: [] as (boolean | undefined)[] };
+    const deps: Partial<QuantumDeps> = {
+      proposePartitions: async (_ctx, options) => {
+        state.useCache.push(options.useCache);
+        if (state.mode === 'throw') throw new Error('LLM_API_KEY is not set');
+        if (state.mode === 'fail') return { proposals: [], usage: [], findings: [{ ruleId: 'LLM-HTTP-ERROR', severity: 'blocking', path: '', message: 'HTTP 429' }] };
+        return { proposals: [{ id: 'LLM-01', groups: [['C1'], ['C2', 'C3']], title: null, rationale: null, tradeoff: null, evidenceIds: [] }], findings: [], usage: [] };
+      },
+      proposeCounts: async () => ({ record: null, findings: [], usage: [] }),
+    };
+    return { deps, state };
+  }
+
+  it('records a round on the accepted revision only, and refuses bad bodies and a second record', async () => {
     await start();
-    expect((await call(`${RUN}/quantum-handoff`, { body: { revision: 0 } })).status).toBe(409);
+    expect(await (await call(`${RUN}/quantum`)).json()).toMatchObject({ revision: 0, accepted: false, proposal: null });
+    expect((await call(`${RUN}/quantum/rounds`, { body: WHO })).status).toBe(409);
     expect((await call(`${RUN}/reviews`, { body: { revision: 0, decision: 'accept', comment: 'ok' } })).status).toBe(201);
-    expect((await call(`${RUN}/quantum-handoff`, { body: { revision: 0, extra: 1 } })).status).toBe(400);
 
-    const sent = await call(`${RUN}/quantum-handoff`, { body: { revision: 0 } });
-    expect(sent.status).toBe(201);
-    const { handoff } = await sent.json() as any;
-    expect(handoff.file.startsWith(join(shared, 'inbox'))).toBe(true);
-    expect(existsSync(handoff.file)).toBe(true);
+    const status = await (await call(`${RUN}/quantum`)).json() as any;
+    expect(status).toMatchObject({ accepted: true, currentRound: 1, maxRounds: 5, proposal: { edges: expect.any(Array) } });
+    for (const body of [{}, { actor: 'a' }, { ...WHO, extra: 1 }, { ...WHO, modes: { REL1: 'MAYBE' } }]) {
+      expect((await call(`${RUN}/quantum/rounds`, { body })).status, JSON.stringify(body)).toBe(400);
+    }
+    const unknown = await call(`${RUN}/quantum/rounds`, { body: { ...WHO, modes: { REL9: 'SYNC' } } });
+    expect(unknown.status).toBe(400);
+    expect(await unknown.json()).toMatchObject({ error: expect.stringContaining('REL9') });
+    expect((await call(`${RUN}/quantum/guard`, { body: { groups: [['C1', 'C2', 'C3']] } })).status).toBe(409);
 
-    const status = await (await call(`${RUN}/quantum-status`)).json() as any;
-    expect(status).toMatchObject({ handoff: { handoffId: handoff.handoffId }, receipt: null });
-    const detail = await (await call(RUN)).json() as any;
-    expect(detail.quantum.handoff.handoffId).toBe(handoff.handoffId);
+    const recorded = await call(`${RUN}/quantum/rounds`, { body: { ...WHO, keepShared: { D1: true } } });
+    expect(recorded.status).toBe(201);
+    expect(await recorded.json()).toMatchObject({ rounds: [{ round: 1, analysis: { search: { status: 'OPTIMAL' } }, options: { leader: expect.any(Object) } }] });
+    const again = await call(`${RUN}/quantum/rounds`, { body: WHO });
+    expect(again.status).toBe(409);
+    expect(await again.json()).toMatchObject({ error: expect.stringContaining('already recorded') });
+  });
+
+  it('runs the LLM calls once per round with the run’s cache setting, and maps provider failures to JSON errors', async () => {
+    const { deps, state } = fakeDeps();
+    await start({ quantumDeps: deps });
+    await call(`${RUN}/reviews`, { body: { revision: 0, decision: 'accept', comment: 'ok' } });
+    expect((await call(`${RUN}/quantum/partitions`, { body: {} })).status).toBe(409);
+    await call(`${RUN}/quantum/rounds`, { body: WHO });
+    expect((await call(`${RUN}/quantum/partitions`, { body: { x: 1 } })).status).toBe(400);
+
+    state.mode = 'fail';
+    const failed = await call(`${RUN}/quantum/partitions`, { body: {} });
+    expect(failed.status).toBe(502);
+    expect(await failed.json()).toMatchObject({ error: expect.stringContaining('HTTP 429'), findings: [{ ruleId: 'LLM-HTTP-ERROR' }] });
+    state.mode = 'throw';
+    const crashed = await call(`${RUN}/quantum/partitions`, { body: {} });
+    expect(crashed.status).toBe(503);
+    expect(await crashed.json()).toMatchObject({ error: expect.stringContaining('LLM_API_KEY'), status: 'UNAVAILABLE' });
+
+    state.mode = 'ok';
+    const done = await call(`${RUN}/quantum/partitions`, { body: {} });
+    expect(done.status).toBe(200);
+    expect(state.useCache).toEqual([false, false, false]); // the run was started with useCache: false
+    expect(await done.json()).toMatchObject({ rounds: [{ partitions: { summary: { llmValid: 1 } } }] });
+    expect((await call(`${RUN}/quantum/partitions`, { body: {} })).status).toBe(409);
+
+    const counted = await call(`${RUN}/quantum/count`, { body: {} });
+    expect(counted.status).toBe(200);
+    expect((await counted.json() as any).rounds[0].count.options.length).toBeGreaterThan(0);
+  });
+
+  it('guards, confirms only a fresh guard, starts a new round, and 4.6 takes the confirmed selection', async () => {
+    const run = await start({ quantumDeps: fakeDeps().deps });
+    const characteristics = gold('6-characteristics').output;
+    characteristics.characteristics = characteristics.characteristics.map((c: { quality: string }) => (c.quality === 'performance' ? { ...c, architectural: true } : c));
+    await run.writeJson('6-characteristics/rev-0/output.json', characteristics);
+    await call(`${RUN}/reviews`, { body: { revision: 0, decision: 'accept', comment: 'ok' } });
+    await call(`${RUN}/quantum/rounds`, { body: WHO });
+    await call(`${RUN}/quantum/count`, { body: {} });
+    const groups = [['C1'], ['C2', 'C3']];
+
+    for (const body of [{}, { groups: [] }, { groups: 'C1' }, { groups, baseOption: 'D' }]) {
+      expect((await call(`${RUN}/quantum/guard`, { body })).status, JSON.stringify(body)).toBe(400);
+    }
+    const guarded = await call(`${RUN}/quantum/guard`, { body: { groups } });
+    expect(guarded.status).toBe(200);
+    const { guard } = await guarded.json() as any;
+    expect(guard).toMatchObject({ status: expect.stringMatching(/^PASSED/), digest: expect.any(String) });
+
+    expect((await call(`${RUN}/quantum/selection`, { body: { groups } })).status).toBe(400);
+    const stale = await call(`${RUN}/quantum/selection`, { body: { groups: [['C1', 'C2', 'C3']], ...WHO } });
+    expect(stale.status).toBe(409);
+    expect(await stale.json()).toMatchObject({ error: expect.stringContaining('Run the guard again') });
+    const confirmed = await call(`${RUN}/quantum/selection`, { body: { groups, ...WHO } });
+    expect(confirmed.status).toBe(201);
+    expect(await confirmed.json()).toMatchObject({ selection: { round: 1, groups }, recheck: { status: 'CURRENT' } });
+
+    const style = await call(`${RUN}/style`, { body: {} });
+    expect(style.status).toBe(201);
+    expect(await style.json()).toMatchObject({ profile: { groupsFrom: 'stage_4_5', groups } });
+
+    expect((await call(`${RUN}/quantum/next-round`, { body: { feedback: 'x'.repeat(1501) } })).status).toBe(400);
+    expect((await call(`${RUN}/quantum/next-round`, { body: { feedback: '' } })).status).toBe(400);
+    const next = await call(`${RUN}/quantum/next-round`, { body: { feedback: 'REL3 is asynchronous.' } });
+    expect(next.status).toBe(201);
+    expect(await next.json()).toMatchObject({ currentRound: 2, rounds: [{ round: 1 }, { round: 2, feedback: 'REL3 is asynchronous.' }] });
+    await call(`${RUN}/quantum/rounds`, { body: { ...WHO, modes: { REL3: 'ASYNC' } } });
+    expect((await (await call(`${RUN}/quantum`)).json() as any).recheck.status).toBe('STALE');
+    const refused = await call(`${RUN}/style`, { body: {} });
+    expect(refused.status).toBe(409);
+    expect(await refused.json()).toMatchObject({ error: expect.stringContaining('STALE') });
   });
 });
 
@@ -212,10 +298,10 @@ describe('style routes (stage 4.6)', () => {
     for (const body of [{ groups: [] }, { groups: [[]] }, { groups: 'C1' }, { extra: 1 }]) {
       expect((await call(`${RUN}/style`, { body })).status, JSON.stringify(body)).toBe(400);
     }
-    // No Quantum Studio receipt yet and no groups given.
-    const noReceipt = await call(`${RUN}/style`, { body: {} });
-    expect(noReceipt.status).toBe(409);
-    expect(await noReceipt.json()).toMatchObject({ error: expect.stringContaining('Quantum Studio') });
+    // No confirmed stage 4.5 selection yet and no groups given.
+    const noSelection = await call(`${RUN}/style`, { body: {} });
+    expect(noSelection.status).toBe(409);
+    expect(await noSelection.json()).toMatchObject({ error: expect.stringContaining('no confirmed quantum selection') });
 
     const computed = await call(`${RUN}/style`, { body: { groups } });
     expect(computed.status).toBe(201);

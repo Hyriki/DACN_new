@@ -27,13 +27,13 @@ async function clinicRun(accepted = true): Promise<RunHandle> {
 describe('stage 4.6 on a run', () => {
   it('works only on an accepted revision', async () => {
     const run = await clinicRun(false);
-    await expect(computeStyle('/unused', run, GROUPS, NOW)).rejects.toThrow(/no Human Review "accept"/);
+    await expect(computeStyle(run, GROUPS, NOW)).rejects.toThrow(/no Human Review "accept"/);
     expect(await styleStatus(run)).toMatchObject({ revision: 0, accepted: false, recommendation: null });
   });
 
   it('computes, takes answers on the cards, and records a decision with what it was made on', async () => {
     const run = await clinicRun();
-    const first = await computeStyle('/unused', run, GROUPS, NOW);
+    const first = await computeStyle(run, GROUPS, NOW);
     expect(first.profile).toEqual({ groupsFrom: 'given', groups: GROUPS, notes: [], computedAt: NOW.toISOString() });
     expect(first.recommendation?.state).toBe('RECOMMENDED');
     expect(first.answers).toEqual([]);
@@ -52,14 +52,14 @@ describe('stage 4.6 on a run', () => {
     expect(saved).toMatchObject({ review: { answers: [answer] }, recommendation: { state: 'RECOMMENDED' } });
 
     // A new profile starts without answers; earlier decisions stay.
-    const again = await computeStyle('/unused', run, [['C1', 'C2', 'C3']], NOW);
+    const again = await computeStyle(run, [['C1', 'C2', 'C3']], NOW);
     expect(again.answers).toEqual([]);
     expect(again.decisions).toHaveLength(1);
   });
 
   it('refuses an approval that names no bundle and writes nothing', async () => {
     const run = await clinicRun();
-    await computeStyle('/unused', run, GROUPS, NOW);
+    await computeStyle(run, GROUPS, NOW);
     const refused = await decideStyle(run, { decision: 'HUMAN_APPROVED', l1: null }, NOW);
     expect(refused.ok).toBe(false);
     expect(refused.findings[0]).toMatchObject({ ruleId: 'STEP12-DECISION-INVALID' });

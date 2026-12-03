@@ -1,6 +1,7 @@
 import type { Context, MiddlewareHandler } from 'hono';
 import { z } from 'zod';
 import { MAX_REVIEW_ITERATIONS } from '../pipeline/llm-review.js';
+import { MAX_FEEDBACK_CHARS, RoundReview } from '../pipeline/quantum-run.js';
 
 // Shapes and limits of the request bodies the API accepts. A body that does not fit is answered
 // with 400 (or 413 when too large) and the field it fails on, before a route reads or writes anything.
@@ -18,9 +19,20 @@ export const LlmReviewRequest = z.strictObject({
   maxIterations: z.number().int().min(1).max(MAX_REVIEW_ITERATIONS).optional(),
 });
 
-export const HandoffRequest = z.strictObject({ revision });
+/** Stage 4.5: the round review (pipeline/quantum-proposal.ts); ids are checked against the round by the pipeline. */
+export const QuantumRoundRequest = RoundReview;
+/** Stage 4.5: the LLM calls take nothing from the body. */
+export const QuantumCallRequest = z.strictObject({});
+const QuantumGroups = z.array(z.array(z.string().min(1).max(120)).max(500)).min(1).max(500);
+export const QuantumGuardRequest = z.strictObject({ groups: QuantumGroups, baseOption: z.enum(['A', 'B', 'C']).nullable().optional() });
+export const QuantumSelectionRequest = z.strictObject({
+  groups: QuantumGroups,
+  actor: z.string().trim().min(1).max(100),
+  rationale: z.string().trim().min(1).max(1000),
+});
+export const QuantumNextRoundRequest = z.strictObject({ feedback: z.string().trim().min(1).max(MAX_FEEDBACK_CHARS) });
 
-/** Stage 4.6: quanta by hand (component ids), or none to take Quantum Studio's confirmed choice. */
+/** Stage 4.6: quanta by hand (component ids), or none to take the confirmed stage 4.5 selection. */
 export const StyleRequest = z.strictObject({ groups: z.array(z.array(z.string().max(80)).min(1).max(60)).min(1).max(60).optional() });
 
 /** Only the size limits; the shape of each answer and of the decision is checked by step 12, which reports findings. */
@@ -90,19 +102,19 @@ export function bodySizeGuard(maxBytes = MAX_BODY_BYTES): MiddlewareHandler {
   };
 }
 
-/** One in-flight job per key, plus a minimum gap between starts per user. */
+/** One in-flight model call per key, plus a minimum gap between starts per user. */
 export class InFlight {
   private readonly running = new Set<string>();
   private readonly lastStart = new Map<string, number>();
   constructor(private readonly minGapMs: number, private readonly maxConcurrent: number, private readonly now: () => number = Date.now) {}
 
   /** null when the job may start (and is now counted); otherwise why not. */
-  begin(key: string, user: string): { status: 409 | 429; error: string } | null {
-    if (this.running.has(key)) return { status: 409, error: 'A model review of this run is already in progress.' };
-    if (this.running.size >= this.maxConcurrent) return { status: 409, error: 'The local model is busy with another review. Try again when it has finished.' };
+  begin(key: string, user: string, what = 'model review'): { status: 409 | 429; error: string } | null {
+    if (this.running.has(key)) return { status: 409, error: `A ${what} of this run is already in progress.` };
+    if (this.running.size >= this.maxConcurrent) return { status: 409, error: 'The model is busy with another call. Try again when it has finished.' };
     const last = this.lastStart.get(user);
     if (last !== undefined && this.now() - last < this.minGapMs) {
-      return { status: 429, error: `Wait ${Math.ceil((this.minGapMs - (this.now() - last)) / 1000)} s before starting another review.` };
+      return { status: 429, error: `Wait ${Math.ceil((this.minGapMs - (this.now() - last)) / 1000)} s before starting another model call.` };
     }
     this.running.add(key);
     this.lastStart.set(user, this.now());
