@@ -87,7 +87,11 @@ export interface PatchIds {
   issueIds: readonly string[];
 }
 
-/** Schema of the patch call. Components are named by their id or by one of NEW_KEYS. `unknown` is offered for basis and mode. */
+/**
+ * Schema of the patch call. Components are named by their id or by one of NEW_KEYS. `unknown` is offered for basis.
+ * An added relationship has no `mode` here: with that one enum more, Claude refuses the schema ("compiled grammar is
+ * too large", live run 2026-12-03), so normalize gives it `unknown` (ADR 0005).
+ */
 export function buildPatchSchema(ids: PatchIds) {
   const component = enumOf([...ids.componentIds, ...NEW_KEYS]);
   const existing = enumOf(ids.componentIds);
@@ -100,7 +104,7 @@ export function buildPatchSchema(ids: PatchIds) {
     addResponsibilities: z.array(z.strictObject({ componentId: component, text: z.string(), requirementIds: requirements, basis: Basis, reason: z.string(), issueIds: issues })),
     updateRationales: z.array(z.strictObject({ componentId: existing, boundaryRationale: z.string(), reason: z.string(), issueIds: issues })),
     addRelationships: z.array(
-      z.strictObject({ from: component, to: component, capability: z.string(), requirementIds: requirements, basis: Basis, mode: RelationshipMode, rationale: z.string(), issueIds: issues }),
+      z.strictObject({ from: component, to: component, capability: z.string(), requirementIds: requirements, basis: Basis, rationale: z.string(), issueIds: issues }),
     ),
     dropRelationships: z.array(z.strictObject({ relationshipId: enumOf(ids.relationshipIds), reason: z.string(), issueIds: issues })),
     declined: z.array(z.strictObject({ issueId: enumOf(ids.issueIds), reason: z.string(), question: z.string() })),

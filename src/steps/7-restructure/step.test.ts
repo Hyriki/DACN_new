@@ -155,8 +155,9 @@ describe('contract.ts', () => {
     expect(p.mergeResponsibilities.items.properties.responsibilityId.enum).toEqual(['C1.R1']);
     expect(p.mergeResponsibilities.items.properties.intoResponsibilityId.enum).toEqual(['C1.R1']);
     expect(p.addRelationships.items.properties.basis.enum).toEqual(['explicit', 'inferred', 'unknown']);
-    expect(p.addRelationships.items.properties.mode).toEqual({ type: 'string', enum: ['sync', 'async', 'unknown'] });
-    expect(p.addRelationships.items.required).toContain('mode');
+    // No mode on an added relationship: Claude refuses the grammar with it (ADR 0005); normalize gives unknown.
+    expect(p.addRelationships.items.properties.mode).toBeUndefined();
+    expect(p.addRelationships.items.required).not.toContain('mode');
     expect(p.declined.items.properties.issueId.enum).toEqual(ISSUE_IDS);
     expect(p.addResponsibilities.items.properties.issueIds.items.enum).toEqual(ISSUE_IDS);
   });

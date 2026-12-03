@@ -12,7 +12,7 @@ const PATCH_SYSTEM = `You revise the first logical component model of a software
 
 ${PIPELINE_CONTEXT}
 
-${definitions('component', 'responsibility', 'dependency', 'basis', 'mode')}
+${definitions('component', 'responsibility', 'dependency', 'basis')}
 
 ${BOUNDARY_CRITERIA}
 
@@ -22,7 +22,7 @@ Answer with these lists; any of them may be empty:
 - \`mergeResponsibilities\`: a responsibility that states the same obligation as another one, in the same or another component. It is removed; the one named in \`intoResponsibilityId\` stays unchanged and takes over its mappings.
 - \`addResponsibilities\`: a missing responsibility: one short sentence, the requirements it rests on, and \`basis\` as defined above. Only an obligation that no listed responsibility of any component states yet: check them all first.
 - \`updateRationales\`: a new boundary rationale for an existing component whose operations or responsibilities change.
-- \`addRelationships\`: a missing dependency: \`from\` needs the capability that \`to\` provides. Add one only when an issue shows that a responsibility of \`from\` cannot be carried out without \`to\`. A rule about who may act or which data someone may see does not by itself make one component depend on another. At most one per ordered pair; never one that already exists. \`basis\` and \`mode\` as defined above.
+- \`addRelationships\`: a missing dependency: \`from\` needs the capability that \`to\` provides. Add one only when an issue shows that a responsibility of \`from\` cannot be carried out without \`to\`. A rule about who may act or which data someone may see does not by itself make one component depend on another. At most one per ordered pair; never one that already exists. \`basis\` as defined above.
 - \`dropRelationships\`: a listed dependency the model does not need: no responsibility of \`from\` needs what \`to\` provides, or another dependency already carries it.
 - \`declined\`: an issue you do not act on, with the reason. When the issue needs a business fact that the input and the answers do not give (what happens when something fails, who may do something, which limit applies), the BA must supply it: write one question for the BA in \`question\` and change nothing for that issue. Otherwise leave \`question\` empty, for example for a proposal whose trade-offs outweigh its benefit.
 
