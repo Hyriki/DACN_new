@@ -29,7 +29,7 @@ export function QuantumCountSheet({ count }: { count: QuantumCount }) {
         {chosen && <p role="status" className={cx('m-0 border-l-2 pl-2', chosen.state === 'STALE' ? 'border-wait' : 'border-accent')}>
           <strong>{chosen.state === 'STALE' ? 'Chosen on an older architecture, re-check: ' + (chosen.recheck_status ?? '') : 'Chosen'}</strong>
           {' '}{chosen.option ?? 'edited'}{chosen.modified ? ' (edited)' : ''} · k={chosen.k} · score {chosen.score} · guard {chosen.guard_status} · {chosen.actor}: {chosen.rationale}
-          {(chosen.recheck_findings ?? []).map((line) => <span key={line} className="block text-ink-2">• {line}</span>)}
+          {(chosen.recheck_findings ?? []).map((line, i) => <span key={`${i}:${line}`} className="block text-ink-2">• {line}</span>)}
         </p>}
         <div className="overflow-x-auto">
           <table className="w-full border-collapse">
@@ -41,7 +41,7 @@ export function QuantumCountSheet({ count }: { count: QuantumCount }) {
               </tr>
             </thead>
             <tbody>
-              {count.options.map((row) => <tr key={row.option} className={cx('border-b border-line align-top', chosen?.option === row.option && 'bg-accent-soft')}>
+              {count.options.map((row, r) => <tr key={`${r}:${row.option}`} className={cx('border-b border-line align-top', chosen?.option === row.option && 'bg-accent-soft')}>
                 <td className="py-1 pr-2 font-mono">{row.option}</td>
                 <td className="pr-2 font-mono">{row.k}</td>
                 <td className="pr-2">
@@ -60,10 +60,10 @@ export function QuantumCountSheet({ count }: { count: QuantumCount }) {
         <details>
           <summary className="cursor-pointer text-tag uppercase text-muted">LLM proposals and Chapter 4 criteria ({count.proposals.length})</summary>
           <ul className="m-0 mt-1 grid gap-1 pl-4">
-            {count.proposals.map((row) => <li key={row.llm_count}>
+            {count.proposals.map((row, p) => <li key={`${p}:${row.llm_count}`}>
               <span className="font-mono">k={row.llm_count}</span> {row.rationale} <span className="text-ink-2">Guard: {row.guard_reason}</span>
-              {row.checks.map((check) => <span key={check} className="block text-ink-2">⚠ {check}</span>)}
-              {row.criteria.map((item) => <span key={item.rule_id} className="block">
+              {row.checks.map((check, i) => <span key={`${i}:${check}`} className="block text-ink-2">⚠ {check}</span>)}
+              {row.criteria.map((item, i) => <span key={`${i}:${item.rule_id}`} className="block">
                 <span className="font-mono text-tag">{item.rule_id}</span> {item.assessment}
                 {item.evidence_ids.length ? <span className="font-mono text-tag text-muted"> [{item.evidence_ids.join(', ')}]</span> : null}
               </span>)}
