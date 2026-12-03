@@ -25,8 +25,9 @@ fact, and nothing is decided without the reviewer.
 
 > **Status.** Stages 4.2 (requirement analysis and clarification) and 4.3 (initial component model) of the design
 > are implemented end to end. The style-selection engine of stage 4.6 runs from the command line on a quantum
-> profile (`pnpm style`). Stages 4.4 (advisory LLM review), 4.5 (Quantum Studio handoff) and 4.6 (style
-> recommendation on the accepted revision) run as unreleased previews; stages 4.4–4.8 are shown as locked in the UI.
+> profile (`pnpm style`). Stages 4.4 (advisory LLM review), 4.5 (quantum identification: reviewed rounds,
+> candidates and a confirmed selection) and 4.6 (style recommendation on the accepted revision) run as unreleased previews;
+> stages 4.4–4.8 are shown as locked in the UI.
 
 ## Contents
 
@@ -94,6 +95,7 @@ flowchart LR
 | `7-restructure` | Patch operations on the model; loops back to 5–6 at most twice | ✓ | 4.3.5 |
 | `8-render` | Model → PlantUML → SVG; checks the drawing against the model | – | 4.3.6 |
 | `9-review` | Accept / reject a revision with a comment, appended per revision | – | 4.3.6 |
+| `11-quantum` | Groups the accepted revision's components into quanta: reviewed rounds, five-axis solver, LLM partitions and quantum count, guard, confirmed selection ([ADR 0006](docs/adr/0006-quantum-stage-in-repo.md)) | ✓ | 4.5 |
 | `12-style` | From a quantum profile: top 3 system styles (L1), one style per quantum (L2) each, ranked bundles, review cards, decision | – | 4.6 |
 
 Every LLM step follows the same contract: **prompt → strict JSON Schema call → normalize → validate per record →
@@ -163,8 +165,8 @@ stores and local-transaction must-links between them — without an LLM:
 ```bash
 pnpm style knowledge/style-selection/worked-example/quanta.json                    # report §5, 4 quanta
 pnpm style <quanta.json> --review <answers.json> --decide <decision.json>          # L2-V answers, then approve
-pnpm style --run clinic/<run id>                                                   # profile from a run and its Quantum Studio choice
-pnpm style --run clinic/<run id> --groups '[["C1","C4"],["C2"],["C3"]]'             # quanta by hand, before a receipt exists
+pnpm style --run clinic/<run id>                                                   # profile from a run and its confirmed 4.5 selection
+pnpm style --run clinic/<run id> --groups '[["C1","C4"],["C2"],["C3"]]'             # quanta by hand, before a selection exists
 ```
 
 It writes `input.json`, `output.json` (weights, L1 ranking, bundles, review cards, diagnostics), `findings.json`
@@ -176,12 +178,11 @@ explains every number it prints, in plain words, on the worked example.
 > **Graphviz** (`brew install graphviz`) gives step 8 the `dot` layout. Without it step 8 falls back to `smetana`
 > and records the finding `STEP8-LAYOUT-FALLBACK`. `pnpm test` needs neither a database nor an LLM.
 
-> **Stage 4.4 and 4.5 settings.** The advisory LLM review (4.4) uses the same `LLM_*` settings. With Ollama or
-> another local server, set `LLM_CONTEXT_TOKENS` to the server's context window (default 16384) and start Ollama with
-> `OLLAMA_CONTEXT_LENGTH` at least as large; a cloud provider needs neither (the review assumes 128000 tokens unless
-> `LLM_CONTEXT_TOKENS` says otherwise). The 4.5 handoff writes to `QUANTUM_HANDOFF_DIR`, default
-> `<repo>/../.runtime/quantum-handoff` — outside this repository, and only where Quantum Studio reads it when the two
-> repositories sit side by side; set it otherwise.
+> **Stage 4.4 and 4.5 settings.** The advisory LLM review (4.4) and the two LLM calls of 4.5 (partitions, quantum
+> count) use the same `LLM_*` settings. With Ollama or another local server, set `LLM_CONTEXT_TOKENS` to the server's
+> context window (default 16384) and start Ollama with `OLLAMA_CONTEXT_LENGTH` at least as large; a cloud provider
+> needs neither (the review assumes 128000 tokens unless `LLM_CONTEXT_TOKENS` says otherwise). Stage 4.5 needs
+> nothing else: it runs in this repository, without Quantum Studio or Python.
 
 ## Evaluation
 
@@ -324,6 +325,9 @@ the directory it is given; the pipeline stores them after every step under the s
   diagram.puml, diagram.svg
   answers.json           answers the Solution Architect picked or typed in the UI
   9-review/reviews.json  accept/reject decisions, append-only
+  11-quantum/rev-<n>/    stage 4.5 on an accepted revision: proposal.json, rounds.json (feedback history),
+                         round-<r>/{review,problem,analysis,options,guard}.json, round-<r>/partitions/ and
+                         round-<r>/count/ (the LLM calls' own artefacts), selection.json
 ```
 
 - **Read a step's artefacts in the order above — the first wrong one tells you where to fix.**
@@ -355,6 +359,10 @@ the directory it is given; the pipeline stores them after every step under the s
 | Review blocked or recorded wrongly | `9-review/<time>/findings.json` | `steps/9-review/rules.ts` |
 | A style score differs from the report's engine | `out/style/<system>/output.json` (`l1[].contributions`) | data or parameter: `knowledge/style-selection/`; pooling: `steps/12-style/evidence.ts`; gate, L1, L2, bundle: `steps/12-style/rank.ts` |
 | Weights, review cards or the decision wrong | `out/style/<system>/output.json`, `findings.json` | `steps/12-style/step.ts`, by `STEP12-` rule ID |
+| Stage 4.5 proposal wrong (an edge, store or label missing, a wrong mode or ISO characteristic) | `11-quantum/rev-<n>/proposal.json`, then `round-<r>/review.json` | `pipeline/quantum-proposal.ts` (from the run's artefacts, the ISO/IEC 25010 table, applying a review) |
+| Stage 4.5 round refused, or options, guard or selection wrong | `/api/cases/<case>/runs/<run>/quantum`, then `round-<r>/problem.json`, `analysis.json`, `options.json`, `guard.json` | rounds, LLM calls, selection: `pipeline/quantum-run.ts`; problem clean-up: `steps/11-quantum/normalize.ts`; solver: `steps/11-quantum/solver.ts`; count options: `steps/11-quantum/count.ts`; guard and recheck: `steps/11-quantum/guard.ts` |
+| Stage 4.5 screen wrong or refusing | `/api/cases/<case>/runs/<run>/quantum` | wrong response: `pipeline/quantum-run.ts`, `pipeline/quantum-proposal.ts`; right response: `web/src/screens/11-quantum/` (the track's 4.5 stations: `web/src/pipeline/quantum.ts`) |
+| Stage 4.6 refuses a run's 4.5 selection, or takes the wrong quanta, modes or stores | `11-quantum/rev-<n>/selection.json`, the selection round's `problem.json` | `pipeline/style-profile.ts`; STALE: `pipeline/quantum-run.ts` `confirmedQuantum` |
 | Stage 4.6 screen wrong or refusing | `/api/cases/<case>/runs/<run>/style`, the run's `12-style/rev-<n>/` artefacts | wrong response: `pipeline/style-run.ts`, `pipeline/style-profile.ts`; right response: `web/src/screens/12-style/` |
 | A step ran but its artefacts are not in the database | table `artefacts` | `store/scratch.ts`, then `store/pg-run-store.ts` |
 | Run history missing or wrong columns | `/api/cases/<case>/history` | `server/run-view.ts`, then `web/src/screens/history/` |
@@ -415,11 +423,11 @@ replay is how a run is made repeatable.
 
 - Implemented: report stages 4.2–4.3, from requirements to a reviewed initial component diagram, and the style
   selection engine of 4.6, on a hand-written quantum profile or on one built from a run (`pnpm style --run`).
-  4.4 (advisory LLM review), 4.5 (handoff to Quantum Studio) and 4.6 (style recommendation, review cards and
-  decision, on a run's accepted revision) run as unreleased previews; integration and the deployment diagram are
-  not implemented. 4.6 also runs from the command line. Its profile
-  takes the quanta Quantum Studio confirmed, step 6's needs per quantum, each relationship's mode and each data
-  item's store policy (ADR 0005). Step 6 qualities such as security or data_integrity are not in the style
+  4.4 (advisory LLM review), 4.5 (quantum identification: round review, candidates, guarded selection) and
+  4.6 (style recommendation, review cards and decision, on a run's accepted revision) run as unreleased previews;
+  integration and the deployment diagram are not implemented. 4.6 also runs from the command line. Its profile
+  takes the quanta of the confirmed 4.5 selection (only while it is CURRENT), step 6's needs per quantum, and the
+  edge modes and confirmed stores of that round's reviewed problem (ADR 0005, ADR 0006). Step 6 qualities such as security or data_integrity are not in the style
   vocabulary; 4.6 reports them as `STEP12-UNKNOWN-CHARACTERISTIC`.
 - Clarification blocks downstream work by batch of questions rather than by scope; resume works per step, not per
   record; review accepts or rejects a whole revision with a comment rather than conditionally.

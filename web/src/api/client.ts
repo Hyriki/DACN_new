@@ -1,6 +1,6 @@
 import type {
-  CaseBrief, Finding, Job, LlmReviewArtifact, Providers, QuantumStatus, ReviewAnswer, RunBrief, RunDetail, RunHistory, StyleDecisionRequest,
-  StyleDecisionResult, StyleStatus, User,
+  CaseBrief, Finding, GuardResponse, Job, LlmReviewArtifact, OptionLabel, Providers, QuantumStatus, ReviewAnswer, RoundReviewBody, RunBrief,
+  RunDetail, RunHistory, StyleDecisionRequest, StyleDecisionResult, StyleStatus, User,
 } from './types';
 
 // Every call the UI makes to src/server/app.ts. A screen shows something wrong while the response
@@ -75,13 +75,24 @@ export const api = {
   /** The guarded review loop on the local model; maxIterations 1-4 (default 3). */
   llmReview: (caseName: string, run: string, body: { revision: number; maxIterations?: number }) =>
     request<{ artifact: LlmReviewArtifact; error?: string }>(`${runBase(caseName, run)}/llm-review`, { body }),
-  /** Builds the package on the server and puts it in Quantum Studio's inbox folder. */
-  quantumHandoff: (caseName: string, run: string, body: { revision: number }) =>
-    request<{ handoff: NonNullable<QuantumStatus['handoff']> }>(`${runBase(caseName, run)}/quantum-handoff`, { body }),
-  quantumStatus: (caseName: string, run: string) => request<QuantumStatus>(`${runBase(caseName, run)}/quantum-status`),
+  /** Stage 4.5 on the run's accepted revision: the current round's prefill, every round, the selection and its recheck. */
+  quantum: (caseName: string, run: string) => request<QuantumStatus>(`${runBase(caseName, run)}/quantum`),
+  /** Records the current round's review (steps 2-5); the server runs the solver at once. */
+  quantumRound: (caseName: string, run: string, body: RoundReviewBody) => request<QuantumStatus>(`${runBase(caseName, run)}/quantum/rounds`, { body }),
+  /** One LLM call proposing partitions, once per round; slow (10-40 s). */
+  quantumPartitions: (caseName: string, run: string) => request<QuantumStatus>(`${runBase(caseName, run)}/quantum/partitions`, { body: {} }),
+  /** One LLM call proposing quantum counts, once per round; slow (10-40 s). */
+  quantumCount: (caseName: string, run: string) => request<QuantumStatus>(`${runBase(caseName, run)}/quantum/count`, { body: {} }),
+  /** The guard on a partition; the latest one of the round is the one a confirmation must match. */
+  quantumGuard: (caseName: string, run: string, body: { groups: string[][]; baseOption?: OptionLabel | null }) =>
+    request<GuardResponse>(`${runBase(caseName, run)}/quantum/guard`, { body }),
+  quantumSelection: (caseName: string, run: string, body: { groups: string[][]; actor: string; rationale: string }) =>
+    request<QuantumStatus>(`${runBase(caseName, run)}/quantum/selection`, { body }),
+  quantumNextRound: (caseName: string, run: string, feedback: string) =>
+    request<QuantumStatus>(`${runBase(caseName, run)}/quantum/next-round`, { body: { feedback } }),
   /** Stage 4.6 on the run's accepted revision: its profile, recommendation, answers and decisions. */
   style: (caseName: string, run: string) => request<StyleStatus>(`${runBase(caseName, run)}/style`),
-  /** A new profile and recommendation; without `groups` the quanta are Quantum Studio's confirmed choice. Answers start empty. */
+  /** A new profile and recommendation; without `groups` the quanta are stage 4.5's confirmed selection. Answers start empty. */
   computeStyle: (caseName: string, run: string, groups?: string[][]) =>
     request<StyleStatus>(`${runBase(caseName, run)}/style`, { body: groups ? { groups } : {} }),
   /** The whole list of review card answers; it replaces the one before. */

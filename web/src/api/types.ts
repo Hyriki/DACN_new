@@ -1,9 +1,8 @@
 // What src/server/app.ts returns about cases and runs. The server hands out what the pipeline
 // stored, so screens read every field defensively. The records of the steps are in records.ts;
-// runs, the 4.4 review, the 4.5 Quantum handoff and 4.6 style are in types/, all re-exported from here.
+// runs, the 4.4 review, 4.5 quantum and 4.6 style are in types/, all re-exported from here.
 
 import type { Answer, Issue } from './records';
-import type { QuantumStatus } from './types/quantum';
 import type { LlmReviewArtifact } from './types/review';
 import type { Finding, Job, Model, RunBrief, RunSummary, Review } from './types/run';
 
@@ -25,8 +24,6 @@ export interface RunDetail extends RunBrief {
   reviews: Review[];
   /** Advisory model output for the exact current revision; never a Human Review decision. */
   llmReview: LlmReviewArtifact | null;
-  /** The Quantum handoff of this run and Quantum Studio's receipt; null before anything was sent. */
-  quantum?: QuantumStatus | null;
   log: string;
   job: Job | null;
 }

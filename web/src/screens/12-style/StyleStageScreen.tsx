@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import type { QuantumStatus } from '../../api/types';
 import { Loading, Scroll } from '../../layout/Page';
 import { useRun } from '../../run/context';
 import { Button, Empty, NotReleased, PageHead, Spinner } from '../../ui';
@@ -11,10 +12,11 @@ import { StyleReadiness } from './StyleReadiness';
 import { useStyle } from './useStyle';
 
 // Stage 4.6, a preview: the style recommendation of the accepted revision. (1) compute it, with the quanta
-// Quantum Studio confirmed or grouped by hand, (2) read the result, (3) answer the review cards, (4) decide.
+// stage 4.5 confirmed or grouped by hand, (2) read the result, (3) answer the review cards, (4) decide.
 // Code only on the server (src/pipeline/style-run.ts); nothing here calls an LLM.
 
-export function StyleStageScreen() {
+/** `quantum`: GET .../quantum, held by app/RunScreen.tsx for the track and the 4.5 screen. */
+export function StyleStageScreen({ quantum }: { quantum: QuantumStatus | null }) {
   const { detail, go } = useRun();
   const style = useStyle();
   const { status } = style;
@@ -55,7 +57,7 @@ export function StyleStageScreen() {
             {rec && <ReviewCards key={computed} rec={rec} saved={status.answers} groups={groups} names={names} style={style} />}
           </div>
           <aside className="flex min-w-0 flex-col gap-3.5">
-            <QuantaPanel status={status} names={names} style={style} />
+            <QuantaPanel status={status} names={names} style={style} quantum={quantum} />
             {rec && <StyleFindings findings={status.findings} />}
             {rec && <DecisionPanel key={computed} rec={rec} decisions={status.decisions} style={style} />}
           </aside>

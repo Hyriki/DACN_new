@@ -1,22 +1,32 @@
 import { describe, expect, it } from 'vitest';
-import type { RunDetail } from '../api/types';
+import type { QuantumStatus, RoundView, RunDetail } from '../api/types';
 import { buildTrack } from './track';
 import { built, detail } from './track.fixtures';
 import { resolveView } from './views';
 
 // The stages that are not released: 4.4, 4.5 and 4.6 as previews, folded or spread into their steps.
 
+/** GET .../quantum of revision 1, accepted, with `rounds` (recorded or not) and an optional selection state. */
+const quantumStatus = (rounds: { recorded: boolean; feedback?: string }[], selection: 'CURRENT' | 'STALE' | null = null): QuantumStatus => ({
+  revision: 1, accepted: true, reason: null, maxRounds: 5, currentRound: rounds.length, proposal: null,
+  rounds: rounds.map((r, i) => ({ round: i + 1, startedAt: null, feedback: r.feedback ?? null, review: r.recorded ? {} : null }) as RoundView),
+  selection: selection ? { round: 1, groups: [['C1']] } as QuantumStatus['selection'] : null,
+  recheck: selection === 'STALE' ? { status: 'STALE', guard: {} as never } : selection ? { status: 'CURRENT', guard: null } : null,
+});
+
 describe('buildTrack, unreleased stages', () => {
-  it('unlocks the Quantum handoff only after acceptance of the exact current revision', () => {
+  it('unlocks stage 4.5 only after acceptance of the exact current revision', () => {
     const reviewed = detail({
       ...built,
       reviews: [{ id: 'REV-1', revision: 1, decision: 'accept', comment: 'Reviewed', reviewedAt: '2026-12-01T00:00:00Z', stopped: 'no_issues', openIssueIds: [] }],
     });
     const t = buildTrack(reviewed, 'stage-4.5', 5);
     expect(t.stations.find((s) => s.id === 'stage-4.4')).toMatchObject({ status: 'available', sub: 'accepted · no LLM review', view: 'stage-4.4' });
-    expect(t.stations.find((s) => s.id === 'stage-4.5-handoff')).toMatchObject({ status: 'available', view: 'stage-4.5-handoff', selected: true });
+    expect(t.stations.find((s) => s.id === 'stage-4.5-review')).toMatchObject({ status: 'available', view: 'stage-4.5-review', selected: true });
     expect(t.stations.find((s) => s.id === 'stage-4.6')).toMatchObject({ status: 'available', sub: 'group quanta by hand', preview: true });
     expect(t.stations.find((s) => s.id === 'stage-4.7')?.status).toBe('locked');
+    expect(buildTrack(detail(built), 'stage-4.5', 5).stations.filter((s) => s.id.startsWith('stage-4.5-')).map((s) => [s.status, s.sub]))
+      .toEqual([['locked', 'accept in 4.4 first'], ['locked', 'accept in 4.4 first']]);
   });
 
   it('folds 4.4 into done only when the accepted revision has a usable LLM review', () => {
@@ -31,42 +41,36 @@ describe('buildTrack, unreleased stages', () => {
     expect(stage44({ reviews: [{ ...accepted[0]!, decision: 'reject' }], llmReview: review('PROPOSED') })).toMatchObject({ status: 'failed' });
   });
 
-  it('spreads 4.5 into six Quantum actions and marks one done only when a record says so', () => {
+  it('spreads 4.5 into review and candidates per round, from GET .../quantum', () => {
     const accepted = [{ id: 'REV-1', revision: 1, decision: 'accept' as const, comment: null, reviewedAt: '2026-12-01T00:00:00Z', stopped: 'no_issues', openIssueIds: [] }];
     const reviewed = detail({ ...built, reviews: accepted });
-    const t = buildTrack(reviewed, 'stage-4.5-interactions', 5);
-    const quantum = (track: ReturnType<typeof buildTrack>) => track.stations.filter((s) => s.id.startsWith('stage-4.5-'));
-    expect(quantum(t).map((s) => s.name)).toEqual(['Handoff', 'Mapping', 'Interactions', 'Quality', 'Constraints', 'Candidates']);
-    expect(quantum(t).map((s) => s.status)).toEqual(['available', 'idle', 'idle', 'idle', 'idle', 'idle']);
-    expect(t.stations.find((s) => s.id === 'stage-4.5-interactions')).toMatchObject({ selected: true, sub: 'after handoff' });
-    expect(resolveView('stage-4.5-quality', reviewed)).toBe('stage-4.5-quality');
+    const quantum = (status: QuantumStatus | null, view = 'stage-4.5') => buildTrack(reviewed, view as any, 5, status).stations.filter((s) => s.id.startsWith('stage-4.5-'));
+    expect(quantum(null).map((s) => s.name)).toEqual(['Review', 'Candidates']);
+    expect(quantum(null).map((s) => [s.status, s.sub])).toEqual([['available', 'round 1 · review'], ['idle', 'after the review']]);
+    expect(resolveView('stage-4.5-candidates', reviewed)).toBe('stage-4.5-candidates');
 
-    const handoff = { handoffId: 'h1', revision: 1, reviewId: 'REV-1', packageSha256: 'a'.repeat(64), bytes: 10, sentAt: '2026-12-01T01:00:00Z', artefactPath: 'p' };
-    const sent = detail({ ...built, reviews: accepted, quantum: { handoff, receipt: null, receiptError: null, shaMatches: null } });
-    expect(quantum(buildTrack(sent, 'stage-4.5', 5)).map((s) => s.status)).toEqual(['done', 'waiting', 'waiting', 'waiting', 'waiting', 'waiting']);
+    const recorded = quantum(quantumStatus([{ recorded: true }]));
+    expect(recorded.map((s) => [s.status, s.sub, s.selected])).toEqual([['done', 'round 1 recorded', false], ['available', 'round 1 · candidates', true]]);
+    expect(quantum(quantumStatus([{ recorded: true }], 'CURRENT')).map((s) => s.sub)).toEqual(['round 1 recorded', 'selection confirmed']);
 
-    const receipt = (stages: ('IMPORTED' | 'REVIEWED' | 'OPTIMIZED')[]) => ({
-      handoff_id: 'h1', stage: stages.at(-1)!, updated_at: 'x', events: stages.map((stage) => ({ stage, at: 'x' })),
-      optimizer: stages.includes('OPTIMIZED') ? { candidates: 3, recommended_candidate: 'P001' } : null,
-    });
-    const imported = detail({ ...built, reviews: accepted, quantum: { handoff, receipt: receipt(['IMPORTED']), receiptError: null, shaMatches: true } });
-    expect(quantum(buildTrack(imported, 'stage-4.5', 5)).map((s) => s.status)).toEqual(['done', 'available', 'available', 'available', 'available', 'idle']);
-    const done = detail({ ...built, reviews: accepted, quantum: { handoff, receipt: receipt(['IMPORTED', 'REVIEWED', 'OPTIMIZED']), receiptError: null, shaMatches: true } });
-    const finished = buildTrack(done, 'stage-4.5', 5);
-    expect(quantum(finished).map((s) => s.status)).toEqual(['done', 'done', 'done', 'done', 'done', 'done']);
-    expect(quantum(finished).at(-1)!.sub).toBe('lead P001 · ↻ feedback');
-    expect(finished.loop).toEqual({ from: finished.stations.findIndex((s) => s.id === 'stage-4.5-mapping'), to: finished.stations.findIndex((s) => s.id === 'stage-4.5-candidates'), label: '↻ feedback loop' });
+    // Feedback opens round 2: its review is open again and the candidates wait for it.
+    const round2 = quantumStatus([{ recorded: true }, { recorded: false, feedback: 'REL3 is ASYNC' }]);
+    expect(quantum(round2).map((s) => [s.status, s.sub])).toEqual([['available', 'round 2 · review'], ['idle', 'after the review']]);
+    const looped = buildTrack(reviewed, 'stage-4.5', 5, round2);
+    expect(looped.loop).toEqual({ from: looped.stations.findIndex((s) => s.id === 'stage-4.5-review'), to: looped.stations.findIndex((s) => s.id === 'stage-4.5-candidates'), label: '↻ feedback · round 2' });
+    expect(quantum(quantumStatus([{ recorded: true }, { recorded: true }], 'STALE')).map((s) => [s.status, s.sub])).toEqual([['done', 'round 2 recorded'], ['waiting', 'selection stale']]);
 
-    // Feedback at step 6 opens round 2: steps 2–5 are open again, step 6 waits for the new review.
-    const round2 = { ...receipt(['IMPORTED', 'REVIEWED', 'OPTIMIZED']), round: 2, stage: 'ROUND_STARTED' as const };
-    round2.events.push({ stage: 'ROUND_STARTED', at: 'x', round: 2, reason: 'REL2 nên ASYNC' } as any);
-    const looped = buildTrack(detail({ ...built, reviews: accepted, quantum: { handoff, receipt: round2, receiptError: null, shaMatches: true } }), 'stage-4.5', 5);
-    expect(quantum(looped).map((s) => s.status)).toEqual(['done', 'available', 'available', 'available', 'available', 'idle']);
-    expect(looped.loop?.label).toBe('↻ feedback · round 2');
+    // Folded, the stage says where the round is.
+    const folded = (status: QuantumStatus | null) => buildTrack(reviewed, 'result', 5, status).stations.find((s) => s.id === 'stage-4.5');
+    expect(folded(null)).toMatchObject({ status: 'available', sub: 'review round 1' });
+    expect(folded(quantumStatus([{ recorded: true }]))).toMatchObject({ status: 'available', sub: 'round 1 · candidates' });
+    expect(folded(round2)).toMatchObject({ sub: 'round 2 · review' });
+    expect(folded(quantumStatus([{ recorded: true }], 'CURRENT'))).toMatchObject({ status: 'done', sub: 'selection confirmed' });
+    expect(folded(quantumStatus([{ recorded: true }, { recorded: true }], 'STALE'))).toMatchObject({ status: 'waiting', sub: 'selection stale' });
+    expect(buildTrack(detail(built), 'result', 5).stations.find((s) => s.id === 'stage-4.5')).toMatchObject({ status: 'idle', sub: 'accept in 4.4 first' });
 
-    // A package of an older revision does not count for the current one.
-    const stale = detail({ ...built, reviews: accepted, quantum: { handoff: { ...handoff, revision: 0 }, receipt: receipt(['IMPORTED', 'REVIEWED', 'OPTIMIZED']), receiptError: null, shaMatches: true } });
-    expect(quantum(buildTrack(stale, 'stage-4.5', 5))[0]!.status).toBe('available');
+    // A status of an older revision does not count for the current one.
+    expect(folded({ ...quantumStatus([{ recorded: true }], 'CURRENT'), revision: 0 })).toMatchObject({ sub: 'review round 1' });
   });
 
   it('spreads 4.4 into LLM review then Human review, opening each as its record appears', () => {
@@ -86,10 +90,10 @@ describe('buildTrack, unreleased stages', () => {
     const accepted = [{ id: 'REV-1', revision: 1, decision: 'accept' as const, comment: null, reviewedAt: 'x', stopped: 'no_issues', openIssueIds: [] }];
     expect(style(detail({ ...built, reviews: [{ ...accepted[0]!, decision: 'reject' }] }))).toMatchObject({ status: 'failed', sub: 'revise DACN first' });
     expect(style(detail({ ...built, reviews: accepted }))).toMatchObject({ status: 'available', sub: 'group quanta by hand' });
-    const handoff = { handoffId: 'h1', revision: 1, reviewId: 'REV-1', packageSha256: 'a', bytes: 1, sentAt: 'x', artefactPath: 'p' };
-    const selection = { state: 'CONFIRMED', groups: [['C1'], ['C2']] } as any;
-    const receipt = { handoff_id: 'h1', stage: 'OPTIMIZED' as const, updated_at: 'x', events: [], optimizer: { candidates: 1, quantum_count: { proposals: [], options: [], selection } } };
-    expect(style(detail({ ...built, reviews: accepted, quantum: { handoff, receipt, receiptError: null, shaMatches: true } }))).toMatchObject({ sub: 'quanta confirmed · compute' });
+    const confirmed = buildTrack(detail({ ...built, reviews: accepted }), 'stage-4.6', 5, quantumStatus([{ recorded: true }], 'CURRENT'));
+    expect(confirmed.stations.find((s) => s.id === 'stage-4.6')).toMatchObject({ sub: 'quanta confirmed · compute' });
+    const stale = buildTrack(detail({ ...built, reviews: accepted }), 'stage-4.6', 5, quantumStatus([{ recorded: true }], 'STALE'));
+    expect(stale.stations.find((s) => s.id === 'stage-4.6')).toMatchObject({ sub: 'group quanta by hand' });
   });
 
   it('draws 4.4, 4.5 and 4.6 as previews of unreleased stages: reachable, with the lock', () => {

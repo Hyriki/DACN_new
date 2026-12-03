@@ -1,0 +1,456 @@
+{
+  "case": "infeasible_transitive_abcde",
+  "produced_by": "make_parity.py: tests/test_studio_conflicts.py::test_transitive_and_independent_conflicts_return_every_minimal_repair (INFEASIBLE)",
+  "preferences": {
+    "sync": 3,
+    "data": 6,
+    "async_seam": 1,
+    "characteristics": 2
+  },
+  "input": {
+    "architecture": {
+      "input_origin": "UNCLASSIFIED",
+      "components": [
+        {
+          "id": "A",
+          "name": "Module A",
+          "characteristics": [],
+          "characteristic_requirements": {}
+        },
+        {
+          "id": "B",
+          "name": "Module B",
+          "characteristics": [],
+          "characteristic_requirements": {}
+        },
+        {
+          "id": "C",
+          "name": "Module C",
+          "characteristics": [],
+          "characteristic_requirements": {}
+        },
+        {
+          "id": "D",
+          "name": "Module D",
+          "characteristics": [],
+          "characteristic_requirements": {}
+        },
+        {
+          "id": "E",
+          "name": "Module E",
+          "characteristics": [],
+          "characteristic_requirements": {}
+        }
+      ],
+      "interactions": [
+        {
+          "source": "B",
+          "target": "C",
+          "mode": "SYNC",
+          "weight": 1,
+          "local_transaction": true,
+          "basis": "Local transaction one",
+          "cases": [],
+          "review_policy": {
+            "protected": false,
+            "change_cost": 1
+          },
+          "evidence": null
+        },
+        {
+          "source": "D",
+          "target": "E",
+          "mode": "SYNC",
+          "weight": 1,
+          "local_transaction": true,
+          "basis": "Local transaction two",
+          "cases": [],
+          "review_policy": {
+            "protected": false,
+            "change_cost": 1
+          },
+          "evidence": null
+        }
+      ],
+      "stores": [
+        {
+          "id": "DB",
+          "name": "Shared DB",
+          "members": [
+            "A",
+            "B"
+          ],
+          "policy": "KEEP_SHARED",
+          "weight": 1,
+          "basis": "Same store",
+          "review_policy": {
+            "protected": false,
+            "change_cost": 1
+          }
+        }
+      ],
+      "keep_apart": [
+        {
+          "left": "A",
+          "right": "C",
+          "basis": "Isolate A/C",
+          "review_policy": {
+            "protected": false,
+            "change_cost": 1
+          },
+          "evidence": null
+        },
+        {
+          "left": "D",
+          "right": "E",
+          "basis": "Isolate D/E",
+          "review_policy": {
+            "protected": false,
+            "change_cost": 1
+          },
+          "evidence": null
+        }
+      ],
+      "requirements": [],
+      "quality_scenarios": [],
+      "interaction_contracts": [],
+      "ownership_decisions": []
+    }
+  },
+  "expected": {
+    "analysis": {
+      "enumerated": 52,
+      "feasible_count": 0,
+      "status": "INFEASIBLE",
+      "feasible": [],
+      "frontier_ids": [],
+      "ranked_ids": {
+        "WEIGHTED": [],
+        "SYNC_FIRST": [],
+        "CHARACTERISTIC_FIRST": []
+      },
+      "profiles": {
+        "A": {},
+        "B": {},
+        "C": {},
+        "D": {},
+        "E": {}
+      },
+      "hard_constraints": [
+        {
+          "kind": "KEEP_APART",
+          "index": 0,
+          "components": [
+            "A",
+            "C"
+          ],
+          "basis": "Isolate A/C",
+          "protected": false,
+          "change_cost": 1
+        },
+        {
+          "kind": "KEEP_APART",
+          "index": 1,
+          "components": [
+            "D",
+            "E"
+          ],
+          "basis": "Isolate D/E",
+          "protected": false,
+          "change_cost": 1
+        },
+        {
+          "kind": "LOCAL_TRANSACTION",
+          "index": 0,
+          "components": [
+            "B",
+            "C"
+          ],
+          "basis": "Local transaction one",
+          "protected": false,
+          "change_cost": 1
+        },
+        {
+          "kind": "LOCAL_TRANSACTION",
+          "index": 1,
+          "components": [
+            "D",
+            "E"
+          ],
+          "basis": "Local transaction two",
+          "protected": false,
+          "change_cost": 1
+        },
+        {
+          "kind": "KEEP_SHARED",
+          "index": 0,
+          "components": [
+            "A",
+            "B"
+          ],
+          "basis": "Same store",
+          "protected": false,
+          "change_cost": 1
+        }
+      ],
+      "conflict_witnesses": [
+        {
+          "separation": {
+            "kind": "KEEP_APART",
+            "index": 0,
+            "components": [
+              "A",
+              "C"
+            ]
+          },
+          "path": [
+            {
+              "from": "A",
+              "to": "B",
+              "rule": {
+                "kind": "KEEP_SHARED",
+                "index": 0,
+                "components": [
+                  "A",
+                  "B"
+                ]
+              }
+            },
+            {
+              "from": "B",
+              "to": "C",
+              "rule": {
+                "kind": "LOCAL_TRANSACTION",
+                "index": 0,
+                "components": [
+                  "B",
+                  "C"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "separation": {
+            "kind": "KEEP_APART",
+            "index": 1,
+            "components": [
+              "D",
+              "E"
+            ]
+          },
+          "path": [
+            {
+              "from": "D",
+              "to": "E",
+              "rule": {
+                "kind": "LOCAL_TRANSACTION",
+                "index": 1,
+                "components": [
+                  "D",
+                  "E"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "best_with_count_SYNC_FIRST": [
+      {
+        "k": 1,
+        "status": "EXHAUSTIVE_OPTIMAL",
+        "best": null
+      },
+      {
+        "k": 2,
+        "status": "EXHAUSTIVE_OPTIMAL",
+        "best": null
+      },
+      {
+        "k": 3,
+        "status": "EXHAUSTIVE_OPTIMAL",
+        "best": null
+      },
+      {
+        "k": 4,
+        "status": "EXHAUSTIVE_OPTIMAL",
+        "best": null
+      },
+      {
+        "k": 5,
+        "status": "EXHAUSTIVE_OPTIMAL",
+        "best": null
+      }
+    ],
+    "count_signals": {
+      "sync_clusters": [
+        [
+          "A",
+          "B",
+          "C"
+        ],
+        [
+          "D",
+          "E"
+        ]
+      ],
+      "max_quanta_without_cutting_sync": 2,
+      "max_quanta_if_unknown_edges_are_sync": 2,
+      "cluster_characteristics": [
+        [],
+        []
+      ],
+      "components_by_characteristic_set": [
+        {
+          "characteristics": [],
+          "components": [
+            "A",
+            "B",
+            "C",
+            "D",
+            "E"
+          ]
+        }
+      ],
+      "distinct_component_characteristic_sets": 1,
+      "data_store_count": 1,
+      "stores_spanning_clusters": [],
+      "keep_apart_pairs": 2,
+      "min_quanta": 2,
+      "edges": {
+        "SYNC": 2,
+        "ASYNC": 0,
+        "UNKNOWN": 0
+      }
+    },
+    "minimal_repairs_out_of_scope_reference": [
+      {
+        "rules": [
+          {
+            "kind": "KEEP_APART",
+            "index": 0,
+            "components": [
+              "A",
+              "C"
+            ]
+          },
+          {
+            "kind": "KEEP_APART",
+            "index": 1,
+            "components": [
+              "D",
+              "E"
+            ]
+          }
+        ],
+        "feasible_after": 2
+      },
+      {
+        "rules": [
+          {
+            "kind": "KEEP_APART",
+            "index": 0,
+            "components": [
+              "A",
+              "C"
+            ]
+          },
+          {
+            "kind": "LOCAL_TRANSACTION",
+            "index": 1,
+            "components": [
+              "D",
+              "E"
+            ]
+          }
+        ],
+        "feasible_after": 3
+      },
+      {
+        "rules": [
+          {
+            "kind": "KEEP_APART",
+            "index": 1,
+            "components": [
+              "D",
+              "E"
+            ]
+          },
+          {
+            "kind": "KEEP_SHARED",
+            "index": 0,
+            "components": [
+              "A",
+              "B"
+            ]
+          }
+        ],
+        "feasible_after": 3
+      },
+      {
+        "rules": [
+          {
+            "kind": "KEEP_APART",
+            "index": 1,
+            "components": [
+              "D",
+              "E"
+            ]
+          },
+          {
+            "kind": "LOCAL_TRANSACTION",
+            "index": 0,
+            "components": [
+              "B",
+              "C"
+            ]
+          }
+        ],
+        "feasible_after": 3
+      },
+      {
+        "rules": [
+          {
+            "kind": "LOCAL_TRANSACTION",
+            "index": 0,
+            "components": [
+              "B",
+              "C"
+            ]
+          },
+          {
+            "kind": "LOCAL_TRANSACTION",
+            "index": 1,
+            "components": [
+              "D",
+              "E"
+            ]
+          }
+        ],
+        "feasible_after": 7
+      },
+      {
+        "rules": [
+          {
+            "kind": "LOCAL_TRANSACTION",
+            "index": 1,
+            "components": [
+              "D",
+              "E"
+            ]
+          },
+          {
+            "kind": "KEEP_SHARED",
+            "index": 0,
+            "components": [
+              "A",
+              "B"
+            ]
+          }
+        ],
+        "feasible_after": 7
+      }
+    ]
+  }
+}

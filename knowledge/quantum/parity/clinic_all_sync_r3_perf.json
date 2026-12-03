@@ -1,0 +1,579 @@
+{
+  "case": "clinic_all_sync_r3_perf",
+  "produced_by": "make_parity.py: tests/test_quantum_count.py::clinic() (all SYNC, R3 Performance efficiency on C1)",
+  "preferences": {
+    "sync": 3,
+    "data": 6,
+    "async_seam": 1,
+    "characteristics": 2
+  },
+  "input": {
+    "architecture": {
+      "input_origin": "USER_SUPPLIED",
+      "components": [
+        {
+          "id": "C1",
+          "name": "Quản lý lịch hẹn",
+          "characteristics": [],
+          "characteristic_requirements": {}
+        },
+        {
+          "id": "C2",
+          "name": "Kiểm soát truy cập",
+          "characteristics": [],
+          "characteristic_requirements": {}
+        },
+        {
+          "id": "C3",
+          "name": "Tra cứu dữ liệu",
+          "characteristics": [],
+          "characteristic_requirements": {}
+        }
+      ],
+      "interactions": [
+        {
+          "source": "C3",
+          "target": "C2",
+          "mode": "SYNC",
+          "weight": 1,
+          "local_transaction": false,
+          "basis": "DACN REL1 · inferred · R4 yêu cầu chặn truy cập sai chủ sở hữu và chéo phòng khám; việc để Tra cứu dữ liệu gọi một component quyền riêng là lựa chọn thiết kế. Mode SYNC/ASYNC is not supplied by DACN; review required.",
+          "cases": [],
+          "review_policy": {
+            "protected": false,
+            "change_cost": 1
+          },
+          "evidence": null
+        },
+        {
+          "source": "C1",
+          "target": "C2",
+          "mode": "SYNC",
+          "weight": 1,
+          "local_transaction": false,
+          "basis": "DACN REL2 · inferred · R2 yêu cầu ghi người thực hiện khi hủy lịch, nên Quản lý lịch hẹn cần biết danh tính người yêu cầu. Mode SYNC/ASYNC is not supplied by DACN; review required.",
+          "cases": [],
+          "review_policy": {
+            "protected": false,
+            "change_cost": 1
+          },
+          "evidence": null
+        },
+        {
+          "source": "C3",
+          "target": "C1",
+          "mode": "SYNC",
+          "weight": 1,
+          "local_transaction": false,
+          "basis": "DACN REL3 · unknown · Input không nói dữ liệu được xem có bao gồm lịch hẹn hay không; cần BA làm rõ. Mode SYNC/ASYNC is not supplied by DACN; review required.",
+          "cases": [],
+          "review_policy": {
+            "protected": false,
+            "change_cost": 1
+          },
+          "evidence": null
+        }
+      ],
+      "stores": [],
+      "keep_apart": [],
+      "requirements": [
+        {
+          "id": "R1",
+          "text": "Hai người đặt cùng một slot thì tối đa một người được xác nhận.",
+          "kind": "FR",
+          "component_ids": [
+            "C1"
+          ],
+          "quality_allocations": [],
+          "generation": null,
+          "duplicate_of": null
+        },
+        {
+          "id": "R2",
+          "text": "Hủy lịch lưu lý do, người thực hiện, thời gian và giải phóng slot.",
+          "kind": "FR",
+          "component_ids": [
+            "C1"
+          ],
+          "quality_allocations": [],
+          "generation": null,
+          "duplicate_of": null
+        },
+        {
+          "id": "R3",
+          "text": "Server p95 không quá 2 giây với 50 người dùng trong 30 phút.",
+          "kind": "NFR",
+          "component_ids": [],
+          "quality_allocations": [
+            {
+              "characteristic": "Performance efficiency",
+              "component_ids": [
+                "C1"
+              ],
+              "source_quote": "Server p95 không quá 2 giây với 50 người dùng trong 30 phút.",
+              "semantic_reviews": []
+            }
+          ],
+          "generation": null,
+          "duplicate_of": null
+        },
+        {
+          "id": "R4",
+          "text": "Bệnh nhân chỉ xem hồ sơ của mình; nhân viên chỉ xem dữ liệu phòng khám mình.",
+          "kind": "NFR",
+          "component_ids": [
+            "C2",
+            "C3"
+          ],
+          "quality_allocations": [],
+          "generation": null,
+          "duplicate_of": null
+        },
+        {
+          "id": "R5",
+          "text": "App và database chạy local; dữ liệu lịch hẹn không gửi ra ngoài.",
+          "kind": "UNSPECIFIED",
+          "component_ids": [],
+          "quality_allocations": [],
+          "generation": null,
+          "duplicate_of": null
+        }
+      ],
+      "quality_scenarios": [],
+      "interaction_contracts": [],
+      "ownership_decisions": []
+    }
+  },
+  "expected": {
+    "analysis": {
+      "enumerated": 5,
+      "feasible_count": 5,
+      "status": "OPTIMAL",
+      "feasible": [
+        {
+          "id": "P001",
+          "groups": [
+            [
+              "C1",
+              "C2",
+              "C3"
+            ]
+          ],
+          "k": 1,
+          "vector": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "score": 0,
+          "score_bounds": {
+            "lower": 0,
+            "upper": 0,
+            "unresolved_edges": 0,
+            "conditional_edges": 0
+          },
+          "drivers": []
+        },
+        {
+          "id": "P002",
+          "groups": [
+            [
+              "C1",
+              "C2"
+            ],
+            [
+              "C3"
+            ]
+          ],
+          "k": 2,
+          "vector": [
+            2,
+            0,
+            0,
+            0,
+            0
+          ],
+          "score": 6,
+          "score_bounds": {
+            "lower": 6,
+            "upper": 6,
+            "unresolved_edges": 0,
+            "conditional_edges": 0
+          },
+          "drivers": [
+            {
+              "axis": 0,
+              "subject": "C3 → C2",
+              "components": [
+                "C3",
+                "C2"
+              ],
+              "quanta": [
+                2,
+                1
+              ],
+              "units": 1
+            },
+            {
+              "axis": 0,
+              "subject": "C3 → C1",
+              "components": [
+                "C3",
+                "C1"
+              ],
+              "quanta": [
+                2,
+                1
+              ],
+              "units": 1
+            }
+          ]
+        },
+        {
+          "id": "P003",
+          "groups": [
+            [
+              "C1",
+              "C3"
+            ],
+            [
+              "C2"
+            ]
+          ],
+          "k": 2,
+          "vector": [
+            2,
+            0,
+            0,
+            0,
+            0
+          ],
+          "score": 6,
+          "score_bounds": {
+            "lower": 6,
+            "upper": 6,
+            "unresolved_edges": 0,
+            "conditional_edges": 0
+          },
+          "drivers": [
+            {
+              "axis": 0,
+              "subject": "C3 → C2",
+              "components": [
+                "C3",
+                "C2"
+              ],
+              "quanta": [
+                1,
+                2
+              ],
+              "units": 1
+            },
+            {
+              "axis": 0,
+              "subject": "C1 → C2",
+              "components": [
+                "C1",
+                "C2"
+              ],
+              "quanta": [
+                1,
+                2
+              ],
+              "units": 1
+            }
+          ]
+        },
+        {
+          "id": "P004",
+          "groups": [
+            [
+              "C1"
+            ],
+            [
+              "C2",
+              "C3"
+            ]
+          ],
+          "k": 2,
+          "vector": [
+            2,
+            0,
+            0,
+            0,
+            0
+          ],
+          "score": 6,
+          "score_bounds": {
+            "lower": 6,
+            "upper": 6,
+            "unresolved_edges": 0,
+            "conditional_edges": 0
+          },
+          "drivers": [
+            {
+              "axis": 0,
+              "subject": "C1 → C2",
+              "components": [
+                "C1",
+                "C2"
+              ],
+              "quanta": [
+                1,
+                2
+              ],
+              "units": 1
+            },
+            {
+              "axis": 0,
+              "subject": "C3 → C1",
+              "components": [
+                "C3",
+                "C1"
+              ],
+              "quanta": [
+                2,
+                1
+              ],
+              "units": 1
+            }
+          ]
+        },
+        {
+          "id": "P005",
+          "groups": [
+            [
+              "C1"
+            ],
+            [
+              "C2"
+            ],
+            [
+              "C3"
+            ]
+          ],
+          "k": 3,
+          "vector": [
+            3,
+            0,
+            0,
+            0,
+            0
+          ],
+          "score": 9,
+          "score_bounds": {
+            "lower": 9,
+            "upper": 9,
+            "unresolved_edges": 0,
+            "conditional_edges": 0
+          },
+          "drivers": [
+            {
+              "axis": 0,
+              "subject": "C3 → C2",
+              "components": [
+                "C3",
+                "C2"
+              ],
+              "quanta": [
+                3,
+                2
+              ],
+              "units": 1
+            },
+            {
+              "axis": 0,
+              "subject": "C1 → C2",
+              "components": [
+                "C1",
+                "C2"
+              ],
+              "quanta": [
+                1,
+                2
+              ],
+              "units": 1
+            },
+            {
+              "axis": 0,
+              "subject": "C3 → C1",
+              "components": [
+                "C3",
+                "C1"
+              ],
+              "quanta": [
+                3,
+                1
+              ],
+              "units": 1
+            }
+          ]
+        }
+      ],
+      "frontier_ids": [
+        "P001"
+      ],
+      "ranked_ids": {
+        "WEIGHTED": [
+          "P001"
+        ],
+        "SYNC_FIRST": [
+          "P001"
+        ],
+        "CHARACTERISTIC_FIRST": [
+          "P001"
+        ]
+      },
+      "profiles": {
+        "C1": {
+          "Performance efficiency · R3": [
+            "R3"
+          ]
+        },
+        "C2": {},
+        "C3": {}
+      },
+      "hard_constraints": []
+    },
+    "best_with_count_SYNC_FIRST": [
+      {
+        "k": 1,
+        "status": "EXHAUSTIVE_OPTIMAL",
+        "best": {
+          "id": "P001",
+          "groups": [
+            [
+              "C1",
+              "C2",
+              "C3"
+            ]
+          ],
+          "k": 1,
+          "vector": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "score": 0,
+          "score_bounds": {
+            "lower": 0,
+            "upper": 0,
+            "unresolved_edges": 0,
+            "conditional_edges": 0
+          }
+        }
+      },
+      {
+        "k": 2,
+        "status": "EXHAUSTIVE_OPTIMAL",
+        "best": {
+          "id": "P002",
+          "groups": [
+            [
+              "C1",
+              "C2"
+            ],
+            [
+              "C3"
+            ]
+          ],
+          "k": 2,
+          "vector": [
+            2,
+            0,
+            0,
+            0,
+            0
+          ],
+          "score": 6,
+          "score_bounds": {
+            "lower": 6,
+            "upper": 6,
+            "unresolved_edges": 0,
+            "conditional_edges": 0
+          }
+        }
+      },
+      {
+        "k": 3,
+        "status": "EXHAUSTIVE_OPTIMAL",
+        "best": {
+          "id": "P005",
+          "groups": [
+            [
+              "C1"
+            ],
+            [
+              "C2"
+            ],
+            [
+              "C3"
+            ]
+          ],
+          "k": 3,
+          "vector": [
+            3,
+            0,
+            0,
+            0,
+            0
+          ],
+          "score": 9,
+          "score_bounds": {
+            "lower": 9,
+            "upper": 9,
+            "unresolved_edges": 0,
+            "conditional_edges": 0
+          }
+        }
+      }
+    ],
+    "count_signals": {
+      "sync_clusters": [
+        [
+          "C1",
+          "C2",
+          "C3"
+        ]
+      ],
+      "max_quanta_without_cutting_sync": 1,
+      "max_quanta_if_unknown_edges_are_sync": 1,
+      "cluster_characteristics": [
+        [
+          "Performance efficiency"
+        ]
+      ],
+      "components_by_characteristic_set": [
+        {
+          "characteristics": [
+            "Performance efficiency"
+          ],
+          "components": [
+            "C1"
+          ]
+        },
+        {
+          "characteristics": [],
+          "components": [
+            "C2",
+            "C3"
+          ]
+        }
+      ],
+      "distinct_component_characteristic_sets": 2,
+      "data_store_count": 0,
+      "stores_spanning_clusters": [],
+      "keep_apart_pairs": 0,
+      "min_quanta": 1,
+      "edges": {
+        "SYNC": 3,
+        "ASYNC": 0,
+        "UNKNOWN": 0
+      }
+    }
+  }
+}

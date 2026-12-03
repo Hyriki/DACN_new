@@ -49,7 +49,7 @@ export function RefinementStageScreen({ step }: { step?: RefinementSubstepKey })
       <PageHead tag={`Stage 4.4 · Refinement · ${index + 1}/2 · rev ${model.revision}`} title={meta.title} right={<NotReleased preview />}
         lead={current === 'llm'
           ? 'The local model reads the requirements and the model; code checks every answer and sends the problems back for another round. Advisory only.'
-          : 'Look at the diagram and the model’s findings, then decide. Only an accepted revision can go to Quantum.'} />
+          : 'Look at the diagram and the model’s findings, then decide. Only an accepted revision goes on to stage 4.5 (quantum identification).'} />
       {steps}
 
       {current === 'llm' && (
@@ -79,7 +79,7 @@ export function RefinementStageScreen({ step }: { step?: RefinementSubstepKey })
               </div>
             </Sheet>
             <ReviewCard />
-            {progress.decision === 'accept' && <Button variant="accent" onClick={() => go('stage-4.5-handoff')}>Next: 4.5 send to Quantum →</Button>}
+            {progress.decision === 'accept' && <Button variant="accent" onClick={() => go('stage-4.5')}>Next: 4.5 Quantum →</Button>}
             {progress.decision === 'reject' && <p className="m-0 text-meta text-bad">Rejected: revise in DACN (new run or answers), then review the new revision.</p>}
           </aside>
         </div>

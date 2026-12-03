@@ -12,8 +12,8 @@ import { runOf } from '../store/run-store.js';
 // pnpm style <quanta.json> [--review <answers.json>] [--decide <decision.json>] [--out <dir>]
 // pnpm style --run <case>/<run id> [--groups <groups.json | JSON>] [--review ...] [--decide ...] [--out <dir>]
 // Stage 4.6, architecture style selection, on a quantum profile: a hand-written file, or one built from a run
-// and the quantum groups Quantum Studio confirmed for it (pipeline/style-profile.ts; --groups gives the groups by
-// hand when there is no receipt yet). Nothing goes to the run store: artefacts are
+// and the quantum selection confirmed for it in stage 4.5 (pipeline/style-profile.ts; --groups gives the groups by
+// hand when there is none yet). Nothing goes to the run store: artefacts are
 // written to out/style/<system id>/ (input.json, review.json, output.json, findings.json,
 // decisions.json). Decisions are appended; earlier ones are kept, and each one's recommendation, with the
 // input and review answers it came from, is kept in recommendations/<hash>.json.
@@ -34,15 +34,15 @@ function args(argv: string[]) {
 const readJson = (path: string): unknown => JSON.parse(readFileSync(path, 'utf8'));
 const USAGE = 'Usage: pnpm style <quanta.json> | --run <case>/<run id> [--groups <groups.json | JSON>] [--review <answers.json>] [--decide <decision.json>] [--out <dir>]';
 
-/** The profile of a stored run; the groups come from Quantum Studio unless --groups gives them. */
+/** The profile of a stored run; the groups come from the confirmed stage 4.5 selection unless --groups gives them. */
 async function fromRun(ref: string, groupsArg: string | undefined): Promise<unknown> {
   const [caseName, runId] = ref.split('/');
   if (!caseName || !runId) throw new StyleProfileRefused(`--run takes <case>/<run id>, not "${ref}".`);
   const groups = groupsArg === undefined ? undefined : (existsSync(groupsArg) ? readJson(groupsArg) : JSON.parse(groupsArg)) as string[][];
   const store = await openRunStore();
   try {
-    const profile = await styleProfile(ROOT, runOf(store, caseName, runId), groups);
-    console.log(`profile of ${caseName}/${runId}, quanta from ${profile.groupsFrom === 'given' ? '--groups (not Quantum Studio)' : 'Quantum Studio'}`);
+    const profile = await styleProfile(runOf(store, caseName, runId), groups);
+    console.log(`profile of ${caseName}/${runId}, quanta from ${profile.groupsFrom === 'given' ? '--groups (not stage 4.5)' : 'the confirmed stage 4.5 selection'}`);
     for (const note of profile.notes) console.log(`  note: ${note}`);
     return profile.input;
   } finally {

@@ -1,0 +1,400 @@
+import { z } from 'zod';
+import { Finding } from '../../contracts/finding.js';
+
+// Stage 4.5, quantum identification (ADR 0006). A port of the Quantum Studio core (Python,
+// `quantum_tradeoff.py`, `quantum_count.py`, `studio_conflicts.py`): the solver sees only a
+// QuantumProblem built by the pipeline from the accepted revision. Field names follow Studio's
+// records in camelCase.
+
+/** ISO/IEC 25010:2023 product quality characteristics (Studio `studio_quality.py`). */
+export const ISO25010 = z.enum([
+  'Functional suitability', 'Performance efficiency', 'Compatibility', 'Interaction capability',
+  'Reliability', 'Security', 'Maintainability', 'Flexibility', 'Safety',
+]);
+export type ISO25010 = z.infer<typeof ISO25010>;
+
+export const EdgeMode = z.enum(['SYNC', 'ASYNC', 'UNKNOWN']);
+export type EdgeMode = z.infer<typeof EdgeMode>;
+
+export const StorePolicy = z.enum(['KEEP_SHARED', 'SPLITTABLE']);
+export type StorePolicy = z.infer<typeof StorePolicy>;
+
+export const QuantumComponent = z.object({ id: z.string().min(1), name: z.string() });
+export type QuantumComponent = z.infer<typeof QuantumComponent>;
+
+/** A dependency. SYNC costs when cut, ASYNC costs when kept inside one quantum, UNKNOWN costs nothing. */
+export const QuantumEdge = z.object({
+  /** Shown in guard warnings and cited by the count LLM (Studio: `E<n>`, 1-based). */
+  id: z.string().min(1),
+  source: z.string().min(1),
+  target: z.string().min(1),
+  mode: EdgeMode,
+  weight: z.number().int().min(0).default(1),
+  /** Hard co-location of both ends; only meaningful for SYNC. */
+  localTransaction: z.boolean().default(false),
+  basis: z.string().default(''),
+});
+export type QuantumEdge = z.infer<typeof QuantumEdge>;
+
+/** A data store. KEEP_SHARED with two or more members is a hard co-location; otherwise a split costs `weight × (quanta − 1)`. */
+export const QuantumStore = z.object({
+  id: z.string().min(1),
+  name: z.string(),
+  members: z.array(z.string()).min(1),
+  policy: StorePolicy,
+  weight: z.number().int().min(0).default(1),
+  basis: z.string().default(''),
+});
+export type QuantumStore = z.infer<typeof QuantumStore>;
+
+export const KeepApart = z.object({ left: z.string().min(1), right: z.string().min(1), basis: z.string().default('') });
+export type KeepApart = z.infer<typeof KeepApart>;
+
+export const QuantumProblem = z.object({
+  components: z.array(QuantumComponent).min(1),
+  edges: z.array(QuantumEdge).default([]),
+  stores: z.array(QuantumStore).default([]),
+  keepApart: z.array(KeepApart).default([]),
+  /**
+   * The characteristic profile: component id → labels. Labels are compared as exact strings.
+   * ADR 0006 uses `"<ISO> · <characteristic id>"`; Studio uses `"<ISO> · <requirement id>"` and manual
+   * labels. The count signals drop the `" · …"` suffix.
+   */
+  labels: z.record(z.string(), z.array(z.string())).default({}),
+});
+export type QuantumProblem = z.infer<typeof QuantumProblem>;
+export type QuantumProblemInput = z.input<typeof QuantumProblem>;
+
+/** Weights of the five axes; one weight is shared by spread and mix (Studio `Preferences`). */
+export const Preferences = z.object({
+  sync: z.number().int().min(0).max(10).default(3),
+  data: z.number().int().min(0).max(10).default(6),
+  asyncSeam: z.number().int().min(0).max(10).default(1),
+  characteristics: z.number().int().min(0).max(10).default(2),
+});
+export type Preferences = z.infer<typeof Preferences>;
+export const DEFAULT_PREFERENCES: Preferences = { sync: 3, data: 6, asyncSeam: 1, characteristics: 2 };
+
+export const Ranking = z.enum(['WEIGHTED', 'SYNC_FIRST', 'CHARACTERISTIC_FIRST']);
+export type Ranking = z.infer<typeof Ranking>;
+
+export const HardConstraintKind = z.enum(['KEEP_APART', 'LOCAL_TRANSACTION', 'KEEP_SHARED']);
+export const HardConstraint = z.object({
+  kind: HardConstraintKind,
+  /** Index into keepApart, edges or stores. */
+  index: z.number().int(),
+  components: z.array(z.string()),
+  basis: z.string(),
+});
+export type HardConstraint = z.infer<typeof HardConstraint>;
+
+/** (sync_cross, data_split, async_shared, characteristic_spread, characteristic_mix). */
+export const Vector = z.tuple([z.number().int(), z.number().int(), z.number().int(), z.number().int(), z.number().int()]);
+export type Vector = z.infer<typeof Vector>;
+
+/** One contribution to a cost axis (Studio `CostDriver`). `quanta` are 1-based group numbers in `groups` order. */
+export const CostDriver = z.object({
+  axis: z.number().int().min(0).max(4),
+  subject: z.string(),
+  components: z.array(z.string()),
+  quanta: z.array(z.number().int()),
+  units: z.number().int(),
+});
+export type CostDriver = z.infer<typeof CostDriver>;
+
+/**
+ * A scored partition. Ids: `P###` = 1-based index in the restricted-growth enumeration of all partitions
+ * (≤ 8 components, as Studio); `X-<16 hex>` above 8 components (see `candidateId` in costs.ts);
+ * `LLM-<nn>` for an LLM proposal. Groups: enumeration order up to 8 components, string-sorted above.
+ */
+export const Candidate = z.object({
+  id: z.string(),
+  groups: z.array(z.array(z.string())),
+  vector: Vector,
+  score: z.number().int(),
+  k: z.number().int(),
+  drivers: z.array(CostDriver),
+});
+export type Candidate = z.infer<typeof Candidate>;
+
+/** Score interval when every UNKNOWN edge may be SYNC or ASYNC (Studio `score_bounds`). */
+export const ScoreBounds = z.object({
+  lower: z.number().int(),
+  upper: z.number().int(),
+  unresolvedEdges: z.number().int(),
+  conditionalEdges: z.number().int(),
+});
+export type ScoreBounds = z.infer<typeof ScoreBounds>;
+
+const RuleRef = z.object({ kind: HardConstraintKind, index: z.number().int(), components: z.array(z.string()) });
+
+/** INFEASIBLE explanation: a KEEP_APART pair and the shortest chain of co-location rules between its ends. */
+export const ConflictWitness = z.object({
+  separation: RuleRef,
+  path: z.array(z.object({ from: z.string(), to: z.string(), rule: RuleRef })),
+});
+export type ConflictWitness = z.infer<typeof ConflictWitness>;
+
+export const SearchStatus = z.object({
+  /** EXHAUSTIVE: ≤ 8 components, every partition. EXHAUSTIVE_BLOCKS: every partition of the must-link blocks. BOUNDED_SEARCH: above 11 blocks. */
+  backend: z.enum(['EXHAUSTIVE', 'EXHAUSTIVE_BLOCKS', 'BOUNDED_SEARCH']),
+  status: z.enum(['OPTIMAL', 'FEASIBLE', 'INFEASIBLE']),
+  completeFeasibleSet: z.boolean(),
+  frontierScope: z.enum(['GLOBAL', 'FOUND_POOL']),
+  optimalityProven: z.boolean(),
+  infeasibilityProof: z.string().optional(),
+  /** Number of must-link blocks the search placed (= components up to 8). */
+  blocks: z.number().int(),
+  /** Search nodes visited (bounded search). */
+  nodes: z.number().int().optional(),
+  /** The node or time budget stopped the search before it finished. */
+  budgetExhausted: z.boolean().optional(),
+  /** EXHAUSTIVE_BLOCKS: some frontier vectors had more tied partitions than are listed. */
+  frontierTiesCapped: z.boolean().optional(),
+  elapsedMs: z.number().optional(),
+});
+export type SearchStatus = z.infer<typeof SearchStatus>;
+
+export const Analysis = z.object({
+  /** Partitions visited: all partitions up to 8 components (Studio), feasible block partitions above; null for the bounded search. */
+  enumerated: z.number().int().nullable(),
+  /** Feasible partitions found in total (may exceed `feasible.length` above 8 components). */
+  feasibleCount: z.number().int().nullable(),
+  /** Up to 8 components: every feasible partition in enumeration order. Above: the kept pool (frontier members, best per k, top 5, seeds). */
+  feasible: z.array(Candidate),
+  frontier: z.array(Candidate),
+  ranked: z.array(Candidate),
+  search: SearchStatus,
+  conflicts: z.array(ConflictWitness),
+  findings: z.array(Finding),
+});
+export type Analysis = z.infer<typeof Analysis>;
+
+export const BestStatus = z.enum(['EXHAUSTIVE_OPTIMAL', 'SEARCH_OPTIMAL', 'SEARCH_FEASIBLE', 'NOT_FOUND_IN_BUDGET', 'INFEASIBLE']);
+export type BestStatus = z.infer<typeof BestStatus>;
+export interface BestWithCount { candidate: Candidate | null; status: BestStatus }
+
+// ---------------------------------------------------------------- quantum count (Studio `quantum_count.py`)
+
+/** Chapter 4 rules the count LLM cites (ids and texts verbatim from Studio `SLIDE_RULES`). */
+export const SLIDE_RULES = [
+  { id: 'S69-DEFINITION', slide: 69, text: 'An architecture quantum is an independently deployable artifact with high functional cohesion and synchronous dynamic coupling. Components that call each other synchronously belong to the same quantum.' },
+  { id: 'S69-SCOPE', slide: 69, text: 'The quantum defines the scope of architecture characteristics. If the system can manage with a single quantum (one set of architecture characteristics), a monolith offers many advantages.' },
+  { id: 'S69-DIFFERING', slide: 69, text: 'Differing architecture characteristics for components require a distributed architecture (more than one quantum) to accommodate them.' },
+  { id: 'S72-OWN-DATA', slide: 72, text: 'A part with its own users, its own user interface and its own data store, and no synchronous coupling to the rest (Operations Reporting in Sysops Squad), is a separate quantum.' },
+  { id: 'S73-SHARED-DB', slide: 73, text: 'Components that share one database stay in one quantum; a further split needs each quantum to own its data.' },
+  { id: 'S75-ASYNC-SPLIT', slide: 75, text: 'Asynchronous communication plus separated data stores (kept consistent by a sync process) allows splitting into more quanta; a synchronous call across the boundary does not.' },
+  { id: 'S40-GRANULARITY', slide: 40, text: 'Too fine-grained (too many quanta) leads to too much communication between them; too coarse-grained leads to high internal coupling, hurting deployability and testability. No single correct answer; all options have trade-offs.' },
+  { id: 'S17-LEAST-WORST', slide: 17, text: 'Everything is a trade-off: aim for the least worst architecture, not the best.' },
+  { id: 'S19-KEEP-SIMPLE', slide: 19, text: 'Keep the list of driving characteristics short and the design simple; supporting too many characteristics adds complexity.' },
+] as const;
+export const SlideRuleId = z.enum(SLIDE_RULES.map((r) => r.id) as [typeof SLIDE_RULES[number]['id'], ...typeof SLIDE_RULES[number]['id'][]]);
+export type SlideRuleId = z.infer<typeof SlideRuleId>;
+
+export const CountSignals = z.object({
+  syncClusters: z.array(z.array(z.string())),
+  maxQuantaWithoutCuttingSync: z.number().int(),
+  maxQuantaIfUnknownEdgesAreSync: z.number().int(),
+  clusterCharacteristics: z.array(z.array(z.string())),
+  componentsByCharacteristicSet: z.array(z.object({ characteristics: z.array(z.string()), components: z.array(z.string()) })),
+  distinctComponentCharacteristicSets: z.number().int(),
+  dataStoreCount: z.number().int(),
+  storesSpanningClusters: z.array(z.string()),
+  keepApartPairs: z.number().int(),
+  minQuanta: z.number().int(),
+  edges: z.object({ SYNC: z.number().int(), ASYNC: z.number().int(), UNKNOWN: z.number().int() }),
+});
+export type CountSignals = z.infer<typeof CountSignals>;
+
+export const CountCriterion = z.object({ ruleId: SlideRuleId, assessment: z.string(), evidenceIds: z.array(z.string()) });
+export type CountCriterion = z.infer<typeof CountCriterion>;
+
+/** One count the LLM proposed (llmCount, criteria, rationale) with the guard's result (guardedCount, guardReason, checks). */
+export const CountProposal = z.object({
+  llmCount: z.number().int(),
+  guardedCount: z.number().int(),
+  guardReason: z.string(),
+  criteria: z.array(CountCriterion),
+  rationale: z.string(),
+  checks: z.array(z.string()),
+});
+export type CountProposal = z.infer<typeof CountProposal>;
+
+export const CountRecord = z.object({ proposals: z.array(CountProposal), signals: CountSignals });
+export type CountRecord = z.infer<typeof CountRecord>;
+
+export const AXIS_KEYS = ['syncCross', 'dataSplit', 'asyncShared', 'characteristicSpread', 'characteristicMix'] as const;
+export const AxisVector = z.object({
+  syncCross: z.number().int(), dataSplit: z.number().int(), asyncShared: z.number().int(),
+  characteristicSpread: z.number().int(), characteristicMix: z.number().int(),
+});
+export type AxisVector = z.infer<typeof AxisVector>;
+
+export const OptionLabel = z.enum(['A', 'B', 'C']);
+export type OptionLabel = z.infer<typeof OptionLabel>;
+
+export const CountOption = z.object({
+  option: OptionLabel,
+  k: z.number().int(),
+  id: z.string(),
+  /** Members string-sorted, groups sorted by first member. */
+  groups: z.array(z.array(z.string())),
+  groupNames: z.array(z.array(z.string())),
+  score: z.number().int(),
+  vector: AxisVector,
+  status: BestStatus,
+  sources: z.array(z.string()),
+  /** The count passes the guard unchanged (ADR 0006: within both SYNC and cautious bounds and the KEEP_APART minimum). */
+  guardOk: z.boolean(),
+  llmRationale: z.string().nullable(),
+  criteria: z.array(CountCriterion),
+  checks: z.array(z.string()),
+  tradeoff: z.string(),
+});
+export type CountOption = z.infer<typeof CountOption>;
+
+export const GuardStatus = z.enum(['PASSED', 'PASSED_WITH_WARNINGS', 'BLOCKED']);
+export type GuardStatus = z.infer<typeof GuardStatus>;
+
+/** The guard on a (possibly edited) partition. score/vector/baseOption/modified/deltaVsBase are absent when the shape is blocked. */
+export const GuardResult = z.object({
+  groups: z.array(z.array(z.string())),
+  k: z.number().int(),
+  inputDigest: z.string(),
+  checkedAt: z.string(),
+  /** SHA-256 of the canonical JSON of {input: inputDigest, groups}. */
+  digest: z.string(),
+  status: GuardStatus,
+  blocking: z.array(z.string()),
+  warnings: z.array(z.string()),
+  score: z.number().int().optional(),
+  vector: AxisVector.optional(),
+  baseOption: OptionLabel.nullable().optional(),
+  modified: z.boolean().optional(),
+  deltaVsBase: z.array(z.string()).optional(),
+});
+export type GuardResult = z.infer<typeof GuardResult>;
+
+export const Selection = z.object({
+  id: z.string(),
+  option: OptionLabel.nullable(),
+  modified: z.boolean(),
+  groups: z.array(z.array(z.string())),
+  k: z.number().int(),
+  score: z.number().int(),
+  vector: AxisVector,
+  guardStatus: z.enum(['PASSED', 'PASSED_WITH_WARNINGS']),
+  guardWarnings: z.array(z.string()),
+  guardDigest: z.string(),
+  inputDigest: z.string(),
+  actor: z.string(),
+  rationale: z.string(),
+  recordedAt: z.string(),
+  provenance: z.literal('HUMAN_DECISION'),
+});
+export type Selection = z.infer<typeof Selection>;
+
+export type Recheck = null | { status: 'CURRENT'; guard: null } | { status: 'STALE'; guard: GuardResult };
+
+// ---------------------------------------------------------------- step 6 pool (Studio `studio_hybrid.py`)
+
+/** An LLM partition proposal after normalize and the checks of step.ts (`proposePartitions`); groups in component input order. */
+export const LlmPartition = z.object({
+  id: z.string(),
+  groups: z.array(z.array(z.string())),
+  title: z.string().nullable().default(null),
+  rationale: z.string().nullable().default(null),
+  tradeoff: z.string().nullable().default(null),
+  /** Ids of components, edges, stores and requirements the proposal cites (unknown ids already dropped). */
+  evidenceIds: z.array(z.string()).default([]),
+});
+export type LlmPartition = z.infer<typeof LlmPartition>;
+
+export const Origin = z.object({
+  origin: z.enum(['SOLVER', 'LLM', 'BOTH']),
+  llmIds: z.array(z.string()),
+  title: z.string().nullable().optional(),
+  rationale: z.string().nullable().optional(),
+  tradeoff: z.string().nullable().optional(),
+});
+export type Origin = z.infer<typeof Origin>;
+
+/** One row of the top-N candidate list (Studio `options`, returned to DACN as `QuantumOption`). */
+export const TopOption = z.object({
+  rank: z.number().int(),
+  id: z.string(),
+  origin: z.enum(['SOLVER', 'LLM', 'BOTH']),
+  pareto: z.boolean(),
+  groups: z.array(z.array(z.string())),
+  groupNames: z.array(z.array(z.string())),
+  score: z.number().int(),
+  vector: AxisVector,
+  rationale: z.string().nullable(),
+  tradeoff: z.string().nullable(),
+});
+export type TopOption = z.infer<typeof TopOption>;
+
+export interface Combined {
+  analysis: Analysis;
+  origins: Record<string, Origin>;
+  summary: { solverCandidates: number; llmProposed: number; llmValid: number; agreements: string[]; llmOnly: string[]; llmAgreesWithLeader: boolean };
+}
+
+// ---------------------------------------------------------------- the two LLM calls (step.ts)
+
+/** A requirement as the LLM calls see it: the components it is mapped to (step 4). */
+export interface QuantumRequirement { id: string; kind: 'FR' | 'NFR' | 'CONSTRAINT'; text: string; componentIds: string[] }
+
+/** Everything the two LLM calls of a round read. */
+export interface QuantumContext {
+  /** The problem after the round review. */
+  problem: QuantumProblem;
+  requirements: QuantumRequirement[];
+  preferences: Preferences;
+  ranking: Ranking;
+  /** The reviewer's feedback on the previous round and that round's leading partition; null in round 1. */
+  previousRound: { round: number; feedback: string; leaderGroups: string[][] } | null;
+}
+
+const enumOf = (values: readonly string[]) => z.enum([...new Set(values)] as [string, ...string[]]);
+
+/** Ids an LLM answer may cite: components, edges (`E<n>`), stores, requirements; each once, in that order. */
+export function evidenceIds(ctx: Pick<QuantumContext, 'problem' | 'requirements'>): string[] {
+  const { problem } = ctx;
+  return [...new Set([...problem.components.map((c) => c.id), ...problem.edges.map((e) => e.id), ...problem.stores.map((s) => s.id), ...ctx.requirements.map((r) => r.id)])];
+}
+
+/** Quantum labels offered to the partition call: Q1..Qn for n components. */
+export const quantumLabels = (n: number): string[] => Array.from({ length: n }, (_, i) => `Q${i + 1}`);
+
+/**
+ * Schema of one partition call (Studio `STUDIO-QUANTUM-PARTITION@3` without nested arrays): a partition is a
+ * list of component → quantum label assignments; normalize.ts rebuilds the groups. Studio's maxItems 1 is
+ * in the prompt only (the provider subset has no bounds).
+ */
+export function buildPartitionSchema(componentIds: readonly string[], labels: readonly string[], evidence: readonly string[]) {
+  return z.strictObject({
+    candidates: z.array(z.strictObject({
+      title: z.string(),
+      rationale: z.string(),
+      tradeoff: z.string(),
+      assignments: z.array(z.strictObject({ componentId: enumOf(componentIds), quantum: enumOf(labels) })),
+      evidenceIds: z.array(enumOf(evidence)),
+    })),
+  });
+}
+
+/**
+ * Schema of the count call (Studio `QUANTUM-COUNT-CH4@2`). The count is an enum of strings "1".."n" (an
+ * integer with bounds is outside the provider subset; a string enum is accepted by Kimi and Claude);
+ * normalize.ts turns it back into a number.
+ */
+export function buildCountSchema(componentCount: number, evidence: readonly string[]) {
+  return z.strictObject({
+    proposals: z.array(z.strictObject({
+      quantumCount: enumOf(Array.from({ length: componentCount }, (_, i) => String(i + 1))),
+      criteria: z.array(z.strictObject({ ruleId: SlideRuleId, assessment: z.string(), evidenceIds: z.array(enumOf(evidence)) })),
+      rationale: z.string(),
+    })),
+  });
+}

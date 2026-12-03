@@ -8,7 +8,7 @@ export interface StageMeta {
   name: string;
   short: string;
   released: boolean;
-  /** Not released, but its screens already work (local DACN + Quantum demo): reachable, drawn with the lock and 'preview'. */
+  /** Not released, but its screens already work: reachable, drawn with the lock and 'preview'. */
   integrated?: boolean;
   steps: StepKey[];
   /** The diagram the stage hands over, when it draws one. */
@@ -24,20 +24,10 @@ export const REFINEMENT_SUBSTEPS = [
 ] as const;
 export type RefinementSubstepKey = (typeof REFINEMENT_SUBSTEPS)[number]['key'];
 
-/** Quantum actions are separate UI stations; Quantum Studio owns their completion state. */
+/** Stage 4.5 in two steps per round, shown one at a time: the round's review (steps 2–5), then the candidates and the selection (step 6). */
 export const QUANTUM_SUBSTEPS = [
-  { key: 'handoff', view: 'stage-4.5-handoff', mark: '1', name: 'Handoff', title: 'Send the accepted model to Quantum', anchor: '',
-    source: 'The accepted DACN revision.', action: 'Send it; Quantum Studio below loads it.', output: 'Package in Quantum, SHA-256 on both sides.' },
-  { key: 'mapping', view: 'stage-4.5-mapping', mark: '2', name: 'Mapping', title: 'Review mapping with LLM suggestions', anchor: '#dacn-review',
-    source: 'Requirements and components.', action: 'Let the LLM suggest, then correct the mapping.', output: 'Reviewed requirement → component mapping.' },
-  { key: 'interactions', view: 'stage-4.5-interactions', mark: '3', name: 'Interactions', title: 'Set SYNC / ASYNC', anchor: '#dacn-review',
-    source: 'DACN dependencies.', action: 'Accept or change the LLM mode; a mode needs a cited requirement.', output: 'Interaction modes or UNKNOWN.' },
-  { key: 'quality', view: 'stage-4.5-quality', mark: '4', name: 'Quality', title: 'Assign quality characteristics', anchor: '#dacn-review',
-    source: 'DACN quality proposals.', action: 'Apply or defer each ISO 25010 mapping.', output: 'Quality allocations.' },
-  { key: 'constraints', view: 'stage-4.5-constraints', mark: '5', name: 'Constraints', title: 'Check hard constraints', anchor: '#dacn-review',
-    source: 'Reviewed decisions only.', action: 'Check the constraint count, then record the round.', output: 'Round review recorded.' },
-  { key: 'candidates', view: 'stage-4.5-candidates', mark: '6', name: 'Candidates', title: 'Compare candidates · solver + LLM', anchor: '#dacn-candidates',
-    source: 'The reviewed round.', action: 'Compare solver and LLM candidates; give feedback to loop back to step 2.', output: 'Leading candidate per round.' },
+  { key: 'review', view: 'stage-4.5-review', mark: '1', name: 'Review', title: 'Review the round: modes, characteristics, stores' },
+  { key: 'candidates', view: 'stage-4.5-candidates', mark: '2', name: 'Candidates', title: 'Compare candidates and confirm the quanta' },
 ] as const;
 export type QuantumSubstep = (typeof QUANTUM_SUBSTEPS)[number];
 export type QuantumSubstepKey = QuantumSubstep['key'];
@@ -50,7 +40,7 @@ export const STAGES: StageMeta[] = [
   { sec: '4.4', name: 'Component refinement & human review', short: 'Refinement', released: false, integrated: true, steps: [], diagram: 'Refined component',
     input: 'DACN model, requirement mappings and the recorded revision loop', output: 'Reviewed component model, revision history and explicit human decision' },
   { sec: '4.5', name: 'Quantum identification & profiling', short: 'Quantum', released: false, integrated: true, steps: [], diagram: null,
-    input: 'DACN export accepted by a reviewer, with requirements, dependencies and quality proposals', output: 'Quantum candidates, trade-offs and review record in Quantum Studio' },
+    input: 'The accepted revision: components, dependencies with their modes, data policies and characteristics', output: 'Reviewed rounds, quantum candidates with trade-offs, and the confirmed quantum selection' },
   { sec: '4.6', name: 'Architectural style recommendation', short: 'Style', released: false, integrated: true, steps: [], diagram: null,
     input: 'Quantum profiles and relevant architectural knowledge', output: 'Proposed style per quantum, with rationale and trade-offs' },
   { sec: '4.7', name: 'System-wide architecture integration', short: 'Integration', released: false, steps: [], diagram: 'System architecture',
