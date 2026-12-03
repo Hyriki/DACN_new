@@ -72,7 +72,7 @@ describe('runLlmReview loop', () => {
 
     expect(model.calls).toHaveLength(2);
     expect(model.calls[0]!.useCache).toBe(false);
-    expect(model.calls[0]!.messages[0]!.content).toContain('ID requirement hợp lệ duy nhất: R1, R2, R3, R4, R5');
+    expect(model.calls[0]!.messages[0]!.content).toContain('The only valid requirement IDs: R1, R2, R3, R4, R5');
     const second = model.calls[1]!.messages;
     expect(second.map((m) => m.role)).toEqual(['system', 'user', 'assistant', 'user']);
     expect(second[3]!.content).toContain('FR-01');
