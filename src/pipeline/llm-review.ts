@@ -248,8 +248,7 @@ export function feedbackFor(issues: GateIssue[], review: LlmReviewResponse | nul
   ].join('\n');
 }
 
-// The same lookups as the stage 4.5 handoff (quantum-handoff.ts), so that 4.4 reviews the package
-// that 4.5 sends. Steps 5-6 store each revision at <step>/rev-<n>/. Step 4 runs once, on revision 0;
+// The revision's own artefacts, as stage 4.5 reads them (revision-artefacts.ts). Steps 5-6 store each revision at <step>/rev-<n>/. Step 4 runs once, on revision 0;
 // step 7 maps again, and revision n's mapping is 7-restructure/rev-<n-1>/output.json `.mapping`.
 async function revisionOutput(run: RunHandle, step: string, revision: number): Promise<unknown> {
   return (await run.json(`${step}/rev-${revision}/output.json`)) ?? (await run.json(`${step}/output.json`));

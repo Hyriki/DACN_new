@@ -1,10 +1,10 @@
 import { z } from 'zod';
 
 // Stage 4.6, architecture style selection (style report v0.13, compatibility v3, Beta scale).
-// Input: a quantum profile (a slim form of the Quantum Studio handoff) plus the architect's S0 form.
+// Input: a quantum profile (built from the confirmed stage 4.5 selection, or by hand) plus the architect's S0 form.
 // Output: the top 3 system styles (L1), one style per quantum (L2) for each, ranked as bundles,
 // L2-V review cards, and the architect's decision. No LLM: every number is computed from the
-// datasets in knowledge/style-selection/. Numbered 12: artefacts 10-llm-review (4.4) and 11-quantum-handoff (4.5)
+// datasets in knowledge/style-selection/. Numbered 12: artefacts 10-llm-review (4.4) and 11-quantum (4.5)
 // belong to the stages before it.
 
 export const STYLES = [
