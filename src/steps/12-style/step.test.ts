@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { parseCsv } from '../../core/csv.js';
 import { DISTRIBUTED_L1, L2_STYLES, STYLES, type StyleRecommendation } from './contract.js';
 import { rocWeights } from './evidence.js';
-import { KNOWLEDGE_DIR, knownCharacteristic, lambda, loadKnowledge, loadParams, PARAM_KEYS } from './knowledge.js';
+import { BOOK_SOURCE_ID, KNOWLEDGE_DIR, knownCharacteristic, lambda, loadKnowledge, loadParams, PARAM_KEYS } from './knowledge.js';
 import { RULES } from './rules.js';
 import { decide, recommendStyles } from './step.js';
 
@@ -74,6 +74,14 @@ describe('knowledge', () => {
     // Model A rates security for pipeline, layered and orchestration_soa only: an L2 choice, not an L1 one.
     expect(knownCharacteristic(k, 'security', DISTRIBUTED_L1)).toBe(false);
     expect(knownCharacteristic(k, 'security', L2_STYLES)).toBe(true);
+  });
+
+  it('counts the book once: Model A rows copied from the book (FSA1_2020) are skipped, other Model A rows are kept', () => {
+    const rows = parseCsv(readFileSync(join(KNOWLEDGE_DIR, '02_model_A/model_A_style_quality.csv'), 'utf8'));
+    expect(rows.filter((r) => r.source_id === BOOK_SOURCE_ID && r.status === 'EXTRACTED').length).toBeGreaterThan(0);
+    const modelA = k.staticItems.filter((i) => i.source === 'model_A');
+    expect(modelA.some((i) => i.ref.startsWith(`${BOOK_SOURCE_ID}:`))).toBe(false);
+    expect(modelA.some((i) => i.ref.startsWith('ALRAZGAN2025_T4:'))).toBe(true);
   });
 
   it('derives the eventual-consistency styles from style_features.csv', () => {

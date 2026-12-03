@@ -145,7 +145,7 @@ For each (style, characteristic) pair there can be several sources of opinion:
 | Source | What it says | Weight m |
 |---|---|---|
 | Book (star table) | v = (stars − 1)/4 | 2 |
-| Model A (survey paper) | score −2..+2 mapped to 0..1 | 2 / 1 / 3 by confidence |
+| Model A (survey paper; rows copied from the book's own table are skipped, so the book counts once) | score −2..+2 mapped to 0..1 | 2 / 1 / 3 by confidence |
 | Practice case (a real company changing style) | 1 if it improved, 0 if it got worse | at most 0.5, times confidence and similarity |
 | Guideline (advice from practitioners) | 1 if for, 0 if against | 0.5 × confidence |
 

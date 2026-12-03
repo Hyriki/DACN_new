@@ -4,7 +4,7 @@
 
 The engine is the Python reference of the style report (v0.13, Beta scale). It is not in this repo; it lives in
 the stage's deliverables (style_selection/engine). The fixture was produced with l2_bundle.py sha256 e18717207be1…
-and s3_pooling.py sha256 e1ac29b501c3…. The engine reads this repo's knowledge/style-selection/ (not its own
+and s3_pooling.py sha256 7396200b0ea5…. The engine reads this repo's knowledge/style-selection/ (not its own
 final/ copy), so the TS port and the oracle see the same data. Regenerate only when the engine or the datasets
 change; the TS check is eval/style-parity.ts.
 
