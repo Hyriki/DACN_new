@@ -298,13 +298,15 @@ export type Recheck = null | { status: 'CURRENT'; guard: null } | { status: 'STA
 
 // ---------------------------------------------------------------- step 6 pool (Studio `studio_hybrid.py`)
 
-/** An LLM partition proposal, already parsed (the LLM call and its normalizer are a later step). */
+/** An LLM partition proposal after normalize and the checks of step.ts (`proposePartitions`); groups in component input order. */
 export const LlmPartition = z.object({
   id: z.string(),
   groups: z.array(z.array(z.string())),
   title: z.string().nullable().default(null),
   rationale: z.string().nullable().default(null),
   tradeoff: z.string().nullable().default(null),
+  /** Ids of components, edges, stores and requirements the proposal cites (unknown ids already dropped). */
+  evidenceIds: z.array(z.string()).default([]),
 });
 export type LlmPartition = z.infer<typeof LlmPartition>;
 
@@ -336,4 +338,63 @@ export interface Combined {
   analysis: Analysis;
   origins: Record<string, Origin>;
   summary: { solverCandidates: number; llmProposed: number; llmValid: number; agreements: string[]; llmOnly: string[]; llmAgreesWithLeader: boolean };
+}
+
+// ---------------------------------------------------------------- the two LLM calls (step.ts)
+
+/** A requirement as the LLM calls see it: the components it is mapped to (step 4). */
+export interface QuantumRequirement { id: string; kind: 'FR' | 'NFR' | 'CONSTRAINT'; text: string; componentIds: string[] }
+
+/** Everything the two LLM calls of a round read. */
+export interface QuantumContext {
+  /** The problem after the round review. */
+  problem: QuantumProblem;
+  requirements: QuantumRequirement[];
+  preferences: Preferences;
+  ranking: Ranking;
+  /** The reviewer's feedback on the previous round and that round's leading partition; null in round 1. */
+  previousRound: { round: number; feedback: string; leaderGroups: string[][] } | null;
+}
+
+const enumOf = (values: readonly string[]) => z.enum([...new Set(values)] as [string, ...string[]]);
+
+/** Ids an LLM answer may cite: components, edges (`E<n>`), stores, requirements; each once, in that order. */
+export function evidenceIds(ctx: Pick<QuantumContext, 'problem' | 'requirements'>): string[] {
+  const { problem } = ctx;
+  return [...new Set([...problem.components.map((c) => c.id), ...problem.edges.map((e) => e.id), ...problem.stores.map((s) => s.id), ...ctx.requirements.map((r) => r.id)])];
+}
+
+/** Quantum labels offered to the partition call: Q1..Qn for n components. */
+export const quantumLabels = (n: number): string[] => Array.from({ length: n }, (_, i) => `Q${i + 1}`);
+
+/**
+ * Schema of one partition call (Studio `STUDIO-QUANTUM-PARTITION@3` without nested arrays): a partition is a
+ * list of component → quantum label assignments; normalize.ts rebuilds the groups. Studio's maxItems 1 is
+ * in the prompt only (the provider subset has no bounds).
+ */
+export function buildPartitionSchema(componentIds: readonly string[], labels: readonly string[], evidence: readonly string[]) {
+  return z.strictObject({
+    candidates: z.array(z.strictObject({
+      title: z.string(),
+      rationale: z.string(),
+      tradeoff: z.string(),
+      assignments: z.array(z.strictObject({ componentId: enumOf(componentIds), quantum: enumOf(labels) })),
+      evidenceIds: z.array(enumOf(evidence)),
+    })),
+  });
+}
+
+/**
+ * Schema of the count call (Studio `QUANTUM-COUNT-CH4@2`). The count is an enum of strings "1".."n" (an
+ * integer with bounds is outside the provider subset; a string enum is accepted by Kimi and Claude);
+ * normalize.ts turns it back into a number.
+ */
+export function buildCountSchema(componentCount: number, evidence: readonly string[]) {
+  return z.strictObject({
+    proposals: z.array(z.strictObject({
+      quantumCount: enumOf(Array.from({ length: componentCount }, (_, i) => String(i + 1))),
+      criteria: z.array(z.strictObject({ ruleId: SlideRuleId, assessment: z.string(), evidenceIds: z.array(enumOf(evidence)) })),
+      rationale: z.string(),
+    })),
+  });
 }

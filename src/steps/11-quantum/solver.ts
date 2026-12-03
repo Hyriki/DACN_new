@@ -256,7 +256,7 @@ export function partitionIssues(problem: QuantumProblem, groups: readonly (reado
  * Studio `combine`: one pool from the solver and valid LLM partitions (deduplicated by group key; a
  * partition found by both is marked BOTH and carries the LLM's text), its frontier and ranking.
  */
-export function combine(problem: QuantumProblem, prefs: Preferences, ranking: Ranking, solver: Analysis, proposals: readonly LlmPartition[]): Combined {
+export function combine(problem: QuantumProblem, prefs: Preferences, ranking: Ranking, solver: Analysis, proposals: readonly Omit<LlmPartition, 'evidenceIds'>[]): Combined {
   const pool = new Map<string, Candidate>();
   const origins: Record<string, Origin> = {};
   for (const c of solver.feasible) {

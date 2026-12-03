@@ -89,3 +89,144 @@ export function normalizeProblem(input: QuantumProblemInput): { problem: Quantum
 
   return { problem: { components, edges, stores, keepApart, labels }, findings };
 }
+
+// ---------------------------------------------------------------- LLM answers (step.ts)
+// Tolerant fixes applied to one raw LLM record before the checks. Never throw, never mutate; what they
+// do not understand is passed on (or reported in `issues`) for the checks to decide.
+
+const isRecord = (raw: unknown): raw is Record<string, unknown> => typeof raw === 'object' && raw !== null && !Array.isArray(raw);
+
+/** Exact match first, then the first known id equal ignoring case and surrounding spaces, else the trimmed text. */
+function canonical(text: string, known: readonly string[]): string {
+  const trimmed = text.trim();
+  return known.find((k) => k === trimmed) ?? known.find((k) => k.toLowerCase() === trimmed.toLowerCase()) ?? trimmed;
+}
+
+/** Missing/null → []; one string → [string]; strings trimmed, known spelling, empty and repeated ones dropped; non-strings dropped. */
+function idList(value: unknown, known: readonly string[]): string[] {
+  const list = value === undefined || value === null ? [] : typeof value === 'string' ? [value] : Array.isArray(value) ? value : [];
+  const out: string[] = [];
+  for (const member of list) {
+    if (typeof member !== 'string') continue;
+    const id = canonical(member, known);
+    if (id !== '' && !out.includes(id)) out.push(id);
+  }
+  return out;
+}
+
+/** Trimmed text; missing, empty or non-string → null. */
+const text = (value: unknown): string | null => (typeof value === 'string' && value.trim() !== '' ? value.trim() : null);
+
+/** First present field among camelCase and snake_case spellings. */
+const field = (raw: Record<string, unknown>, ...names: string[]): unknown => names.map((n) => raw[n]).find((v) => v !== undefined);
+
+/** "Q2", "q2", "2", "Quantum 2", 2 → 2; anything else → null. */
+export function quantumNumber(value: unknown): number | null {
+  if (typeof value === 'number') return Number.isInteger(value) && value >= 1 ? value : null;
+  if (typeof value !== 'string') return null;
+  const m = /^\s*(?:q(?:uantum)?\s*[-_#]?\s*)?(\d+)\s*$/i.exec(value);
+  const n = m ? Number(m[1]) : NaN;
+  return Number.isInteger(n) && n >= 1 ? n : null;
+}
+
+export interface PartitionKnown {
+  componentIds: readonly string[];
+  evidenceIds: readonly string[];
+}
+
+export interface NormalizedPartition {
+  /** Groups by quantum number, members in assignment order. Unknown component ids are kept for the shape check to report. */
+  groups: string[][];
+  title: string | null;
+  rationale: string | null;
+  tradeoff: string | null;
+  evidenceIds: string[];
+  /** Cited ids that are not in the input; left out of `evidenceIds`. */
+  droppedEvidence: string[];
+  /** Assignments that could not be read; their component is left out, so the shape check also reports it missing. */
+  issues: string[];
+}
+
+/**
+ * One partition candidate: assignments `[{componentId, quantum}]` → groups. Component ids get their known
+ * spelling; a repeated (component, quantum) pair counts once, the same component in two quanta stays in both
+ * (the shape check reports it). A model that answers `groups` (nested lists) instead is read too.
+ */
+export function normalizePartitionCandidate(raw: unknown, known: PartitionKnown): NormalizedPartition {
+  const out: NormalizedPartition = { groups: [], title: null, rationale: null, tradeoff: null, evidenceIds: [], droppedEvidence: [], issues: [] };
+  if (!isRecord(raw)) {
+    out.issues.push('The candidate is not an object.');
+    return out;
+  }
+  out.title = text(raw.title);
+  out.rationale = text(raw.rationale);
+  out.tradeoff = text(raw.tradeoff);
+  const cited = idList(field(raw, 'evidenceIds', 'evidence_ids'), known.evidenceIds);
+  out.evidenceIds = cited.filter((id) => known.evidenceIds.includes(id));
+  out.droppedEvidence = cited.filter((id) => !known.evidenceIds.includes(id));
+
+  const byQuantum = new Map<number, string[]>();
+  const put = (n: number, component: string) => {
+    if (!byQuantum.has(n)) byQuantum.set(n, []);
+    if (!byQuantum.get(n)!.includes(component)) byQuantum.get(n)!.push(component);
+  };
+  const assignments = field(raw, 'assignments');
+  const groups = field(raw, 'groups');
+  if (Array.isArray(assignments)) {
+    assignments.forEach((a, i) => {
+      const component = isRecord(a) ? field(a, 'componentId', 'component_id', 'component') : undefined;
+      const quantum = isRecord(a) ? field(a, 'quantum', 'quantumId', 'quantum_id') : undefined;
+      if (typeof component !== 'string' || component.trim() === '') {
+        out.issues.push(`Assignment ${i + 1} names no component.`);
+        return;
+      }
+      const id = canonical(component, known.componentIds);
+      const n = quantumNumber(quantum);
+      if (n === null) {
+        out.issues.push(`Assignment of ${id} names no quantum (${JSON.stringify(quantum ?? null)}).`);
+        return;
+      }
+      put(n, id);
+    });
+  } else if (Array.isArray(groups)) {
+    groups.forEach((g, i) => idList(g, known.componentIds).forEach((id) => put(i + 1, id)));
+  } else {
+    out.issues.push('The candidate has no assignments.');
+  }
+  out.groups = [...byQuantum.entries()].sort(([a], [b]) => a - b).map(([, members]) => members);
+  return out;
+}
+
+/** A count: an integer, or a string holding exactly one integer ("2", " 3 ", "k=2", "2 quanta"); otherwise passed on unchanged. */
+export function countValue(value: unknown): unknown {
+  if (typeof value !== 'string') return value;
+  const m = /^\D*?(\d+)\D*$/.exec(value);
+  return m ? Number(m[1]) : value;
+}
+
+/** Rule id spelling: trimmed, upper case, spaces and underscores as hyphens (" s69_definition " → "S69-DEFINITION"). */
+const ruleId = (value: unknown): unknown => (typeof value === 'string' ? value.trim().toUpperCase().replace(/[\s_]+/g, '-') : value);
+
+/**
+ * The count answer in the shape `validateCountProposals` reads: `{proposals: [{quantumCount: number, criteria:
+ * [{ruleId, assessment, evidenceIds}], rationale}]}`. Snake_case keys are read too; evidence ids get their known
+ * spelling (unknown ones are left for the validator to drop with a finding). No `proposals` list → `[]`.
+ */
+export function normalizeCountAnswer(data: unknown, known: { evidenceIds: readonly string[] }): { proposals: unknown[] } {
+  const rows = isRecord(data) && Array.isArray(data.proposals) ? data.proposals : [];
+  return {
+    proposals: rows.map((row) => {
+      if (!isRecord(row)) return row;
+      const criteria = field(row, 'criteria');
+      return {
+        quantumCount: countValue(field(row, 'quantumCount', 'quantum_count')),
+        criteria: Array.isArray(criteria)
+          ? criteria.map((c) => (isRecord(c)
+            ? { ruleId: ruleId(field(c, 'ruleId', 'rule_id')), assessment: text(c.assessment) ?? '', evidenceIds: idList(field(c, 'evidenceIds', 'evidence_ids'), known.evidenceIds) }
+            : c))
+          : [],
+        rationale: text(row.rationale) ?? '',
+      };
+    }),
+  };
+}

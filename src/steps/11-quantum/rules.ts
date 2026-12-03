@@ -12,8 +12,12 @@ export const RULES = {
   NOT_PROVED: 'STEP11-NOT-PROVED',
   /** EXHAUSTIVE_BLOCKS listed only some of the partitions tied on a frontier vector. */
   FRONTIER_TIES_CAPPED: 'STEP11-FRONTIER-TIES-CAPPED',
-  /** An LLM partition is incomplete, repeats or invents a component, or breaks a hard constraint: it is not scored. */
+  /** An LLM partition is incomplete, repeats or invents a component, breaks a hard constraint or repeats an earlier proposal: it is not scored. */
   PARTITION_DROPPED: 'STEP11-PARTITION-DROPPED',
+  /** An LLM partition cites an id that is not in the input: that id is dropped, the partition is kept. */
+  PARTITION_EVIDENCE_DROPPED: 'STEP11-PARTITION-EVIDENCE-DROPPED',
+  /** An LLM call of the stage is not made: one component, no feasible partition, or every partition already proposed. */
+  LLM_SKIPPED: 'STEP11-LLM-SKIPPED',
   /** A count proposal is out of range, repeats an earlier count, or keeps no criterion: dropped. */
   COUNT_PROPOSAL_DROPPED: 'STEP11-COUNT-PROPOSAL-DROPPED',
   /** A criterion cites no Chapter 4 rule or has no assessment: dropped. */

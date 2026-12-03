@@ -1,13 +1,22 @@
-import { describe, expect, it } from 'vitest';
-import type { Analysis, Preferences, QuantumProblem, Ranking } from './contract.js';
-import { DEFAULT_PREFERENCES } from './contract.js';
+import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { z } from 'zod';
+import { beforeEach, describe, expect, it } from 'vitest';
+import type { Finding } from '../../contracts/finding.js';
+import { toProviderSchema } from '../../llm/schema.js';
+import type { StructuredCall, StructuredResult } from '../../llm/structured.js';
+import type { Analysis, Preferences, QuantumContext, QuantumProblem, Ranking } from './contract.js';
+import { buildCountSchema, buildPartitionSchema, DEFAULT_PREFERENCES, evidenceIds, quantumLabels, SLIDE_RULES } from './contract.js';
 import { candidateId, canonicalGroups, costDrivers, Fnv64, hardConstraints, isFeasible, rankPrefix, scoreBounds, vectorOf } from './costs.js';
 import { Engine } from './engine.js';
 import { signals } from './count.js';
-import { normalizeProblem } from './normalize.js';
+import { normalizeCountAnswer, normalizePartitionCandidate, normalizeProblem, quantumNumber } from './normalize.js';
 import { type Json, fixture, studioProfiles, toPrefs, toProblem, toSignals } from './parity-fixtures.js';
+import { buildCountMessages, buildPartitionMessages, FOCI } from './prompt.js';
 import { RULES } from './rules.js';
-import { analyze, bestByCount, closure, combine, conflictWitnesses, tiedWithLeader, topOptions } from './solver.js';
+import { analyze, bestByCount, closure, combine, conflictWitnesses, partitionIssues, tiedWithLeader, topOptions } from './solver.js';
+import { proposeCounts, proposePartitions } from './step.js';
 
 // Parity with Quantum Studio (knowledge/quantum/parity/*.json, produced by Studio's own code at
 // commit 30f8f19). Up to 8 components every field must match exactly, ids included. For the 10-component
@@ -351,5 +360,338 @@ describe('timing', () => {
     expect(a.search.backend).toBe('EXHAUSTIVE_BLOCKS');
     expect(ms).toBeLessThan(5_000);
     console.log(`B11 exact over blocks: ${ms.toFixed(0)} ms (Studio enumeration 5.246 s)`);
+  });
+});
+
+// ---------------------------------------------------------------- the two LLM calls (step.ts), fake callStructured
+
+/** A → B SYNC, B → C ASYNC, C → D UNKNOWN; store S1 on A and B is KEEP_SHARED. */
+const LLM_PROBLEM: QuantumProblem = {
+  components: [{ id: 'A', name: 'Orders' }, { id: 'B', name: 'Billing' }, { id: 'C', name: 'Reports' }, { id: 'D', name: 'Audit' }],
+  edges: [
+    { id: 'E1', source: 'A', target: 'B', mode: 'SYNC', weight: 1, localTransaction: false, basis: 'R1 needs the price before confirming.' },
+    { id: 'E2', source: 'B', target: 'C', mode: 'ASYNC', weight: 1, localTransaction: false, basis: '' },
+    { id: 'E3', source: 'C', target: 'D', mode: 'UNKNOWN', weight: 1, localTransaction: false, basis: '' },
+  ],
+  stores: [{ id: 'S1', name: 'Order data', members: ['A', 'B'], policy: 'KEEP_SHARED', weight: 1, basis: 'One transaction.' }],
+  keepApart: [],
+  labels: { A: ['Security · CH1'], B: ['Security · CH1'], C: ['Performance efficiency · CH2'] },
+};
+const llmContext = (problem: QuantumProblem = LLM_PROBLEM): QuantumContext => ({
+  problem,
+  requirements: [
+    { id: 'R1', kind: 'FR', text: 'Đơn hàng được xác nhận sau khi tính giá.', componentIds: ['A', 'B'] },
+    { id: 'R2', kind: 'NFR', text: 'Báo cáo chạy trong 5 giây.', componentIds: ['C'] },
+  ],
+  preferences: DEFAULT_PREFERENCES,
+  ranking: 'SYNC_FIRST',
+  previousRound: null,
+});
+const LLM_USAGE = { promptTokens: 100, completionTokens: 40, totalTokens: 140, reasoningTokens: 25, cachedTokens: null };
+const assign = (groups: string[][]) => groups.flatMap((g, i) => g.map((componentId) => ({ componentId, quantum: `Q${i + 1}` })));
+const candidate = (groups: string[][], extra: Record<string, unknown> = {}) =>
+  ({ title: 'T', rationale: 'Vì E1 là SYNC.', tradeoff: 'Ít cắt SYNC.', assignments: assign(groups), evidenceIds: ['E1'], ...extra });
+
+type Answer = Record<string, unknown> | 'fail';
+/** Fake callStructured answering the calls in order; 'fail' is a timeout. */
+function fakeLlm(answers: Answer[]) {
+  const calls: StructuredCall[] = [];
+  const callStructured = async (call: StructuredCall): Promise<StructuredResult> => {
+    calls.push(call);
+    const answer = answers[calls.length - 1] ?? { candidates: [] };
+    if (answer === 'fail') {
+      return { ok: false, findings: [{ ruleId: 'LLM-TIMEOUT', severity: 'blocking', path: '', message: 'Timed out.' }], usage: LLM_USAGE, latencyMs: 5, attempts: 2, cached: false };
+    }
+    return { ok: true, data: answer, findings: [], usage: LLM_USAGE, latencyMs: 5, attempts: 1, cached: false };
+  };
+  return { calls, deps: { callStructured } };
+}
+
+let llmDir: string;
+beforeEach(() => {
+  llmDir = mkdtempSync(join(tmpdir(), 'quantum-llm-'));
+});
+const readLlm = (path: string) => JSON.parse(readFileSync(join(llmDir, path), 'utf8'));
+const llmByRule = (findings: Finding[], ruleId: string) => findings.filter((f) => f.ruleId === ruleId);
+
+describe('LLM schemas', () => {
+  const ids = evidenceIds(llmContext());
+  const FORBIDDEN = ['minItems', 'maxItems', 'minLength', 'maxLength', 'minimum', 'maximum', 'exclusiveMinimum', 'exclusiveMaximum',
+    'pattern', 'format', 'const', 'oneOf', 'anyOf', 'allOf', 'not', '$ref', '$defs', 'default'];
+  /** Every keyword used anywhere in a JSON schema (property names excluded). */
+  function keywords(node: unknown, out = new Set<string>()): Set<string> {
+    if (Array.isArray(node)) node.forEach((n) => keywords(n, out));
+    else if (node && typeof node === 'object') {
+      for (const [key, value] of Object.entries(node)) {
+        out.add(key);
+        if (key === 'properties') Object.values(value as object).forEach((v) => keywords(v, out));
+        else if (key !== 'enum' && key !== 'required') keywords(value, out);
+      }
+    }
+    return out;
+  }
+  const schemas = {
+    partition: buildPartitionSchema(['A', 'B', 'C', 'D'], quantumLabels(4), ids),
+    count: buildCountSchema(4, ids),
+  };
+
+  it.each(Object.entries(schemas))('%s: inside the provider subset, no bound, no union, no nested array', (_name, schema) => {
+    const provider = toProviderSchema(schema);
+    const raw = z.toJSONSchema(schema) as Record<string, unknown>;
+    expect(provider.type).toBe('object');
+    for (const keyword of keywords(raw)) expect(FORBIDDEN, keyword).not.toContain(keyword);
+    const nested = (node: any): boolean => node?.type === 'array' && (node.items?.type === 'array' || nested(node.items))
+      || Object.values(node?.properties ?? {}).some(nested) || (node?.type === 'array' && nested(node.items));
+    expect(nested(provider)).toBe(false);
+  });
+
+  it('offers component ids, Q1..Qn and the evidence ids (components, edges, stores, requirements) as enums', () => {
+    const item = (toProviderSchema(schemas.partition) as any).properties.candidates.items;
+    expect(item.properties.assignments.items.properties.componentId.enum).toEqual(['A', 'B', 'C', 'D']);
+    expect(item.properties.assignments.items.properties.quantum.enum).toEqual(['Q1', 'Q2', 'Q3', 'Q4']);
+    expect(item.properties.evidenceIds.items.enum).toEqual(['A', 'B', 'C', 'D', 'E1', 'E2', 'E3', 'S1', 'R1', 'R2']);
+  });
+
+  it('offers the count as a string enum "1".."n" and the 9 Chapter 4 rule ids', () => {
+    const item = (toProviderSchema(schemas.count) as any).properties.proposals.items;
+    expect(item.properties.quantumCount).toEqual({ type: 'string', enum: ['1', '2', '3', '4'] });
+    expect(item.properties.criteria.items.properties.ruleId.enum).toEqual(SLIDE_RULES.map((r) => r.id));
+  });
+
+  it('repeats no evidence id when a store and a requirement share an id', () => {
+    const ctx = { ...llmContext(), requirements: [{ id: 'S1', kind: 'FR' as const, text: 't', componentIds: [] }] };
+    expect(evidenceIds(ctx)).toEqual(['A', 'B', 'C', 'D', 'E1', 'E2', 'E3', 'S1']);
+    expect(() => toProviderSchema(buildCountSchema(4, evidenceIds(ctx)))).not.toThrow();
+  });
+});
+
+describe('normalizePartitionCandidate', () => {
+  const known = { componentIds: ['A', 'B', 'C', 'D'], evidenceIds: evidenceIds(llmContext()) };
+
+  it('rebuilds the groups from the assignments, by quantum number, members in assignment order', () => {
+    const p = normalizePartitionCandidate({ title: ' T ', rationale: '', tradeoff: 'x', evidenceIds: 'e1', assignments: [
+      { componentId: 'C', quantum: 'Q2' }, { componentId: 'a', quantum: 'q1' }, { componentId: 'B', quantum: 'Quantum 1' }, { componentId: 'D', quantum: '3' },
+      { componentId: 'A', quantum: 'Q1' },
+    ] }, known);
+    expect(p).toEqual({ groups: [['A', 'B'], ['C'], ['D']], title: 'T', rationale: null, tradeoff: 'x', evidenceIds: ['E1'], droppedEvidence: [], issues: [] });
+  });
+
+  it('keeps an unknown or repeated component for the shape check, and reports an unreadable quantum', () => {
+    const p = normalizePartitionCandidate({ assignments: [
+      { componentId: 'A', quantum: 'Q1' }, { componentId: 'A', quantum: 'Q2' }, { componentId: 'X', quantum: 'Q2' }, { componentId: 'C', quantum: 'first' },
+      { componentId: 'D', quantum: 'Q9' }, { quantum: 'Q1' },
+    ], evidenceIds: ['E1', 'R9'] }, known);
+    expect(p.groups).toEqual([['A'], ['A', 'X'], ['D']]);
+    expect(p.issues).toEqual(['Assignment of C names no quantum ("first").', 'Assignment 6 names no component.']);
+    expect(p.droppedEvidence).toEqual(['R9']);
+    expect(partitionIssues(LLM_PROBLEM, p.groups)).toEqual(['Missing components: B, C', 'Unknown components: X', 'Components in more than one quantum: A']);
+  });
+
+  it('reads nested groups from a model that ignores the schema; anything else is an issue', () => {
+    expect(normalizePartitionCandidate({ groups: [['A', 'b'], ['C', 'D']] }, known).groups).toEqual([['A', 'B'], ['C', 'D']]);
+    expect(normalizePartitionCandidate('A,B', known).issues).toEqual(['The candidate is not an object.']);
+    expect(normalizePartitionCandidate({ title: 'x' }, known).issues).toEqual(['The candidate has no assignments.']);
+  });
+
+  it('reads quantum labels', () => {
+    expect(['Q1', ' q12 ', 'Quantum-3', 'quantum 4', '5', 2].map(quantumNumber)).toEqual([1, 12, 3, 4, 5, 2]);
+    expect(['Q0', 'Q1.5', 'QA', '', null, 0, 1.5].map(quantumNumber)).toEqual([null, null, null, null, null, null, null]);
+  });
+});
+
+describe('normalizeCountAnswer', () => {
+  const known = { evidenceIds: ['A', 'B', 'E1', 'R1'] };
+  it('turns count strings into numbers and leaves odd ones for the validator to drop', () => {
+    const counts = ['2', ' 3 ', 'k=2', '2 quanta', 'two', '2.5', '1-2', '', 4, null].map((quantumCount) =>
+      (normalizeCountAnswer({ proposals: [{ quantumCount, criteria: [], rationale: '' }] }, known).proposals[0] as any).quantumCount);
+    expect(counts).toEqual([2, 3, 2, 2, 'two', '2.5', '1-2', '', 4, null]);
+  });
+
+  it('reads snake_case keys, folds rule ids and evidence spelling, defaults missing lists and texts', () => {
+    expect(normalizeCountAnswer({ proposals: [
+      { quantum_count: '1', criteria: [{ rule_id: ' s69_definition ', assessment: ' One cluster. ', evidence_ids: 'e1' }], rationale: ' Simple. ' },
+      { quantumCount: '2' }, 'junk',
+    ] }, known)).toEqual({ proposals: [
+      { quantumCount: 1, criteria: [{ ruleId: 'S69-DEFINITION', assessment: 'One cluster.', evidenceIds: ['E1'] }], rationale: 'Simple.' },
+      { quantumCount: 2, criteria: [], rationale: '' }, 'junk',
+    ] });
+    expect(normalizeCountAnswer({ other: [] }, known)).toEqual({ proposals: [] });
+  });
+});
+
+describe('prompts', () => {
+  it('both calls list the dependencies with the same E<n> ids, the stores and the requirements, and end with the output language', () => {
+    const partition = buildPartitionMessages(llmContext(), FOCI[0], [[['A', 'B'], ['C', 'D']]])[1]!.content;
+    const count = buildCountMessages({ ...llmContext(), leaderCount: 2 })[1]!.content;
+    for (const user of [partition, count]) {
+      expect(user).toContain('[E1] Orders (A) depends on Billing (B): SYNC');
+      expect(user).toContain('[E3] Reports (C) depends on Audit (D): UNKNOWN');
+      expect(user).toContain('[S1] Order data: used by Orders (A), Billing (B); KEEP_SHARED');
+      expect(user).toContain('[R2] (NFR) Báo cáo chạy trong 5 giây.');
+      expect(user.match(/^## .*/gm)!.at(-1)).toBe('## Output language');
+      expect(user).toContain('"Đơn hàng được xác nhận sau khi tính giá."');
+    }
+    expect(partition).toContain('## Partitions to avoid\n1. {A, B} {C, D}');
+    expect(partition).toContain('- KEEP_SHARED: Orders (A), Billing (B) · One transaction.');
+    expect(partition).toContain(`## Exploration focus\n${FOCI[0]}`);
+    expect(count).toContain('[S75-ASYNC-SPLIT] (slide 75)');
+    expect(count).toContain('- Most quanta without cutting a SYNC dependency: 3');
+    expect(count).toContain('- Most quanta if UNKNOWN dependencies are SYNC: 2');
+    expect(count).toContain('characteristics: Security\n');
+    expect(count).not.toContain('Previous round');
+  });
+
+  it('shows the previous round when there is one', () => {
+    const ctx = { ...llmContext(), previousRound: { round: 1, feedback: 'Tách Reports.', leaderGroups: [['A', 'B', 'C', 'D']] } };
+    const user = buildPartitionMessages(ctx, FOCI[1], [])[1]!.content;
+    expect(user).toContain('## Previous round (1)\nReviewer feedback: Tách Reports.\nLeading partition of that round: Q1 = Orders (A), Billing (B), Reports (C), Audit (D)');
+    expect(user).toContain('## Partitions to avoid\n(none)');
+  });
+});
+
+describe('proposePartitions', () => {
+  it('one call per focus for the first 3 foci, each told to avoid the partitions kept so far', async () => {
+    const fake = fakeLlm([{ candidates: [candidate([['A', 'B'], ['C', 'D']])] }, { candidates: [candidate([['A', 'B'], ['C'], ['D']])] }, { candidates: [] }]);
+    const { proposals, findings, usage } = await proposePartitions(llmContext(), { artefactDir: llmDir, sample: 2 }, fake.deps);
+    expect(fake.calls.map((c) => c.name)).toEqual(['partitions-focus-1', 'partitions-focus-2', 'partitions-focus-3']);
+    expect(fake.calls.map((c) => c.messages[1]!.content.includes(FOCI[fake.calls.indexOf(c)]!))).toEqual([true, true, true]);
+    expect(fake.calls[0]!.messages[1]!.content).toContain('## Partitions to avoid\n(none)');
+    expect(fake.calls[2]!.messages[1]!.content).toContain('## Partitions to avoid\n1. {A, B} {C, D}\n2. {A, B} {C} {D}');
+    expect(fake.calls.every((c) => c.sample === 2 && c.step === '11-quantum')).toBe(true);
+    expect(proposals).toEqual([
+      { id: 'LLM-01', groups: [['A', 'B'], ['C', 'D']], title: 'T', rationale: 'Vì E1 là SYNC.', tradeoff: 'Ít cắt SYNC.', evidenceIds: ['E1'] },
+      { id: 'LLM-02', groups: [['A', 'B'], ['C'], ['D']], title: 'T', rationale: 'Vì E1 là SYNC.', tradeoff: 'Ít cắt SYNC.', evidenceIds: ['E1'] },
+    ]);
+    expect(findings).toEqual([]);
+    expect(usage.map((u) => [u.name, u.ok, u.usage.totalTokens])).toEqual([['partitions-focus-1', true, 140], ['partitions-focus-2', true, 140], ['partitions-focus-3', true, 140]]);
+  });
+
+  it('keeps the first proposal when the second call fails, and still makes the third call', async () => {
+    const fake = fakeLlm([{ candidates: [candidate([['A', 'B'], ['C', 'D']])] }, 'fail', { candidates: [candidate([['A', 'B', 'C', 'D']])] }]);
+    const { proposals, findings } = await proposePartitions(llmContext(), { artefactDir: llmDir }, fake.deps);
+    expect(proposals.map((p) => [p.id, p.groups])).toEqual([['LLM-01', [['A', 'B'], ['C', 'D']]], ['LLM-02', [['A', 'B', 'C', 'D']]]]);
+    expect(findings).toEqual([{ ruleId: 'LLM-TIMEOUT', severity: 'blocking', path: '', message: 'Timed out.' }]);
+    expect(readLlm('partitions/focus-2/output.json')).toEqual({ focus: FOCI[1], proposals: [] });
+  });
+
+  it('drops a candidate that breaks a hard constraint, misses or repeats a component, or repeats an earlier proposal', async () => {
+    const fake = fakeLlm([
+      { candidates: [candidate([['A'], ['B', 'C', 'D']]), candidate([['A', 'B', 'C']]), candidate([['A', 'B'], ['C', 'D']])] },
+      { candidates: [candidate([['B', 'A'], ['D', 'C']]), candidate([['A', 'B'], ['C', 'D', 'A']])] },
+      { candidates: [candidate([['A', 'B', 'C', 'D']], { evidenceIds: ['E1', 'E9'] })] },
+    ]);
+    const { proposals, findings } = await proposePartitions(llmContext(), { artefactDir: llmDir }, fake.deps);
+    expect(proposals.map((p) => p.id)).toEqual(['LLM-03', 'LLM-06']);
+    expect(llmByRule(findings, RULES.PARTITION_DROPPED).map((f) => [f.recordId, f.path, f.message])).toEqual([
+      ['LLM-01', '/partitions/focus-1/candidates/0', 'LLM partition LLM-01 is not kept: Breaks hard constraint KEEP_SHARED: A, B · One transaction.'],
+      ['LLM-02', '/partitions/focus-1/candidates/1', 'LLM partition LLM-02 is not kept: Missing components: D'],
+      ['LLM-04', '/partitions/focus-2/candidates/0', 'LLM partition LLM-04 is not kept: Repeats the partition of an earlier proposal.'],
+      ['LLM-05', '/partitions/focus-2/candidates/1', 'LLM partition LLM-05 is not kept: Components in more than one quantum: A'],
+    ]);
+    // The structured-output enum normally prevents it; normalize still drops the unknown id with a finding.
+    expect(llmByRule(findings, RULES.PARTITION_EVIDENCE_DROPPED).map((f) => f.recordId)).toEqual(['LLM-06']);
+    expect(proposals[1]!.evidenceIds).toEqual(['E1']);
+    // combine() finds nothing more to drop.
+    const combined = combine(LLM_PROBLEM, DEFAULT_PREFERENCES, 'SYNC_FIRST', analyze(LLM_PROBLEM), proposals);
+    expect(combined.summary.llmValid).toBe(2);
+    expect(llmByRule(combined.analysis.findings, RULES.PARTITION_DROPPED)).toEqual([]);
+  });
+
+  it('a component that is not in the input is a dropped proposal', async () => {
+    const fake = fakeLlm([{ candidates: [{ ...candidate([]), assignments: [...assign([['A', 'B'], ['C', 'D']]), { componentId: 'Z', quantum: 'Q3' }] }] }]);
+    const { proposals, findings } = await proposePartitions(llmContext(), { artefactDir: llmDir }, fake.deps);
+    expect(proposals).toEqual([]);
+    expect(llmByRule(findings, RULES.PARTITION_DROPPED)[0]!.message).toBe('LLM partition LLM-01 is not kept: Unknown components: Z');
+  });
+
+  it('an answer without a candidates list loses only that call', async () => {
+    const fake = fakeLlm([{ other: 1 }, { candidates: [candidate([['A', 'B', 'C', 'D']])] }]);
+    const { proposals, findings } = await proposePartitions(llmContext(), { artefactDir: llmDir }, fake.deps);
+    expect(proposals.map((p) => p.id)).toEqual(['LLM-01']);
+    expect(findings.map((f) => [f.ruleId, f.path])).toEqual([[RULES.PARTITION_DROPPED, '/partitions/focus-1/candidates']]);
+  });
+
+  it('makes no call for one component or an infeasible problem, and stops when every partition of 2 components is proposed', async () => {
+    const one = fakeLlm([]);
+    const single = await proposePartitions(llmContext({ ...LLM_PROBLEM, components: [{ id: 'A', name: 'Orders' }], edges: [], stores: [], labels: {} }), { artefactDir: llmDir }, one.deps);
+    expect(one.calls).toEqual([]);
+    expect(single.findings.map((f) => [f.ruleId, f.severity])).toEqual([[RULES.LLM_SKIPPED, 'info']]);
+
+    const infeasible = fakeLlm([]);
+    const conflict = await proposePartitions(llmContext({ ...LLM_PROBLEM, keepApart: [{ left: 'A', right: 'B', basis: 'x' }] }), { artefactDir: llmDir }, infeasible.deps);
+    expect(infeasible.calls).toEqual([]);
+    expect(conflict.findings.map((f) => f.ruleId)).toEqual([RULES.LLM_SKIPPED]);
+
+    const pair: QuantumProblem = { components: [{ id: 'A', name: 'Orders' }, { id: 'B', name: 'Billing' }], edges: [], stores: [], keepApart: [], labels: {} };
+    const two = fakeLlm([{ candidates: [candidate([['A', 'B']], { evidenceIds: ['A'] })] }, { candidates: [candidate([['A'], ['B']], { evidenceIds: ['A'] })] }]);
+    const both = await proposePartitions(llmContext(pair), { artefactDir: llmDir }, two.deps);
+    expect(two.calls).toHaveLength(2);
+    expect(both.proposals).toHaveLength(2);
+    expect(both.findings.map((f) => [f.ruleId, f.path])).toEqual([[RULES.LLM_SKIPPED, '/partitions/focus-3']]);
+  });
+
+  it('writes input, per-call normalized/output/findings and the summary under partitions/', async () => {
+    const fake = fakeLlm([{ candidates: [candidate([['A', 'B'], ['C', 'D']])] }, 'fail', { candidates: [candidate([['A']])] }]);
+    await proposePartitions(llmContext(), { artefactDir: llmDir }, fake.deps);
+    expect(fake.calls.map((c) => c.artefactDir)).toEqual(['focus-1', 'focus-2', 'focus-3'].map((n) => join(llmDir, 'partitions', n)));
+    expect(readLlm('partitions/input.json').problem.components).toHaveLength(4);
+    for (const n of [1, 2, 3]) for (const f of ['normalized.json', 'output.json', 'findings.json']) expect(existsSync(join(llmDir, `partitions/focus-${n}/${f}`)), `focus-${n}/${f}`).toBe(true);
+    expect(readLlm('partitions/focus-1/normalized.json').candidates[0]).toMatchObject({ id: 'LLM-01', groups: [['A', 'B'], ['C', 'D']], issues: [] });
+    expect(readLlm('partitions/focus-3/findings.json').map((f: Finding) => f.ruleId)).toEqual([RULES.PARTITION_DROPPED]);
+    expect(readLlm('partitions/output.json')).toMatchObject({ calls: 3, proposals: [{ id: 'LLM-01' }] });
+    expect(readLlm('partitions/findings.json').map((f: Finding) => f.ruleId)).toEqual(['LLM-TIMEOUT', RULES.PARTITION_DROPPED]);
+  });
+});
+
+describe('proposeCounts', () => {
+  const ctx = { ...llmContext(), leaderCount: 2 };
+  const criterion = (ruleId: string, evidenceIds: string[] = ['E1']) => ({ ruleId, assessment: 'Một câu.', evidenceIds });
+
+  it('one call; string counts become numbers and go through the validator and the guard', async () => {
+    const fake = fakeLlm([{ proposals: [
+      { quantumCount: '2', criteria: [criterion('S69-DEFINITION'), criterion('S75-ASYNC-SPLIT', ['E2'])], rationale: 'Tách ở E2.' },
+      { quantumCount: '3', criteria: [criterion('S69-DIFFERING', ['C', 'D'])], rationale: 'Cắt cả E3.' },
+      { quantumCount: '1', criteria: [criterion('S19-KEEP-SIMPLE', [])], rationale: 'Đơn giản.' },
+    ] }]);
+    const { record, findings, usage } = await proposeCounts(ctx, { artefactDir: llmDir, reasoningEffort: 'low', useCache: false }, fake.deps);
+    expect(fake.calls).toHaveLength(1);
+    expect(fake.calls[0]).toMatchObject({ step: '11-quantum', name: 'count', artefactDir: join(llmDir, 'count'), reasoningEffort: 'low', useCache: false });
+    expect(record!.proposals.map((p) => [p.llmCount, p.guardedCount])).toEqual([[2, 2], [3, 2], [1, 1]]);
+    expect(record!.signals.maxQuantaIfUnknownEdgesAreSync).toBe(2);
+    expect(llmByRule(findings, RULES.COUNT_GUARDED).map((f) => f.path)).toEqual(['/proposals/1']);
+    expect(usage).toEqual([{ name: 'count', ok: true, usage: LLM_USAGE, latencyMs: 5, attempts: 1, cached: false }]);
+    expect(readLlm('count/normalized.json').proposals[0].quantumCount).toBe(2);
+    expect(readLlm('count/output.json').proposals).toHaveLength(3);
+    expect(readLlm('count/findings.json')).toEqual(findings);
+    expect(readLlm('count/input.json').leaderCount).toBe(2);
+  });
+
+  it('drops odd counts and bad criteria record by record', async () => {
+    const fake = fakeLlm([{ proposals: [
+      { quantumCount: 'two', criteria: [criterion('S69-DEFINITION')], rationale: 'r' },
+      { quantumCount: '9', criteria: [criterion('S69-DEFINITION')], rationale: 'r' },
+      { quantumCount: '2', criteria: [criterion('S99-MADE-UP'), criterion('S73-SHARED-DB', ['S1', 'Z9'])], rationale: 'r' },
+    ] }]);
+    const { record, findings } = await proposeCounts(ctx, { artefactDir: llmDir }, fake.deps);
+    expect(record!.proposals.map((p) => [p.llmCount, p.criteria.map((c) => [c.ruleId, c.evidenceIds])])).toEqual([[2, [['S73-SHARED-DB', ['S1']]]]]);
+    expect(findings.map((f) => f.ruleId)).toEqual([RULES.COUNT_PROPOSAL_DROPPED, RULES.COUNT_PROPOSAL_DROPPED, RULES.COUNT_CRITERION_DROPPED, RULES.COUNT_EVIDENCE_DROPPED]);
+  });
+
+  it('a failed call gives a null record and the call findings, without throwing', async () => {
+    const fake = fakeLlm(['fail']);
+    const { record, findings, usage } = await proposeCounts(ctx, { artefactDir: llmDir }, fake.deps);
+    expect(record).toBeNull();
+    expect(findings).toEqual([{ ruleId: 'LLM-TIMEOUT', severity: 'blocking', path: '', message: 'Timed out.' }]);
+    expect(usage.map((u) => u.ok)).toEqual([false]);
+    expect(readLlm('count/output.json')).toBeNull();
+  });
+
+  it('makes no call for one component: the record has the signals and no proposal', async () => {
+    const fake = fakeLlm([]);
+    const single = { ...ctx, problem: { ...LLM_PROBLEM, components: [{ id: 'A', name: 'Orders' }], edges: [], stores: [], labels: {} } };
+    const { record, findings } = await proposeCounts(single, { artefactDir: llmDir }, fake.deps);
+    expect(fake.calls).toEqual([]);
+    expect(record).toMatchObject({ proposals: [], signals: { maxQuantaWithoutCuttingSync: 1 } });
+    expect(findings.map((f) => f.ruleId)).toEqual([RULES.LLM_SKIPPED]);
   });
 });
