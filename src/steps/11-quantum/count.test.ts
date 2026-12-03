@@ -225,6 +225,19 @@ describe('reconcile and countChecks', () => {
     ]);
   });
 
+  it('does not read a negated database statement as a claim, in English or Vietnamese', () => {
+    const problem: QuantumProblem = { components: [{ id: 'A', name: 'A' }, { id: 'B', name: 'B' }], edges: [], stores: [], keepApart: [], labels: {} };
+    const claims = (assessment: string) => countChecks(problem, 2, [{ ruleId: 'S73-SHARED-DB', assessment, evidenceIds: ['A'] }], signals(problem))
+      .some((c) => c.startsWith('The problem declares no data store'));
+    for (const negated of ['No database is declared.', 'The input declares none: no shared database.', 'A does not have a database.',
+      'There is not a shared database.', 'Split without a shared database.', "B doesn't own a database.", 'Không có cơ sở dữ liệu dùng chung.']) {
+      expect(claims(negated), negated).toBe(false);
+    }
+    for (const claim of ['A and B share one database.', 'Each part owns its DB.', 'Hai component dùng chung cơ sở dữ liệu.']) {
+      expect(claims(claim), claim).toBe(true);
+    }
+  });
+
   it('drops malformed proposals record by record and still builds code options', () => {
     const problem: QuantumProblem = { components: [{ id: 'A', name: 'A' }, { id: 'B', name: 'B' }], edges: [], stores: [], keepApart: [], labels: {} };
     const { record, findings } = validateCountProposals(problem, { proposals: [

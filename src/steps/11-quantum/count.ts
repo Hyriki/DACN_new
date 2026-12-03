@@ -109,7 +109,8 @@ export function reconcile(k: number, s: CountSignals): { guardedCount: number; g
 const passesGuard = (k: number, s: CountSignals) => reconcile(k, s).guardedCount === k;
 
 const DATABASE = /database|cơ sở dữ liệu|kho dữ liệu|\bdb\b/i;
-const NEGATED = /không có|chưa có|\bno\b/i;
+/** A negated database claim ("no database", "does not have a database", "không có cơ sở dữ liệu") is not a claim. */
+const NEGATED = /không có|chưa có|\b(?:no|none|not|without)\b|n't\b|does not have/i;
 
 /** Studio `count_checks`: warnings on a proposed count (with the ADR fix, cutting UNKNOWN is warned even above the SYNC bound). */
 export function countChecks(problem: QuantumProblem, k: number, criteria: readonly CountCriterion[], s: CountSignals): string[] {
