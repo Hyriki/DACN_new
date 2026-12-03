@@ -2,6 +2,7 @@ import { Scroll } from '../../layout/Page';
 import { stageOf, STAGES } from '../../pipeline/stages';
 import { useRun } from '../../run/context';
 import { Button, Cells, Lock, PageHead } from '../../ui';
+import { NotReleased } from './NotReleased';
 import { OutputViews } from './OutputViews';
 import { Readiness } from './Readiness';
 import { plural } from '../../pipeline/format';
@@ -59,9 +60,3 @@ function NotReleasedStageScreen({ sec }: { sec: string }) {
     </Scroll>
   );
 }
-
-const NotReleased = () => (
-  <span className="inline-flex h-[30px] items-center gap-2 rounded-[2px] border-[1.5px] border-dashed border-ink bg-sheet px-3 font-mono text-meta font-medium">
-    <Lock />not released
-  </span>
-);

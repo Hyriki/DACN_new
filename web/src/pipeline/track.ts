@@ -9,7 +9,7 @@ import { plural } from './format';
 
 // The stations of the journey for one screen (layout/Track.tsx draws them). Only the stage in
 // focus is spread into its steps; any other released stage is one square station, and a stage
-// that is not released is a locked one.
+// that is not released is a locked one (a preview when its screens already work).
 
 export type StationStatus = StepStatus | 'locked' | 'available';
 export type SubTone = 'muted' | 'wait' | 'accent' | 'bad';
@@ -26,12 +26,14 @@ export interface Station {
   subTone: SubTone;
   status: StationStatus;
   selected: boolean;
+  /** A stage that is not released but can be opened already (stages.ts `integrated`): drawn with the lock. */
+  preview?: boolean;
 }
 
 export interface TrackModel {
   stations: Station[];
   /** The stage whose steps are spread out, as station indexes. */
-  bracket: { from: number; to: number; label: string } | null;
+  bracket: { from: number; to: number; label: string; preview?: boolean } | null;
   /** Steps 5-7, when they are on the track. */
   loop: { from: number; to: number; label: string } | null;
   /** Index of the last station the run has reached; -1 before step 0. */
@@ -105,7 +107,7 @@ function refinementStation(stage: StageMeta, detail: RunDetail | null, view: Vie
     : p.decision === 'reject' ? ['failed', 'DACN review rejected', 'bad']
     : p.decision === 'accept' ? (reviewed ? ['done', 'reviewed · accepted', 'accent'] : ['available', 'accepted · no LLM review', 'wait'])
     : ['waiting', 'human review needed', 'wait'];
-  return { id, view: id, mark: stage.sec, shape: 'stage', name: stage.short, sub, subTone, status, selected: view === id };
+  return { id, view: id, mark: stage.sec, shape: 'stage', name: stage.short, sub, subTone, status, selected: view === id, preview: true };
 }
 
 /** Stage 4.5 folded: open once 4.4 accepted the revision, done when Quantum returned candidates. */
@@ -117,7 +119,7 @@ function quantumStageStation(stage: StageMeta, detail: RunDetail | null, view: V
     : !p.accepted ? ['idle', 'waiting for DACN review', 'wait']
     : p.optimized ? ['done', 'Quantum candidates ready', 'accent']
     : ['available', quantumLine(detail), 'accent'];
-  return { id, view: id, mark: stage.sec, shape: 'stage', name: stage.short, sub, subTone, status, selected: view === id };
+  return { id, view: id, mark: stage.sec, shape: 'stage', name: stage.short, sub, subTone, status, selected: view === id, preview: true };
 }
 
 function quantumLine(detail: RunDetail | null): string {
@@ -181,12 +183,12 @@ export function buildTrack(detail: RunDetail | null, view: ViewId, totalReq: num
           selected: view === step.view || (view === 'stage-4.4' && step.key === currentRefinementStep(progress)),
         });
       }
-      bracket = { from, to: stations.length - 1, label: `STAGE 4.4 · ${stage.name.toUpperCase()}` };
+      bracket = { from, to: stations.length - 1, label: `STAGE 4.4 · ${stage.name.toUpperCase()}`, preview: !stage.released };
     }
     else if (stage.sec === '4.5' && quantumFocus) {
       const from = stations.length;
       for (const [index, step] of QUANTUM_SUBSTEPS.entries()) stations.push(quantumStation(step, index, detail, view));
-      bracket = { from, to: stations.length - 1, label: `STAGE 4.5 · ${stage.name.toUpperCase()}` };
+      bracket = { from, to: stations.length - 1, label: `STAGE 4.5 · ${stage.name.toUpperCase()}`, preview: !stage.released };
     }
     else if (stage.integrated) stations.push(stage.sec === '4.4' ? refinementStation(stage, detail, view) : quantumStageStation(stage, detail, view));
     else if (!stage.released) stations.push(lockedStation(stage, view));

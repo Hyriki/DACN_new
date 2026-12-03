@@ -4,6 +4,7 @@ import { quantumProgress, substepState } from '../../pipeline/quantum';
 import { QUANTUM_SUBSTEPS, type QuantumSubstepKey } from '../../pipeline/stages';
 import { useRun } from '../../run/context';
 import { Button, cx } from '../../ui';
+import { NotReleased } from './NotReleased';
 import { QuantumHandoffPanel } from './QuantumHandoffPanel';
 import { QuantumCountSheet } from './QuantumCount';
 import { QuantumOptions } from './QuantumOptions';
@@ -38,7 +39,7 @@ export function QuantumStageScreen({ step: stepKey = 'handoff' }: { step?: Quant
           <h1 className="m-0 text-title font-semibold tracking-[-0.02em]">{current.title}</h1>
           <p className="m-0 text-ink-2">{current.action}</p>
         </div>
-        <Button onClick={() => go('stage-4.4')}>← 4.4 Review</Button>
+        <div className="flex flex-wrap items-center gap-2"><NotReleased preview /><Button onClick={() => go('stage-4.4')}>← 4.4 Review</Button></div>
       </div>
 
       <nav aria-label="Quantum steps" className="grid grid-cols-3 gap-1.5 xl:grid-cols-6">

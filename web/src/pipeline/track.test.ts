@@ -119,6 +119,16 @@ describe('buildTrack', () => {
     expect(resolveView('stage-4.4-llm', detail(built))).toBe('stage-4.4-llm');
   });
 
+  it('draws 4.4 and 4.5 as previews of unreleased stages: reachable, with the lock', () => {
+    const folded = buildTrack(built, 'result', 5);
+    expect(folded.stations.filter((s) => s.preview).map((s) => s.id)).toEqual(['stage-4.4', 'stage-4.5']);
+    expect(folded.stations.filter((s) => s.status === 'locked').every((s) => !s.preview)).toBe(true);
+    expect(folded.released).toBe(folded.stations.findIndex((s) => s.id === 'stage-4.5'));
+    expect(buildTrack(built, 'stage-4.4-llm', 5).bracket).toMatchObject({ label: 'STAGE 4.4 · COMPONENT REFINEMENT & HUMAN REVIEW', preview: true });
+    expect(buildTrack(built, 'stage-4.5', 5).bracket).toMatchObject({ preview: true });
+    expect(buildTrack(built, 'result', 5).bracket?.preview).toBeUndefined();
+  });
+
   it('looking at an unreleased stage keeps the run where it is and selects the locked station', () => {
     const t = buildTrack(built, 'stage-4.8', 5);
     expect(t.stations.find((s) => s.selected)).toMatchObject({ id: 'stage-4.8', status: 'locked' });
