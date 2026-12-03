@@ -25,7 +25,8 @@ fact, and nothing is decided without the reviewer.
 
 > **Status.** Stages 4.2 (requirement analysis and clarification) and 4.3 (initial component model) of the design
 > are implemented end to end. The style-selection engine of stage 4.6 runs from the command line on a quantum
-> profile (`pnpm style`); stages 4.4, 4.5, 4.7 and 4.8 are planned and shown as locked in the UI.
+> profile (`pnpm style`). Stages 4.4 (advisory LLM review) and 4.5 (Quantum Studio handoff) run as unreleased
+> previews; stages 4.4–4.8 are shown as locked in the UI.
 
 ## Contents
 
@@ -403,9 +404,11 @@ replay is how a run is made repeatable.
 ## Scope and limitations
 
 - Implemented: report stages 4.2–4.3, from requirements to a reviewed initial component diagram, and the style
-  selection engine of 4.6 on a hand-written quantum profile. Knowledge retrieval (4.4), quantum analysis (4.5),
-  integration and the deployment diagram are not; 4.6 is not wired into runs or the UI yet, because its input
-  comes from 4.5.
+  selection engine of 4.6 on a hand-written quantum profile. 4.4 (advisory LLM review) and 4.5 (handoff to
+  Quantum Studio) run as unreleased previews; integration and the deployment diagram are not implemented. 4.6 is
+  not wired into runs or the UI yet: 4.5 returns quantum groups of component ids, and nothing turns them into the
+  profile 4.6 reads (characteristics per quantum, edge modes, store policies). Step 6 qualities such as security
+  or data_integrity are not in the style vocabulary; 4.6 reports them as `STEP12-UNKNOWN-CHARACTERISTIC`.
 - Clarification blocks downstream work by batch of questions rather than by scope; resume works per step, not per
   record; review accepts or rejects a whole revision with a comment rather than conditionally.
 - LLM judgement on ambiguous items varies between runs; results are reported with their stability, and the platform

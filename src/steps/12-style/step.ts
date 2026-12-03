@@ -6,7 +6,7 @@ import {
   type ScopeWeights, type Style, type StyleRecommendation,
 } from './contract.js';
 import { buildPool, kendallTau, rankByCharacteristics, rocWeights, type ScopeContext, type SourceName } from './evidence.js';
-import { lambda, normName, pairKey, type Knowledge } from './knowledge.js';
+import { knownCharacteristic, lambda, normName, pairKey, type Knowledge } from './knowledge.js';
 import { bookFilter, buildBundles, bundleOrderStability, l1Range, overrideFor, scoreL2, type Overrides, type Prepared, type PreparedQuantum, type Signal } from './rank.js';
 import { finding, flagFinding, RULES } from './rules.js';
 
@@ -60,10 +60,11 @@ export function recommendStyles(rawInput: unknown, k: Knowledge, rawReview: unkn
     return bad.length ? { ...g, quanta: g.quanta.filter((r) => ids.has(r)) } : g;
   });
 
-  // S0: weights per scope.
+  // S0: weights per scope. A characteristic no source rates keeps its weight but scores 0.5 for every style.
   const weights: ScopeWeights[] = [];
   const system = scopeWeights('system', input.characteristics, findings);
   weights.push(system);
+  const systemKnown = unknownCharacteristics(k, system, l1Range(quanta.length), '/characteristics', findings);
   const insufficient: string[] = [];
   const quantumWeights = new Map<string, ScopeWeights>();
   for (const q of quanta) {
@@ -73,6 +74,11 @@ export function recommendStyles(rawInput: unknown, k: Knowledge, rawReview: unkn
       continue;
     }
     const sw = scopeWeights(q.id, q.characteristics, findings);
+    if (!unknownCharacteristics(k, sw, L2_STYLES, `/quanta/${q.id}/characteristics`, findings)) {
+      insufficient.push(q.id);
+      findings.push(finding(RULES.INSUFFICIENT_EVIDENCE, 'warning', `/quanta/${q.id}`, `no source rates any characteristic of quantum ${q.id}, so it gets no L2 recommendation.`, q.id));
+      continue;
+    }
     weights.push(sw);
     quantumWeights.set(q.id, sw);
   }
@@ -93,6 +99,12 @@ export function recommendStyles(rawInput: unknown, k: Knowledge, rawReview: unkn
   const blocking = gaps.filter((g) => g.blocking);
   if (blocking.length > 0) {
     for (const g of blocking) findings.push(finding(RULES.BLOCKING_GAP, 'blocking', `/gaps/${g.id}`, `gap ${g.id} is blocking (${g.description || 'no description'}), so the result is INCOMPATIBLE.`, g.id));
+    return { ok: true, recommendation: { state: 'INCOMPATIBLE', ...base }, findings };
+  }
+
+  // S0: with no characteristic any source rates, every style scores the same and the order is meaningless.
+  if (!systemKnown) {
+    findings.push(finding(RULES.INSUFFICIENT_EVIDENCE, 'blocking', '/characteristics', 'no source rates any system characteristic, so every style scores the same; the result is INCOMPATIBLE.'));
     return { ok: true, recommendation: { state: 'INCOMPATIBLE', ...base }, findings };
   }
 
@@ -237,6 +249,18 @@ export function recommendStyles(rawInput: unknown, k: Knowledge, rawReview: unkn
 }
 
 // S0 -------------------------------------------------------------------------------------------
+
+/**
+ * One warning per characteristic no source rates for the styles the scope chooses from (L1 or L2);
+ * true when at least one characteristic of the scope is rated.
+ */
+function unknownCharacteristics(k: Knowledge, scope: ScopeWeights, styles: readonly Style[], path: string, findings: Finding[]): boolean {
+  const unknown = scope.characteristics.filter((c) => !knownCharacteristic(k, c.name, styles));
+  for (const c of unknown) {
+    findings.push(finding(RULES.UNKNOWN_CHARACTERISTIC, 'warning', `${path}/${c.name}`, `no source in knowledge/style-selection/ rates ${c.name} for the styles ${scope.scope} chooses from, so its weight ${c.weight.toFixed(2)} scores 0.5 for each of them.`, scope.scope));
+  }
+  return unknown.length < scope.characteristics.length;
+}
 
 function scopeWeights(scope: string, chars: CharacteristicInput[], findings: Finding[]): ScopeWeights {
   const seen = new Set<string>();

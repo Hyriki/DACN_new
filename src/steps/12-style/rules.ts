@@ -12,8 +12,13 @@ export const RULES = {
   DUPLICATE_QUANTUM: 'STEP12-DUPLICATE-QUANTUM',
   /** S1.3: a blocking gap; the run is INCOMPATIBLE. */
   BLOCKING_GAP: 'STEP12-BLOCKING-GAP',
-  /** S0: a quantum has no characteristic left; it gets no L2 recommendation. */
+  /**
+   * S0: a quantum has no characteristic any source rates; it gets no L2 recommendation. Blocking when the
+   * system scope has none: every style would score the same, so the result is INCOMPATIBLE.
+   */
   INSUFFICIENT_EVIDENCE: 'STEP12-INSUFFICIENT-EVIDENCE',
+  /** S0: no source rates this characteristic for the styles the scope chooses from, so it scores 0.5 for each. The weight stays. */
+  UNKNOWN_CHARACTERISTIC: 'STEP12-UNKNOWN-CHARACTERISTIC',
   /** S0: every characteristic of a scope is H, so the ratings do not discriminate. */
   ALL_HIGH: 'STEP12-ALL-HIGH',
   /** S0: neither weights nor importance for every characteristic; equal weights were used. */

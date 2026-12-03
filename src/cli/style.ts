@@ -7,8 +7,9 @@ import { loadKnowledge } from '../steps/12-style/knowledge.js';
 import { decide, recommendStyles } from '../steps/12-style/step.js';
 
 // pnpm style <quanta.json> [--review <answers.json>] [--decide <decision.json>] [--out <dir>]
-// Stage 4.6, architecture style selection, on a quantum profile. Stage 4.5 (quanta) is not built
-// yet, so this is not a run of the pipeline and nothing goes to the run store: artefacts are
+// Stage 4.6, architecture style selection, on a quantum profile. Stage 4.5 returns quantum groups of
+// component ids from Quantum Studio, but nothing turns them into this profile yet (characteristics per
+// quantum, edge modes, store policies), so this is not a run of the pipeline and nothing goes to the run store: artefacts are
 // written to out/style/<system id>/ (input.json, review.json, output.json, findings.json,
 // decisions.json). Decisions are appended; earlier ones are kept, and each one's recommendation, with the
 // input and review answers it came from, is kept in recommendations/<hash>.json.
