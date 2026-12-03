@@ -53,9 +53,21 @@ describe('buildTrack', () => {
       reviews: [{ id: 'REV-1', revision: 1, decision: 'accept', comment: 'Reviewed', reviewedAt: '2026-12-01T00:00:00Z', stopped: 'no_issues', openIssueIds: [] }],
     });
     const t = buildTrack(reviewed, 'stage-4.5', 5);
-    expect(t.stations.find((s) => s.id === 'stage-4.4')).toMatchObject({ status: 'done', view: 'stage-4.4' });
+    expect(t.stations.find((s) => s.id === 'stage-4.4')).toMatchObject({ status: 'available', sub: 'accepted · no LLM review', view: 'stage-4.4' });
     expect(t.stations.find((s) => s.id === 'stage-4.5-handoff')).toMatchObject({ status: 'available', view: 'stage-4.5-handoff', selected: true });
     expect(t.stations.find((s) => s.id === 'stage-4.6')?.status).toBe('locked');
+  });
+
+  it('folds 4.4 into done only when the accepted revision has a usable LLM review', () => {
+    const accepted = [{ id: 'REV-1', revision: 1, decision: 'accept' as const, comment: null, reviewedAt: 'x', stopped: 'no_issues', openIssueIds: [] }];
+    const stage44 = (over: Partial<RunDetail>) => buildTrack(detail({ ...built, ...over }), 'stage-4.5', 5).stations.find((s) => s.id === 'stage-4.4');
+    const review = (status: string, revision = 1) => ({ revision, status, findings: [] }) as any;
+    expect(stage44({ llmReview: review('PROPOSED') })).toMatchObject({ status: 'waiting', sub: 'human review needed' });
+    expect(stage44({ reviews: accepted })).toMatchObject({ status: 'available', sub: 'accepted · no LLM review' });
+    expect(stage44({ reviews: accepted, llmReview: review('UNAVAILABLE') })).toMatchObject({ status: 'available' });
+    expect(stage44({ reviews: accepted, llmReview: review('PROPOSED', 0) })).toMatchObject({ status: 'available' });
+    expect(stage44({ reviews: accepted, llmReview: review('PROPOSED') })).toMatchObject({ status: 'done', sub: 'reviewed · accepted' });
+    expect(stage44({ reviews: [{ ...accepted[0]!, decision: 'reject' }], llmReview: review('PROPOSED') })).toMatchObject({ status: 'failed' });
   });
 
   it('spreads 4.5 into six Quantum actions and marks one done only when a record says so', () => {

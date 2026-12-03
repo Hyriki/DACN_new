@@ -96,24 +96,28 @@ function lockedStation(stage: StageMeta, view: ViewId): Station {
   };
 }
 
-/** An integrated demo station is clickable, but stays distinct from a pipeline result. */
-function integratedStation(stage: StageMeta, detail: RunDetail | null, view: ViewId): Station {
+/** Stage 4.4 folded: done only when the accepted revision also has a usable LLM review. */
+function refinementStation(stage: StageMeta, detail: RunDetail | null, view: ViewId): Station {
   const id = `stage-${stage.sec}` as ViewId;
-  const selected = view === id;
-  const model = detail?.model;
-  const latest = model ? [...detail!.reviews].reverse().find((item) => item.revision === model.revision) : undefined;
-  const status: StationStatus = stage.sec === '4.4'
-    ? !model ? 'idle' : latest?.decision === 'accept' ? 'done' : latest?.decision === 'reject' ? 'failed' : 'waiting'
-    : !model ? 'idle' : latest?.decision === 'accept' ? (quantumProgress(detail).optimized ? 'done' : 'available') : latest?.decision === 'reject' ? 'failed' : 'idle';
-  const sub = stage.sec === '4.4'
-    ? status === 'done' ? 'DACN review accepted' : status === 'failed' ? 'DACN review rejected' : status === 'waiting' ? 'human review needed' : 'connected demo'
-    : status === 'done' ? 'Quantum candidates ready' : status === 'available' ? quantumLine(detail) : status === 'failed' ? 'revise DACN first'
-      : model && status === 'idle' ? 'waiting for DACN review' : 'connected demo';
-  const subTone: SubTone = status === 'waiting' || (stage.sec === '4.5' && !!model && status === 'idle') ? 'wait'
-    : status === 'failed' ? 'bad' : status === 'available' || status === 'done' ? 'accent' : 'muted';
-  return { id, view: id, mark: stage.sec, shape: 'stage', name: stage.short, sub,
-    subTone,
-    status, selected };
+  const p = refinementProgress(detail);
+  const reviewed = p.llm?.status === 'PROPOSED';
+  const [status, sub, subTone]: [StationStatus, string, SubTone] = p.revision === null ? ['idle', 'connected demo', 'muted']
+    : p.decision === 'reject' ? ['failed', 'DACN review rejected', 'bad']
+    : p.decision === 'accept' ? (reviewed ? ['done', 'reviewed · accepted', 'accent'] : ['available', 'accepted · no LLM review', 'wait'])
+    : ['waiting', 'human review needed', 'wait'];
+  return { id, view: id, mark: stage.sec, shape: 'stage', name: stage.short, sub, subTone, status, selected: view === id };
+}
+
+/** Stage 4.5 folded: open once 4.4 accepted the revision, done when Quantum returned candidates. */
+function quantumStageStation(stage: StageMeta, detail: RunDetail | null, view: ViewId): Station {
+  const id = `stage-${stage.sec}` as ViewId;
+  const p = quantumProgress(detail);
+  const [status, sub, subTone]: [StationStatus, string, SubTone] = !p.hasModel ? ['idle', 'connected demo', 'muted']
+    : p.rejectedInDacn ? ['failed', 'revise DACN first', 'bad']
+    : !p.accepted ? ['idle', 'waiting for DACN review', 'wait']
+    : p.optimized ? ['done', 'Quantum candidates ready', 'accent']
+    : ['available', quantumLine(detail), 'accent'];
+  return { id, view: id, mark: stage.sec, shape: 'stage', name: stage.short, sub, subTone, status, selected: view === id };
 }
 
 function quantumLine(detail: RunDetail | null): string {
@@ -184,7 +188,7 @@ export function buildTrack(detail: RunDetail | null, view: ViewId, totalReq: num
       for (const [index, step] of QUANTUM_SUBSTEPS.entries()) stations.push(quantumStation(step, index, detail, view));
       bracket = { from, to: stations.length - 1, label: `STAGE 4.5 · ${stage.name.toUpperCase()}` };
     }
-    else if (stage.integrated) stations.push(integratedStation(stage, detail, view));
+    else if (stage.integrated) stations.push(stage.sec === '4.4' ? refinementStation(stage, detail, view) : quantumStageStation(stage, detail, view));
     else if (!stage.released) stations.push(lockedStation(stage, view));
     else if (stage.sec !== inFocus) stations.push(foldedStation(stage, detail));
     else {
