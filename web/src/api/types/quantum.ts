@@ -37,6 +37,8 @@ export interface QuantumOption {
 /** Studio step 6a: LLM count proposals (Chapter 4 rules) → guard → three options → the reviewer's guarded choice. */
 export interface QuantumCount {
   model?: string;
+  /** Parts of the receipt's count that were not readable and were left out (src/pipeline/quantum-handoff.ts readQuantumCount). */
+  dropped?: string[];
   proposals: { llm_count: number; guarded_count: number; guard_reason: string; rationale: string; checks: string[];
     criteria: { rule_id: string; assessment: string; evidence_ids: string[] }[] }[];
   options: { option: 'A' | 'B' | 'C'; k: number; id: string; groups: string[][]; group_names?: string[][]; score: number;

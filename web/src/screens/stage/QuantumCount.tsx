@@ -15,8 +15,7 @@ const AXES: { key: keyof QuantumCount['options'][number]['vector']; label: strin
   { key: 'characteristic_mix', label: 'Mix' },
 ];
 
-// `dropped` comes from src/pipeline/quantum-handoff.ts (readQuantumCount); not yet in api/types.ts.
-export function QuantumCountSheet({ count }: { count: QuantumCount & { dropped?: string[] } }) {
+export function QuantumCountSheet({ count }: { count: QuantumCount }) {
   const chosen = count.selection;
   const dropped = count.dropped ?? [];
   const strip: [string, string] = ['Quantum count', chosen
