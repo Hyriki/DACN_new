@@ -318,8 +318,11 @@ export interface RoundView {
     conflicts: { witness: ConflictWitness; text: string }[];
     findings: Finding[];
   } | null;
-  /** Top options (solver, LLM or both), the leader and how many ranked candidates share its cost vector. */
-  options: { top: TopOption[]; leader: Leader | null; tiedWithLeader: number } | null;
+  /**
+   * Top options (solver, LLM or both), the leader, how many ranked candidates share its cost vector, and every
+   * kept LLM partition by candidate id with its title and text (also those outside the top options).
+   */
+  options: { top: TopOption[]; leader: Leader | null; tiedWithLeader: number; llm: (Origin & { id: string })[] } | null;
   partitions: OptionsFile['partitions'];
   /** The count record and options A/B/C. */
   count: OptionsFile['count'];
@@ -352,7 +355,10 @@ function roundView(entry: RoundEntry, files: RoundFiles): RoundView {
       search: a.search, enumerated: a.enumerated, feasibleCount: a.feasibleCount, frontierSize: a.frontier.length,
       conflicts: a.conflicts.map((w) => ({ witness: w, text: describeConflict(w) })), findings: a.findings,
     } : null,
-    options: files.options ? { top: files.options.top, leader: files.options.leader, tiedWithLeader: files.options.tiedWithLeader } : null,
+    options: files.options ? {
+      top: files.options.top, leader: files.options.leader, tiedWithLeader: files.options.tiedWithLeader,
+      llm: Object.entries(files.options.origins).filter(([, o]) => o.origin !== 'SOLVER').map(([id, o]) => ({ id, ...o })),
+    } : null,
     partitions: files.options?.partitions ?? null,
     count: files.options?.count ?? null,
     guard: files.guard,

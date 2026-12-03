@@ -234,7 +234,7 @@ describe('quantum routes (stage 4.5)', () => {
     const done = await call(`${RUN}/quantum/partitions`, { body: {} });
     expect(done.status).toBe(200);
     expect(state.useCache).toEqual([false, false, false]); // the run was started with useCache: false
-    expect(await done.json()).toMatchObject({ rounds: [{ partitions: { summary: { llmValid: 1 } } }] });
+    expect(await done.json()).toMatchObject({ rounds: [{ partitions: { summary: { llmValid: 1 } }, options: { llm: [{ llmIds: ['LLM-01'] }] } }] });
     expect((await call(`${RUN}/quantum/partitions`, { body: {} })).status).toBe(409);
 
     const counted = await call(`${RUN}/quantum/count`, { body: {} });

@@ -89,6 +89,8 @@ export interface TopOption {
   rationale: string | null; tradeoff: string | null;
 }
 
+export interface LlmOrigin { id: string; origin: Origin; llmIds: string[]; title?: string | null; rationale?: string | null; tradeoff?: string | null }
+
 export interface Leader { id: string; k: number; groups: string[][]; groupNames: string[][]; score: number; origin: Origin }
 
 export interface CountCriterion { ruleId: string; assessment: string; evidenceIds: string[] }
@@ -146,7 +148,8 @@ export interface RoundView {
     conflicts: { text: string }[];
     findings: Finding[];
   } | null;
-  options: { top: TopOption[]; leader: Leader | null; tiedWithLeader: number } | null;
+  /** `llm`: every kept LLM partition by candidate id (P### when the solver found it too, else LLM-nn), with its text. */
+  options: { top: TopOption[]; leader: Leader | null; tiedWithLeader: number; llm: LlmOrigin[] } | null;
   partitions: { summary: { solverCandidates: number; llmProposed: number; llmValid: number; agreements: string[]; llmOnly: string[]; llmAgreesWithLeader: boolean }; findings: Finding[]; at: string } | null;
   count: { record: { proposals: CountProposal[] }; options: CountOption[]; leaderCount: number; findings: Finding[]; at: string } | null;
   guard: GuardResult | null;

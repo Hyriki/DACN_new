@@ -11,7 +11,8 @@ interface Props { round: RoundView; current: boolean; names: Map<string, string>
 export function PartitionsPanel({ round, current, names, q }: Props) {
   const done = round.partitions;
   const infeasible = round.analysis?.search.status === 'INFEASIBLE';
-  const llm = (round.options?.top ?? []).filter((o) => o.origin !== 'SOLVER');
+  const llm = round.options?.llm ?? [];
+  const top = new Map((round.options?.top ?? []).map((o) => [o.id, o]));
   return (
     <Sheet strip={['LLM partitions', done ? `${done.summary.llmValid} of ${done.summary.llmProposed} kept · ${fmtTime(done.at) ?? ''}` : 'not asked']}>
       <div className="grid gap-2 px-3.5 py-3 text-meta">
@@ -26,20 +27,28 @@ export function PartitionsPanel({ round, current, names, q }: Props) {
         {done && (
           <p className="m-0 text-ink-2">
             {done.summary.llmAgreesWithLeader ? 'The LLM proposed the solver’s leader. ' : ''}
-            {done.summary.agreements.length ? `Also found by the solver: ${done.summary.agreements.join(', ')}. ` : ''}
-            {done.summary.llmOnly.length ? `LLM only: ${done.summary.llmOnly.join(', ')}.` : ''}
+            {done.summary.agreements.length ? `The solver found these too: ${done.summary.agreements.join(', ')}. ` : ''}
+            {done.summary.llmOnly.length ? `Found by the LLM only: ${done.summary.llmOnly.join(', ')}.` : ''}
+            {done.summary.llmValid === 0 ? 'No proposal of the LLM was kept.' : ''}
           </p>
         )}
         {done && llm.length > 0 && (
           <ul className="m-0 grid list-none gap-2 p-0">
-            {llm.map((o) => (
-              <li key={o.id} className="grid gap-0.5 border-l-2 border-accent pl-2">
-                <span><b className="font-mono">{o.id}</b> · rank {o.rank} · score {o.score}</span>
-                {groupLines(o.groups, names).map((line) => <span key={line} className="text-ink-2">{line}</span>)}
-                {o.rationale && <span>{o.rationale}</span>}
-                {o.tradeoff && <span className="text-ink-2">Trade-off: {o.tradeoff}</span>}
-              </li>
-            ))}
+            {llm.map((o) => {
+              const shown = top.get(o.id);
+              return (
+                <li key={o.id} className="grid gap-0.5 border-l-2 border-accent pl-2">
+                  <span>
+                    <b>{o.title ?? o.llmIds.join(', ')}</b>
+                    <span className="font-mono text-tag text-muted"> {o.llmIds.join(', ')}{o.origin === 'BOTH' ? ` = solver ${o.id}` : ''}</span>
+                    {shown ? <span className="text-ink-2"> · rank {shown.rank} · score {shown.score}</span> : <span className="text-muted"> · not in the top candidates</span>}
+                  </span>
+                  {shown && groupLines(shown.groups, names).map((line) => <span key={line} className="text-ink-2">{line}</span>)}
+                  {o.rationale && <span>{o.rationale}</span>}
+                  {o.tradeoff && <span className="text-ink-2">Trade-off: {o.tradeoff}</span>}
+                </li>
+              );
+            })}
           </ul>
         )}
         {done && done.findings.length > 0 && (
