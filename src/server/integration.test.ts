@@ -36,6 +36,7 @@ async function start(options: Parameters<typeof testServer>[1] = {}) {
   await run.writeSummary({ phase: 'build', status: 'done', useCache: false, rows: [] });
   await run.writeJson('0-input/output.json', input);
   await run.writeJson('2-workflows/output.json', gold('2-workflows').analysis);
+  await run.writeJson('3-components/output.json', gold('3-components').output);
   await run.writeJson('4-mapping/output.json', gold('4-mapping').output);
   await run.writeJson('5-interactions/rev-0/output.json', gold('5-interactions').output);
   await run.writeJson('6-characteristics/rev-0/output.json', gold('6-characteristics').output);
@@ -195,5 +196,43 @@ describe('quantum handoff routes', () => {
     expect(status).toMatchObject({ handoff: { handoffId: handoff.handoffId }, receipt: null });
     const detail = await (await call(RUN)).json() as any;
     expect(detail.quantum.handoff.handoffId).toBe(handoff.handoffId);
+  });
+});
+
+describe('style routes (stage 4.6)', () => {
+  it('computes on the accepted revision only, takes card answers and records a decision', async () => {
+    const run = await start();
+    const characteristics = gold('6-characteristics').output;
+    characteristics.characteristics = characteristics.characteristics.map((c: { quality: string }) => (c.quality === 'performance' ? { ...c, architectural: true } : c));
+    await run.writeJson('6-characteristics/rev-0/output.json', characteristics);
+    const groups = [['C1'], ['C2', 'C3']];
+
+    expect((await call(`${RUN}/style`, { body: { groups } })).status).toBe(409);
+    expect((await call(`${RUN}/reviews`, { body: { revision: 0, decision: 'accept', comment: 'ok' } })).status).toBe(201);
+    for (const body of [{ groups: [] }, { groups: [[]] }, { groups: 'C1' }, { extra: 1 }]) {
+      expect((await call(`${RUN}/style`, { body })).status, JSON.stringify(body)).toBe(400);
+    }
+    // No Quantum Studio receipt yet and no groups given.
+    const noReceipt = await call(`${RUN}/style`, { body: {} });
+    expect(noReceipt.status).toBe(409);
+    expect(await noReceipt.json()).toMatchObject({ error: expect.stringContaining('Quantum Studio') });
+
+    const computed = await call(`${RUN}/style`, { body: { groups } });
+    expect(computed.status).toBe(201);
+    const status = await computed.json() as any;
+    expect(status).toMatchObject({ revision: 0, accepted: true, profile: { groupsFrom: 'given', groups }, recommendation: { state: 'RECOMMENDED' } });
+    expect((await (await call(`${RUN}/style`)).json() as any).recommendation.state).toBe('RECOMMENDED');
+
+    const card = status.recommendation.cards[0];
+    const answer = { l1: card.l1, quantumId: card.quantumId, l2: card.proposed, answer: 'fits_naturally', reasons: [{ code: 'AGREE' }], confidence: 'very_sure', scope: 'project' };
+    const answered = await call(`${RUN}/style/answers`, { body: { answers: [answer] } });
+    expect(answered.status).toBe(200);
+    expect((await answered.json() as any).answers).toHaveLength(1);
+
+    const refused = await call(`${RUN}/style/decision`, { body: { decision: 'HUMAN_APPROVED', l1: null } });
+    expect(refused.status).toBe(422);
+    const approved = await call(`${RUN}/style/decision`, { body: { decision: 'HUMAN_APPROVED', l1: status.recommendation.bundles[0].l1, comment: 'ok' } });
+    expect(approved.status).toBe(201);
+    expect((await approved.json() as any).status.decisions).toHaveLength(1);
   });
 });

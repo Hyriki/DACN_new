@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { Hono, type Context } from 'hono';
 import { prepareCase, checkInput, writeCase, type AddCaseResult } from '../pipeline/add-case.js';
 import { reviewRun } from '../pipeline/review-run.js';
+import { answerStyleCards, computeStyle, decideStyle, StyleProfileRefused, styleStatus } from '../pipeline/style-run.js';
 import { LlmReviewBlocked, LlmReviewUnavailable, runLlmReview, type LlmReviewArtifact } from '../pipeline/llm-review.js';
 import { HandoffRefused, quantumStatus, sendQuantumHandoff, type HandoffRecord, type QuantumStatus } from '../pipeline/quantum-handoff.js';
 import { runOf, type RunStore } from '../store/run-store.js';
@@ -12,7 +13,7 @@ import { githubRoutes, type GithubConfig } from './github.js';
 import { csrfGuard, requireUser } from './guard.js';
 import { BusyError, type JobRunner, type JobSpec, type ActiveJob } from './jobs.js';
 import { LoginLimiter } from './rate-limit.js';
-import { AnswersLimits, bodySizeGuard, HandoffRequest, InFlight, LlmReviewRequest, parseBody, ReviewLimits } from './input-guard.js';
+import { AnswersLimits, bodySizeGuard, HandoffRequest, InFlight, LlmReviewRequest, parseBody, ReviewLimits, StyleAnswersLimits, StyleDecisionLimits, StyleRequest } from './input-guard.js';
 import { createRunView } from './run-view.js';
 import { startSession, type AppEnv } from './session.js';
 
@@ -351,6 +352,46 @@ export function createApp(root: string, jobs: JobRunner, store: RunStore, users:
     if (!(await view.exists(run))) return c.json({ error: 'run not found' }, 404);
     return c.json(await (auth.quantumStatus ?? quantumStatus)(root, run));
   });
+
+  // Stage 4.6: style recommendation on the accepted revision (code only, no LLM). A refusal (no accepted
+  // revision, no confirmed quanta, nothing computed yet) is 409 with the reason.
+  const styleRoute = (handler: (run: ReturnType<typeof runOf>, c: Context<AppEnv>) => Promise<Response>) =>
+    async (c: Context<AppEnv>) => {
+      const run = runOf(c);
+      if (!(await view.exists(run))) return c.json({ error: 'run not found' }, 404);
+      if ((await view.state(run)) === 'running') return c.json({ error: 'run is still running' }, 409);
+      try {
+        return await handler(run, c);
+      } catch (error) {
+        if (error instanceof StyleProfileRefused) return c.json({ error: error.message }, 409);
+        throw error;
+      }
+    };
+
+  app.get('/api/cases/:case/runs/:run/style', async (c) => {
+    const run = runOf(c);
+    if (!(await view.exists(run))) return c.json({ error: 'run not found' }, 404);
+    return c.json(await styleStatus(run));
+  });
+
+  app.post('/api/cases/:case/runs/:run/style', styleRoute(async (run, c) => {
+    const body = await parseBody(c, StyleRequest);
+    if (!body.ok) return body.response;
+    return c.json(await computeStyle(root, run, body.data.groups), 201);
+  }));
+
+  app.post('/api/cases/:case/runs/:run/style/answers', styleRoute(async (run, c) => {
+    const body = await parseBody(c, StyleAnswersLimits);
+    if (!body.ok) return body.response;
+    return c.json(await answerStyleCards(run, body.data.answers));
+  }));
+
+  app.post('/api/cases/:case/runs/:run/style/decision', styleRoute(async (run, c) => {
+    const limits = await parseBody(c, StyleDecisionLimits);
+    if (!limits.ok) return limits.response;
+    const result = await decideStyle(run, await c.req.json().catch(() => null));
+    return c.json(result, result.ok ? 201 : 422);
+  }));
 
   app.onError((error, c) => {
     if (error instanceof BadName) return c.json({ error: error.message }, 400);
