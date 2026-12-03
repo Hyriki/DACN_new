@@ -11,7 +11,10 @@ import { bookFilter, buildBundles, bundleOrderStability, l1Range, overrideFor, s
 import { finding, flagFinding, RULES } from './rules.js';
 
 export interface StyleResult {
-  /** False when nothing could be recommended (schema error or no L1 candidate). */
+  /**
+   * False only when the input or the review answers fail the schema, so there is no recommendation record.
+   * An INCOMPATIBLE result (blocking gap, no L1 candidate) is ok: true, with a blocking finding that says why.
+   */
   ok: boolean;
   recommendation: StyleRecommendation | null;
   findings: Finding[];
@@ -50,6 +53,12 @@ export function recommendStyles(rawInput: unknown, k: Knowledge, rawReview: unkn
   const edges = input.edges.filter((e, i) => known(`/edges/${i}`, [e.from, e.to]));
   const stores = input.stores.filter((s, i) => known(`/stores/${i}`, s.quanta));
   const mustLinks = input.mustLinks.filter((m, i) => known(`/mustLinks/${i}`, [...m.quanta]));
+  // A gap keeps its blocking effect: only its unknown quantum references are dropped.
+  const gaps = input.gaps.map((g, i) => {
+    const bad = g.quanta.filter((r) => !ids.has(r));
+    for (const r of bad) findings.push(finding(RULES.UNKNOWN_QUANTUM, 'warning', `/gaps/${i}/quanta`, `${r} is not a quantum id; the reference is dropped and the gap is kept.`, g.id));
+    return bad.length ? { ...g, quanta: g.quanta.filter((r) => ids.has(r)) } : g;
+  });
 
   // S0: weights per scope.
   const weights: ScopeWeights[] = [];
@@ -81,7 +90,7 @@ export function recommendStyles(rawInput: unknown, k: Knowledge, rawReview: unkn
   };
 
   // S1.3: a blocking gap stops the stage.
-  const blocking = input.gaps.filter((g) => g.blocking);
+  const blocking = gaps.filter((g) => g.blocking);
   if (blocking.length > 0) {
     for (const g of blocking) findings.push(finding(RULES.BLOCKING_GAP, 'blocking', `/gaps/${g.id}`, `gap ${g.id} is blocking (${g.description || 'no description'}), so the result is INCOMPATIBLE.`, g.id));
     return { ok: true, recommendation: { state: 'INCOMPATIBLE', ...base }, findings };
@@ -103,7 +112,7 @@ export function recommendStyles(rawInput: unknown, k: Knowledge, rawReview: unkn
   base.s2 = s2;
   if (l1Candidates.length === 0) {
     findings.push(finding(RULES.NO_CANDIDATE, 'blocking', '/s2', 'no system style is left after the hard gate and the book filter.'));
-    return { ok: false, recommendation: { state: 'INCOMPATIBLE', ...base }, findings };
+    return { ok: true, recommendation: { state: 'INCOMPATIBLE', ...base }, findings };
   }
 
   const systemW = toRecord(system);
@@ -146,12 +155,22 @@ export function recommendStyles(rawInput: unknown, k: Knowledge, rawReview: unkn
   const overrides: Overrides = new Map();
   const answered = new Set<string>();
   const answers = reviewParsed.data.answers;
+  // One answer per card: the last one counts.
+  const lastFor = new Map(answers.map((a, i) => [`${a.l1}|${a.quantumId}`, i]));
   answers.forEach((a, i) => {
     const path = `/review/answers/${i}`;
+    if (lastFor.get(`${a.l1}|${a.quantumId}`) !== i) {
+      findings.push(finding(RULES.REVIEW_DUPLICATE, 'warning', path, `a later answer also names ${a.l1} × ${a.quantumId}; this one is replaced by it.`));
+      return;
+    }
     const bundle = firstPass.bundles.find((b) => b.l1 === a.l1);
     const choice = bundle?.quanta.find((c) => c.quantumId === a.quantumId);
     if (!bundle || !choice || p.single) {
       findings.push(finding(RULES.REVIEW_UNKNOWN_CARD, 'warning', path, `no review card for ${a.l1} × ${a.quantumId}; the answer is ignored.`));
+      return;
+    }
+    if (a.l2 !== choice.best?.style) {
+      findings.push(finding(RULES.REVIEW_WRONG_STYLE, 'warning', `${path}/l2`, `the card for ${a.l1} × ${a.quantumId} proposes ${choice.best?.style ?? 'no style'}, not ${a.l2}; the answer is ignored.`));
       return;
     }
     answered.add(`${a.l1}|${a.quantumId}`);

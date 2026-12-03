@@ -10,7 +10,8 @@ import { decide, recommendStyles } from '../steps/12-style/step.js';
 // Stage 4.6, architecture style selection, on a quantum profile. Stage 4.5 (quanta) is not built
 // yet, so this is not a run of the pipeline and nothing goes to the run store: artefacts are
 // written to out/style/<system id>/ (input.json, review.json, output.json, findings.json,
-// decisions.json). Decisions are appended; earlier ones are kept.
+// decisions.json). Decisions are appended; earlier ones are kept, and each one's recommendation, with the
+// input and review answers it came from, is kept in recommendations/<hash>.json.
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 
@@ -51,7 +52,12 @@ function main(): number {
     const earlier = existsSync(decisionsPath) ? (readJson(decisionsPath) as DecisionRecord[]) : [];
     const decision = decide(rec, earlier, readJson(flags.decide), new Date());
     findings.push(...decision.findings);
-    if (decision.ok) writeArtefact(outDir, 'decisions.json', decision.decisions);
+    if (decision.ok) {
+      // output.json and review.json are overwritten by the next run, so keep what this decision was made on,
+      // under the hash the decision record points to. Written once; a later run with the same hash is the same content.
+      writeArtefact(join(outDir, 'recommendations'), `${decision.record!.recommendationHash}.json`, { input, review, recommendation: rec });
+      writeArtefact(outDir, 'decisions.json', decision.decisions);
+    }
     console.log(decision.ok ? `decision ${decision.record!.id}: ${decision.record!.decision} ${decision.record!.l1 ?? ''}` : 'decision NOT recorded');
   }
   writeArtefact(outDir, 'findings.json', findings);

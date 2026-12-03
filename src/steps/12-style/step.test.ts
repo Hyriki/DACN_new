@@ -1,10 +1,11 @@
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { parseCsv } from '../../core/csv.js';
 import type { StyleRecommendation } from './contract.js';
 import { rocWeights } from './evidence.js';
-import { KNOWLEDGE_DIR, lambda, loadKnowledge } from './knowledge.js';
+import { KNOWLEDGE_DIR, lambda, loadKnowledge, loadParams, PARAM_KEYS } from './knowledge.js';
 import { RULES } from './rules.js';
 import { decide, recommendStyles } from './step.js';
 
@@ -32,6 +33,32 @@ describe('knowledge', () => {
     expect(k.params.answerValues).toEqual({ fits_naturally: 1, extra_effort: 0.7, risky: 0.45, should_not: 0.1 });
     expect([...k.params.inherited]).toContain('fault_tolerance');
     expect(k.compat.get('microservices|orchestration_soa')).toBe(0.15);
+  });
+
+  it('reads every parameter from parameters.csv, one value per row, including the sweep', () => {
+    const rows = parseCsv(readFileSync(join(KNOWLEDGE_DIR, 'parameters.csv'), 'utf8'));
+    expect(new Set(rows.map((r) => r.key))).toEqual(new Set(PARAM_KEYS));
+    expect(k.params.sweep).toEqual({ piRaw: [0.15, 0.25, 0.4], eta: [0, 0.2, 0.35], mu: [0.3, 0.5, 0.7] });
+    expect(k.params.mModelA).toEqual({ EXTRACTED: 2, DERIVED: 1, MEASURED: 3 });
+  });
+
+  it('refuses a parameters.csv with a missing key or a value that is not a number', () => {
+    const text = readFileSync(join(KNOWLEDGE_DIR, 'parameters.csv'), 'utf8');
+    const write = (body: string) => {
+      const dir = mkdtempSync(join(tmpdir(), 'style-params-'));
+      writeFileSync(join(dir, 'parameters.csv'), body);
+      return dir;
+    };
+    expect(() => loadParams(write(text.split('\n').filter((l) => !l.startsWith('E12,pi,')).join('\n')))).toThrow(/missing pi/);
+    expect(() => loadParams(write(text.replace('E14,mu,0.5,', 'E14,mu,half,')))).toThrow(/mu is not a number/);
+  });
+
+  it('keeps parameters.csv in line with the description in expert_parameters.csv', () => {
+    const prose = new Map(parseCsv(readFileSync(join(KNOWLEDGE_DIR, 'expert_parameters.csv'), 'utf8')).map((r) => [r.id, `${r.default} ${r.allowed_or_example}`]));
+    const drift = parseCsv(readFileSync(join(KNOWLEDGE_DIR, 'parameters.csv'), 'utf8'))
+      .filter((r) => !(prose.get(r.id) ?? '').includes(r.value ?? ''))
+      .map((r) => `${r.id} ${r.key}=${r.value}`);
+    expect(drift).toEqual([]);
   });
 
   it('derives the eventual-consistency styles from style_features.csv', () => {
@@ -168,6 +195,25 @@ describe('S1 and S2', () => {
     expect(findings[findings.length - 1]!.ruleId).toBe(RULES.BLOCKING_GAP);
   });
 
+  it('keeps a blocking gap whose quantum reference is unknown, and drops only that reference', () => {
+    const input = clone(workedExample);
+    input.gaps = [{ id: 'GAP1', blocking: true, quanta: ['Q2', 'Q9'], description: '' }];
+    const { rec, findings } = run(input);
+    expect(rec.state).toBe('INCOMPATIBLE');
+    expect(findings.find((f) => f.ruleId === RULES.UNKNOWN_QUANTUM)).toMatchObject({ path: '/gaps/0/quanta', recordId: 'GAP1' });
+  });
+
+  it('returns ok with an INCOMPATIBLE record when no system style is left, like a blocking gap', () => {
+    const input = clone(workedExample);
+    input.characteristics = [{ name: 'simplicity', importance: 'H', mandatory: true }];
+    // Only service_based has more than 1★ on simplicity among the distributed styles; take that away.
+    const noSimpleStyle = { ...k, book: { ...k.book, service_based: { ...k.book.service_based, simplicity: 1 } } };
+    const result = recommendStyles(input, noSimpleStyle);
+    expect(result.ok).toBe(true);
+    expect(result.recommendation!.state).toBe('INCOMPATIBLE');
+    expect(result.findings.some((f) => f.ruleId === RULES.NO_CANDIDATE && f.severity === 'blocking')).toBe(true);
+  });
+
   it('with one quantum keeps every style at L1 and sets L2 = L1', () => {
     const input = clone(workedExample);
     input.quanta = [input.quanta[0]];
@@ -276,6 +322,19 @@ describe('L2-V review answers', () => {
   it('ignores an answer for a card that does not exist', () => {
     const { findings } = run(workedExample, { answers: [answer({ l1: 'service_based' })] });
     expect(findings.some((f) => f.ruleId === RULES.REVIEW_UNKNOWN_CARD)).toBe(true);
+  });
+
+  it('ignores an answer about a style the card does not propose', () => {
+    const { rec, findings } = run(workedExample, { answers: [answer({ l2: 'pipeline' })] });
+    expect(findings.some((f) => f.ruleId === RULES.REVIEW_WRONG_STYLE && f.path === '/review/answers/0/l2')).toBe(true);
+    expect(rec.bundles.find((b) => b.l1 === 'microservices')!.quanta.find((c) => c.quantumId === 'Q3')!.best!.style).toBe('layered');
+    expect(rec.cards.find((c) => c.id === 'V-microservices-Q3')!.answered).toBe(false);
+  });
+
+  it('keeps the later of two answers on the same card and says so', () => {
+    const { rec, findings } = run(workedExample, { answers: [answer({}), answer({ answer: 'fits_naturally', reasons: [{ code: 'AGREE' }] })] });
+    expect(findings.filter((f) => f.ruleId === RULES.REVIEW_DUPLICATE).map((f) => f.path)).toEqual(['/review/answers/0']);
+    expect(rec.bundles.find((b) => b.l1 === 'microservices')!.quanta.find((c) => c.quantumId === 'Q3')!.best!.style).toBe('layered');
   });
 });
 

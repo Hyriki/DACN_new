@@ -252,9 +252,10 @@ export function bundleOrderStability(p: Prepared, overrides: Overrides, order: S
   if (order.length < 2) return null;
   let same = 0;
   let total = 0;
-  for (const piRaw of [0.15, 0.25, 0.4]) {
-    for (const eta of [0, 0.2, 0.35]) {
-      for (const mu of [0.3, 0.5, 0.7]) {
+  const { sweep } = p.k.params;
+  for (const piRaw of sweep.piRaw) {
+    for (const eta of sweep.eta) {
+      for (const mu of sweep.mu) {
         const { bundles } = buildBundles(p, { piRaw, eta, mu }, overrides);
         if (bundles.map((b) => b.l1).join() === order.join()) same++;
         total++;

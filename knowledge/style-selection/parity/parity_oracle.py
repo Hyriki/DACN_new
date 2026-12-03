@@ -2,15 +2,35 @@
 
     python3 parity_oracle.py <style_selection/engine dir> cases.json 60 20261202
 
-Regenerate only when the engine or the datasets change; the TS check is eval/style-parity.ts.
+The engine is the Python reference of the style report (v0.13, Beta scale). It is not in this repo; it lives in
+the stage's deliverables (style_selection/engine). The fixture was produced with l2_bundle.py sha256 e18717207be1…
+and s3_pooling.py sha256 e1ac29b501c3…. The engine reads this repo's knowledge/style-selection/ (not its own
+final/ copy), so the TS port and the oracle see the same data. Regenerate only when the engine or the datasets
+change; the TS check is eval/style-parity.ts.
+
+The structure signals are computed here, in the same way as structureSignals in step.ts, and passed to the engine:
+the engine does not extract them. The parity therefore checks the math after the signals, not their extraction.
 """
 import json
+import os
 import random
 import sys
+import tempfile
+from pathlib import Path
 
 sys.path.insert(0, sys.argv[1])
+import l2_bundle  # noqa: E402
 from l2_bundle import run  # noqa: E402
 from s3_pooling import Evidence  # noqa: E402
+
+# Point the engine at the repo's datasets: it expects <root>/final/expert_parameters.csv and final/datasets/.
+KNOWLEDGE = Path(__file__).resolve().parent.parent
+_root = Path(tempfile.mkdtemp())
+(_root / "final").mkdir()
+os.symlink(KNOWLEDGE / "expert_parameters.csv", _root / "final" / "expert_parameters.csv")
+os.symlink(KNOWLEDGE, _root / "final" / "datasets")
+l2_bundle.ROOT = _root
+l2_bundle.COMP = KNOWLEDGE / "04_compatibility"
 
 OUT, N, SEED = sys.argv[2], int(sys.argv[3]) if len(sys.argv) > 3 else 60, int(sys.argv[4]) if len(sys.argv) > 4 else 20261202
 rnd = random.Random(SEED)
@@ -65,7 +85,7 @@ def py_ctx(q, org, system):
     return ctx
 
 
-ev = Evidence.load()
+ev = Evidence.load(KNOWLEDGE, KNOWLEDGE / "expert_parameters.csv")
 cases = []
 for i in range(N):
     nq = rnd.randint(2, 6)
@@ -119,6 +139,8 @@ for i in range(N):
         "profile": sys_profile, "org": org, "facts": system,
         "quanta": quanta, "edges": edges, "stores": stores, "mustLinks": must}, "expected": expected})
 
-json.dump({"generator": "parity_oracle.py", "seed": SEED, "engine": "style_selection/engine (l2_bundle.run, v0.13 Beta scale)",
-           "cases": cases}, open(OUT, "w"), indent=1)
+with open(OUT, "w") as out:
+    json.dump({"generator": "parity_oracle.py", "seed": SEED, "engine": "style_selection/engine (l2_bundle.run, v0.13 Beta scale)",
+               "cases": cases}, out, separators=(",", ":"))
+    out.write("\n")
 print(f"{len(cases)} cases → {OUT}")

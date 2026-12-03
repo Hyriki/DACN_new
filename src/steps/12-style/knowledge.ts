@@ -5,7 +5,7 @@ import { parseCsv } from '../../core/csv.js';
 import { STYLES, type Style } from './contract.js';
 
 // Reads the style-selection datasets and expert parameters (knowledge/style-selection/, copied from
-// the stage's deliverables). Values stay on the star scale in expert_parameters.csv; `lambda`
+// the stage's deliverables). Values stay on the star scale in parameters.csv; `lambda`
 // converts them to the Beta scale (report 3.5).
 
 export const KNOWLEDGE_DIR = fileURLToPath(new URL('../../../knowledge/style-selection/', import.meta.url));
@@ -26,6 +26,8 @@ export interface Params {
   alpha: number;
   /** E1 strengths. */
   mBook: number;
+  /** Model A strength per row status. */
+  mModelA: Record<string, number>;
   mCaseMax: number;
   mGuideline: number;
   /** E6. */
@@ -55,6 +57,8 @@ export interface Params {
   answerValues: Record<'fits_naturally' | 'extra_effort' | 'risky' | 'should_not', number>;
   /** E21 alternatives shown per card. */
   alternativesShown: number;
+  /** E7, E12, E14 values tried by the bundle-order sensitivity sweep. */
+  sweep: { piRaw: number[]; eta: number[]; mu: number[] };
 }
 
 /** λ = m_book / (m_book + 2α): a book-only cell scores 0.5 + λ·(v − 0.5). */
@@ -97,59 +101,75 @@ export interface Knowledge {
 
 export const pairKey = (l1: string, l2: string): string => `${l1}|${l2}`;
 
-const firstNumber = (text: string): number => {
-  const m = /[-0-9.]+/.exec(text);
-  if (!m) throw new Error(`expert parameter has no number: ${text}`);
-  return Number(m[0]);
-};
+/** Keys of parameters.csv; a key listed in LIST_KEYS may have several rows. */
+export const PARAM_KEYS = [
+  'm_book', 'm_model_a_extracted', 'm_model_a_derived', 'm_model_a_measured', 'm_case_max', 'm_guideline', 'alpha',
+  'delta', 'k_min', 'cov_min', 'n_min', 'toss_up', 'eta', 'sweep_eta', 'inherited', 'pi', 'sweep_pi',
+  'l2_toss_up', 'weak_compat', 'low_fit', 'mu', 'sweep_mu', 'c_natural', 'c_conditional', 'c_min',
+  'answer_fits_naturally', 'answer_extra_effort', 'answer_risky', 'answer_should_not', 'alternatives_shown',
+] as const;
+export type ParamKey = (typeof PARAM_KEYS)[number];
+const LIST_KEYS: ReadonlySet<ParamKey> = new Set(['sweep_eta', 'sweep_pi', 'sweep_mu', 'inherited']);
 
-const capture = (text: string, re: RegExp): number => {
-  const m = re.exec(text);
-  if (!m?.[1]) throw new Error(`expert parameter does not match ${re}: ${text}`);
-  return Number(m[1]);
-};
-
+/**
+ * Reads parameters.csv: one value per row (`id,key,value`), so experts tune numbers without touching code.
+ * expert_parameters.csv is the description of the same parameters for people and is not parsed.
+ */
 export function loadParams(dir: string = KNOWLEDGE_DIR): Params {
-  const p = Object.fromEntries(readCsv(dir, 'expert_parameters.csv').map((r) => [r.id!, r.default ?? '']));
-  const get = (id: string): string => {
-    const v = p[id];
-    if (v === undefined) throw new Error(`expert parameter ${id} is missing`);
-    return v;
-  };
-  const e1 = get('E1');
-  const e19 = get('E19');
+  const values = new Map<string, string[]>();
+  for (const r of readCsv(dir, 'parameters.csv')) {
+    const key = (r.key ?? '').trim();
+    values.set(key, [...(values.get(key) ?? []), (r.value ?? '').trim()]);
+  }
+  const unknown = [...values.keys()].filter((key) => !(PARAM_KEYS as readonly string[]).includes(key));
+  const missing = PARAM_KEYS.filter((key) => !values.has(key));
+  const repeated = PARAM_KEYS.filter((key) => !LIST_KEYS.has(key) && (values.get(key)?.length ?? 0) > 1);
+  if (unknown.length || missing.length || repeated.length) {
+    throw new Error(`parameters.csv: ${[
+      missing.length ? `missing ${missing.join(', ')}` : '',
+      unknown.length ? `unknown ${unknown.join(', ')}` : '',
+      repeated.length ? `more than one row for ${repeated.join(', ')}` : '',
+    ].filter(Boolean).join('; ')}`);
+  }
+  const texts = (key: ParamKey): string[] => values.get(key)!;
+  const nums = (key: ParamKey): number[] => texts(key).map((text) => {
+    const n = Number(text);
+    if (text === '' || !Number.isFinite(n)) throw new Error(`parameters.csv: ${key} is not a number: "${text}"`);
+    return n;
+  });
+  const num = (key: ParamKey): number => nums(key)[0]!;
   return {
-    alpha: firstNumber(get('E2')),
-    mBook: capture(e1, /book ([0-9.]+)/),
-    mCaseMax: capture(e1, /case <= ([0-9.]+)/),
-    mGuideline: capture(e1, /guideline ([0-9.]+)/),
-    nMin: capture(get('E6'), /N < ([0-9.]+)/),
-    tossUpRaw: capture(get('E6'), /U3 - U4 < ([0-9.]+)/),
-    eta: firstNumber(get('E7')),
-    inherited: new Set(get('E11').split(',').map((c) => c.trim())),
-    piRaw: firstNumber(get('E12')),
-    l2TossUpRaw: capture(get('E13'), /L2_TOSS_UP ([0-9.]+)/),
-    weakCompat: capture(get('E13'), /WEAK_COMPAT ([0-9.]+)/),
-    lowFitRaw: capture(get('E13'), /LOW_FIT ([0-9.]+)/),
-    mu: firstNumber(get('E14')),
-    cNatural: capture(get('E17'), /natural >= ([0-9.]+)/),
-    cConditional: capture(get('E17'), /conditional >= ([0-9.]+)/),
-    cMin: capture(get('E17'), /excluded < ([0-9.]+)/),
-    delta: firstNumber(get('E3')),
-    kMin: firstNumber(get('E4')),
-    covMin: firstNumber(get('E5')),
+    alpha: num('alpha'),
+    mBook: num('m_book'),
+    mModelA: { EXTRACTED: num('m_model_a_extracted'), DERIVED: num('m_model_a_derived'), MEASURED: num('m_model_a_measured') },
+    mCaseMax: num('m_case_max'),
+    mGuideline: num('m_guideline'),
+    nMin: num('n_min'),
+    tossUpRaw: num('toss_up'),
+    eta: num('eta'),
+    inherited: new Set(texts('inherited')),
+    piRaw: num('pi'),
+    l2TossUpRaw: num('l2_toss_up'),
+    weakCompat: num('weak_compat'),
+    lowFitRaw: num('low_fit'),
+    mu: num('mu'),
+    cNatural: num('c_natural'),
+    cConditional: num('c_conditional'),
+    cMin: num('c_min'),
+    delta: num('delta'),
+    kMin: num('k_min'),
+    covMin: num('cov_min'),
     answerValues: {
-      fits_naturally: capture(e19, /Fits naturally ([0-9.]+)/),
-      extra_effort: capture(e19, /extra effort ([0-9.]+)/),
-      risky: capture(e19, /Risky ([0-9.]+)/),
-      should_not: capture(e19, /Should not be done ([0-9.]+)/),
+      fits_naturally: num('answer_fits_naturally'),
+      extra_effort: num('answer_extra_effort'),
+      risky: num('answer_risky'),
+      should_not: num('answer_should_not'),
     },
-    alternativesShown: firstNumber(get('E21')),
+    alternativesShown: num('alternatives_shown'),
+    sweep: { piRaw: nums('sweep_pi'), eta: nums('sweep_eta'), mu: nums('sweep_mu') },
   };
 }
 
-/** Model A strength per row status (E1); UNKNOWN rows are skipped. */
-const MODEL_A_M: Record<string, number> = { EXTRACTED: 2, DERIVED: 1, MEASURED: 3 };
 
 /**
  * Vocabulary of the evidence files → canonical characteristic(s) with a share (same as the engine):
@@ -198,7 +218,7 @@ export function loadKnowledge(dir: string = KNOWLEDGE_DIR): Knowledge {
     }
   }
   for (const r of readCsv(dir, '02_model_A/model_A_style_quality.csv')) {
-    const m = MODEL_A_M[r.status ?? ''];
+    const m = params.mModelA[r.status ?? '']; // UNKNOWN rows are skipped
     const style = r.style ?? '';
     if (m === undefined || !isStyle(style)) continue;
     for (const [c, share] of canon(r.quality_attribute ?? '')) {

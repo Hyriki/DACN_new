@@ -165,7 +165,9 @@ pnpm style <quanta.json> --review <answers.json> --decide <decision.json>       
 ```
 
 It writes `input.json`, `output.json` (weights, L1 ranking, bundles, review cards, diagnostics), `findings.json`
-and an append-only `decisions.json` to `out/style/<system id>/`. [`docs/style-selection-formulas.md`](docs/style-selection-formulas.md)
+and an append-only `decisions.json` to `out/style/<system id>/`. Each decision records the hash of the
+recommendation it was made on, and that recommendation, with its input and review answers, is kept in
+`recommendations/<hash>.json`, so a later run does not lose it. [`docs/style-selection-formulas.md`](docs/style-selection-formulas.md)
 explains every number it prints, in plain words, on the worked example.
 
 > **Graphviz** (`brew install graphviz`) gives step 8 the `dot` layout. Without it step 8 falls back to `smetana`
@@ -216,10 +218,25 @@ The one difference is deliberate: with book evidence only, N is 2 exactly, but t
 1.9999999999999998 and raises `LOW_EVIDENCE` (5 times in the 60 profiles); the TS stage compares thresholds with a
 1e-9 margin.
 
+What the parity covers, and what it does not:
+
+| Checked against the engine | Checked only by `src/steps/12-style/step.test.ts` |
+|---|---|
+| Evidence pooling (book, Model A, practice cases, guidelines), U_char and N | Extracting the structure signals from edges, stores and must-links: the generator computes them with the same formula as `structureSignals` and passes them to the engine |
+| Structural fit SF from given signals, U_L1, L1 order | The S1 deployment-unit gate (`deploymentUnits`) and `gaps`, which the generator never produces |
+| L2 Fit, C, Final, exclusions, the L2_TOSS_UP / WEAK_COMPAT / LOW_FIT flags | S0 weights from H/M/L, S2 veto and filter, the interface and structure flags the engine does not have |
+| Bundles: Q, B, coherence, distinct L2 styles | L2-V review cards and answers, and the architect's decision |
+
+The engine is not in this repo: it lives in the stage's deliverables (`style_selection/engine`). The fixture was
+produced with `l2_bundle.py` sha256 `e18717207be1…` and `s3_pooling.py` sha256 `e1ac29b501c3…`, reading this repo's
+`knowledge/style-selection/` rather than the engine's own copy of the data, and rerunning
+`knowledge/style-selection/parity/parity_oracle.py <engine dir> cases.json 60 20261202` reproduces it byte for byte.
+
 One convention fills a gap in the design: the structural fit SF averages **all three** structure signals, and a
 signal with no observations (no crossing edge of known mode, no store or no must-link) counts as n = 0, value 0.5,
 so f' = 0.5 for every style. It is never dropped from the mean, since that would hand its share of SF to the other
-signals. The parity fixture follows the same rule; 30 of its 60 profiles have at least one empty signal.
+signals. The generator applies the same rule when it computes the signals, so the parity does not test this
+convention; `step.test.ts` does. 30 of the 60 profiles have at least one empty signal.
 
 ## Project structure
 

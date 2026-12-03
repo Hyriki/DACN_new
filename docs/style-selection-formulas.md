@@ -9,7 +9,8 @@ pnpm style knowledge/style-selection/worked-example/quanta.json
 ```
 
 The code is in `src/steps/12-style/`. The parameters (numbers such as 0.2, 0.125, 0.5) are in
-`knowledge/style-selection/expert_parameters.csv`, each with a code E1, E2, …
+`knowledge/style-selection/parameters.csv` (one value per row, read by the code), each with a code E1, E2, …;
+`expert_parameters.csv` next to it describes them for people
 
 ---
 
@@ -454,7 +455,8 @@ trusting the stage.
 | E19 | expert | 1.0 / 0.7 / 0.45 / 0.1 for the 4 answers | L2-V |
 | D2 | data-entry expert | modular_monolith star row (currently a **placeholder**) | S2, S3 |
 
-To change a parameter, edit `knowledge/style-selection/expert_parameters.csv` and rerun. No code change is needed.
+To change a parameter, edit its row in `knowledge/style-selection/parameters.csv` and rerun; no code change is
+needed. Update the description in `expert_parameters.csv` too: a test checks the two files agree.
 Most E# values are **design choices**, not yet calibrated on real data. Report §6.3 lists them as future work.
 
 ---

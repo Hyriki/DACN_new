@@ -6,7 +6,7 @@ import type { Finding, Severity } from '../../contracts/finding.js';
 export const RULES = {
   /** The quantum profile, review answers or decision does not parse. Blocking. */
   SCHEMA: 'STEP12-SCHEMA',
-  /** An edge, store, must-link or gap names a quantum that does not exist: that reference is dropped. */
+  /** An edge, store or must-link names a quantum that does not exist: the record is dropped. A gap keeps its effect; only the bad reference is dropped. */
   UNKNOWN_QUANTUM: 'STEP12-UNKNOWN-QUANTUM',
   /** Two quanta share an id: the later one is dropped. */
   DUPLICATE_QUANTUM: 'STEP12-DUPLICATE-QUANTUM',
@@ -46,6 +46,10 @@ export const RULES = {
   REVIEW_NO_EXPLANATION: 'STEP12-REVIEW-NO-EXPLANATION',
   /** L2-V: the alternative the architect picked is not admissible; the computed choice stays. */
   REVIEW_BAD_ALTERNATIVE: 'STEP12-REVIEW-BAD-ALTERNATIVE',
+  /** L2-V: the answer is about an L2 style the card does not propose; it is ignored. */
+  REVIEW_WRONG_STYLE: 'STEP12-REVIEW-WRONG-STYLE',
+  /** L2-V: two answers name the same card; the later one counts. */
+  REVIEW_DUPLICATE: 'STEP12-REVIEW-DUPLICATE',
   /** L2-V: required cards are still unanswered. */
   REQUIRED_CARDS_OPEN: 'STEP12-REQUIRED-CARDS-OPEN',
   /** Decision: an approval must name one of the bundles of a RECOMMENDED result. Blocking. */
