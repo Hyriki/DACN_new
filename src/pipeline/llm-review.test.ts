@@ -215,6 +215,24 @@ describe('review input guard', () => {
   });
 });
 
+describe('review of a later revision', () => {
+  it('reviews the mapping, interactions and characteristics of the requested revision, as the handoff sends them', async () => {
+    const run = await setup(undefined, 1);
+    const mappingOf = (id: string) => ({ mappings: [{ id, target: { requirementId: 'R1', criterionIndex: null }, status: 'covered', componentIds: ['C1'] }] });
+    await run.writeJson('4-mapping/output.json', mappingOf('M-REV0'));
+    await run.writeJson('7-restructure/rev-0/output.json', { mapping: mappingOf('M-REV1') });
+    for (const rev of [0, 1]) {
+      await run.writeJson(`5-interactions/rev-${rev}/output.json`, { relationships: [], scenarios: [{ id: `S-REV${rev}` }], concerns: [] });
+      await run.writeJson(`6-characteristics/rev-${rev}/output.json`, { characteristics: [{ id: `Q-REV${rev}`, componentIds: ['C1'] }], proposals: [] });
+    }
+    const model = scripted(reply(fixed));
+    await runLlmReview({ root, run, revision: 1, config, callStructured: model.fn });
+    const prompt = model.calls[0]!.messages[1]!.content;
+    for (const id of ['M-REV1', 'S-REV1', 'Q-REV1']) expect(prompt).toContain(id);
+    for (const id of ['M-REV0', 'S-REV0', 'Q-REV0']) expect(prompt).not.toContain(id);
+  });
+});
+
 describe('deterministic prechecks', () => {
   const model = { components: [{ id: 'C1', responsibilities: [{ id: 'C1.R1', sourceRequirementIds: ['R1'] }] }], relationships: [] };
   const mapping = (status: string, componentIds: string[]) => ({ mappings: [{ id: 'M1', target: { requirementId: 'R5', criterionIndex: null }, status, componentIds }] });

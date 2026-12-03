@@ -213,16 +213,16 @@ export function feedbackFor(issues: GateIssue[], review: LlmReviewResponse | nul
   ].join('\n');
 }
 
-async function latestOutput<T>(run: RunHandle, step: string, revision: number): Promise<T | null> {
-  const exact = await run.json<T>(`${step}/rev-${revision}/output.json`);
-  if (exact !== null) return exact;
-  const base = await run.json<T>(`${step}/output.json`);
-  if (base !== null) return base;
-  const candidates = (await run.ending('/output.json'))
-    .filter((item) => item.kind === 'json' && item.path.startsWith(`${step}/rev-`))
-    .sort((a, b) => a.path.localeCompare(b.path, 'en', { numeric: true }));
-  const latest = candidates.at(-1);
-  return latest?.kind === 'json' ? latest.value as T : null;
+// The same lookups as the stage 4.5 handoff (quantum-handoff.ts), so that 4.4 reviews the package
+// that 4.5 sends. Steps 5-6 store each revision at <step>/rev-<n>/. Step 4 runs once, on revision 0;
+// step 7 maps again, and revision n's mapping is 7-restructure/rev-<n-1>/output.json `.mapping`.
+async function revisionOutput(run: RunHandle, step: string, revision: number): Promise<unknown> {
+  return (await run.json(`${step}/rev-${revision}/output.json`)) ?? (await run.json(`${step}/output.json`));
+}
+
+async function revisionMapping(run: RunHandle, revision: number): Promise<unknown> {
+  if (revision === 0) return run.json('4-mapping/output.json');
+  return object(await run.json(`7-restructure/rev-${revision - 1}/output.json`)).mapping ?? null;
 }
 
 async function storeEvidence(run: RunHandle, artefactDir: string, callPath: string) {
@@ -249,10 +249,10 @@ export async function runLlmReview({
   if (!inputResult.success) throw new LlmReviewUnavailable('The source requirements for this run are missing or invalid.');
   const input = inputResult.data;
   const [workflow, mapping, interactions, characteristics] = await Promise.all([
-    latestOutput(run, '2-workflows', revision),
-    latestOutput(run, '4-mapping', revision),
-    latestOutput(run, '5-interactions', revision),
-    latestOutput(run, '6-characteristics', revision),
+    run.json('2-workflows/output.json'),
+    revisionMapping(run, revision),
+    revisionOutput(run, '5-interactions', revision),
+    revisionOutput(run, '6-characteristics', revision),
   ]);
   const maxIterations = Math.min(MAX_REVIEW_ITERATIONS, Math.max(1, Math.trunc(askedIterations ?? DEFAULT_REVIEW_ITERATIONS)));
 
