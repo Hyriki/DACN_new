@@ -5,7 +5,7 @@ import { useRun } from '../../run/context';
 import { Check, Sheet } from '../../ui';
 import { plural } from '../../pipeline/format';
 
-/** What this run already has of the things a stage that is not released will need. */
+/** What this run already has of the things a later stage will need. */
 export function Readiness({ stage }: { stage: StageMeta }) {
   const { detail, input } = useRun();
   const model = detail.model;
@@ -13,7 +13,8 @@ export function Readiness({ stage }: { stage: StageMeta }) {
   const decision = pkg ? detail.reviews.filter((r) => r.revision === pkg.revision).at(-1)?.decision : undefined;
   const constraints = input?.constraints ?? [];
   const final = stage.sec === STAGES.at(-1)!.sec;
-  const before = STAGES.filter((s) => !s.released && s.sec < stage.sec).map((s) => s.sec);
+  const before = STAGES.filter((s) => !s.released && !s.integrated && s.sec < stage.sec).map((s) => s.sec);
+  const connectedBefore = STAGES.filter((s) => s.integrated && s.sec < stage.sec).map((s) => s.sec);
 
   return (
     <Sheet strip={['What this run has', `stage ${stage.sec}`]}>
@@ -39,8 +40,9 @@ export function Readiness({ stage }: { stage: StageMeta }) {
           </Item>
         )}
         <Item on={false} title={final ? 'Architectural proposal' : 'Results of earlier stages'}>
-          {final ? 'Produced in stage 4.7, after refinement, quantum and style. Not released.'
-            : before.length ? `Needs stage ${before.join(', ')} to run first. Not released.`
+          {final ? 'Produced in stage 4.7, after refinement, Quantum and style. Not released.'
+            : before.length ? `Needs stage ${before.join(', ')}. Not released.`
+            : connectedBefore.length ? `Local demo integration is available through stages ${connectedBefore.join(' and ')}; this downstream stage is not released.`
             : 'This stage comes right after the Initial Component Diagram. Not released.'}
         </Item>
       </ul>

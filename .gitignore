@@ -6,3 +6,4 @@ dist/
 *.log
 tools/plantuml.jar
 .DS_Store
+.runtime/

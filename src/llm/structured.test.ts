@@ -144,6 +144,13 @@ describe('llm callStructured (fake fetch)', () => {
     expect(readJson('request.json').body).toMatchObject({ reasoning_effort: 'high', max_completion_tokens: 4096 });
   });
 
+  it('1e. LLM_REASONING_EFFORT=none (local Ollama) wins over a per-call effort', async () => {
+    config.reasoningEffort = 'none';
+    const fetchFn = fakeFetch(() => completion(GOOD));
+    await call(fetchFn, { reasoningEffort: 'high' });
+    expect(JSON.parse(fetchFn.mock.calls[0]![1]!.body as string).reasoning_effort).toBe('none');
+  });
+
   it('13b. reasoningEffort and maxOutputTokens are part of the cache key', async () => {
     const fetchFn = fakeFetch(() => completion(GOOD));
     await call(fetchFn);
