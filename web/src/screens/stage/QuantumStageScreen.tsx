@@ -42,7 +42,7 @@ export function QuantumStageScreen({ step: stepKey = 'handoff' }: { step?: Quant
           <h1 className="m-0 text-title font-semibold tracking-[-0.02em]">{current.title}</h1>
           <p className="m-0 text-ink-2">{current.action}</p>
         </div>
-        <div className="flex flex-wrap items-center gap-2"><NotReleased preview /><Button onClick={() => go('stage-4.4')}>← 4.4 Review</Button></div>
+        <div className="flex flex-wrap items-center gap-2"><NotReleased preview /><Button onClick={() => go('stage-4.4')}>← 4.4 Review</Button>{progress.accepted && <Button onClick={() => go('stage-4.6')}>4.6 Style →</Button>}</div>
       </div>
 
       <nav aria-label="Quantum steps" className="grid grid-cols-3 gap-1.5 xl:grid-cols-6">

@@ -18,6 +18,7 @@ import { StageScreen } from '../screens/stage/StageScreen';
 import { QuantumStageScreen } from '../screens/stage/QuantumStageScreen';
 import { QUANTUM_SUBSTEPS, REFINEMENT_SUBSTEPS, type QuantumSubstepKey } from '../pipeline/stages';
 import { RefinementStageScreen } from '../screens/stage/RefinementStageScreen';
+import { StyleStageScreen } from '../screens/12-style/StyleStageScreen';
 
 // One run on screen: its track, the band that says it is running or why it stopped, and the
 // screen the address picks. This file is the list of screens: a view id on the left, the folder
@@ -52,7 +53,8 @@ export function RunScreen({ view: asked, rev }: RunScreenProps) {
         && <QuantumStageScreen step={QUANTUM_SUBSTEPS.find((step) => step.view === view)?.key as QuantumSubstepKey | undefined ?? 'handoff'} />}
       {REFINEMENT_SUBSTEPS.some((step) => step.view === view)
         && <RefinementStageScreen step={REFINEMENT_SUBSTEPS.find((step) => step.view === view)!.key} />}
-      {view.startsWith('stage-') && view !== 'stage-4.5' && !QUANTUM_SUBSTEPS.some((step) => step.view === view) && !REFINEMENT_SUBSTEPS.some((step) => step.view === view)
+      {view === 'stage-4.6' && <StyleStageScreen />}
+      {view.startsWith('stage-') && view !== 'stage-4.5' && view !== 'stage-4.6' && !QUANTUM_SUBSTEPS.some((step) => step.view === view) && !REFINEMENT_SUBSTEPS.some((step) => step.view === view)
         && <StageScreen sec={view.slice('stage-'.length)} />}
     </>
   );

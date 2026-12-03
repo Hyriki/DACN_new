@@ -39,3 +39,10 @@ export const SCOPE_LABEL: Record<AnswerScope, string> = { project: 'This project
 
 /** The meanings of RC1–RC6 are not documented in the repo, so only AGREE gets words. */
 export const reasonLabel = (code: ReasonCode) => (code === 'AGREE' ? 'Agree with the card' : code);
+
+/** The components of quantum `Qn` by name: the profile names Q1..Qk after the order of its groups. */
+export function quantumMembers(quantumId: string, groups: string[][], names: Map<string, string>): string {
+  const n = /^Q(\d+)$/.exec(quantumId)?.[1];
+  const group = n ? groups[Number(n) - 1] : undefined;
+  return group ? group.map((id) => names.get(id) ?? id).join(', ') : '';
+}

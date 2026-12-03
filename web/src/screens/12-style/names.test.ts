@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fmt3, reasonLabel, styleName } from './names';
+import { fmt3, quantumMembers, reasonLabel, styleName } from './names';
 
 describe('stage 4.6 names', () => {
   it('writes style ids as readable names', () => {
@@ -15,5 +15,12 @@ describe('stage 4.6 names', () => {
     expect(fmt3(null)).toBe('–');
     expect(reasonLabel('AGREE')).toBe('Agree with the card');
     expect(reasonLabel('RC3')).toBe('RC3');
+  });
+  it('names the components of a quantum from the profile groups', () => {
+    const names = new Map([['C1', 'Booking'], ['C2', 'Billing']]);
+    expect(quantumMembers('Q2', [['C3'], ['C1', 'C2']], names)).toBe('Booking, Billing');
+    expect(quantumMembers('Q1', [['C3']], names)).toBe('C3');
+    expect(quantumMembers('Q9', [['C3']], names)).toBe('');
+    expect(quantumMembers('X', [['C3']], names)).toBe('');
   });
 });
