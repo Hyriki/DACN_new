@@ -86,6 +86,12 @@ export interface ReviewPackage {
   requirement_mapping: unknown;
   interaction_scenarios: unknown;
   quality_characteristics: unknown;
+  /**
+   * What the Solution Architect answered in clarification, and the questions still open with the
+   * answer the pipeline assumed for them (docs/adr/0003). Records built on an answer have a source;
+   * records built on an assumption are labelled `unknown`, not unsupported.
+   */
+  clarifications: { answered: unknown[]; open_questions: unknown[] };
   deterministic_prechecks: unknown;
 }
 

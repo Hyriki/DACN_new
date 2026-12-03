@@ -258,6 +258,44 @@ describe('review of a later revision', () => {
   });
 });
 
+describe('clarification context', () => {
+  it('sends the Solution Architect answers and the assumed answers of open questions, and says how to read them', async () => {
+    const run = await setup(undefined, 1);
+    await run.writeJson('model.json', {
+      revision: 1,
+      components: [{ id: 'C1', name: 'Booking', responsibilities: [
+        { id: 'C1.R1', text: 'Only the patient cancels their own booking.', sourceRequirementIds: ['R2'], basis: 'explicit' },
+        { id: 'C1.R2', text: 'Bookings are confirmed at once.', sourceRequirementIds: ['R1'], basis: 'unknown' },
+      ] }],
+      relationships: [],
+      openQuestions: [{ id: 'I2', requirementIds: ['R1'], question: 'How is a booking confirmed?', assumedAnswer: 'At once, automatically.',
+        neededBy: 'component_modelling', componentIds: ['C1'], responsibilityIds: ['C1.R2'], relationshipIds: [] }],
+    });
+    await run.writeJson('2-workflows/input.json', {
+      input: {}, assumed: [],
+      answered: [{ question: 'Who may cancel?', requirementIds: ['R2'], answer: 'Only the patient, their own booking.' }],
+    });
+    const model = scripted(reply(fixed));
+    await runLlmReview({ root, run, revision: 1, config, callStructured: model.fn });
+    const pkg = JSON.parse(model.calls[0]!.messages[1]!.content);
+    expect(pkg.clarifications).toEqual({
+      answered: [{ question: 'Who may cancel?', requirementIds: ['R2'], answer: 'Only the patient, their own booking.' }],
+      open_questions: [{ id: 'I2', requirementIds: ['R1'], question: 'How is a booking confirmed?', assumedAnswer: 'At once, automatically.',
+        responsibilityIds: ['C1.R2'], relationshipIds: [] }],
+    });
+    const system = model.calls[0]!.messages[0]!.content;
+    expect(system).toContain('clarifications.answered');
+    expect(system).toContain('assumedAnswer');
+  });
+
+  it('sends empty clarification lists when the run has neither answers nor open questions', async () => {
+    const run = await setup();
+    const model = scripted(reply(fixed));
+    await runLlmReview({ root, run, revision: 2, config, callStructured: model.fn });
+    expect(JSON.parse(model.calls[0]!.messages[1]!.content).clarifications).toEqual({ answered: [], open_questions: [] });
+  });
+});
+
 describe('provider kind and context window', () => {
   it('tells Ollama, other local servers and cloud providers apart by the base URL', () => {
     expect(providerKind('http://127.0.0.1:11434/v1')).toBe('ollama');
