@@ -5,8 +5,8 @@ import { SystemInput } from '../../contracts/input.js';
 import { analyseWorkflows, type WorkflowsOptions, type WorkflowsResult } from './step.js';
 
 // Step 2 against the real provider: 5 runs (clinic with the BA answers × 3, clinic with the same
-// answer given as an assumed one × 1, mama-crm × 1). 15 LLM calls when nothing is retried (3 per run:
-// functional operations, non-functional operations, workflows), below the default LLM_MAX_CALLS of 40.
+// answer given as an assumed one × 1, mama-crm × 1). 20 LLM calls when nothing is retried (4 per run:
+// functional operations, non-functional operations, workflows, data-policy), below the default LLM_MAX_CALLS of 40.
 // Run with `LIVE_LLM=1 pnpm vitest run src/steps/2-workflows`.
 // Artefacts go to out/live/2-workflows/<timestamp>/<run name>/.
 // Runs are made one after the other: the provider account allows one request at a time.
@@ -74,6 +74,7 @@ afterAll(() => {
       workflows: result.output.workflows.length,
       data: result.output.data.length,
       singleUseData: result.output.data.filter((d) => new Set([...d.readBy, ...d.writtenBy]).size === 1).length,
+      policy: count(result.output.data, (d) => d.policy),
       rules: result.output.rules.length,
       basis: count(result.output.operations, (op) => op.basis),
       cited: cited(input, result),
@@ -87,6 +88,7 @@ afterAll(() => {
   );
   for (const { name, result } of runs) {
     if (name === 'clinic-0') console.log(`Output of ${name}:\n${JSON.stringify(result.output, null, 2)}`);
+    console.log(`Data policies of ${name}:\n${result.output.data.map((d) => `  ${d.id} ${d.name}: ${d.policy}${d.policyReason ? ` (${d.policyReason})` : ''}`).join('\n')}`);
     if (result.findings.length > 0) console.log(`Findings of ${name}:\n${JSON.stringify(result.findings, null, 2)}`);
   }
 });
