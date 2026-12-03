@@ -5,7 +5,7 @@ import {
   type SearchStatus, type TopOption,
 } from './contract.js';
 import {
-  axisVector, canonicalGroups, candidateId, dominates, groupIndex, groupKey, hardConstraints, inputOrderGroups,
+  axisVector, canonicalGroups, candidateId, compareNumbers, dominates, groupIndex, groupKey, hardConstraints, inputOrderGroups,
   makeCandidate, paretoFilter, rankingOrder, ruleText, shapeIssues, violatedBy,
 } from './costs.js';
 import { Engine } from './engine.js';
@@ -175,7 +175,7 @@ function boundedAnalysis(problem: QuantumProblem, blocks: string[][], apart: Pai
     if (left.nodes <= 0 || left.ms <= 0) { exhausted = true; return; }
     const share = i === 0 ? 0.65 : 1 / (list.length - i);
     const c = clock({ nodes: Math.floor(left.nodes * share), ms: left.ms * share });
-    const best = found.map((x) => ({ ...x, value: f(x.v, x.k) })).sort((a, b) => compare(a.value, b.value))[0]!;
+    const best = found.map((x) => ({ ...x, value: f(x.v, x.k) })).sort((a, b) => compareNumbers(a.value, b.value))[0]!;
     const improved: Found = localSearch(engine, f, best.labels, c);
     add(improved.labels);
     const result = branchAndBound(engine, f, improved, c);
@@ -196,11 +196,6 @@ function boundedAnalysis(problem: QuantumProblem, blocks: string[][], apart: Pai
     },
     conflicts: [], findings,
   };
-}
-
-function compare(a: readonly number[], b: readonly number[]): number {
-  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return a[i]! - b[i]!;
-  return 0;
 }
 
 /**
@@ -235,7 +230,7 @@ export function bestByCount(problem: QuantumProblem, prefs: Preferences = DEFAUL
       const v = engine.evaluate(labels);
       const kk = new Set(labels).size;
       return { labels, v, k: kk, value: f(v, kk) };
-    }).filter((x) => x.k === k).sort((a, b) => compare(a.value, b.value))[0] ?? null;
+    }).filter((x) => x.k === k).sort((a, b) => compareNumbers(a.value, b.value))[0] ?? null;
     const c = clock(options.countBudget ?? { nodes: 500_000, ms: 1_000 });
     const { best, complete } = branchAndBound(engine, f, start, c, k);
     const result: BestWithCount = best
@@ -304,7 +299,7 @@ export function combine(problem: QuantumProblem, prefs: Preferences, ranking: Ra
   return {
     analysis: {
       ...solver, feasible, frontier, ranked, findings,
-      search: { ...solver.search, frontierScope: complete ? 'GLOBAL' : 'FOUND_POOL', status: ranked.length ? (solver.search.status === 'INFEASIBLE' ? 'FEASIBLE' : solver.search.status) : 'INFEASIBLE' },
+      search: { ...solver.search, frontierScope: complete ? 'GLOBAL' : 'FOUND_POOL' },
     },
     origins,
     summary: {

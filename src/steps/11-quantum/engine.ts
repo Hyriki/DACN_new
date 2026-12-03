@@ -117,8 +117,13 @@ export class Engine {
 
   /** No KEEP_APART partner of u is already in g. */
   canPlace(u: number, g: number): boolean {
+    return this.canJoin(u, g, this.group);
+  }
+
+  /** No KEEP_APART partner of u has group g in `labels` (a full or partial labelling). */
+  canJoin(u: number, g: number, labels: ArrayLike<number>): boolean {
     const { start, items } = this.apart;
-    for (let i = start[u]!; i < start[u + 1]!; i++) if (this.group[items[i]!] === g) return false;
+    for (let i = start[u]!; i < start[u + 1]!; i++) if (labels[items[i]!] === g) return false;
     return true;
   }
 

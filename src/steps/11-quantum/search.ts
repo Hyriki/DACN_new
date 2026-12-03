@@ -84,13 +84,7 @@ export function localSearch(engine: Engine, f: Objective, start: Int32Array, c: 
     const k = groupsUsed(labels);
     return { labels, v, k, value: f(v, k) };
   };
-  const apartOk = (labels: Int32Array, u: number, g: number): boolean => {
-    // canPlace reads engine.group; borrow it with the trial labelling, then restore
-    for (let o = 0; o < m; o++) engine.group[o] = labels[o] === g && o !== u ? g : -1;
-    const ok = engine.canPlace(u, g);
-    engine.group.fill(-1);
-    return ok;
-  };
+  const apartOk = (labels: Int32Array, u: number, g: number): boolean => engine.canJoin(u, g, labels);
   let current = score(normalizeLabels(start));
   let improved = true;
   while (improved && !c.exhausted) {
