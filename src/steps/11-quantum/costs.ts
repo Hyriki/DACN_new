@@ -1,0 +1,227 @@
+import {
+  AXIS_KEYS, type AxisVector, type Candidate, type CostDriver, type HardConstraint, type Preferences, type QuantumProblem,
+  type Ranking, type ScoreBounds, type Vector,
+} from './contract.js';
+
+// The five cost axes of a fixed partition, hard constraints, ranking and Pareto order
+// (Studio `quantum_tradeoff.py`). Everything here works on whole partitions; the incremental
+// version used by the enumeration lives in engine.ts and must agree with `evaluate`.
+
+/** Plain code-unit order, as Python's `sorted` on str for BMP text (never `localeCompare`). */
+export const cmp = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
+
+export const weightsOf = (p: Preferences): Vector => [p.sync, p.data, p.asyncSeam, p.characteristics, p.characteristics];
+export const scoreOf = (v: readonly number[], p: Preferences): number => {
+  const w = weightsOf(p);
+  return v[0]! * w[0] + v[1]! * w[1] + v[2]! * w[2] + v[3]! * w[3] + v[4]! * w[4];
+};
+
+/** Studio `hard_constraints`: KEEP_APART pairs, then local-transaction edges, then KEEP_SHARED stores with ≥ 2 members. */
+export function hardConstraints(problem: QuantumProblem): HardConstraint[] {
+  return [
+    ...problem.keepApart.map((r, index) => ({ kind: 'KEEP_APART' as const, index, components: [r.left, r.right], basis: r.basis })),
+    ...problem.edges.flatMap((e, index) => e.localTransaction
+      ? [{ kind: 'LOCAL_TRANSACTION' as const, index, components: [e.source, e.target], basis: e.basis }] : []),
+    ...problem.stores.flatMap((s, index) => s.policy === 'KEEP_SHARED' && s.members.length > 1
+      ? [{ kind: 'KEEP_SHARED' as const, index, components: [...s.members], basis: s.basis }] : []),
+  ];
+}
+
+export const violatedBy = (rule: HardConstraint, where: ReadonlyMap<string, number>): boolean => {
+  const together = new Set(rule.components.map((c) => where.get(c))).size === 1;
+  return rule.kind === 'KEEP_APART' ? together : !together;
+};
+
+/** component → 1-based group number in `groups` order (Studio `group_index`). */
+export function groupIndex(groups: readonly (readonly string[])[]): Map<string, number> {
+  const where = new Map<string, number>();
+  groups.forEach((g, i) => g.forEach((c) => where.set(c, i + 1)));
+  return where;
+}
+
+/** Distinct labels per component, in component order (the profile). */
+export function profileOf(problem: QuantumProblem): Map<string, string[]> {
+  return new Map(problem.components.map((c) => [c.id, [...new Set(problem.labels[c.id] ?? [])]]));
+}
+
+/** Studio `_cost_drivers`, in its order: edges, stores, spread labels (sorted), mixed groups (by number). */
+export function costDrivers(problem: QuantumProblem, groups: readonly (readonly string[])[]): CostDriver[] {
+  const where = groupIndex(groups);
+  const at = (c: string) => where.get(c)!;
+  const out: CostDriver[] = [];
+  for (const e of problem.edges) {
+    const quanta = [...new Set([at(e.source), at(e.target)])];
+    const crosses = quanta.length > 1;
+    if (!e.weight) continue;
+    const subject = `${e.source} → ${e.target}`;
+    if (e.mode === 'SYNC' && crosses) out.push({ axis: 0, subject, components: [e.source, e.target], quanta, units: e.weight });
+    if (e.mode === 'ASYNC' && !crosses) out.push({ axis: 2, subject, components: [e.source, e.target], quanta, units: e.weight });
+  }
+  for (const s of problem.stores) {
+    const quanta = [...new Set(s.members.map(at))].sort((a, b) => a - b);
+    if (quanta.length > 1 && s.weight) out.push({ axis: 1, subject: s.name, components: [...s.members], quanta, units: s.weight * (quanta.length - 1) });
+  }
+  const profile = profileOf(problem);
+  const locations = new Map<string, Set<number>>();
+  const byGroup = new Map<number, Set<string>>();
+  for (const [c, labels] of profile) {
+    for (const label of labels) {
+      if (!locations.has(label)) locations.set(label, new Set());
+      locations.get(label)!.add(at(c));
+      if (!byGroup.has(at(c))) byGroup.set(at(c), new Set());
+      byGroup.get(at(c))!.add(label);
+    }
+  }
+  for (const label of [...locations.keys()].sort(cmp)) {
+    const quanta = [...locations.get(label)!].sort((a, b) => a - b);
+    if (quanta.length > 1) {
+      const members = [...profile].filter(([, labels]) => labels.includes(label)).map(([c]) => c);
+      out.push({ axis: 3, subject: label, components: members, quanta, units: quanta.length - 1 });
+    }
+  }
+  for (const g of [...byGroup.keys()].sort((a, b) => a - b)) {
+    const labels = [...byGroup.get(g)!].sort(cmp);
+    if (labels.length > 1) out.push({ axis: 4, subject: labels.join(', '), components: [...groups[g - 1]!], quanta: [g], units: labels.length - 1 });
+  }
+  return out;
+}
+
+export function vectorOf(drivers: readonly CostDriver[]): Vector {
+  const v: Vector = [0, 0, 0, 0, 0];
+  for (const d of drivers) v[d.axis] = v[d.axis]! + d.units;
+  return v;
+}
+
+export const isFeasible = (rules: readonly HardConstraint[], groups: readonly (readonly string[])[]): boolean => {
+  const where = groupIndex(groups);
+  return !rules.some((r) => violatedBy(r, where));
+};
+
+export function makeCandidate(problem: QuantumProblem, id: string, groups: string[][], prefs: Preferences): Candidate {
+  const drivers = costDrivers(problem, groups);
+  const vector = vectorOf(drivers);
+  return { id, groups, vector, score: scoreOf(vector, prefs), k: groups.length, drivers };
+}
+
+/** Studio `score_bounds`: each UNKNOWN edge adds `[0, weight·sync]` when cut and `[0, weight·asyncSeam]` when kept together. */
+export function scoreBounds(problem: QuantumProblem, groups: readonly (readonly string[])[], prefs: Preferences): ScoreBounds {
+  const where = groupIndex(groups);
+  const score = scoreOf(vectorOf(costDrivers(problem, groups)), prefs);
+  let lower = score;
+  let upper = score;
+  let unresolved = 0;
+  for (const e of problem.edges) {
+    if (e.mode !== 'UNKNOWN') continue;
+    unresolved += 1;
+    const crosses = where.get(e.source) !== where.get(e.target);
+    const costs = [e.weight * (crosses ? prefs.sync : 0), e.weight * (crosses ? 0 : prefs.asyncSeam)];
+    lower += Math.min(...costs);
+    upper += Math.max(...costs);
+  }
+  return { lower, upper, unresolvedEdges: unresolved, conditionalEdges: 0 };
+}
+
+/** Studio `ranking_key` without the id: SYNC_FIRST (f0, f2, J, k), CHARACTERISTIC_FIRST (f3, f4, J, k), WEIGHTED (J, k). */
+export function rankPrefix(v: readonly number[], k: number, prefs: Preferences, ranking: Ranking): number[] {
+  const j = scoreOf(v, prefs);
+  if (ranking === 'SYNC_FIRST') return [v[0]!, v[2]!, j, k];
+  if (ranking === 'CHARACTERISTIC_FIRST') return [v[3]!, v[4]!, j, k];
+  return [j, k];
+}
+
+export function compareNumbers(a: readonly number[], b: readonly number[]): number {
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return a[i]! - b[i]!;
+  return 0;
+}
+
+/** Full `ranking_key` order; ids compare as plain strings (`"P1000" < "P999"`, `"LLM-…" < "P…"`, `"X-…"` last). */
+export function rankingOrder(prefs: Preferences, ranking: Ranking) {
+  return (a: Pick<Candidate, 'vector' | 'k' | 'id'>, b: Pick<Candidate, 'vector' | 'k' | 'id'>): number =>
+    compareNumbers(rankPrefix(a.vector, a.k, prefs, ranking), rankPrefix(b.vector, b.k, prefs, ranking)) || cmp(a.id, b.id);
+}
+
+/** `a ≤ b` on every axis and `a ≠ b`. */
+export const dominates = (a: readonly number[], b: readonly number[]): boolean => {
+  let strict = false;
+  for (let i = 0; i < 5; i++) {
+    if (a[i]! > b[i]!) return false;
+    if (a[i]! < b[i]!) strict = true;
+  }
+  return strict;
+};
+
+/** Candidates whose vector no other candidate strictly dominates, in input order (ties all stay). */
+export function paretoFilter<T extends { vector: readonly number[] }>(items: readonly T[]): T[] {
+  const vectors = [...new Map(items.map((i) => [i.vector.join(','), i.vector])).values()];
+  const kept = new Set(vectors.filter((v) => !vectors.some((o) => dominates(o, v))).map((v) => v.join(',')));
+  return items.filter((i) => kept.has(i.vector.join(',')));
+}
+
+/** Studio `quantum_count.canonical` / `group_key` / CP-SAT `partition()`: members string-sorted, groups sorted by first member. */
+export const canonicalGroups = (groups: readonly (readonly string[])[]): string[][] =>
+  groups.filter((g) => g.length).map((g) => [...g].sort(cmp)).sort((a, b) => cmp(a[0]!, b[0]!));
+
+/** Studio `canonical_groups` (LLM partitions): members in component input order, groups by first member's input order. */
+export function inputOrderGroups(problem: QuantumProblem, groups: readonly (readonly string[])[]): string[][] {
+  const order = new Map(problem.components.map((c, i) => [c.id, i]));
+  const at = (c: string) => order.get(c) ?? Number.MAX_SAFE_INTEGER;
+  return groups.map((g) => [...g].sort((a, b) => at(a) - at(b))).sort((a, b) => at(a[0]!) - at(b[0]!));
+}
+
+export const groupKey = (groups: readonly (readonly string[])[]): string => JSON.stringify(canonicalGroups(groups));
+
+export const axisVector = (v: readonly number[]): AxisVector =>
+  Object.fromEntries(AXIS_KEYS.map((key, i) => [key, v[i]!])) as AxisVector;
+export const axisTuple = (v: AxisVector): Vector => AXIS_KEYS.map((key) => v[key]) as Vector;
+
+/** Shape problems of a partition (Studio `verify_partition` blocking order): missing, unknown, repeated components, an empty group. */
+export function shapeIssues(problem: QuantumProblem, groups: readonly (readonly string[])[]): string[] {
+  const ids = problem.components.map((c) => c.id);
+  const flat = groups.flat();
+  const present = new Set(flat);
+  const known = new Set(ids);
+  const issues: string[] = [];
+  const missing = [...known].filter((c) => !present.has(c)).sort(cmp);
+  if (missing.length) issues.push(`Missing components: ${missing.join(', ')}`);
+  const unknown = [...present].filter((c) => !known.has(c)).sort(cmp);
+  if (unknown.length) issues.push(`Unknown components: ${unknown.join(', ')}`);
+  const counts = new Map<string, number>();
+  for (const c of flat) counts.set(c, (counts.get(c) ?? 0) + 1);
+  const repeated = [...counts].filter(([, n]) => n > 1).map(([c]) => c).sort(cmp);
+  if (repeated.length) issues.push(`Components in more than one quantum: ${repeated.join(', ')}`);
+  if (groups.some((g) => !g.length)) issues.push('A quantum is empty.');
+  return issues;
+}
+
+export const ruleText = (rule: HardConstraint, basisLength = 160): string =>
+  `Breaks hard constraint ${rule.kind}: ${rule.components.join(', ')} · ${rule.basis.slice(0, basisLength)}`;
+
+// ---------------------------------------------------------------- ids above 8 components
+
+/** Streaming FNV-1a 64-bit over bytes, in two 32-bit halves (no BigInt). */
+export class Fnv64 {
+  hi = 0xcbf29ce4;
+  lo = 0x84222325;
+  byte(b: number): void {
+    const lo = (this.lo ^ b) >>> 0;
+    const t = lo * 0x1b3;
+    const carry = Math.floor(t / 4294967296);
+    this.hi = (this.hi * 0x1b3 + carry + ((lo << 8) >>> 0)) >>> 0;
+    this.lo = t >>> 0;
+  }
+  bytes(bs: Uint8Array): void { for (let i = 0; i < bs.length; i++) this.byte(bs[i]!); }
+  hex(): string { return this.hi.toString(16).padStart(8, '0') + this.lo.toString(16).padStart(8, '0'); }
+}
+
+const utf8 = new TextEncoder();
+
+/**
+ * Id of a partition found above 8 components: `X-` + the 16 hex digits of FNV-1a 64 over the UTF-8 bytes
+ * of `JSON.stringify(canonicalGroups(groups))` (no spaces, e.g. `[["A","B"],["C"]]`). Deterministic and
+ * independent of the search, so ties under `ranking_key` break the same way in every run.
+ */
+export function candidateId(groups: readonly (readonly string[])[]): string {
+  const h = new Fnv64();
+  h.bytes(utf8.encode(JSON.stringify(canonicalGroups(groups))));
+  return `X-${h.hex()}`;
+}
