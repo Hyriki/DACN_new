@@ -22,14 +22,14 @@ export function Showcase() {
         <div ref={ref} className="mt-[8vh] [perspective:1800px]">
           <div className="origin-top will-change-transform" style={{ transform: `rotateX(${tilt}deg) scale(${scale})`, opacity: 0.35 + 0.65 * p }}>
             <Shot eager title="Diagram · review" src="/screens/result.png"
-              alt="The result screen: a UML component diagram of six components and three dependencies, open BA questions pinned to the components they affect, and a review card with Accept and Reject." />
+              alt="The result screen: a UML component diagram of six components and three dependencies, open Solution Architect questions pinned to the components they affect, and a review card with Accept and Reject." />
           </div>
         </div>
 
         <div className="mt-[10vh] grid gap-8 lg:grid-cols-2 lg:gap-10">
           <Reveal>
-            <Shot title="Clarify · ask the BA" src="/screens/clarify.png"
-              alt="The clarification screen: ten questions for the BA, each with three answer options and the recommended one marked as an assumption until the BA confirms it." />
+            <Shot title="Clarify · ask the Solution Architect" src="/screens/clarify.png"
+              alt="The clarification screen: ten questions for the Solution Architect, each with three answer options and the recommended one marked as an assumption until the Solution Architect confirms it." />
           </Reveal>
           <Reveal delay={140}>
             <Shot title="History · every run kept" src="/screens/history.png"

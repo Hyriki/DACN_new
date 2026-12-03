@@ -2,7 +2,7 @@
 
 # Component Model Studio
 
-**From structured business-analyst requirements to a reviewed UML component diagram — with every component traced back to the requirement it comes from.**
+**From structured Solution Architect requirements to a reviewed UML component diagram — with every component traced back to the requirement it comes from.**
 
 [![CI](https://github.com/XuanSang2005/DACN_new/actions/workflows/ci.yml/badge.svg)](https://github.com/XuanSang2005/DACN_new/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-1f4fe0.svg)](LICENSE)
@@ -10,22 +10,23 @@
 ![Node](https://img.shields.io/badge/node-%E2%89%A524-339933?logo=node.js&logoColor=white)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-runs-4169e1?logo=postgresql&logoColor=white)
 
-<img src="docs/images/result.png" alt="The result screen: an initial component diagram with open BA questions pinned to the components they affect, and the review panel" width="900">
+<img src="docs/images/result.png" alt="The result screen: an initial component diagram with open Solution Architect questions pinned to the components they affect, and the review panel" width="900">
 
 </div>
 
 Component Model Studio is the implementation of a capstone project at Ho Chi Minh City University of Technology
-(HCMUT): *An Automated Platform for Generating UML Component and Deployment Diagrams from Business Analyst
-Requirements*. It takes a BA's requirements as structured JSON, asks the BA what is missing, and builds an
+(HCMUT): *An Automated Platform for Generating UML Component and Deployment Diagrams from Solution Architect
+Requirements*. It takes a Solution Architect's requirements as structured JSON, asks the Solution Architect what is missing, and builds an
 **initial logical component model** step by step with an LLM — then renders it with PlantUML for a human to review.
 
 The LLM only proposes. Code assigns every ID, checks every reference, derives every reverse relation and coverage
-number, and labels each record `explicit`, `inferred` or `unknown`. Nothing the BA did not say is presented as a
+number, and labels each record `explicit`, `inferred` or `unknown`. Nothing the Solution Architect did not say is presented as a
 fact, and nothing is decided without the reviewer.
 
 > **Status.** Stages 4.2 (requirement analysis and clarification) and 4.3 (initial component model) of the design
 > are implemented end to end. The style-selection engine of stage 4.6 runs from the command line on a quantum
-> profile (`pnpm style`); stages 4.4, 4.5, 4.7 and 4.8 are planned and shown as locked in the UI.
+> profile (`pnpm style`). Stages 4.4 (advisory LLM review) and 4.5 (Quantum Studio handoff) run as unreleased
+> previews; stages 4.4–4.8 are shown as locked in the UI.
 
 ## Contents
 
@@ -42,8 +43,8 @@ fact, and nothing is decided without the reviewer.
 
 - **Traceable by construction.** Every component, responsibility and dependency carries its source requirements, or
   is labelled `inferred` / `unknown`. Coverage of requirements and acceptance criteria is computed, not claimed.
-- **Clarification first.** Step 1 finds gaps and conflicts and asks the BA, with three answer options and a
-  recommended one per question. If the BA skips a question, the pipeline goes on with the recommended option as a
+- **Clarification first.** Step 1 finds gaps and conflicts and asks the Solution Architect, with three answer options and a
+  recommended one per question. If the Solution Architect skips a question, the pipeline goes on with the recommended option as a
   flagged *assumption*: records that rest on it are `unknown`, and the question stays open on the diagram
   ([ADR 0003](docs/adr/0003-question-options-and-assumed-answers.md)).
 - **Small, checked LLM calls.** Each step makes a few small structured-output calls (strict JSON Schema generated
@@ -59,7 +60,7 @@ fact, and nothing is decided without the reviewer.
   runs and cost from the stored runs, without calling the LLM.
 
 <p align="center">
-  <img src="docs/images/clarify.png" alt="The clarification screen: questions for the BA with three options and a recommended one" width="49%">
+  <img src="docs/images/clarify.png" alt="The clarification screen: questions for the Solution Architect with three options and a recommended one" width="49%">
   <img src="docs/images/history.png" alt="The run history screen: every run of a case with its state, result, open questions and cost" width="49%">
 </p>
 
@@ -67,10 +68,10 @@ fact, and nothing is decided without the reviewer.
 
 ```mermaid
 flowchart LR
-  IN[/"BA requirements<br/>(JSON)"/] --> S0[0 · Validate input]
+  IN[/"Solution Architect requirements<br/>(JSON)"/] --> S0[0 · Validate input]
   S0 --> S1[1 · Clarify]
-  S1 -->|questions| BA((BA))
-  BA -->|answers, or recommended<br/>option as assumption| S2[2 · Operations<br/>& workflows]
+  S1 -->|questions| SA((Solution Architect))
+  SA -->|answers, or recommended<br/>option as assumption| S2[2 · Operations<br/>& workflows]
   S2 --> S3[3 · Components]
   S3 --> S4[4 · Mapping]
   S4 --> S5[5 · Interactions]
@@ -162,6 +163,8 @@ stores and local-transaction must-links between them — without an LLM:
 ```bash
 pnpm style knowledge/style-selection/worked-example/quanta.json                    # report §5, 4 quanta
 pnpm style <quanta.json> --review <answers.json> --decide <decision.json>          # L2-V answers, then approve
+pnpm style --run clinic/<run id>                                                   # profile from a run and its Quantum Studio choice
+pnpm style --run clinic/<run id> --groups '[["C1","C4"],["C2"],["C3"]]'             # quanta by hand, before a receipt exists
 ```
 
 It writes `input.json`, `output.json` (weights, L1 ranking, bundles, review cards, diagnostics), `findings.json`
@@ -173,10 +176,17 @@ explains every number it prints, in plain words, on the worked example.
 > **Graphviz** (`brew install graphviz`) gives step 8 the `dot` layout. Without it step 8 falls back to `smetana`
 > and records the finding `STEP8-LAYOUT-FALLBACK`. `pnpm test` needs neither a database nor an LLM.
 
+> **Stage 4.4 and 4.5 settings.** The advisory LLM review (4.4) uses the same `LLM_*` settings. With Ollama or
+> another local server, set `LLM_CONTEXT_TOKENS` to the server's context window (default 16384) and start Ollama with
+> `OLLAMA_CONTEXT_LENGTH` at least as large; a cloud provider needs neither (the review assumes 128000 tokens unless
+> `LLM_CONTEXT_TOKENS` says otherwise). The 4.5 handoff writes to `QUANTUM_HANDOFF_DIR`, default
+> `<repo>/../.runtime/quantum-handoff` — outside this repository, and only where Quantum Studio reads it when the two
+> repositories sit side by side; set it otherwise.
+
 ## Evaluation
 
 A benchmark on `biking2` — a case none of the prompts were tuned on — compared three runs of the previous version
-with three runs of the current one. The BA answered nothing, so every model rests partly on assumptions. Two
+with three runs of the current one. The Solution Architect answered nothing, so every model rests partly on assumptions. Two
 independent LLM judges graded the six final models blind, against the requirements and the published reference
 architecture.
 
@@ -312,7 +322,7 @@ the directory it is given; the pipeline stores them after every step under the s
     findings.json        violations by rule ID
   model.json             final component model, with openQuestions (and assumedAnswer where one was used)
   diagram.puml, diagram.svg
-  answers.json           answers the BA picked or typed in the UI
+  answers.json           answers the Solution Architect picked or typed in the UI
   9-review/reviews.json  accept/reject decisions, append-only
 ```
 
@@ -364,8 +374,8 @@ from the wrapper (`src/llm/rules.ts`): `LLM-BUDGET`, `LLM-HTTP-ERROR` (429 and 5
 
 | File | What it is |
 |---|---|
-| `input.json` | Structured BA requirements. Never edited by hand once it exists |
-| `answers.json` | Questions the BA has answered: `{ note, answers: [{ question, requirementIds, answer }] }` |
+| `input.json` | Structured Solution Architect requirements. Never edited by hand once it exists |
+| `answers.json` | Questions the Solution Architect has answered: `{ note, answers: [{ question, requirementIds, answer }] }` |
 | `source.json` | Origin and conversion rules, for a case taken from elsewhere |
 | `gold/<step>.json` | Hand-written expected output of that step (`{ note, output }`); the input of the next step's tests |
 | `gold/<step>.expect.json` | What the live test of that step checks |
@@ -403,9 +413,12 @@ replay is how a run is made repeatable.
 ## Scope and limitations
 
 - Implemented: report stages 4.2–4.3, from requirements to a reviewed initial component diagram, and the style
-  selection engine of 4.6 on a hand-written quantum profile. Knowledge retrieval (4.4), quantum analysis (4.5),
-  integration and the deployment diagram are not; 4.6 is not wired into runs or the UI yet, because its input
-  comes from 4.5.
+  selection engine of 4.6, on a hand-written quantum profile or on one built from a run (`pnpm style --run`).
+  4.4 (advisory LLM review) and 4.5 (handoff to Quantum Studio) run as unreleased previews; integration and the
+  deployment diagram are not implemented. 4.6 runs from the command line, not from runs or the UI. Its profile
+  takes the quanta Quantum Studio confirmed, step 6's needs per quantum, each relationship's mode and each data
+  item's store policy (ADR 0005). Step 6 qualities such as security or data_integrity are not in the style
+  vocabulary; 4.6 reports them as `STEP12-UNKNOWN-CHARACTERISTIC`.
 - Clarification blocks downstream work by batch of questions rather than by scope; resume works per step, not per
   record; review accepts or rejects a whole revision with a comment rather than conditionally.
 - LLM judgement on ambiguous items varies between runs; results are reported with their stability, and the platform

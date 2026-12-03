@@ -216,18 +216,18 @@ describe('prompt.ts', () => {
     '## Constraints',
     '## Metric priorities (highest first)',
     '## Operating conditions',
-    '## Questions already answered by the BA',
+    '## Questions already answered by the Solution Architect',
     '## Operations',
     '## Components',
     '## Dependencies',
   ];
 
-  it('assumed answers: own section right after the BA answers, and the rule in the system prompt', () => {
+  it('assumed answers: own section right after the Solution Architect answers, and the rule in the system prompt', () => {
     const assumed: AnsweredClarification[] = [{ question: 'Ai tạo slot khám?', requirementIds: ['R1'], answer: 'Nhân viên phòng khám tạo slot.' }];
     const heading = `## ${ASSUMED_ANSWERS_TITLE}`;
     for (const m of [buildCharacteristicsMessages(clinic, { answered, assumed }, analysis, components, interactions), buildProposalsMessages(clinic, { answered, assumed }, analysis, components, interactions, gold.characteristics.filter((c) => c.architectural))]) {
       const headings = m[1]!.content.split('\n').filter((l) => l.startsWith('## '));
-      expect(headings[headings.indexOf('## Questions already answered by the BA') + 1]).toBe(heading);
+      expect(headings[headings.indexOf('## Questions already answered by the Solution Architect') + 1]).toBe(heading);
       expect(m[1]!.content).toContain(`${heading}\n1. [R1] Question: Ai tạo slot khám?`);
     }
     for (const m of [first, second]) {
@@ -286,7 +286,7 @@ describe('prompt.ts', () => {
     const user = buildCharacteristicsMessages(mamaCrm, { answered: [] }, mamaAnalysis, mamaComponents, mamaInteractions)[1]!.content;
     for (const r of requirementsOf(mamaCrm)) expect(user).toContain(`[${r.id}]`);
     for (const c of mamaComponents.components) expect(user).toContain(`[${c.id}] ${c.name}`);
-    expect(user).not.toContain('## Questions already answered by the BA');
+    expect(user).not.toContain('## Questions already answered by the Solution Architect');
   });
 });
 

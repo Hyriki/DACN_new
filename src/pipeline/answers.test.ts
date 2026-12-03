@@ -9,7 +9,7 @@ const issue = (id: string, o: Partial<ClarificationRecord> = {}): ClarificationR
 });
 
 describe('resolveAnswers', () => {
-  it('assumes the recommended option of every question the BA did not answer, apart from the BA answers', () => {
+  it('assumes the recommended option of every question the Solution Architect did not answer, apart from the Solution Architect answers', () => {
     const { answered, assumedAnswers, assumed } = resolveAnswers([issue('I1'), issue('I2', { requirementIds: ['R2'], recommended: 0 })], []);
     expect([...assumed]).toEqual([['I1', 'I1 second'], ['I2', 'I2 first']]);
     expect(answered).toEqual([]);
@@ -19,7 +19,7 @@ describe('resolveAnswers', () => {
     ]);
   });
 
-  it("keeps the BA's answers alone in answered and assumes nothing for that question (same text up to case and spacing)", () => {
+  it("keeps the Solution Architect's answers alone in answered and assumes nothing for that question (same text up to case and spacing)", () => {
     const fromBa = [{ question: '  question   i1? ', requirementIds: ['R1'], answer: 'Mine' }];
     const { answered, assumedAnswers, assumed } = resolveAnswers([issue('I1'), issue('I2', { requirementIds: ['R2'] })], fromBa);
     expect([...assumed.keys()]).toEqual(['I2']);
@@ -45,7 +45,7 @@ describe('resolveAnswers', () => {
     expect(resolveAnswers(issues, [])).toEqual({ answered: [], assumedAnswers: [], assumed: new Map() });
   });
 
-  it('assumes nothing about a requirement the BA has spoken on in other words', () => {
+  it('assumes nothing about a requirement the Solution Architect has spoken on in other words', () => {
     // An answer from a file of earlier answers: its question is none of step 1's, but it is about R2.
     const fromBa = [{ question: 'Ai được phép hủy lịch hẹn?', requirementIds: ['R2'], answer: 'Chỉ bệnh nhân.' }];
     const { answered, assumedAnswers, assumed } = resolveAnswers([issue('I1', { requirementIds: ['R2'] }), issue('I2', { requirementIds: ['R1', 'R2'] }), issue('I3', { requirementIds: ['R3'] })], fromBa);

@@ -12,7 +12,7 @@ const resp = (id: string, sourceRequirementIds: string[]) => ({ id, text: 't', s
 const comp = (id: string, ...responsibilities: ReturnType<typeof resp>[]) => ({ id, name: id, kind: 'component' as const, purpose: 'p', responsibilities, boundaryRationale: null });
 const model: ComponentModel = {
   components: [comp('C1', resp('C1.R1', ['R1']), resp('C1.R2', ['R2'])), comp('C2', resp('C2.R1', ['R2']))],
-  relationships: [{ id: 'REL1', from: 'C2', to: 'C1', capability: 'c', sourceRequirementIds: ['R1'], basis: 'inferred', rationale: null }],
+  relationships: [{ id: 'REL1', from: 'C2', to: 'C1', capability: 'c', sourceRequirementIds: ['R1'], basis: 'inferred', mode: 'unknown', rationale: null }],
 };
 
 describe('openQuestions', () => {

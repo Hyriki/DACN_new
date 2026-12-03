@@ -13,6 +13,15 @@ export type Basis = z.infer<typeof Basis>;
 export const ComponentKind = z.enum(['component', 'external_system']);
 export type ComponentKind = z.infer<typeof ComponentKind>;
 
+/**
+ * How `from` uses `to` (an extension of report Table 4.3, for the style stage):
+ * `sync` when `from` waits for `to`'s answer before its operation can finish,
+ * `async` when it hands work or a notice to `to` and goes on without waiting,
+ * `unknown` when the input does not show whether it waits.
+ */
+export const RelationshipMode = z.enum(['sync', 'async', 'unknown']);
+export type RelationshipMode = z.infer<typeof RelationshipMode>;
+
 export const Responsibility = z.strictObject({
   id: Text,
   text: Text,
@@ -41,6 +50,8 @@ export const Relationship = z.strictObject({
   capability: Text,
   sourceRequirementIds: z.array(z.string()),
   basis: Basis,
+  /** Missing in models stored before the field existed: those read as 'unknown'. */
+  mode: RelationshipMode.default('unknown'),
   rationale: z.string().nullable(),
 });
 export type Relationship = z.infer<typeof Relationship>;

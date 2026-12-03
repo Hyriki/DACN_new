@@ -2,7 +2,7 @@ import type { SystemInput } from '../api/types';
 import { Cells, cx, Sheet, TAG, useMore } from '../ui';
 import { HEAD, ROW } from './table';
 
-// Structured BA requirements as a sheet: who, what is measured, and every requirement with its
+// Structured Solution Architect requirements as a sheet: who, what is measured, and every requirement with its
 // acceptance criteria count. Shown before a run starts (the candidate input) and as step 0 of a run.
 
 const COLS = 'grid-cols-[64px_128px_minmax(0,1fr)_40px]';

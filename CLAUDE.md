@@ -1,6 +1,6 @@
 # DACN_new
 
-Đồ án chuyên ngành (HCMUT): **An Automated Platform for Generating UML Component and Deployment Diagrams from Business Analyst Requirements**.
+Đồ án chuyên ngành (HCMUT): **An Automated Platform for Generating UML Component and Deployment Diagrams from Solution Architect Requirements**.
 Thiết kế gốc nằm trong report, Chương 3 (input, PFR/PQR) và Chương 4 (4.2, 4.3). Khi code lệch với report, ghi lại lý do; không tự sửa thiết kế.
 
 **Report nằm trong repo: `docs/report.pdf`** (bản `report-quantum-flow-revised.pdf`, 10/11/2026, 41 trang PDF). Đọc mục tương ứng trước khi viết contract của một bước; không đoán thiết kế từ `DACN_old`. Trang PDF = số trang in + 3:
@@ -17,7 +17,7 @@ Thiết kế gốc nằm trong report, Chương 3 (input, PFR/PQR) và Chương 
 
 ## Mục tiêu hiện tại
 
-Implement đoạn đầu pipeline: từ **structured BA requirements (JSON)** đến **initial component diagram** (model JSON → PlantUML → SVG) đã qua user review. Tương ứng report 4.2 (S01) và 4.3 (S02).
+Implement đoạn đầu pipeline: từ **structured Solution Architect requirements (JSON)** đến **initial component diagram** (model JSON → PlantUML → SVG) đã qua user review. Tương ứng report 4.2 (S01) và 4.3 (S02).
 
 - Người làm: một mình. Hạn: khoảng 11/12/2026 (1 tháng tính từ 11/11/2026).
 - Case `clinic`: nhỏ (5 requirement, tiếng Việt). Dùng cho test code, gold fixture đầy đủ và smoke test.
@@ -128,7 +128,7 @@ Bản đồ đầy đủ và bảng "Where to fix what" (mục Developer guide) 
 - [x] `7-restructure` — Patch ops, tối đa 2 vòng 7 → 5–6 (bước: một lượt; vòng lặp ở `pipeline/refine.ts`)
 - [x] `8-render` — Validate model → PlantUML → SVG (code cố định, không LLM)
 - [x] `9-review` — User review, accept/reject theo revision (code, không LLM; ghi từ UI qua `pipeline/review-run.ts`)
-- [x] `12-style` — Stage 4.6 style selection (report style v0.13, Beta scale, compatibility v3): S0 weights → S1 gate → S2 book filter → L1 (U_char + SF) → L2 per quantum → bundle, L2-V cards, decision. Code, không LLM. Input là quantum profile viết tay (4.5 chưa có); chạy bằng `pnpm style`, chưa nối vào run/UI. Dữ liệu ở `knowledge/style-selection/`; test so với số của engine Python (worked example §5). Quy ước bổ sung cho report: SF luôn lấy trung bình đủ 3 tín hiệu, tín hiệu không có quan sát nào là n = 0, value 0.5 (f' = 0.5), không bị bỏ khỏi trung bình
+- [x] `12-style` — Stage 4.6 style selection (report style v0.13, Beta scale, compatibility v3): S0 weights → S1 gate → S2 book filter → L1 (U_char + SF) → L2 per quantum → bundle, L2-V cards, decision. Code, không LLM. Input là quantum profile viết tay, hoặc dựng từ một run bằng `pnpm style --run <case>/<run id>` (`pipeline/style-profile.ts`): quantum từ lựa chọn đã CONFIRMED trong receipt của Quantum Studio (hoặc `--groups` khi chưa có), characteristic từ bước 6, mode của relationship và policy của data (ADR 0005); chưa nối vào UI. Characteristic không nguồn nào chấm (security, data_integrity... của bước 6) sinh `STEP12-UNKNOWN-CHARACTERISTIC`; system không còn characteristic nào được chấm thì INCOMPATIBLE. Dữ liệu ở `knowledge/style-selection/`; test so với số của engine Python (worked example §5). Quy ước bổ sung cho report: SF luôn lấy trung bình đủ 3 tín hiệu, tín hiệu không có quan sát nào là n = 0, value 0.5 (f' = 0.5), không bị bỏ khỏi trung bình
 
 Thứ tự build: `8-render` và `0-input` trước (deterministic), sau đó 1–6 chạy một lượt bằng CLI, rồi mới đến vòng lặp, revision và UI.
 
@@ -170,14 +170,14 @@ Nếu cuối tuần 2 diagram của clinic chưa hợp lý: cắt UI còn trang 
 1. Coverage: tỉ lệ acceptance criterion được map, kèm kiểm tra tay một mẫu.
 2. Unsupported edges: tỉ lệ dependency không có source.
 3. Seeded-gap recall: xoá một business rule, đo platform có hỏi đúng chỗ.
-4. Question precision: câu hỏi thật sự cần BA trên tổng số câu hỏi.
+4. Question precision: câu hỏi thật sự cần Solution Architect trên tổng số câu hỏi.
 5. Stability: 3 lần chạy cùng input, so cách gom requirement vào component.
 6. Chi phí: thời gian và token mỗi run.
 
 ## Quy ước
 
 - Trả lời bằng tiếng Việt, giữ nguyên thuật ngữ kỹ thuật tiếng Anh. Code, identifier, commit message bằng tiếng Anh.
-- Không bịa business fact. Thiếu thì thành câu hỏi cho BA hoặc `unknown`. Câu hỏi bước 1 kèm 3 option; BA bỏ qua thì pipeline đi tiếp bằng option recommended nhưng ghi đó là giả định (`assumedAnswer`), câu hỏi vẫn mở, không bao giờ ghi thành câu trả lời của BA (ADR 0003).
+- Không bịa business fact. Thiếu thì thành câu hỏi cho Solution Architect hoặc `unknown`. Câu hỏi bước 1 kèm 3 option; Solution Architect bỏ qua thì pipeline đi tiếp bằng option recommended nhưng ghi đó là giả định (`assumedAnswer`), câu hỏi vẫn mở, không bao giờ ghi thành câu trả lời của Solution Architect (ADR 0003).
 - Thay đổi nhỏ, có test đi kèm. Hỏi trước khi thêm dependency mới.
 - Báo cáo ngắn: đã làm gì, chạy LLM thật ra sao, còn gì hỏng.
 

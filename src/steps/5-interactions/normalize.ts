@@ -82,6 +82,9 @@ export function normalizeRelationship(raw: unknown, known: RelationshipIds): unk
   out.requirementIds = normalizeList(out.requirementIds, known.requirementIds);
   nullable(out, 'rationale');
   foldEnum(out, 'basis', ['explicit', 'inferred', 'unknown'], replaced);
+  // Missing or null: the input did not show whether the caller waits.
+  if (out.mode === undefined || out.mode === null) out.mode = 'unknown';
+  foldEnum(out, 'mode', ['sync', 'async', 'unknown'], replaced);
   return mark(out, replaced);
 }
 

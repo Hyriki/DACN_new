@@ -36,6 +36,16 @@ export const OperationRecord = z.strictObject({
 });
 export type OperationRecord = z.infer<typeof OperationRecord>;
 
+/**
+ * Store policy of a data item (extends report Table 4.3), for the style stage (4.6). Business consistency only:
+ * - keep_shared: a business rule requires every operation that reads or changes the data to act on one
+ *   consistent, current version at the moment it acts (e.g. "a slot has at most one confirmed booking").
+ * - splittable: no rule needs that; its uses may be kept apart or see a slightly older version.
+ * - unknown: the input does not show it.
+ */
+export const DataPolicy = z.enum(['keep_shared', 'splittable', 'unknown']);
+export type DataPolicy = z.infer<typeof DataPolicy>;
+
 export const DataRecord = z.strictObject({
   id: Text,
   name: Text,
@@ -43,6 +53,10 @@ export const DataRecord = z.strictObject({
   readBy: z.array(z.string()),
   /** Derived: operations that write it. */
   writtenBy: z.array(z.string()),
+  /** Judged by the LLM in the data-policy call. Default: outputs stored before the field existed read as unknown. */
+  policy: DataPolicy.default('unknown'),
+  /** One short sentence; null when the policy is unknown or no reason was given. */
+  policyReason: z.string().nullable().default(null),
 });
 export type DataRecord = z.infer<typeof DataRecord>;
 

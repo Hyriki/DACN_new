@@ -2,8 +2,11 @@
 // (<step>/output.json). The contracts themselves are in src/contracts/ and src/steps/<step>/contract.ts;
 // these are the fields the screens use.
 
-/** How a record is grounded: stated in a requirement, derived, or waiting on the BA. */
+/** How a record is grounded: stated in a requirement, derived, or waiting on the Solution Architect. */
 export type Basis = 'explicit' | 'inferred' | 'unknown';
+
+/** Whether the consumer waits for the provider; absent in runs stored before the field existed (read as unknown). */
+export type RelationshipMode = 'sync' | 'async' | 'unknown';
 
 /** A requirement, or one acceptance criterion of it (0-based). */
 export interface Source {
@@ -41,7 +44,7 @@ export interface Issue {
   question: string | null;
   /** Answers proposed with the question (three); absent on runs made before options existed. */
   options?: string[];
-  /** Index into `options` of the answer the pipeline assumes when the BA gives none. */
+  /** Index into `options` of the answer the pipeline assumes when the Solution Architect gives none. */
   recommended?: number | null;
   neededBy: string;
 }
@@ -60,7 +63,9 @@ export interface Operation {
   workflowIds: string[];
   basis: Basis;
 }
-export interface DataRecord { id: string; name: string; readBy: string[]; writtenBy: string[] }
+export type DataPolicy = 'keep_shared' | 'splittable' | 'unknown';
+/** policy and policyReason are absent in runs stored before they existed: read as unknown. */
+export interface DataRecord { id: string; name: string; readBy: string[]; writtenBy: string[]; policy?: DataPolicy; policyReason?: string | null }
 export interface Rule { id: string; text: string; operationIds: string[] }
 export interface Workflow {
   id: string;
@@ -102,6 +107,7 @@ export interface Relationship {
   capability: string;
   sourceRequirementIds: string[];
   basis: Basis;
+  mode?: RelationshipMode;
   rationale: string | null;
   operationIds?: string[];
   workflowIds?: string[];

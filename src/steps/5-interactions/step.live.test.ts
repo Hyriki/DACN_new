@@ -8,7 +8,7 @@ import { WorkflowAnalysis } from '../../contracts/workflows.js';
 import { RULES } from './rules.js';
 import { analyseInteractions, type InteractionsOptions, type InteractionsResult } from './step.js';
 
-// Step 5 against the real provider: 4 runs (clinic with the BA answers × 3, mama-crm × 1).
+// Step 5 against the real provider: 4 runs (clinic with the Solution Architect answers × 3, mama-crm × 1).
 // 12 LLM calls when nothing is retried (3 per run), below the default LLM_MAX_CALLS of 20.
 // Run with `LIVE_LLM=1 pnpm vitest run src/steps/5-interactions`.
 // Artefacts go to out/live/5-interactions/<timestamp>/<run name>/.
@@ -79,6 +79,7 @@ afterAll(() => {
       ok: result.ok,
       relationships: result.output.relationships.length,
       basis: count(result.output.relationships, (r) => r.basis),
+      mode: count(result.output.relationships, (r) => r.mode),
       scenarios: result.output.scenarios.length,
       status: count(result.output.scenarios, (s) => s.status),
       assumptions: result.output.scenarios.reduce((n, s) => n + s.assumptions.length, 0),
@@ -92,7 +93,7 @@ afterAll(() => {
     })),
   );
   for (const { name, result } of runs) {
-    const names = new Map(result.output.relationships.map((r) => [r.id, `${r.from}->${r.to} ${r.capability} [${r.basis}]`]));
+    const names = new Map(result.output.relationships.map((r) => [r.id, `${r.from}->${r.to} ${r.capability} [${r.basis}; ${r.mode}] ${r.rationale ?? ''}`]));
     console.log(`${name} relationships:\n${[...names.values()].map((s) => `  ${s}`).join('\n')}`);
     console.log(`${name} scenarios:\n${result.output.scenarios.map((s) => `  ${s.workflowId ?? '-'} ${s.kind} ${s.status} ${s.componentIds.join(',')}: ${s.name}${s.uncovered ? ` | ${s.uncovered}` : ''}`).join('\n')}`);
     console.log(`${name} concerns:\n${result.output.concerns.map((c) => `  ${c.kind} ${c.componentIds.join(',')}: ${c.description}`).join('\n')}`);
@@ -102,7 +103,7 @@ afterAll(() => {
 });
 
 describe('5-interactions (live)', { timeout: 20 * 60_000 }, () => {
-  it('A. clinic x 3 with the BA answers: ok, enough relationships and scenarios, every workflow walked, the R2 gap found in a scenario or a concern', async () => {
+  it('A. clinic x 3 with the Solution Architect answers: ok, enough relationships and scenarios, every workflow walked, the R2 gap found in a scenario or a concern', async () => {
     const samples: number = clinicExpect.samples;
     expect(Number.isInteger(samples) && samples > 0, 'samples is a positive integer').toBe(true);
     const results: InteractionsResult[] = [];

@@ -6,18 +6,18 @@ import type { DataRecord, OperationRecord, RuleRecord, SourceRef, WorkflowAnalys
 import { writeArtefact } from '../../core/artefacts.js';
 import type { ReasoningEffort } from '../../llm/config.js';
 import { callStructured, type StructuredCall, type StructuredResult, type Usage } from '../../llm/structured.js';
-import { buildOperationsSchema, buildSourceTable, buildWorkflowsSchema, functionalKeys, type KeptOperation, type LlmWorkflow, type SourceTable } from './contract.js';
-import { fold, normalizeOperations, normalizeWorkflows } from './normalize.js';
-import { type Answers, buildOperationsMessages, buildWorkflowsMessages, type Described, type OperationsScope } from './prompt.js';
-import { checkOperations, checkWorkflows, emptyResult, notAList, orphanOperation, type StepFinding, uncoveredRequirement } from './rules.js';
+import { buildDataPolicySchema, buildOperationsSchema, buildSourceTable, buildWorkflowsSchema, functionalKeys, type KeptOperation, type LlmDataPolicy, type LlmWorkflow, type SourceTable } from './contract.js';
+import { fold, normalizeDataPolicies, normalizeOperations, normalizeWorkflows } from './normalize.js';
+import { type Answers, buildDataPolicyMessages, buildOperationsMessages, buildWorkflowsMessages, type Described, type OperationsScope } from './prompt.js';
+import { checkDataPolicies, checkOperations, checkWorkflows, emptyResult, notAList, orphanOperation, policiesNotAList, policyMissing, type StepFinding, uncoveredRequirement } from './rules.js';
 
 const STEP = '2-workflows';
 const DEFAULT_BATCH_SIZE = 20;
 
 export interface WorkflowsOptions {
-  /** Questions the BA has answered, in the BA's own words. */
+  /** Questions the Solution Architect has answered, in the Solution Architect's own words. */
   answered?: readonly AnsweredClarification[];
-  /** Answers the pipeline assumed (the recommended option) for questions the BA has not answered yet. */
+  /** Answers the pipeline assumed (the recommended option) for questions the Solution Architect has not answered yet. */
   assumed?: readonly AnsweredClarification[];
   /** Where this step's artefacts go; every call gets its own sub-directory. */
   artefactDir: string;
@@ -117,7 +117,7 @@ function derive(operations: readonly KeptOperation[], workflows: readonly KeptWo
   const ref = (key: string): SourceRef => table.refs.get(key)!;
 
   const outOperations: OperationRecord[] = operations.map((op) => {
-    const dataId = (name: string) => lookup(data, dataByName, name, (n) => ({ id: `D${n}`, name, readBy: [], writtenBy: [] })).id;
+    const dataId = (name: string) => lookup(data, dataByName, name, (n): DataRecord => ({ id: `D${n}`, name, readBy: [], writtenBy: [], policy: 'unknown', policyReason: null })).id;
     const reads = op.reads.map(dataId);
     const writes = op.writes.map(dataId);
     const ruleIds = op.rules.map((text) => lookup(rules, ruleByText, text, (n) => ({ id: `BR${n}`, text, operationIds: [] })).id);
@@ -141,10 +141,29 @@ function derive(operations: readonly KeptOperation[], workflows: readonly KeptWo
 }
 
 /**
+ * The judged policies onto the data items; a data item without a usable policy stays 'unknown' and gets a finding.
+ * The reason is kept only for keep_shared and splittable. Pure.
+ */
+function applyPolicies(data: readonly DataRecord[], judged: ReadonlyMap<string, LlmDataPolicy>): { data: DataRecord[]; findings: StepFinding[] } {
+  const findings: StepFinding[] = [];
+  const out = data.map((d) => {
+    const policy = judged.get(d.id);
+    if (!policy) {
+      findings.push(policyMissing(d.id, d.name));
+      return d;
+    }
+    return { ...d, policy: policy.policy, policyReason: policy.policy === 'unknown' || policy.reason === '' ? null : policy.reason };
+  });
+  return { data: out, findings };
+}
+
+/**
  * Step 2 (report 4.3.2): operations for the functional requirements in batches,
  * one operations call for the non-functional requirements and constraints, then
- * one call for light workflows, from the validated input plus the answers. Code
- * assigns every id and derives every reverse relation. Does not mutate its arguments.
+ * one call for light workflows, from the validated input plus the answers, and
+ * last one call that judges the store policy of every data item (an extension of
+ * Table 4.3 for the style stage). Code assigns every id and derives every reverse
+ * relation. Does not mutate its arguments.
  */
 export async function analyseWorkflows(input: SystemInput, options: WorkflowsOptions, deps: Partial<WorkflowsDeps> = {}): Promise<WorkflowsResult> {
   const { artefactDir } = options;
@@ -254,8 +273,33 @@ export async function analyseWorkflows(input: SystemInput, options: WorkflowsOpt
     }
   }
 
-  const output = derive(keptOperations, keptWorkflows, table);
-  writeArtefact(artefactDir, 'normalized.json', { operations: normalizedOperations, workflows: normalizedWorkflows });
+  let output = derive(keptOperations, keptWorkflows, table);
+  let normalizedPolicies: unknown[] = [];
+  // Data ids exist only now. Skipped when there is no data or the run is already stopped by a blocking finding.
+  if (!aborted && output.data.length > 0 && !findings.some((f) => f.severity === 'blocking')) {
+    const dataIds = output.data.map((d) => d.id);
+    const response = await ask('data-policy', buildDataPolicySchema(dataIds), buildDataPolicyMessages(input, answers, output));
+    // Without policies the run can go on (every data item is 'unknown'), so a failed call does not block.
+    findings.push(...response.findings.map((f): Finding => (f.severity === 'blocking' ? { ...f, severity: 'warning' } : f)));
+    const own: StepFinding[] = [];
+    const judged = new Map<string, LlmDataPolicy>();
+    if (response.ok) {
+      const normalized = normalizeDataPolicies(response.data, dataIds);
+      if (normalized === null) {
+        own.push(policiesNotAList());
+      } else {
+        normalizedPolicies = normalized;
+        const checked = checkDataPolicies(normalized, new Set(dataIds));
+        own.push(...checked.findings);
+        for (const { record } of checked.kept) judged.set(record.id, record);
+      }
+    }
+    const applied = applyPolicies(output.data, judged);
+    output = { ...output, data: applied.data };
+    // The record of a data-policy finding is the data id itself.
+    for (const { record, ...rest } of [...own, ...applied.findings]) findings.push(record === null ? rest : { ...rest, recordId: record });
+  }
+  writeArtefact(artefactDir, 'normalized.json', { operations: normalizedOperations, workflows: normalizedWorkflows, data: normalizedPolicies });
   writeArtefact(artefactDir, 'output.json', { ...output, calls });
   writeArtefact(artefactDir, 'findings.json', findings);
   return { ok: !findings.some((f) => f.severity === 'blocking'), output, findings, usage, latencyMs, calls };

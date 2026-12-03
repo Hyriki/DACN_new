@@ -10,7 +10,7 @@ import { LlmConcern, LlmRelationship, LlmScenario } from './contract.js';
 export const RULES = {
   /** The record does not fit the contract: the record is dropped. Or the list is not an array: blocking. */
   SCHEMA: 'STEP5-SCHEMA',
-  /** basis, kind or status held a value outside the offered ones; normalize replaced it by 'unknown'. The record stays. */
+  /** basis, mode, kind or status held a value outside the offered ones; normalize replaced it by 'unknown'. The record stays. */
   UNKNOWN_VALUE: 'STEP5-UNKNOWN-VALUE',
   /** A component id that is not in the step 3 output. A relationship is dropped; in a list the id is removed. */
   UNKNOWN_COMPONENT: 'STEP5-UNKNOWN-COMPONENT',

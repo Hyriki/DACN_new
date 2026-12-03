@@ -1,5 +1,5 @@
 {
-  "note": "KHÔNG phải gold viết tay. Đây là output của bước 5-interactions ghi lại từ lần chạy LLM thật ngày 17/11/2026 (Kimi K3, reasoning low, 3 call, không có finding) trên cases/mama-crm/input.json với analysis của cases/mama-crm/gold/2-workflows.json, components của cases/mama-crm/gold/3-components.json và mapping của cases/mama-crm/gold/4-mapping.json, chưa ai duyệt nội dung. Chỉ dùng làm input cố định cho test của bước 6-characteristics trên case mama-crm, vì case này chưa có gold về nội dung. Không dùng để chấm bước 5.",
+  "note": "KHÔNG phải gold viết tay. Đây là output của bước 5-interactions ghi lại từ lần chạy LLM thật ngày 17/11/2026 (Kimi K3, reasoning low, 3 call, không có finding) trên cases/mama-crm/input.json với analysis của cases/mama-crm/gold/2-workflows.json, components của cases/mama-crm/gold/3-components.json và mapping của cases/mama-crm/gold/4-mapping.json, chưa ai duyệt nội dung. Chỉ dùng làm input cố định cho test của bước 6-characteristics trên case mama-crm, vì case này chưa có gold về nội dung. Không dùng để chấm bước 5. mode (thêm 03/12/2026, mở rộng Table 4.3): sync cho REL1 (điều phối cần cấu hình để quyết định activity kế tiếp), REL2 và REL4 (dữ liệu phải được đọc theo định dạng trước khi import) và REL6 (FR-017: lưu trữ trước khi xử lý thay đổi nội dung); async cho REL8 và REL9 (gửi dữ liệu hoặc yêu cầu làm rõ rồi nhận kết quả về sau, FR-003, FR-004, FR-007); unknown cho REL3, REL5 và REL7 vì input không cho biết bên gọi có chờ hay không.",
   "output": {
     "relationships": [
       {
@@ -18,6 +18,7 @@
           "FR-016"
         ],
         "basis": "inferred",
+        "mode": "sync",
         "rationale": "Campaign orchestration must read the configured client attributes, channel definitions, metadata, activity and flow definitions, and transmission settings to evaluate rules and steer activities.",
         "operationIds": [
           "OP1",
@@ -39,6 +40,7 @@
           "FR-006"
         ],
         "basis": "explicit",
+        "mode": "sync",
         "rationale": "Mandator data exchange needs format handling to import supplied master data and export final campaign results in the configured format.",
         "operationIds": [
           "OP2",
@@ -60,6 +62,7 @@
           "FR-006"
         ],
         "basis": "explicit",
+        "mode": "unknown",
         "rationale": "Mandator data exchange needs data transport to receive master data and return final results over the configured channel.",
         "operationIds": [
           "OP2",
@@ -81,6 +84,7 @@
           "FR-004"
         ],
         "basis": "explicit",
+        "mode": "sync",
         "rationale": "Partner data exchange needs format handling to send partner-specific client data and import partner results in the configured format.",
         "operationIds": [
           "OP3",
@@ -101,6 +105,7 @@
           "FR-004"
         ],
         "basis": "explicit",
+        "mode": "unknown",
         "rationale": "Partner data exchange needs data transport to send partner-specific client data and receive partner results over the configured channel.",
         "operationIds": [
           "OP3",
@@ -119,6 +124,7 @@
           "FR-017"
         ],
         "basis": "explicit",
+        "mode": "sync",
         "rationale": "Incoming files must be archived before format-specific processing changes their contents, so format handling depends on evidence retention to do this first.",
         "operationIds": [
           "OP14"
@@ -139,6 +145,7 @@
           "FR-004"
         ],
         "basis": "inferred",
+        "mode": "unknown",
         "rationale": "Campaign reporting needs the evaluated partner results and logs produced by partner exchange to provide status and financially relevant reports.",
         "operationIds": [
           "OP8"
@@ -158,6 +165,7 @@
           "FR-007"
         ],
         "basis": "explicit",
+        "mode": "async",
         "rationale": "Mandator data exchange requires the mandator to supply master data and corrected data or revocations, and to receive clarification requests and final campaign results.",
         "operationIds": [
           "OP2",
@@ -179,6 +187,7 @@
           "FR-004"
         ],
         "basis": "explicit",
+        "mode": "async",
         "rationale": "Partner data exchange requires the partner to receive only the required client data and to return preliminary results, process logs, and status reports.",
         "operationIds": [
           "OP3",

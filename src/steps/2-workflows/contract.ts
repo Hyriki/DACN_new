@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import type { SystemInput } from '../../contracts/input.js';
 import { Basis } from '../../contracts/model.js';
-import { type SourceRef, SYSTEM_ACTOR } from '../../contracts/workflows.js';
+import { DataPolicy, type SourceRef, SYSTEM_ACTOR } from '../../contracts/workflows.js';
 
 /** Non-empty and not whitespace-only. */
 const Text = z.string().regex(/\S/, { error: 'must not be empty or whitespace-only' });
@@ -32,6 +32,14 @@ export const LlmWorkflow = z.strictObject({
   sources: z.array(z.string()),
 });
 export type LlmWorkflow = z.infer<typeof LlmWorkflow>;
+
+/** The store policy of one data item as the LLM judges it; the id is a plain string so an unknown one is removed by a rule. */
+export const LlmDataPolicy = z.strictObject({
+  id: Text,
+  policy: DataPolicy,
+  reason: z.string(),
+});
+export type LlmDataPolicy = z.infer<typeof LlmDataPolicy>;
 
 /** A kept operation in the LLM's own terms (source keys, data names, rule texts) plus the id code gave it. */
 export type KeptOperation = LlmOperation & { id: string };
@@ -98,6 +106,19 @@ export function buildWorkflowsSchema(operationIds: readonly string[], sourceKeys
         conditions: z.array(z.string()),
         exceptions: z.array(z.string()),
         sources: z.array(z.enum(sourceKeys as [string, ...string[]])),
+      }),
+    ),
+  });
+}
+
+/** Schema sent to the provider for the data-policy call. `dataIds` must be non-empty; `unknown` is offered for policy. */
+export function buildDataPolicySchema(dataIds: readonly string[]) {
+  return z.strictObject({
+    data: z.array(
+      z.strictObject({
+        id: z.enum(dataIds as [string, ...string[]]),
+        policy: DataPolicy,
+        reason: z.string(),
       }),
     ),
   });

@@ -17,9 +17,9 @@ const STEP = '4-mapping';
 const DEFAULT_BATCH_SIZE = 20;
 
 export interface MappingOptions {
-  /** Questions the BA has already answered. */
+  /** Questions the Solution Architect has already answered. */
   answered?: readonly AnsweredClarification[];
-  /** Answers the pipeline assumed for questions the BA has not answered (pipeline/answers.ts); never the BA's. */
+  /** Answers the pipeline assumed for questions the Solution Architect has not answered (pipeline/answers.ts); never the Solution Architect's. */
   assumed?: readonly AnsweredClarification[];
   /** Where this step's artefacts go; every call gets its own sub-directory. */
   artefactDir: string;

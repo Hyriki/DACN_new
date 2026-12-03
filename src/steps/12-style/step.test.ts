@@ -3,9 +3,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { parseCsv } from '../../core/csv.js';
-import type { StyleRecommendation } from './contract.js';
+import { DISTRIBUTED_L1, L2_STYLES, STYLES, type StyleRecommendation } from './contract.js';
 import { rocWeights } from './evidence.js';
-import { BOOK_SOURCE_ID, KNOWLEDGE_DIR, lambda, loadKnowledge, loadParams, PARAM_KEYS } from './knowledge.js';
+import { BOOK_SOURCE_ID, KNOWLEDGE_DIR, knownCharacteristic, lambda, loadKnowledge, loadParams, PARAM_KEYS } from './knowledge.js';
 import { RULES } from './rules.js';
 import { decide, recommendStyles } from './step.js';
 
@@ -54,11 +54,26 @@ describe('knowledge', () => {
   });
 
   it('keeps parameters.csv in line with the description in expert_parameters.csv', () => {
-    const prose = new Map(parseCsv(readFileSync(join(KNOWLEDGE_DIR, 'expert_parameters.csv'), 'utf8')).map((r) => [r.id, `${r.default} ${r.allowed_or_example}`]));
+    // A default must appear in the `default` column and a sweep value in `allowed_or_example`, as a whole
+    // number or word: 0.3 does not match 0.35, and a default does not match a value only listed as allowed.
+    const prose = new Map(parseCsv(readFileSync(join(KNOWLEDGE_DIR, 'expert_parameters.csv'), 'utf8')).map((r) => [r.id, r]));
+    const tokens = (text: string) => new Set(text.split(/[^A-Za-z0-9_.]+|\.(?!\d)/).filter(Boolean).flatMap((t) => [t, String(Number(t))]));
     const drift = parseCsv(readFileSync(join(KNOWLEDGE_DIR, 'parameters.csv'), 'utf8'))
-      .filter((r) => !(prose.get(r.id) ?? '').includes(r.value ?? ''))
+      .filter((r) => {
+        const row = prose.get(r.id);
+        const text = (r.key ?? '').startsWith('sweep_') ? row?.allowed_or_example : row?.default;
+        return !tokens(text ?? '').has(String(Number.isFinite(Number(r.value)) ? Number(r.value) : r.value));
+      })
       .map((r) => `${r.id} ${r.key}=${r.value}`);
     expect(drift).toEqual([]);
+  });
+
+  it('knows a characteristic when some source rates it for the styles in question', () => {
+    expect(['scalability', 'Fault tolerance', 'maintainability', 'cost', 'evolvability'].filter((n) => !knownCharacteristic(k, n, DISTRIBUTED_L1))).toEqual([]);
+    expect(['data_integrity', 'privacy', 'auditability', 'interoperability', 'other'].filter((n) => knownCharacteristic(k, n, STYLES))).toEqual([]);
+    // Model A rates security for pipeline, layered and orchestration_soa only: an L2 choice, not an L1 one.
+    expect(knownCharacteristic(k, 'security', DISTRIBUTED_L1)).toBe(false);
+    expect(knownCharacteristic(k, 'security', L2_STYLES)).toBe(true);
   });
 
   it('counts the book once: Model A rows copied from the book (FSA1_2020) are skipped, other Model A rows are kept', () => {
@@ -190,6 +205,35 @@ describe('S0 weights', () => {
     expect(rec.insufficientQuanta).toEqual(['Q4']);
     expect(rec.bundles[0]!.quanta.map((c) => c.quantumId)).toEqual(['Q1', 'Q2', 'Q3']);
     expect(findings.some((f) => f.ruleId === RULES.INSUFFICIENT_EVIDENCE && f.recordId === 'Q4')).toBe(true);
+  });
+
+  it('warns about a characteristic no source rates and keeps its weight', () => {
+    const input = clone(workedExample);
+    input.characteristics = [...input.characteristics.map((c: { name: string }) => ({ name: c.name, importance: 'M' })), { name: 'security', importance: 'H' }];
+    const { rec, findings } = run(input);
+    expect(rec.state).toBe('RECOMMENDED');
+    expect(rec.weights[0]!.characteristics.find((c) => c.name === 'security')!.weight).toBeGreaterThan(0);
+    expect(findings.filter((f) => f.ruleId === RULES.UNKNOWN_CHARACTERISTIC)).toEqual([
+      expect.objectContaining({ severity: 'warning', path: '/characteristics/security', recordId: 'system' }),
+    ]);
+  });
+
+  it('gives a quantum whose characteristics no source rates no L2 recommendation', () => {
+    const input = clone(workedExample);
+    input.quanta[3].characteristics = [{ name: 'data integrity', importance: 'H' }, { name: 'privacy', importance: 'M' }];
+    const { rec, findings } = run(input);
+    expect(rec.insufficientQuanta).toEqual(['Q4']);
+    expect(findings.filter((f) => f.ruleId === RULES.UNKNOWN_CHARACTERISTIC).map((f) => f.path)).toEqual(['/quanta/Q4/characteristics/data_integrity', '/quanta/Q4/characteristics/privacy']);
+    expect(findings.some((f) => f.ruleId === RULES.INSUFFICIENT_EVIDENCE && f.recordId === 'Q4' && f.severity === 'warning')).toBe(true);
+  });
+
+  it('is INCOMPATIBLE when no source rates any system characteristic, instead of ranking ties', () => {
+    const input = clone(workedExample);
+    input.characteristics = [{ name: 'security', importance: 'H' }, { name: 'data_integrity', importance: 'M' }];
+    const { rec, findings } = run(input);
+    expect(rec.state).toBe('INCOMPATIBLE');
+    expect(rec.l1).toEqual([]);
+    expect(findings.find((f) => f.ruleId === RULES.INSUFFICIENT_EVIDENCE && f.severity === 'blocking')).toMatchObject({ path: '/characteristics' });
   });
 });
 

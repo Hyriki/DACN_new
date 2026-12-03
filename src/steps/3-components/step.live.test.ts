@@ -6,7 +6,7 @@ import { WorkflowAnalysis } from '../../contracts/workflows.js';
 import { RULES } from './rules.js';
 import { type ComponentsResult, identifyComponents } from './step.js';
 
-// Step 3 against the real provider: 4 runs (clinic with the BA answers × 3, mama-crm × 1).
+// Step 3 against the real provider: 4 runs (clinic with the Solution Architect answers × 3, mama-crm × 1).
 // 8 LLM calls when nothing is retried (2 per run), below the default LLM_MAX_CALLS of 20.
 // Run with `LIVE_LLM=1 pnpm vitest run src/steps/3-components`.
 // Artefacts go to out/live/3-components/<timestamp>/<run name>/.
@@ -91,7 +91,7 @@ afterAll(() => {
 });
 
 describe('3-components (live)', { timeout: 15 * 60_000 }, () => {
-  it('A. clinic x 3 with the BA answers: ok, minimum components, every component has a responsibility', async () => {
+  it('A. clinic x 3 with the Solution Architect answers: ok, minimum components, every component has a responsibility', async () => {
     const samples: number = clinicExpect.samples;
     expect(Number.isInteger(samples) && samples > 0, 'samples is a positive integer').toBe(true);
     const results: ComponentsResult[] = [];

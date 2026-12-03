@@ -187,12 +187,12 @@ describe('prompt.ts', () => {
   const user = messages[1]!.content;
   const system = messages[0]!.content;
 
-  it('assumed answers: own section right after the BA answers, and the rule in the system prompt', () => {
+  it('assumed answers: own section right after the Solution Architect answers, and the rule in the system prompt', () => {
     const assumed: AnsweredClarification[] = [{ question: 'Ai tạo slot khám?', requirementIds: ['R1'], answer: 'Nhân viên phòng khám tạo slot.' }];
     const heading = `## ${ASSUMED_ANSWERS_TITLE}`;
     for (const m of [buildMappingsMessages(clinic, { answered, assumed }, analysis, components, CLINIC_KEYS)]) {
       const headings = m[1]!.content.split('\n').filter((l) => l.startsWith('## '));
-      expect(headings[headings.indexOf('## Questions already answered by the BA') + 1]).toBe(heading);
+      expect(headings[headings.indexOf('## Questions already answered by the Solution Architect') + 1]).toBe(heading);
       expect(m[1]!.content).toContain(`${heading}\n1. [R1] Question: Ai tạo slot khám?`);
     }
     expect(user).not.toContain(heading);
@@ -242,7 +242,7 @@ describe('prompt.ts', () => {
       '## Non-functional requirements',
       '## Constraints',
       '## Operating conditions',
-      '## Questions already answered by the BA',
+      '## Questions already answered by the Solution Architect',
       '## Components',
       '## Targets to map now',
       '## Output language',

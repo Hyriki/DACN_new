@@ -1,37 +1,25 @@
 import { describe, expect, it } from 'vitest';
-import type { Row, RunDetail } from '../api/types';
 import { buildTrack } from './track';
+import { built, detail, ISSUE, row } from './track.fixtures';
 import { resolveView } from './views';
 
-// The track is built from a run's summary rows alone, so it is tested on hand-written details.
-
-const row = (step: string, summary = 's', ok = true): Row => ({ step, ok, summary, calls: 1, findings: '-', prompt: 1, completion: 1, reasoning: null, ms: 1 });
-const detail = (over: Partial<RunDetail>): RunDetail => ({
-  run: 'r1', state: 'done', phase: 'build', startedAt: null, revision: null, stopped: null, decision: null,
-  summary: { rows: [], loop: null }, issues: [], answers: null, model: null, hasSvg: false, findings: [], package: null, reviews: [], log: '', job: null,
-  ...over,
-});
-const ISSUE = { id: 'I1', kind: 'business_gap', requirementIds: ['R1'], summary: 's', affects: 'a', question: 'q?', neededBy: 'component_modelling' };
-const built = detail({
-  summary: { loop: null, rows: ['0-input', '1-clarify', '2-workflows', '3-components', '4-mapping', '5-interactions@rev0', '6-characteristics@rev0', '7-restructure@rev0', '5-interactions@rev1', '6-characteristics@rev1', '8-render'].map((s) => row(s, '3 rel, 10 scenarios')) },
-  model: { revision: 1, stopped: 'no_issues', openIssueIds: [], components: [], relationships: [] },
-  package: { revision: 1, rendered: true, stopped: 'no_issues', openIssueIds: [] },
-  hasSvg: true,
-});
+// The stages that are released (4.2, 4.3) and where an address leads. 4.4-4.8: track-unreleased.test.ts.
 
 describe('buildTrack', () => {
-  it('before a run: stage 4.2 spread out, 4.3 one station, the five unreleased stages locked', () => {
+  it('before a run: 4.4 and 4.5 are connected demo stages; later stages remain locked', () => {
     const t = buildTrack(null, 'new', 5);
     expect(t.stations.map((s) => s.id)).toEqual(['0-input', '1-clarify', 'stage-4.3', 'stage-4.4', 'stage-4.5', 'stage-4.6', 'stage-4.7', 'stage-4.8']);
     expect(t.stations[0]).toMatchObject({ selected: true, sub: '5 req', status: 'idle' });
-    expect(t.stations.slice(3).every((s) => s.status === 'locked')).toBe(true);
+    expect(t.stations[3]).toMatchObject({ id: 'stage-4.4', status: 'idle', view: 'stage-4.4' });
+    expect(t.stations[4]).toMatchObject({ id: 'stage-4.5', status: 'idle', view: 'stage-4.5' });
+    expect(t.stations.slice(5).every((s) => s.status === 'locked')).toBe(true);
     expect(t.stations.at(-1)).toMatchObject({ mark: '4.8', name: 'Deployment', sub: '◆ Deployment diagram', view: 'stage-4.8' });
-    expect(t).toMatchObject({ reached: -1, released: 2, loop: null, bracket: { from: 0, to: 1 } });
+    expect(t).toMatchObject({ reached: -1, released: 4, loop: null, bracket: { from: 0, to: 1 } });
   });
 
-  it('a clarified run waits on the BA at step 1', () => {
+  it('a clarified run waits on the Solution Architect at step 1', () => {
     const t = buildTrack(detail({ state: 'awaiting_answers', phase: 'clarify', issues: [ISSUE], summary: { loop: null, rows: [row('0-input'), row('1-clarify')] } }), '1-clarify', 5);
-    expect(t.stations[1]).toMatchObject({ status: 'waiting', selected: true, sub: '1 question · awaiting BA', subTone: 'wait' });
+    expect(t.stations[1]).toMatchObject({ status: 'waiting', selected: true, sub: '1 question · awaiting Solution Architect', subTone: 'wait' });
     expect(t.reached).toBe(1);
   });
 
@@ -42,7 +30,7 @@ describe('buildTrack', () => {
     expect(t.stations[7]).toMatchObject({ selected: true, status: 'done', view: 'result' });
     expect(t.stations[8]).toMatchObject({ selected: false, status: 'waiting', sub: 'awaiting review' });
     expect(t.loop).toEqual({ from: 4, to: 6, label: '↻ rev 0 → 1' });
-    expect(t).toMatchObject({ reached: 8, released: 8 });
+    expect(t).toMatchObject({ reached: 9, released: 10 });
   });
 
   it('looking at an unreleased stage keeps the run where it is and selects the locked station', () => {
@@ -71,6 +59,7 @@ describe('resolveView', () => {
     expect(resolveView('4-mapping', built)).toBe('4-mapping');
     expect(resolveView('9-review', built)).toBe('result');
     expect(resolveView('stage-4.8', built)).toBe('stage-4.8');
+    expect(resolveView('stage-4.5-candidates', built)).toBe('stage-4.5-candidates');
     expect(resolveView('stage-4.3', built)).toBe('result');
     expect(resolveView('nope', built)).toBe('result');
   });

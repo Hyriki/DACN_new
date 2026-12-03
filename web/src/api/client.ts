@@ -1,4 +1,4 @@
-import type { CaseBrief, Finding, Job, Providers, RunBrief, RunDetail, RunHistory, User } from './types';
+import type { CaseBrief, Finding, Job, LlmReviewArtifact, Providers, QuantumStatus, RunBrief, RunDetail, RunHistory, User } from './types';
 
 // Every call the UI makes to src/server/app.ts. A screen shows something wrong while the response
 // is right: the screen. The response itself is wrong: server/app.ts.
@@ -69,6 +69,13 @@ export const api = {
   answer: (caseName: string, run: string, answers: { issueId: string; answer: string }[]) => request<{ answers: number }>(`${runBase(caseName, run)}/answers`, { body: { answers } }),
   review: (caseName: string, run: string, body: { revision: number; decision: 'accept' | 'reject'; comment: string }) =>
     request<{ ok: boolean; findings: Finding[] }>(`${runBase(caseName, run)}/reviews`, { body }),
+  /** The guarded review loop on the local model; maxIterations 1-4 (default 3). */
+  llmReview: (caseName: string, run: string, body: { revision: number; maxIterations?: number }) =>
+    request<{ artifact: LlmReviewArtifact; error?: string }>(`${runBase(caseName, run)}/llm-review`, { body }),
+  /** Builds the package on the server and puts it in Quantum Studio's inbox folder. */
+  quantumHandoff: (caseName: string, run: string, body: { revision: number }) =>
+    request<{ handoff: NonNullable<QuantumStatus['handoff']> }>(`${runBase(caseName, run)}/quantum-handoff`, { body }),
+  quantumStatus: (caseName: string, run: string) => request<QuantumStatus>(`${runBase(caseName, run)}/quantum-status`),
   stopJob: () => request<{ stopped: boolean }>('/api/job/stop', { body: {} }),
   svgUrl: (caseName: string, run: string, version: string) => `${runBase(caseName, run)}/diagram.svg?v=${enc(version)}`,
   pumlUrl: (caseName: string, run: string) => `${runBase(caseName, run)}/diagram.puml`,

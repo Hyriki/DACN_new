@@ -103,6 +103,9 @@ export function createRunView(store: RunStore, jobs: JobRunner) {
       brief(run), run.summary(), run.json('1-clarify/output.json'), run.json('answers.json'), run.json('model.json'),
       run.has('diagram.svg'), findings(run), reviewedPackage(run), readReviews(run), run.text('console.log'),
     ]);
+    const llmReview = model && Number.isInteger(model.revision)
+      ? await run.json(`10-llm-review/rev-${model.revision}/output.json`)
+      : null;
     return {
       ...line,
       summary,
@@ -113,6 +116,7 @@ export function createRunView(store: RunStore, jobs: JobRunner) {
       findings: found,
       package: pkg,
       reviews,
+      llmReview,
       log: (log ?? '').slice(-6000),
       job,
     };

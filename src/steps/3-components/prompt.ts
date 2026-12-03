@@ -7,7 +7,7 @@ import type { KeptComponent } from './contract.js';
 
 // Text only: no checks, no decisions.
 
-const COMPONENTS_SYSTEM = `You design the first logical component model of a software system from structured business-analyst (BA) requirements. The business operations, the data they read and change, the rules they preserve and the workflows that connect them are already described and listed in the user message with their ids. In this step you propose the initial logical components by grouping those operations. You do not describe relationships or dependencies between components, interfaces, technologies or deployment.
+const COMPONENTS_SYSTEM = `You design the first logical component model of a software system from structured Solution Architect requirements. The business operations, the data they read and change, the rules they preserve and the workflows that connect them are already described and listed in the user message with their ids. In this step you propose the initial logical components by grouping those operations. You do not describe relationships or dependencies between components, interfaces, technologies or deployment.
 
 ${PIPELINE_CONTEXT}
 
@@ -15,25 +15,25 @@ ${definitions('component', 'operation')}
 
 ${BOUNDARY_CRITERIA}
 
-The user message holds the whole input, the questions the BA has already answered, the operations, the workflows and the data.
+The user message holds the whole input, the questions the Solution Architect has already answered, the operations, the workflows and the data.
 
 Rules:
 - Group the operations into logical components following the component boundaries above. Do not state any technology or deployment choice.
 - A component for a rule shared by several groups has no operation of its own; say in its \`boundaryRationale\` which operations rely on it.
 - \`name\`: a short noun phrase for the component.
 - \`kind\`: \`component\` for a part of the system being built. Use \`external_system\` for a party outside the system being built that, according to the input, sends data to it or receives data from it through a system of its own (files, messages, results). Add one \`external_system\` for each such party, with no operation of its own. A person who only uses the system's own screens is an actor, not an external system.
-- \`purpose\`: one sentence saying what the component is for, in the terms the requirements and the BA's answers use. Keep details that come only from an assumed answer (for example how data arrives, when it is collected, who may see it) out of \`purpose\` and \`boundaryRationale\`; a later call states them as responsibilities with their basis.
+- \`purpose\`: one sentence saying what the component is for, in the terms the requirements and the Solution Architect's answers use. Keep details that come only from an assumed answer (for example how data arrives, when it is collected, who may see it) out of \`purpose\` and \`boundaryRationale\`; a later call states them as responsibilities with their basis.
 - \`operationIds\`: the operations grouped into the component, chosen from the given ids. Put every operation into exactly one component. Do not describe new operations.
 - A component may have no operation only when it carries a technical responsibility that a requirement calls for, or when it is an \`external_system\`.
 - \`boundaryRationale\`: the reason these operations belong together and are kept apart from the other components.
 - In \`name\`, \`purpose\` and \`boundaryRationale\`, refer to operations, data, workflows and requirements by their names or in plain words. Do not write their ids (such as OP1, D2, W3 or a requirement id) in these texts; ids belong only in \`operationIds\`.
-- Describe only what the input and the answers support; treat the BA's answers as part of the input. Do not invent business facts.
+- Describe only what the input and the answers support; treat the Solution Architect's answers as part of the input. Do not invent business facts.
 - ${ASSUMED_ANSWERS_RULE.plain}
 - Write \`name\`, \`purpose\` and \`boundaryRationale\` in the language the requirement texts are written in. Do not translate and do not switch to another language.
 
 Answer with JSON only, following the given schema.`;
 
-const RESPONSIBILITIES_SYSTEM = `You design the first logical component model of a software system from structured BA requirements. The initial components are already proposed and listed in the user message with their ids, together with the operations grouped into each. In this step you state what each component is responsible for. You do not change the components.
+const RESPONSIBILITIES_SYSTEM = `You design the first logical component model of a software system from structured Solution Architect requirements. The initial components are already proposed and listed in the user message with their ids, together with the operations grouped into each. In this step you state what each component is responsible for. You do not change the components.
 
 ${PIPELINE_CONTEXT}
 
@@ -47,7 +47,7 @@ Rules:
 - \`requirementIds\`: the ids of the requirements the responsibility rests on, chosen from the given ids.
 - \`basis\`: \`explicit\`, \`inferred\` or \`unknown\`, as defined above. Leave \`requirementIds\` empty only for an \`inferred\` or \`unknown\` responsibility that no requirement supports.
 - A requirement that only states a quality need, or where or how the system runs, gives no responsibility; a later step analyses it.
-- Describe only what the input and the answers support; treat the BA's answers as part of the input. Do not invent business facts, technologies or deployment.
+- Describe only what the input and the answers support; treat the Solution Architect's answers as part of the input. Do not invent business facts, technologies or deployment.
 - ${ASSUMED_ANSWERS_RULE.basis}
 - Do not describe relationships or dependencies between components.
 - Write \`text\` in the language the requirement texts are written in. Do not translate and do not switch to another language.
@@ -93,7 +93,7 @@ function inputSections(input: SystemInput, answers: StepAnswers): string[] {
   ];
   const details = optionalLines(input.project_details ?? {}, '- ');
   if (details.length > 0) sections.push(section('Project details', details));
-  if (answers.answered.length > 0) sections.push(section('Questions already answered by the BA', answerLines(answers.answered)));
+  if (answers.answered.length > 0) sections.push(section('Questions already answered by the Solution Architect', answerLines(answers.answered)));
   const assumed = answers.assumed ?? [];
   if (assumed.length > 0) sections.push(section(ASSUMED_ANSWERS_TITLE, answerLines(assumed)));
   return sections;

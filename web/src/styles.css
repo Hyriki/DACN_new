@@ -23,7 +23,7 @@
   --color-accent: #1f4fe0;
   --color-accent-soft: #ebeffc;
   --color-accent-halo: #cdd8f8;
-  /* Orange: something waits on a person (BA answers, review, open questions). Red: it failed. */
+  /* Orange: something waits on a person (Solution Architect answers, review, open questions). Red: it failed. */
   --color-wait: #c2410c;
   --color-wait-soft: #fbeade;
   --color-bad: #b42318;

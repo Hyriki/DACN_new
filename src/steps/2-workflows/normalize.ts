@@ -1,4 +1,4 @@
-import { SYSTEM_ACTOR } from '../../contracts/workflows.js';
+import { DataPolicy, SYSTEM_ACTOR } from '../../contracts/workflows.js';
 
 // Tolerant fixes applied to one raw record before it is validated. Never
 // throws, never mutates; anything it does not understand is passed on for the rules.
@@ -69,4 +69,36 @@ export function normalizeOperations(data: Record<string, unknown> | undefined, a
 /** The `workflows` list of the parsed response, each normalized; null when it is not an array. */
 export function normalizeWorkflows(data: Record<string, unknown> | undefined): unknown[] | null {
   return Array.isArray(data?.workflows) ? data.workflows.map(normalizeWorkflow) : null;
+}
+
+/**
+ * One data-policy record: the id gets the canonical spelling of a known data id (case and whitespace ignored),
+ * the policy is folded ("Keep shared", "keep-shared" -> "keep_shared"), a missing or null reason becomes ''.
+ * A policy outside the list becomes 'unknown' and the original is kept in `replaced.policy`, as for basis.
+ */
+export function normalizeDataPolicy(raw: unknown, dataIds: readonly string[]): unknown {
+  if (!isRecord(raw)) return raw;
+  const { replaced: _raw, ...out }: Record<string, unknown> = raw;
+  if (typeof out.id === 'string') {
+    const id = out.id.trim();
+    out.id = dataIds.find((known) => fold(known) === fold(id)) ?? id;
+  }
+  if (out.reason === undefined || out.reason === null) out.reason = '';
+  else if (typeof out.reason === 'string') out.reason = out.reason.trim();
+  if (typeof out.policy === 'string') {
+    const folded = fold(out.policy).replace(/[\s-]+/g, '_');
+    const known = DataPolicy.options.find((value) => value === folded);
+    if (known) {
+      out.policy = known;
+    } else {
+      out.replaced = { policy: out.policy.trim() };
+      out.policy = 'unknown';
+    }
+  }
+  return out;
+}
+
+/** The `data` list of the parsed data-policy response, each normalized; null when it is not an array. */
+export function normalizeDataPolicies(data: Record<string, unknown> | undefined, dataIds: readonly string[]): unknown[] | null {
+  return Array.isArray(data?.data) ? data.data.map((record) => normalizeDataPolicy(record, dataIds)) : null;
 }

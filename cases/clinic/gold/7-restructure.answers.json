@@ -16,7 +16,7 @@
           "R2"
         ],
         "basis": "explicit",
-        "reason": "BA đã trả lời rằng chỉ bệnh nhân được hủy lịch hẹn của chính mình và nhân viên phòng khám không được hủy lịch, nhưng chưa responsibility nào nêu điều này.",
+        "reason": "Solution Architect đã trả lời rằng chỉ bệnh nhân được hủy lịch hẹn của chính mình và nhân viên phòng khám không được hủy lịch, nhưng chưa responsibility nào nêu điều này.",
         "issueIds": [
           "CN1",
           "S3",

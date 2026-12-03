@@ -52,7 +52,7 @@ const keyOf = (ref: { requirementId: string; criterionIndex: number | null }) =>
 // The gold output as the LLM would answer it.
 const goldAnswers = {
   relationships: {
-    relationships: gold.relationships.map((r) => ({ from: r.from, to: r.to, capability: r.capability, operationIds: r.operationIds, requirementIds: r.sourceRequirementIds, basis: r.basis, rationale: r.rationale })),
+    relationships: gold.relationships.map((r) => ({ from: r.from, to: r.to, capability: r.capability, operationIds: r.operationIds, requirementIds: r.sourceRequirementIds, basis: r.basis, mode: r.mode, rationale: r.rationale })),
   },
   scenarios: {
     scenarios: gold.scenarios.map((s) => ({
@@ -70,7 +70,7 @@ const goldAnswers = {
   concerns: { concerns: gold.concerns.map((c) => ({ kind: c.kind, componentIds: c.componentIds, responsibilityIds: c.responsibilityIds, requirementIds: c.sourceRequirementIds, description: c.description })) },
 };
 
-const relRec = (o: Record<string, unknown> = {}) => ({ from: 'C3', to: 'C2', capability: 'kiểm tra quyền', operationIds: ['OP3'], requirementIds: ['R4'], basis: 'inferred', rationale: 'Vì R4.', ...o });
+const relRec = (o: Record<string, unknown> = {}) => ({ from: 'C3', to: 'C2', capability: 'kiểm tra quyền', operationIds: ['OP3'], requirementIds: ['R4'], basis: 'inferred', mode: 'sync', rationale: 'Vì R4.', ...o });
 const scRec = (o: Record<string, unknown> = {}) => ({
   name: 'Xem dữ liệu',
   workflowId: 'W3',
@@ -182,12 +182,13 @@ describe('contract.ts', () => {
 
   it('relationships provider schema', () => {
     const item = (toProviderSchema(buildRelationshipsSchema(COMP_IDS, OP_IDS, REQ_IDS)) as any).properties.relationships.items;
-    expect([...item.required].sort()).toEqual(['basis', 'capability', 'from', 'operationIds', 'rationale', 'requirementIds', 'to']);
+    expect([...item.required].sort()).toEqual(['basis', 'capability', 'from', 'mode', 'operationIds', 'rationale', 'requirementIds', 'to']);
     expect(item.properties.from.enum).toEqual(COMP_IDS);
     expect(item.properties.to.enum).toEqual(COMP_IDS);
     expect(item.properties.operationIds.items.enum).toEqual(OP_IDS);
     expect(item.properties.requirementIds.items.enum).toEqual(REQ_IDS);
     expect(item.properties.basis.enum).toEqual(['explicit', 'inferred', 'unknown']);
+    expect(item.properties.mode).toEqual({ type: 'string', enum: ['sync', 'async', 'unknown'] });
   });
 
   it('scenarios provider schema: unknown not offered, workflowId offers none in place of null', () => {
@@ -238,7 +239,7 @@ describe('prompt.ts', () => {
   const third = buildConcernsMessages(clinic, { answered }, analysis, components, mapping, gold.relationships, gold.scenarios);
   const all = [first, second, third];
   const headingsOf = (text: string) => text.split('\n').filter((l) => l.startsWith('## '));
-  const INPUT_HEADINGS = ['## Context', '## Actors', '## Functional requirements', '## Non-functional requirements', '## Constraints', '## Operating conditions', '## Questions already answered by the BA', '## Operations', '## Workflows', '## Components'];
+  const INPUT_HEADINGS = ['## Context', '## Actors', '## Functional requirements', '## Non-functional requirements', '## Constraints', '## Operating conditions', '## Questions already answered by the Solution Architect', '## Operations', '## Workflows', '## Components'];
 
   it('returns system then user', () => {
     for (const m of all) expect(m.map((x) => x.role)).toEqual(['system', 'user']);
@@ -287,7 +288,7 @@ describe('prompt.ts', () => {
     expect(user).not.toContain('- [R1] covered');
   });
 
-  it('assumed answers get their own section right after the BA answers in all three calls', () => {
+  it('assumed answers get their own section right after the Solution Architect answers in all three calls', () => {
     const assumed: AnsweredClarification[] = [{ question: 'Ai tạo slot khám?', requirementIds: ['R1'], answer: 'Nhân viên phòng khám tạo slot.' }];
     const given = { answered, assumed };
     const withAssumed = [
@@ -298,16 +299,16 @@ describe('prompt.ts', () => {
     const heading = `## ${ASSUMED_ANSWERS_TITLE}`;
     for (const m of withAssumed) {
       const headings = headingsOf(m[1]!.content);
-      expect(headings[headings.indexOf('## Questions already answered by the BA') + 1]).toBe(heading);
+      expect(headings[headings.indexOf('## Questions already answered by the Solution Architect') + 1]).toBe(heading);
       expect(m[1]!.content).toContain(`${heading}\n1. [R1] Question: Ai tạo slot khám?\n   Answer: Nhân viên phòng khám tạo slot.`);
     }
     for (const m of all) expect(m[1]!.content).not.toContain(heading);
   });
 
-  it('system prompts say how to read assumed answers: basis unknown for dependencies, not stated by the BA elsewhere', () => {
+  it('system prompts say how to read assumed answers: basis unknown for dependencies, not stated by the Solution Architect elsewhere', () => {
     expect(first[0]!.content).toContain(ASSUMED_ANSWERS_RULE.basis);
     for (const m of [second, third]) expect(m[0]!.content).toContain(ASSUMED_ANSWERS_RULE.plain);
-    for (const m of all) expect(m[0]!.content).toContain("treat the BA's answers as part of the input");
+    for (const m of all) expect(m[0]!.content).toContain("treat the Solution Architect's answers as part of the input");
   });
 
   it('the step passes assumed answers to every call and writes them into input.json', async () => {
@@ -321,15 +322,15 @@ describe('prompt.ts', () => {
   it('an empty dependency list shows (none); no answers, no answers section', () => {
     const user = buildScenariosMessages(clinic, { answered: [] }, analysis, components, [])[1]!.content;
     expect(user).toContain('## Dependencies\n(none)');
-    expect(user).not.toContain('## Questions already answered by the BA');
+    expect(user).not.toContain('## Questions already answered by the Solution Architect');
   });
 
   it('settled issues appear for scenarios and concerns only on a recheck', () => {
-    const settled = [{ issueId: 'CN7', source: 'concern' as const, issueText: 'Kết quả không đạt.', decision: 'decline' as const, reason: 'BA chưa nói.', question: null }];
+    const settled = [{ issueId: 'CN7', source: 'concern' as const, issueText: 'Kết quả không đạt.', decision: 'decline' as const, reason: 'Solution Architect chưa nói.', question: null }];
     const plainScenarios = buildScenariosMessages(clinic, { answered }, analysis, components, gold.relationships);
     const recheck = buildScenariosMessages(clinic, { answered }, analysis, components, gold.relationships, settled);
     expect(plainScenarios[1]!.content).not.toContain('Settled in earlier passes');
-    expect(recheck[1]!.content).toContain('## Settled in earlier passes\n- (declined) Kết quả không đạt.\n  reason: BA chưa nói.');
+    expect(recheck[1]!.content).toContain('## Settled in earlier passes\n- (declined) Kết quả không đạt.\n  reason: Solution Architect chưa nói.');
     const concerns = buildConcernsMessages(clinic, { answered }, analysis, components, mapping, gold.relationships, gold.scenarios, settled);
     expect(concerns[1]!.content).toContain('## Settled in earlier passes');
     expect(recheck[0]!.content).toContain('Do not add a scenario only to show one of them again');
@@ -372,6 +373,15 @@ describe('normalize.ts', () => {
   it('relationship: a basis outside the three becomes unknown with a mark; case is folded', () => {
     expect(normalizeRelationship(relRec({ basis: 'Assumed' }), relIds)).toEqual({ ...relRec({ basis: 'unknown' }), replaced: { basis: 'Assumed' } });
     expect(normalizeRelationship(relRec({ basis: ' Explicit ' }), relIds)).toEqual(relRec({ basis: 'explicit' }));
+  });
+
+  it('relationship mode: case and spacing folded; odd value -> unknown with a mark; missing or null -> unknown without one', () => {
+    expect(normalizeRelationship(relRec({ mode: ' Async ' }), relIds)).toEqual(relRec({ mode: 'async' }));
+    expect(normalizeRelationship(relRec({ mode: 'SYNC' }), relIds)).toEqual(relRec({ mode: 'sync' }));
+    expect(normalizeRelationship(relRec({ mode: 'fire-and-forget' }), relIds)).toEqual({ ...relRec({ mode: 'unknown' }), replaced: { mode: 'fire-and-forget' } });
+    const { mode: _mode, ...missing } = relRec();
+    expect(normalizeRelationship(missing, relIds)).toEqual(relRec({ mode: 'unknown' }));
+    expect(normalizeRelationship(relRec({ mode: null }), relIds)).toEqual(relRec({ mode: 'unknown' }));
   });
 
   it("scenario: 'null', '' and missing workflowId -> null; known spelling otherwise", () => {
@@ -454,7 +464,7 @@ describe('step.ts: recheck with the relationships of the current model', () => {
   // As step 7 leaves them: ids no longer in call order, one relationship no scenario uses.
   const current: InteractionRecord[] = [
     ...gold.relationships.map((r) => ({ ...r, id: `${r.id}x` })),
-    { id: 'REL9', from: 'C1', to: 'C3', capability: 'thêm sau bước 7', sourceRequirementIds: [], basis: 'unknown', rationale: null, operationIds: [], workflowIds: [] },
+    { id: 'REL9', from: 'C1', to: 'C3', capability: 'thêm sau bước 7', sourceRequirementIds: [], basis: 'unknown', mode: 'unknown', rationale: null, operationIds: [], workflowIds: [] },
   ];
 
   it('skips the relationships call and keeps the given relationships and their ids', async () => {
@@ -516,19 +526,20 @@ describe('rules.ts', () => {
     expect(result.ok).toBe(false);
   });
 
-  it('UNKNOWN-VALUE: replaced basis, kind, status and concern kind keep the record', async () => {
+  it('UNKNOWN-VALUE: replaced basis, mode, kind, status and concern kind keep the record', async () => {
     const { result } = await run({
-      relationships: rels(relRec({ basis: 'assumed' })),
+      relationships: rels(relRec({ basis: 'assumed', mode: 'queued' })),
       scenarios: scs(scRec({ kind: 'happy', status: 'maybe' })),
       concerns: cns(cnRec({ kind: 'odd' })),
     });
     expect(byRule(result.findings, RULES.UNKNOWN_VALUE).map((f) => [f.path, f.recordId])).toEqual([
       ['/relationships/0/basis', 'REL1'],
+      ['/relationships/0/mode', 'REL1'],
       ['/scenarios/0/kind', 'S1'],
       ['/scenarios/0/status', 'S1'],
       ['/concerns/0/kind', 'CN1'],
     ]);
-    expect(result.output.relationships[0]!.basis).toBe('unknown');
+    expect(result.output.relationships[0]).toMatchObject({ basis: 'unknown', mode: 'unknown' });
     expect(result.output.scenarios[0]).toMatchObject({ kind: 'unknown', status: 'unknown' });
   });
 

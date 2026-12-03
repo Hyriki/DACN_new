@@ -16,10 +16,10 @@ export const MAX_PASSES = 2;
 
 /**
  * Why the loop stopped (report 4.3.5): no issue left; every issue left was
- * declined or turned into a BA question (settled); step 7 changed nothing and
+ * declined or turned into a Solution Architect question (settled); step 7 changed nothing and
  * left issues open (no progress); the pass limit was reached; or a step had a
  * blocking finding. no_issues and settled leave no open issue; settled may
- * leave questions for the BA.
+ * leave questions for the Solution Architect.
  */
 export type StopReason = 'no_issues' | 'settled' | 'no_progress' | 'limit' | 'blocked';
 
@@ -36,16 +36,16 @@ export interface RefineResult {
   mapping: MappingOutput;
   /** Ids of the issues the latest pass left open (record ids of that revision's steps 4-6). */
   openIssueIds: string[];
-  /** Questions for the BA that the passes raised instead of changing the model, in order. */
+  /** Questions for the Solution Architect that the passes raised instead of changing the model, in order. */
   questions: BaQuestion[];
   /** Every step run, in order. */
   runs: StepRun[];
 }
 
 export interface RefineOptions {
-  /** The BA's own answers. */
+  /** The Solution Architect's own answers. */
   answered: readonly AnsweredClarification[];
-  /** Answers assumed for questions the BA has not answered (answers.ts); kept apart from the BA's. */
+  /** Answers assumed for questions the Solution Architect has not answered (answers.ts); kept apart from the Solution Architect's. */
   assumed?: readonly AnsweredClarification[];
   /** Run directory; step N on revision R writes to `<runDir>/<step>/rev-<R>/`. */
   runDir: string;
@@ -100,7 +100,7 @@ export async function refine(
   let current: ComponentCandidate[] = [...components];
   let relationships: InteractionRecord[] | undefined;
   let currentMapping = mapping;
-  // Decisions that carry over: a later pass sees what earlier passes declined or asked the BA about.
+  // Decisions that carry over: a later pass sees what earlier passes declined or asked the Solution Architect about.
   const settled: SettledIssue[] = [];
   const questions: BaQuestion[] = [];
   for (let pass = 0; ; pass++) {
@@ -132,7 +132,7 @@ export async function refine(
       const question = r7.output.questions.find((q) => q.issueId === c.subjectIds[0])?.question ?? null;
       if (issue) settled.push({ issueId: issue.id, source: issue.source, issueText: issue.text, decision: c.kind, reason: c.reason, question });
     }
-    // A later pass asks a settled question again on purpose; the BA sees it once.
+    // A later pass asks a settled question again on purpose; the Solution Architect sees it once.
     const key = (q: BaQuestion) => q.question.trim().toLowerCase().replace(/\s+/g, ' ');
     for (const q of r7.output.questions) if (!questions.some((earlier) => key(earlier) === key(q))) questions.push(q);
     if (!r7.changed) return done(r7.output.openIssueIds.length === 0 ? 'settled' : 'no_progress', r7.output.openIssueIds);

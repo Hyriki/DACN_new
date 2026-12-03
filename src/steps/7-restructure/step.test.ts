@@ -37,8 +37,8 @@ const USAGE = { promptTokens: 100, completionTokens: 40, totalTokens: 140, reaso
 const ISSUE_IDS = ['CN1', 'S3', 'S4', 'M4'];
 const EMPTY = Object.fromEntries(PATCH_LISTS.map((l) => [l, []])) as unknown as Record<(typeof PATCH_LISTS)[number], unknown[]>;
 const patch = (lists: Partial<Record<(typeof PATCH_LISTS)[number], unknown[]>>) => ({ ...EMPTY, ...lists });
-const addResp = (o: Record<string, unknown> = {}) => ({ componentId: 'C1', text: 'Chỉ bệnh nhân hủy lịch của mình.', requirementIds: ['R2'], basis: 'explicit', reason: 'BA trả lời.', issueIds: ['CN1'], ...o });
-const decline = (issueId: string) => ({ issueId, reason: 'BA phải quyết.' });
+const addResp = (o: Record<string, unknown> = {}) => ({ componentId: 'C1', text: 'Chỉ bệnh nhân hủy lịch của mình.', requirementIds: ['R2'], basis: 'explicit', reason: 'Solution Architect trả lời.', issueIds: ['CN1'], ...o });
+const decline = (issueId: string) => ({ issueId, reason: 'Solution Architect phải quyết.' });
 const declineAll = () => ['S3', 'S4', 'M4'].map(decline);
 
 type Entry = Record<string, unknown> | 'fail';
@@ -155,6 +155,9 @@ describe('contract.ts', () => {
     expect(p.mergeResponsibilities.items.properties.responsibilityId.enum).toEqual(['C1.R1']);
     expect(p.mergeResponsibilities.items.properties.intoResponsibilityId.enum).toEqual(['C1.R1']);
     expect(p.addRelationships.items.properties.basis.enum).toEqual(['explicit', 'inferred', 'unknown']);
+    // No mode on an added relationship: Claude refuses the grammar with it (ADR 0005); normalize gives unknown.
+    expect(p.addRelationships.items.properties.mode).toBeUndefined();
+    expect(p.addRelationships.items.required).not.toContain('mode');
     expect(p.declined.items.properties.issueId.enum).toEqual(ISSUE_IDS);
     expect(p.addResponsibilities.items.properties.issueIds.items.enum).toEqual(ISSUE_IDS);
   });
@@ -177,12 +180,12 @@ describe('prompt.ts', () => {
   const r = buildRemapMessages(clinic, { answered }, analysis, gold.model, ['R2', 'R2#1']);
   const headingsOf = (text: string) => text.split('\n').filter((l) => l.startsWith('## '));
 
-  it('assumed answers: own section right after the BA answers, and the rule in the system prompt', () => {
+  it('assumed answers: own section right after the Solution Architect answers, and the rule in the system prompt', () => {
     const assumed: AnsweredClarification[] = [{ question: 'Ai tạo slot khám?', requirementIds: ['R1'], answer: 'Nhân viên phòng khám tạo slot.' }];
     const heading = `## ${ASSUMED_ANSWERS_TITLE}`;
     for (const m of [buildPatchMessages(clinic, { answered, assumed }, analysis, model, issues), buildRemapMessages(clinic, { answered, assumed }, analysis, gold.model, ['R2', 'R2#1'])]) {
       const headings = m[1]!.content.split('\n').filter((l) => l.startsWith('## '));
-      expect(headings[headings.indexOf('## Questions already answered by the BA') + 1]).toBe(heading);
+      expect(headings[headings.indexOf('## Questions already answered by the Solution Architect') + 1]).toBe(heading);
       expect(m[1]!.content).toContain(`${heading}\n1. [R1] Question: Ai tạo slot khám?`);
     }
     expect(p[0]!.content).toContain(ASSUMED_ANSWERS_RULE.basis);
@@ -191,7 +194,7 @@ describe('prompt.ts', () => {
   });
 
   it('headings in order, Output language last', () => {
-    const base = ['## Context', '## Actors', '## Functional requirements', '## Non-functional requirements', '## Constraints', '## Operating conditions', '## Questions already answered by the BA'];
+    const base = ['## Context', '## Actors', '## Functional requirements', '## Non-functional requirements', '## Constraints', '## Operating conditions', '## Questions already answered by the Solution Architect'];
     expect(headingsOf(p[1]!.content)).toEqual([...base, '## Operations', '## Components', '## Dependencies', '## Settled in earlier passes', '## Open issues', '## Output language']);
     expect(headingsOf(r[1]!.content)).toEqual([...base, '## Components', '## Targets to map now', '## Output language']);
   });
@@ -214,7 +217,7 @@ describe('prompt.ts', () => {
     for (const word of ['smallest', 'issueIds', 'removed by code', 'merge them', 'do not invent']) expect(p[0]!.content).toContain(word);
     // mama-crm run 2026-11-18T18-19-57-953Z: business gaps became responsibilities, a decline came back as a change,
     // added responsibilities duplicated existing ones, and dependencies only ever grew.
-    for (const word of ['write one question for the BA in `question`', 'Never answer a missing business fact with a responsibility', 'Settled in earlier passes', 'check them all first', 'does not by itself make one component depend on another', 'dropRelationships']) {
+    for (const word of ['write one question for the Solution Architect in `question`', 'Never answer a missing business fact with a responsibility', 'Settled in earlier passes', 'check them all first', 'does not by itself make one component depend on another', 'dropRelationships']) {
       expect(p[0]!.content).toContain(word);
     }
     expect(p[0]!.content).not.toContain('removeComponents');
@@ -236,6 +239,16 @@ describe('normalize.ts', () => {
   it('a basis outside the three becomes unknown with a mark; a bad kind is left for the rules', () => {
     expect(normalizeChange('addRelationships', { from: 'C1', to: 'C2', capability: 'c', requirementIds: [], basis: 'guess', rationale: 'r', issueIds: [] }, known)).toMatchObject({ basis: 'unknown', replaced: { basis: 'guess' } });
     expect(normalizeChange('newComponents', { key: 'N1', name: 'n', kind: 'service', purpose: 'p', boundaryRationale: 'b', reason: 'r', issueIds: [] }, known)).toMatchObject({ kind: 'service' });
+  });
+
+  it('addRelationships mode: folded; an odd value becomes unknown with a mark; missing or null is unknown', () => {
+    const addRel = (o: Record<string, unknown> = {}) => ({ from: 'C1', to: 'C2', capability: 'c', requirementIds: [], basis: 'inferred', mode: 'sync', rationale: 'r', issueIds: [], ...o });
+    expect(normalizeChange('addRelationships', addRel({ mode: ' ASYNC ' }), known)).toEqual(addRel({ mode: 'async' }));
+    expect(normalizeChange('addRelationships', addRel({ mode: 'later' }), known)).toEqual({ ...addRel({ mode: 'unknown' }), replaced: { mode: 'later' } });
+    const { mode: _mode, ...missing } = addRel();
+    expect(normalizeChange('addRelationships', missing, known)).toEqual(addRel({ mode: 'unknown' }));
+    expect(normalizeChange('addRelationships', addRel({ mode: null }), known)).toEqual(addRel({ mode: 'unknown' }));
+    expect(normalizeChange('addResponsibilities', addResp(), known)).not.toHaveProperty('mode');
   });
 
   it('declined has no issueIds list; a missing or null question is empty; a raw replaced key is dropped; non-records pass', () => {
@@ -477,7 +490,7 @@ describe('rules.ts', () => {
     expect(result.changed).toBe(true);
   });
 
-  it('a decline with a question is ask_ba: no change, a question for the BA, the issue is not open', async () => {
+  it('a decline with a question is ask_ba: no change, a question for the Solution Architect, the issue is not open', async () => {
     const { result } = await run({
       patch: patch({
         declined: [{ issueId: 'CN1', reason: 'Input không nói.', question: 'Nhân viên có được hủy lịch thay bệnh nhân không?' }, ...declineAll()],
@@ -495,7 +508,7 @@ describe('rules.ts', () => {
     const fake = fakeLlm();
     await restructure(clinic, analysis, model, mapping, interactions, characteristics, { answered, settled, artefactDir: dir }, fake.deps);
     const user = fake.calls[0]!.messages[1]!.content;
-    expect(user).toContain('## Settled in earlier passes\n- (asked the BA) Kết quả không đạt thì xử lý ra sao.\n  question: Kết quả không đạt thì làm gì?');
+    expect(user).toContain('## Settled in earlier passes\n- (asked the Solution Architect) Kết quả không đạt thì xử lý ra sao.\n  question: Kết quả không đạt thì làm gì?');
   });
 
   it('UNKNOWN-REQUIREMENT, UNKNOWN-ISSUE, NO-ISSUE and NO-SOURCE keep the change', async () => {
@@ -527,6 +540,24 @@ describe('rules.ts', () => {
       ['/addRelationships/0', undefined],
     ]);
     expect(result.changed).toBe(false);
+  });
+
+  it('addRelationships: the new dependency carries its mode; an odd mode is UNKNOWN-VALUE and becomes unknown', async () => {
+    const { result } = await run({
+      patch: patch({
+        addRelationships: [
+          { from: 'C1', to: 'C3', capability: 'báo lịch đã hủy', requirementIds: ['R2'], basis: 'inferred', mode: 'async', rationale: 'r', issueIds: ['CN1'] },
+          { from: 'C2', to: 'C1', capability: 'c', requirementIds: [], basis: 'unknown', mode: 'queued', rationale: 'r', issueIds: ['CN1'] },
+        ],
+        declined: ['S3', 'S4', 'M4'].map(decline),
+      }),
+      remap: { mappings: [] },
+    });
+    expect(result.output.model.relationships.slice(-2).map((r) => [r.id, r.from, r.to, r.mode])).toEqual([
+      ['REL4', 'C1', 'C3', 'async'],
+      ['REL5', 'C2', 'C1', 'unknown'],
+    ]);
+    expect(byRule(result.findings, RULES.UNKNOWN_VALUE).map((f) => f.path)).toEqual(['/addRelationships/1/mode']);
   });
 
   it('EMPTY-COMPONENT: a new component left empty; an external system is not reported', async () => {

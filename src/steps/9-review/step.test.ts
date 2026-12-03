@@ -34,7 +34,7 @@ describe('9-review', () => {
     expect(reject.ok).toBe(true);
     expect(rules(reject.findings)).toEqual([RULES.REJECT_NO_COMMENT]);
 
-    const accept = review(reject.reviews, { revision: 2, decision: 'accept', comment: 'CN1 sẽ hỏi BA sau' }, open, NOW);
+    const accept = review(reject.reviews, { revision: 2, decision: 'accept', comment: 'CN1 sẽ hỏi Solution Architect sau' }, open, NOW);
     expect(accept.ok).toBe(true);
     expect(accept.record?.openIssueIds).toEqual(['CN1', 'S4']);
     expect(rules(accept.findings)).toEqual([RULES.ACCEPT_WITH_OPEN_ISSUES, RULES.SUPERSEDES]);

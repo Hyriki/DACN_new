@@ -10,7 +10,7 @@ import { InputCheck } from './InputCheck';
 import { SourcePicker } from './SourcePicker';
 import { useCandidate } from './useCandidate';
 
-// Where a run starts (#/<case>/new): structured BA requirements come in, step 0 checks them in
+// Where a run starts (#/<case>/new): structured Solution Architect requirements come in, step 0 checks them in
 // code, and the clarify phase is started. An input the user gives is saved once as
 // cases/<name>/input.json before its first run.
 
@@ -103,7 +103,7 @@ export function NewRunScreen({ cases, caseName, busy, onStarted, onTotal, refres
         <label className="flex items-center gap-1.5 text-ink-2">
           <input type="checkbox" checked={fresh} onChange={(e) => setFresh(e.target.checked)} className="accent-accent" />Call the LLM fresh (no cache)
         </label>
-        <span className="font-mono text-meta text-muted">steps 0–1 · {fresh ? 'real LLM calls' : 'replays cached responses when present'}, then waits for the BA</span>
+        <span className="font-mono text-meta text-muted">steps 0–1 · {fresh ? 'real LLM calls' : 'replays cached responses when present'}, then waits for the Solution Architect</span>
         {(error || busy) && <span role="alert" className={cx('ml-auto', error ? 'text-bad' : 'text-wait')}>{error ?? busy}</span>}
       </BottomBar>
     </>

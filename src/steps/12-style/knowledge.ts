@@ -93,6 +93,8 @@ export interface Knowledge {
   directions: Record<string, Partial<Record<Style, number>>>;
   /** E10: characteristic → book rows with a strength. */
   charMap: Map<string, { row: string; strength: number }[]>;
+  /** Style → canonical characteristics some source rates for it: book rows, Model A, practice cases or guidelines. */
+  rated: Map<Style, Set<string>>;
   /** D5: L1|L2 pairs with a published source. */
   sourceSupport: Set<string>;
   /** L2-V card checks per L1|L2 pair. */
@@ -192,6 +194,13 @@ export function canon(name: string): [string, number][] {
   return ALIASES[n] ?? [[n, 1]];
 }
 
+/**
+ * False when no source rates the characteristic for any of `styles`, so it scores the neutral 0.5 for each
+ * of them. Step 6 qualities such as data_integrity are rated for no style; security only for a few L2 styles.
+ */
+export const knownCharacteristic = (k: Pick<Knowledge, 'charMap' | 'rated'>, name: string, styles: readonly Style[]): boolean =>
+  k.charMap.has(normName(name)) || canon(name).some(([c]) => styles.some((s) => k.rated.get(s)?.has(c)));
+
 const isStyle = (s: string): s is Style => (STYLES as readonly string[]).includes(s);
 
 function readCsv(dir: string, file: string): Record<string, string>[] {
@@ -259,9 +268,19 @@ export function loadKnowledge(dir: string = KNOWLEDGE_DIR): Knowledge {
       .map((r) => r.style as Style),
   );
 
-  return {
-    params, book, staticItems, compat, directions, charMap, sourceSupport, checks, eventualStyles, notes,
-    cases: readCsv(dir, '03_practices/practice_cases.csv'),
-    guidelines: readCsv(dir, '03_practices/practice_guidelines.csv'),
+  const cases = readCsv(dir, '03_practices/practice_cases.csv');
+  const guidelines = readCsv(dir, '03_practices/practice_guidelines.csv');
+  const rated = new Map<Style, Set<string>>(STYLES.map((s) => [s, new Set<string>()]));
+  const rate = (style: string | undefined, text: string | undefined) => {
+    if (!isStyle(style ?? '')) return;
+    for (const c of (text ?? '').split(';').filter(Boolean)) for (const [cc] of canon(c)) rated.get(style as Style)!.add(cc);
   };
+  for (const i of staticItems) rated.get(i.style)!.add(i.char);
+  for (const c of cases) {
+    rate(c.style_to_norm, `${c.improved ?? ''};${c.degraded ?? ''}`);
+    rate(c.style_from_norm, c.drivers);
+  }
+  for (const g of guidelines) rate(g.style, g.affected_characteristics);
+
+  return { params, book, staticItems, compat, directions, charMap, rated, sourceSupport, checks, eventualStyles, notes, cases, guidelines };
 }

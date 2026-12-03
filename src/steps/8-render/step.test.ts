@@ -25,6 +25,7 @@ function component(id: string, name = `Component ${id}`, kind = 'component') {
   return { id, name, kind, purpose: 'Test purpose.', responsibilities: [], boundaryRationale: null };
 }
 
+/** Without a mode, as a model stored before the field existed. */
 function relationship(id: string, from: string, to: string, basis = 'explicit', capability = 'uses') {
   return { id, from, to, capability, sourceRequirementIds: [], basis, rationale: null };
 }
@@ -62,7 +63,7 @@ beforeEach(() => {
 });
 
 describe('8-render generate (pure)', () => {
-  it('1. clinic gold: 3 components in the package, 3 arrows styled by basis, legend', () => {
+  it('1. clinic gold: 3 components in the package, 3 arrows styled by basis and marked by mode, legend', () => {
     const { puml, displayed, findings } = generate(clinic, { title: TITLE, layout: 'smetana' });
     expect(findings).toEqual([]);
     const lines = puml.split('\n');
@@ -79,9 +80,10 @@ describe('8-render generate (pure)', () => {
       '  component "Kiểm soát truy cập" as n2',
       '  component "Tra cứu dữ liệu" as n3',
     ]);
-    expect(lines).toContain('n3 .[#888888].> n2 : kiểm tra quyền xem dữ liệu');
-    expect(lines).toContain('n1 .[#888888].> n2 : xác định người thực hiện\\nthao tác');
+    expect(lines).toContain('n3 .[#888888].> n2 : kiểm tra quyền xem dữ liệu\\n«sync»');
+    expect(lines).toContain('n1 .[#888888].> n2 : xác định người thực hiện\\nthao tác «sync»');
     expect(lines).toContain('n3 .[#D9480F].> n1 : đọc lịch hẹn để hiển thị (?)');
+    expect(lines).toContain('  «sync»: the dependent component waits for the answer. «async»: it hands the work on and goes on without waiting. No mark: not known.');
     expect(puml).toMatch(/legend[\s\S]*explicit[\s\S]*inferred[\s\S]*unknown[\s\S]*endlegend\n@enduml\n$/);
     expect(displayed).toEqual({ componentIds: ['C1', 'C2', 'C3'], relationshipIds: ['REL1', 'REL2', 'REL3'], foldedRelationshipIds: [] });
     // Neither rationale nor responsibilities leak into the diagram.
@@ -243,6 +245,27 @@ describe('8-render generate (pure)', () => {
     expect(puml).not.toContain('cmp_import_handler');
   });
 
+  it('a known mode is appended to the label and the table capability; unknown or missing adds nothing and no legend line', () => {
+    const model = {
+      components: [component('a'), component('b'), component('c')],
+      relationships: [{ ...relationship('r1', 'a', 'b'), mode: 'async' }, { ...relationship('r2', 'b', 'c', 'unknown'), mode: 'sync' }, { ...relationship('r3', 'a', 'c'), mode: 'unknown' }],
+    };
+    const { puml, findings } = generate(model, { title: 'T' });
+    expect(findings).toEqual([]);
+    const lines = puml.split('\n');
+    expect(lines).toContain('n1 ..> n2 : uses «async»');
+    expect(lines).toContain('n2 .[#D9480F].> n3 : uses (?) «sync»');
+    expect(lines).toContain('n1 ..> n3 : uses');
+    expect(puml).toContain('«sync»: the dependent component waits');
+    const compact = generate(model, { title: 'T', layout: 'dot' }).puml.split('\n');
+    expect(compact).toContain('n1 -(0- n2 : 1 «async»');
+    expect(compact).toContain('  | <color:#000000>1</color> | Component a → Component b | uses «async» |');
+    expect(compact).toContain('  | <color:#000000>3</color> | Component a → Component c | uses |');
+    const plain = generate({ components: model.components, relationships: [relationship('r', 'a', 'b')] }, { title: 'T' }).puml;
+    expect(plain).toContain('n1 ..> n2 : uses\n');
+    expect(plain).not.toContain('«');
+  });
+
   it('wraps component names near 22 and arrow labels near 28 characters', () => {
     const model = {
       components: [component('a', 'Campaign Configuration Management Service'), component('b')],
@@ -305,7 +328,7 @@ describe('8-render open questions', () => {
   it('says in the legend of both layouts how many are open', () => {
     for (const layout of ['smetana', 'dot'] as const) {
       const { puml } = generate(small, { title: TITLE, layout, openQuestions: 8 });
-      expect(puml.slice(puml.indexOf('legend '), puml.indexOf('endlegend'))).toContain('Open questions for the BA: 8.');
+      expect(puml.slice(puml.indexOf('legend '), puml.indexOf('endlegend'))).toContain('Open questions for the Solution Architect: 8.');
     }
   });
 
@@ -468,5 +491,12 @@ describe('cases directory', () => {
       const parsed = ComponentModel.safeParse(readJson(file));
       expect(parsed.success ? [] : parsed.error.issues, file).toEqual([]);
     }
+  });
+
+  it('17b. a stored model whose relationships have no mode parses, each mode read as unknown; an odd mode does not', () => {
+    const stored = { components: [component('a'), component('b')], relationships: [relationship('r', 'a', 'b')] };
+    expect(ComponentModel.parse(stored).relationships[0]!.mode).toBe('unknown');
+    expect(ComponentModel.safeParse({ ...stored, relationships: [{ ...relationship('r', 'a', 'b'), mode: 'queued' }] }).success).toBe(false);
+    expect(ComponentModel.parse(readJson('mama-crm/reference/model.json')).relationships.every((r) => r.mode === 'unknown')).toBe(true);
   });
 });

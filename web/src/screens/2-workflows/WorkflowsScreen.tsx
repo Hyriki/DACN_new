@@ -1,9 +1,10 @@
-import type { DataRecord, Rule, WorkflowAnalysis } from '../../api/types';
+import type { Rule, WorkflowAnalysis } from '../../api/types';
 import { Loading } from '../../layout/Page';
 import { StepPage } from '../../layout/StepPage';
 import { ROW } from '../../records/table';
 import { useFile } from '../../run/files';
 import { cx, Empty, Tabs } from '../../ui';
+import { DataList } from './DataList';
 import { OperationTable } from './OperationTable';
 import { WorkflowRows } from './WorkflowRows';
 import { plural } from '../../pipeline/format';
@@ -37,18 +38,6 @@ const RuleList = ({ rules }: { rules: Rule[] }) => (
         <span className="font-mono text-tag font-medium">{r.id}</span>
         <span>{r.text}</span>
         <span className="font-mono text-tag text-muted">{r.operationIds.join(' ')}</span>
-      </li>
-    ))}
-  </ul>
-);
-
-const DataList = ({ data }: { data: DataRecord[] }) => (
-  <ul className="m-0 grid list-none p-0 md:grid-cols-2">
-    {data.map((d) => (
-      <li key={d.id} className={ID_ROW}>
-        <span className="font-mono text-tag font-medium">{d.id}</span>
-        <span>{d.name}</span>
-        <span className="font-mono text-tag text-muted">written by {d.writtenBy.join(' ') || '–'}</span>
       </li>
     ))}
   </ul>
