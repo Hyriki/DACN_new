@@ -1,4 +1,4 @@
-import { Lock } from '../../ui';
+import { Lock } from './icons';
 
 /** The header mark of a stage that is not released; `preview` when its screens already work. */
 export const NotReleased = ({ preview = false }: { preview?: boolean }) => (

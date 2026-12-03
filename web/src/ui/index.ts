@@ -6,6 +6,7 @@ export { FindingList } from './FindingList';
 export { Check, Chevron, Lock, Logo, Spinner } from './icons';
 export { Ids } from './Ids';
 export { JsonView } from './JsonView';
+export { NotReleased } from './NotReleased';
 export { BasisLegend, BasisMark, StateDot, stateText, StatusMark } from './marks';
 export { PageHead } from './PageHead';
 export { Req, Reqs } from './Req';
