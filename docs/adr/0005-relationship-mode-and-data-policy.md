@@ -20,4 +20,4 @@ Three places could supply the fields: the architect at 4.6, Quantum Studio at 4.
 - Report Table 4.3 and section 4.3 must list the two fields; until then this ADR is the record of the deviation.
 - Step 2 makes one more LLM call per run when the input names data.
 - Requirements rarely say whether a caller waits, so many relationships will be `unknown`; 4.6 treats `UNKNOWN` edges and stores as no observation, as before.
-- The adapter from a run and its 4.5 selection to the 4.6 profile maps `sync`/`async`/`unknown` and `keep_shared`/`splittable`/`unknown` one to one, and a data item to the quanta whose components hold an operation that reads or writes it.
+- The adapter from a run and its 4.5 selection to the 4.6 profile (`src/pipeline/style-profile.ts`, `pnpm style --run`) maps `sync`/`async`/`unknown` and `keep_shared`/`splittable`/`unknown` one to one, and a data item to the quanta whose components hold an operation that reads or writes it.
