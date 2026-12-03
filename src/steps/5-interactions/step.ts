@@ -192,6 +192,7 @@ export async function analyseInteractions(
             capability: record.capability,
             sourceRequirementIds: record.requirementIds,
             basis: record.basis,
+            mode: record.mode,
             rationale: record.rationale,
             operationIds: record.operationIds,
             workflowIds: workflowsOf(record.operationIds),

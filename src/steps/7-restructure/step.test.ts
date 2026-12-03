@@ -155,6 +155,9 @@ describe('contract.ts', () => {
     expect(p.mergeResponsibilities.items.properties.responsibilityId.enum).toEqual(['C1.R1']);
     expect(p.mergeResponsibilities.items.properties.intoResponsibilityId.enum).toEqual(['C1.R1']);
     expect(p.addRelationships.items.properties.basis.enum).toEqual(['explicit', 'inferred', 'unknown']);
+    // No mode on an added relationship: Claude refuses the grammar with it (ADR 0005); normalize gives unknown.
+    expect(p.addRelationships.items.properties.mode).toBeUndefined();
+    expect(p.addRelationships.items.required).not.toContain('mode');
     expect(p.declined.items.properties.issueId.enum).toEqual(ISSUE_IDS);
     expect(p.addResponsibilities.items.properties.issueIds.items.enum).toEqual(ISSUE_IDS);
   });
@@ -236,6 +239,16 @@ describe('normalize.ts', () => {
   it('a basis outside the three becomes unknown with a mark; a bad kind is left for the rules', () => {
     expect(normalizeChange('addRelationships', { from: 'C1', to: 'C2', capability: 'c', requirementIds: [], basis: 'guess', rationale: 'r', issueIds: [] }, known)).toMatchObject({ basis: 'unknown', replaced: { basis: 'guess' } });
     expect(normalizeChange('newComponents', { key: 'N1', name: 'n', kind: 'service', purpose: 'p', boundaryRationale: 'b', reason: 'r', issueIds: [] }, known)).toMatchObject({ kind: 'service' });
+  });
+
+  it('addRelationships mode: folded; an odd value becomes unknown with a mark; missing or null is unknown', () => {
+    const addRel = (o: Record<string, unknown> = {}) => ({ from: 'C1', to: 'C2', capability: 'c', requirementIds: [], basis: 'inferred', mode: 'sync', rationale: 'r', issueIds: [], ...o });
+    expect(normalizeChange('addRelationships', addRel({ mode: ' ASYNC ' }), known)).toEqual(addRel({ mode: 'async' }));
+    expect(normalizeChange('addRelationships', addRel({ mode: 'later' }), known)).toEqual({ ...addRel({ mode: 'unknown' }), replaced: { mode: 'later' } });
+    const { mode: _mode, ...missing } = addRel();
+    expect(normalizeChange('addRelationships', missing, known)).toEqual(addRel({ mode: 'unknown' }));
+    expect(normalizeChange('addRelationships', addRel({ mode: null }), known)).toEqual(addRel({ mode: 'unknown' }));
+    expect(normalizeChange('addResponsibilities', addResp(), known)).not.toHaveProperty('mode');
   });
 
   it('declined has no issueIds list; a missing or null question is empty; a raw replaced key is dropped; non-records pass', () => {
@@ -527,6 +540,24 @@ describe('rules.ts', () => {
       ['/addRelationships/0', undefined],
     ]);
     expect(result.changed).toBe(false);
+  });
+
+  it('addRelationships: the new dependency carries its mode; an odd mode is UNKNOWN-VALUE and becomes unknown', async () => {
+    const { result } = await run({
+      patch: patch({
+        addRelationships: [
+          { from: 'C1', to: 'C3', capability: 'báo lịch đã hủy', requirementIds: ['R2'], basis: 'inferred', mode: 'async', rationale: 'r', issueIds: ['CN1'] },
+          { from: 'C2', to: 'C1', capability: 'c', requirementIds: [], basis: 'unknown', mode: 'queued', rationale: 'r', issueIds: ['CN1'] },
+        ],
+        declined: ['S3', 'S4', 'M4'].map(decline),
+      }),
+      remap: { mappings: [] },
+    });
+    expect(result.output.model.relationships.slice(-2).map((r) => [r.id, r.from, r.to, r.mode])).toEqual([
+      ['REL4', 'C1', 'C3', 'async'],
+      ['REL5', 'C2', 'C1', 'unknown'],
+    ]);
+    expect(byRule(result.findings, RULES.UNKNOWN_VALUE).map((f) => f.path)).toEqual(['/addRelationships/1/mode']);
   });
 
   it('EMPTY-COMPONENT: a new component left empty; an external system is not reported', async () => {

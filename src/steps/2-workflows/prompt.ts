@@ -1,5 +1,6 @@
 import type { AnsweredClarification } from '../../contracts/clarification.js';
 import type { Constraint, Requirement, SystemInput } from '../../contracts/input.js';
+import type { WorkflowAnalysis } from '../../contracts/workflows.js';
 import type { ChatMessage } from '../../llm/structured.js';
 import { type KeptOperation, sourceKey } from './contract.js';
 
@@ -64,6 +65,23 @@ Rules:
 - Put every listed operation into a workflow when the input supports one.
 - Write \`name\`, \`steps\`, \`conditions\` and \`exceptions\` in the language the requirement texts and the operation names are written in. Do not translate and do not switch to another language.
 - An empty list is a valid answer.
+
+Answer with JSON only, following the given schema.`;
+
+const DATA_POLICY_SYSTEM = `You analyse structured Solution Architect requirements before any software component is designed. The business operations, the business data they read or change, and the business rules they keep are already described; the user message lists every data item with its id, the operations that read or change it, and those operations' rules. In this step you judge, for each data item, whether the business rules require all its uses to work on one consistent, current version. You do not design anything: no components, no databases, no tables, no transactions, no technologies, no deployment.
+
+For each listed data item choose \`policy\`:
+- \`keep_shared\`: a business rule (a requirement, an acceptance criterion or an answer) requires every operation that reads or changes this data item to act on one consistent, current version at the moment it acts. For example, "a slot has at most one confirmed booking" means the slot and the bookings must be checked and changed together, so both are keep_shared.
+- \`splittable\`: no rule needs that; the uses of this data item may be kept apart or may see a slightly older version. Typical cases: a history or log that is only added to, a report, read-only reference data, data only one operation touches.
+- \`unknown\`: the input does not show which of the two holds.
+
+Rules:
+- Judge business consistency only, from the requirements, their acceptance criteria, the answers and the listed rules. Do not reason about storage, performance or technology.
+- The section \`Assumed answers (not confirmed by the Solution Architect)\` holds answers the pipeline assumed because the Solution Architect has not answered yet. You may use them.
+- Do not invent business facts or rules; when the input does not show it, choose \`unknown\`.
+- \`id\`: the id of the data item, chosen from the given ids. Return every listed data item exactly once.
+- \`reason\`: one short sentence naming the rule or the fact behind the choice. Leave it empty for \`unknown\`.
+- Write \`reason\` in the language the requirement texts are written in. Do not translate and do not switch to another language.
 
 Answer with JSON only, following the given schema.`;
 
@@ -137,6 +155,37 @@ export function buildWorkflowsMessages(input: SystemInput, answers: Answers, kep
   if (kept[0]) sections.push(section('Output language', [`Write every name, step, condition and exception in the same language as the operation names above (the first one is "${kept[0].name}"). Do not translate.`]));
   return [
     { role: 'system', content: WORKFLOWS_SYSTEM },
+    { role: 'user', content: sections.join('\n\n') },
+  ];
+}
+
+/** Each data item with the operations that read or change it (by name) and those operations' rules, after the whole input. */
+export function buildDataPolicyMessages(input: SystemInput, answers: Answers, analysis: Pick<WorkflowAnalysis, 'operations' | 'data' | 'rules'>): ChatMessage[] {
+  const operationName = new Map(analysis.operations.map((op) => [op.id, op.name]));
+  const ruleText = new Map(analysis.rules.map((rule) => [rule.id, rule.text]));
+  const names = (ids: readonly string[]) => (ids.length === 0 ? NOT_PROVIDED : ids.map((id) => operationName.get(id) ?? id).join('; '));
+  const sections = inputSections(input, answers);
+  sections.push(
+    section(
+      'Data',
+      analysis.data.map((d) => {
+        const users = new Set([...d.readBy, ...d.writtenBy]);
+        const ruleIds = [...new Set(analysis.operations.filter((op) => users.has(op.id)).flatMap((op) => op.ruleIds))];
+        return [
+          `[${d.id}] ${d.name}`,
+          `  read by: ${names(d.readBy)}`,
+          `  changed by: ${names(d.writtenBy)}`,
+          ruleIds.length === 0 ? `  rules of these operations: ${NOT_PROVIDED}` : '  rules of these operations:',
+          ...ruleIds.map((id) => `    - ${ruleText.get(id) ?? id}`),
+        ].join('\n');
+      }),
+    ),
+  );
+  // Last, so it is the freshest instruction, as in the workflows call.
+  const first = [...input.functional_requirements, ...input.non_functional_requirements, ...input.constraints][0];
+  if (first) sections.push(section('Output language', [`Write every reason in the same language as the requirement texts (the first one is "${first.text}"). Do not translate.`]));
+  return [
+    { role: 'system', content: DATA_POLICY_SYSTEM },
     { role: 'user', content: sections.join('\n\n') },
   ];
 }

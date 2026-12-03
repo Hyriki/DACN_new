@@ -90,6 +90,7 @@
       "capability": "kiểm tra quyền xem dữ liệu",
       "sourceRequirementIds": ["R4"],
       "basis": "inferred",
+      "mode": "sync",
       "rationale": "R4 yêu cầu chặn truy cập sai chủ sở hữu và chéo phòng khám; việc để Tra cứu dữ liệu gọi một component quyền riêng là lựa chọn thiết kế."
     },
     {
@@ -99,6 +100,7 @@
       "capability": "xác định người thực hiện thao tác",
       "sourceRequirementIds": ["R2"],
       "basis": "inferred",
+      "mode": "sync",
       "rationale": "R2 yêu cầu ghi người thực hiện khi hủy lịch, nên Quản lý lịch hẹn cần biết danh tính người yêu cầu."
     },
     {
@@ -108,6 +110,7 @@
       "capability": "đọc lịch hẹn để hiển thị",
       "sourceRequirementIds": [],
       "basis": "unknown",
+      "mode": "unknown",
       "rationale": "Input không nói dữ liệu được xem có bao gồm lịch hẹn hay không; cần Solution Architect làm rõ."
     }
   ]

@@ -21,7 +21,7 @@ import {
 export const RULES = {
   /** The change or mapping does not fit the contract: it is dropped. Or a list is not an array: blocking. */
   SCHEMA: 'STEP7-SCHEMA',
-  /** basis or status held a value outside the offered ones; normalize replaced it by 'unknown'. The record stays. */
+  /** basis, mode or status held a value outside the offered ones; normalize replaced it by 'unknown'. The record stays. */
   UNKNOWN_VALUE: 'STEP7-UNKNOWN-VALUE',
   /** A component that is neither in the model nor added by this answer. The change is dropped. */
   UNKNOWN_COMPONENT: 'STEP7-UNKNOWN-COMPONENT',
@@ -242,7 +242,9 @@ export function checkPatch(lists: Record<PatchList, unknown[]>, context: PatchCo
         requirementIds = keepKnown(r.requirementIds, context.requirementIds, at, 'requirementIds', 'a requirement of the input', RULES.UNKNOWN_REQUIREMENT, own);
         if (r.basis === 'explicit' && requirementIds.length === 0) own(RULES.NO_SOURCE, `${at}/requirementIds`, "Field 'requirementIds' is empty although basis is explicit.");
       }
-      if (replaced.basis !== undefined) own(RULES.UNKNOWN_VALUE, `${at}/basis`, `Field 'basis' held ${replaced.basis}, which is not one of the offered values, so it was replaced by unknown.`);
+      for (const field of ['basis', 'mode'] as const) {
+        if (replaced[field] !== undefined) own(RULES.UNKNOWN_VALUE, `${at}/${field}`, `Field '${field}' held ${replaced[field]}, which is not one of the offered values, so it was replaced by unknown.`);
+      }
       if (issueIds.length === 0) own(RULES.NO_ISSUE, `${at}/issueIds`, "Field 'issueIds' is empty, so the change answers no open issue.");
 
       let op: PatchOp;
@@ -292,7 +294,7 @@ export function checkPatch(lists: Record<PatchList, unknown[]>, context: PatchCo
           if (from === null) return;
           const to = component('to');
           if (to === null) return;
-          op = { op: 'add_relationship', from, to, capability: r.capability, sourceRequirementIds: requirementIds, basis: r.basis, rationale: r.rationale };
+          op = { op: 'add_relationship', from, to, capability: r.capability, sourceRequirementIds: requirementIds, basis: r.basis, mode: r.mode, rationale: r.rationale };
           break;
         }
         case 'dropRelationships': {

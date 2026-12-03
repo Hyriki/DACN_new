@@ -163,6 +163,8 @@ stores and local-transaction must-links between them — without an LLM:
 ```bash
 pnpm style knowledge/style-selection/worked-example/quanta.json                    # report §5, 4 quanta
 pnpm style <quanta.json> --review <answers.json> --decide <decision.json>          # L2-V answers, then approve
+pnpm style --run clinic/<run id>                                                   # profile from a run and its Quantum Studio choice
+pnpm style --run clinic/<run id> --groups '[["C1","C4"],["C2"],["C3"]]'             # quanta by hand, before a receipt exists
 ```
 
 It writes `input.json`, `output.json` (weights, L1 ranking, bundles, review cards, diagnostics), `findings.json`
@@ -411,11 +413,12 @@ replay is how a run is made repeatable.
 ## Scope and limitations
 
 - Implemented: report stages 4.2–4.3, from requirements to a reviewed initial component diagram, and the style
-  selection engine of 4.6 on a hand-written quantum profile. 4.4 (advisory LLM review) and 4.5 (handoff to
-  Quantum Studio) run as unreleased previews; integration and the deployment diagram are not implemented. 4.6 is
-  not wired into runs or the UI yet: 4.5 returns quantum groups of component ids, and nothing turns them into the
-  profile 4.6 reads (characteristics per quantum, edge modes, store policies). Step 6 qualities such as security
-  or data_integrity are not in the style vocabulary; 4.6 reports them as `STEP12-UNKNOWN-CHARACTERISTIC`.
+  selection engine of 4.6, on a hand-written quantum profile or on one built from a run (`pnpm style --run`).
+  4.4 (advisory LLM review) and 4.5 (handoff to Quantum Studio) run as unreleased previews; integration and the
+  deployment diagram are not implemented. 4.6 runs from the command line, not from runs or the UI. Its profile
+  takes the quanta Quantum Studio confirmed, step 6's needs per quantum, each relationship's mode and each data
+  item's store policy (ADR 0005). Step 6 qualities such as security or data_integrity are not in the style
+  vocabulary; 4.6 reports them as `STEP12-UNKNOWN-CHARACTERISTIC`.
 - Clarification blocks downstream work by batch of questions rather than by scope; resume works per step, not per
   record; review accepts or rejects a whole revision with a comment rather than conditionally.
 - LLM judgement on ambiguous items varies between runs; results are reported with their stability, and the platform

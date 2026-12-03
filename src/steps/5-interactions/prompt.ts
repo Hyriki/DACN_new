@@ -20,7 +20,7 @@ const COMMON_RULES = `- Judge only on the input, the answers and the listed mode
 
 const RELATIONSHIPS_SYSTEM = `${CONTEXT} In this step you state the dependencies between the components. You do not change the components or their responsibilities.
 
-${definitions('dependency', 'basis')}
+${definitions('dependency', 'basis', 'mode')}
 
 Rules:
 - Record a dependency only when a responsibility of \`from\` cannot be carried out without \`to\`.
@@ -30,7 +30,8 @@ Rules:
 - \`operationIds\`: the operations the dependency serves, chosen from the given ids.
 - \`requirementIds\`: the requirements the dependency rests on, chosen from the given ids.
 - \`basis\`: as defined above. Leave \`requirementIds\` empty only for \`inferred\` or \`unknown\`.
-- \`rationale\`: one or two sentences saying why \`from\` needs \`to\`; for \`unknown\`, what the input leaves open.
+- \`mode\`: as defined above. Do not choose \`sync\` or \`async\` by habit or from what such systems usually do: only from what the input shows.
+- \`rationale\`: one or two sentences saying why \`from\` needs \`to\`; for \`unknown\`, what the input leaves open. It may also say what shows the mode.
 - ${ASSUMED_ANSWERS_RULE.basis}
 ${COMMON_RULES}
 - An empty list is a valid answer when no component depends on another.
@@ -189,6 +190,7 @@ function relationshipSection(relationships: readonly InteractionRecord[], compon
         `  operations: ${list(r.operationIds, NONE)}`,
         `  source requirements: ${list(r.sourceRequirementIds, NONE)}`,
         `  basis: ${r.basis}`,
+        `  mode: ${r.mode}`,
         `  rationale: ${r.rationale ?? NOT_PROVIDED}`,
       ].join('\n'),
     ),

@@ -1,5 +1,5 @@
 {
-  "note": "Output mong muốn của bước 2-workflows cho case clinic, viết tay từ cases/clinic/input.json và cases/clinic/answers.json (không phải kết quả chạy LLM). Đây là kỳ vọng viết tay, cần chủ đồ án review trước khi dùng làm chuẩn. Không thêm business fact nào ngoài input và câu trả lời của Solution Architect. basis chỉ xét hành động: explicit khi requirement, acceptance criterion hoặc câu trả lời của Solution Architect gọi tên chính hành động đó (người thực hiện được theo dõi riêng qua actors). Cả bốn operation đều explicit: R1 và tiêu chí của nó gọi tên việc xác nhận lịch cho một slot, R2 gọi tên việc hủy lịch, R4 gọi tên việc xem hồ sơ và xem dữ liệu phòng khám. R3 (hiệu năng) và R5 (triển khai local) không là nguồn của operation nào: bước 4 và bước 6 xét riêng từng requirement này. ID và các quan hệ ngược (readBy, writtenBy, operationIds của rule, workflowIds) theo đúng cách code của bước này cấp và suy ra.",
+  "note": "Output mong muốn của bước 2-workflows cho case clinic, viết tay từ cases/clinic/input.json và cases/clinic/answers.json (không phải kết quả chạy LLM). Đây là kỳ vọng viết tay, cần chủ đồ án review trước khi dùng làm chuẩn. Không thêm business fact nào ngoài input và câu trả lời của Solution Architect. basis chỉ xét hành động: explicit khi requirement, acceptance criterion hoặc câu trả lời của Solution Architect gọi tên chính hành động đó (người thực hiện được theo dõi riêng qua actors). Cả bốn operation đều explicit: R1 và tiêu chí của nó gọi tên việc xác nhận lịch cho một slot, R2 gọi tên việc hủy lịch, R4 gọi tên việc xem hồ sơ và xem dữ liệu phòng khám. R3 (hiệu năng) và R5 (triển khai local) không là nguồn của operation nào: bước 4 và bước 6 xét riêng từng requirement này. ID và các quan hệ ngược (readBy, writtenBy, operationIds của rule, workflowIds) theo đúng cách code của bước này cấp và suy ra. policy của data (mở rộng Table 4.3, cho stage style 4.6) được phán đoán tay chỉ theo tính nhất quán nghiệp vụ: Slot và Lịch hẹn là keep_shared vì R1 (tối đa một lịch được xác nhận cho một slot) và tiêu chí 2 của R2 (trạng thái lịch và slot được cập nhật nhất quán) đòi hỏi kiểm tra và thay đổi chúng cùng nhau trên một bản hiện hành; Lịch sử hủy chỉ được ghi thêm, Hồ sơ bệnh nhân và Dữ liệu phòng khám chỉ được đọc với quy tắc về quyền xem, nên là splittable.",
   "analysis": {
     "operations": [
       {
@@ -144,7 +144,9 @@
         "writtenBy": [
           "OP1",
           "OP2"
-        ]
+        ],
+        "policy": "keep_shared",
+        "policyReason": "Một slot có tối đa một lịch được xác nhận, và trạng thái lịch và slot phải được cập nhật nhất quán khi hủy."
       },
       {
         "id": "D2",
@@ -155,7 +157,9 @@
         "writtenBy": [
           "OP1",
           "OP2"
-        ]
+        ],
+        "policy": "keep_shared",
+        "policyReason": "Xác nhận lịch phải kiểm tra các lịch đã xác nhận của cùng slot, và hủy lịch phải cập nhật lịch cùng slot một cách nhất quán."
       },
       {
         "id": "D3",
@@ -163,7 +167,9 @@
         "readBy": [],
         "writtenBy": [
           "OP2"
-        ]
+        ],
+        "policy": "splittable",
+        "policyReason": "Lịch sử hủy chỉ được ghi thêm khi hủy lịch; không quy tắc nào cần thao tác khác đọc bản mới nhất của nó."
       },
       {
         "id": "D4",
@@ -171,7 +177,9 @@
         "readBy": [
           "OP3"
         ],
-        "writtenBy": []
+        "writtenBy": [],
+        "policy": "splittable",
+        "policyReason": "Hồ sơ bệnh nhân chỉ được đọc; quy tắc của nó là quyền xem, không đòi hỏi các lần dùng cùng một bản mới nhất."
       },
       {
         "id": "D5",
@@ -179,7 +187,9 @@
         "readBy": [
           "OP4"
         ],
-        "writtenBy": []
+        "writtenBy": [],
+        "policy": "splittable",
+        "policyReason": "Dữ liệu phòng khám chỉ được đọc; quy tắc của nó là quyền xem, không đòi hỏi các lần dùng cùng một bản mới nhất."
       }
     ],
     "rules": [

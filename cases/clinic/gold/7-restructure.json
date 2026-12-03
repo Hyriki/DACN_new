@@ -1,5 +1,5 @@
 {
-  "note": "Output mong muốn của bước 7-restructure cho case clinic (một lượt). Phán đoán viết tay: thêm vào Quản lý lịch hẹn một responsibility nêu điều Solution Architect đã trả lời cho R2 (chỉ bệnh nhân được hủy lịch hẹn của chính mình, nhân viên phòng khám không được hủy lịch), trả lời bốn issue CN1, S3, S4 và M4; rồi map lại R2 và hai acceptance criterion của nó. Không tách, gộp hay thêm dependency: issue không đòi hỏi, và bước 6 không có proposal. ID, change log, revision, componentIds và coverage do code suy ra từ phán đoán đó (cases/clinic/gold/7-restructure.answers.json). Đây là kỳ vọng viết tay, cần chủ đồ án review trước khi dùng làm chuẩn.",
+  "note": "Output mong muốn của bước 7-restructure cho case clinic (một lượt). Phán đoán viết tay: thêm vào Quản lý lịch hẹn một responsibility nêu điều Solution Architect đã trả lời cho R2 (chỉ bệnh nhân được hủy lịch hẹn của chính mình, nhân viên phòng khám không được hủy lịch), trả lời bốn issue CN1, S3, S4 và M4; rồi map lại R2 và hai acceptance criterion của nó. Không tách, gộp hay thêm dependency: issue không đòi hỏi, và bước 6 không có proposal. ID, change log, revision, componentIds và coverage do code suy ra từ phán đoán đó (cases/clinic/gold/7-restructure.answers.json). Đây là kỳ vọng viết tay, cần chủ đồ án review trước khi dùng làm chuẩn. mode của ba relationship giữ nguyên như gold/5-interactions.json.",
   "output": {
     "model": {
       "revision": 1,
@@ -131,6 +131,7 @@
             "R4"
           ],
           "basis": "inferred",
+          "mode": "sync",
           "rationale": "R4 yêu cầu chặn truy cập sai chủ sở hữu và chéo phòng khám; việc để Tra cứu dữ liệu gọi một component quyền riêng là lựa chọn thiết kế.",
           "operationIds": [
             "OP3",
@@ -149,6 +150,7 @@
             "R2"
           ],
           "basis": "inferred",
+          "mode": "sync",
           "rationale": "R2 yêu cầu ghi người thực hiện khi hủy lịch, nên Quản lý lịch hẹn cần biết danh tính người yêu cầu.",
           "operationIds": [
             "OP2"
@@ -164,6 +166,7 @@
           "capability": "đọc lịch hẹn để hiển thị",
           "sourceRequirementIds": [],
           "basis": "unknown",
+          "mode": "unknown",
           "rationale": "Input không nói dữ liệu được xem có bao gồm lịch hẹn hay không; cần Solution Architect làm rõ.",
           "operationIds": [],
           "workflowIds": []

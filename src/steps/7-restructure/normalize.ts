@@ -44,20 +44,21 @@ type Kind = 'component' | 'movable' | 'responsibility' | 'relationship' | 'issue
 interface Spec {
   /** Single id fields and the catalog they are spelled against. */
   ids: Partial<Record<string, Kind>>;
-  /** Enum fields, their values, and what a value outside them becomes (null: left for the rules). */
+  /** Enum fields, their values, and what a value outside them becomes (null: left for the rules). A missing mode is unknown. */
   enums: Partial<Record<string, { values: readonly string[]; fallback: string | null }>>;
   texts: readonly string[];
   requirementLists: boolean;
 }
 
 const BASIS = { values: ['explicit', 'inferred', 'unknown'], fallback: 'unknown' };
+const MODE = { values: ['sync', 'async', 'unknown'], fallback: 'unknown' };
 const SPECS: Record<PatchList, Spec> = {
   newComponents: { ids: { key: 'component' }, enums: { kind: { values: ['component', 'external_system'], fallback: null } }, texts: ['name', 'purpose', 'boundaryRationale', 'reason'], requirementLists: false },
   moves: { ids: { id: 'movable', toComponentId: 'component' }, enums: {}, texts: ['reason'], requirementLists: false },
   mergeResponsibilities: { ids: { responsibilityId: 'responsibility', intoResponsibilityId: 'responsibility' }, enums: {}, texts: ['reason'], requirementLists: false },
   addResponsibilities: { ids: { componentId: 'component' }, enums: { basis: BASIS }, texts: ['text', 'reason'], requirementLists: true },
   updateRationales: { ids: { componentId: 'component' }, enums: {}, texts: ['boundaryRationale', 'reason'], requirementLists: false },
-  addRelationships: { ids: { from: 'component', to: 'component' }, enums: { basis: BASIS }, texts: ['capability', 'rationale'], requirementLists: true },
+  addRelationships: { ids: { from: 'component', to: 'component' }, enums: { basis: BASIS, mode: MODE }, texts: ['capability', 'rationale'], requirementLists: true },
   dropRelationships: { ids: { relationshipId: 'relationship' }, enums: {}, texts: ['reason'], requirementLists: false },
   declined: { ids: { issueId: 'issue' }, enums: {}, texts: ['reason', 'question'], requirementLists: false },
 };
@@ -70,7 +71,7 @@ function catalog(kind: Kind, known: KnownIds): readonly string[] {
   return known.issueIds;
 }
 
-/** One change record of the given list. A basis outside the three becomes unknown and is marked in `replaced`. */
+/** One change record of the given list. A basis or mode outside the offered values becomes unknown and is marked in `replaced`. */
 export function normalizeChange(list: PatchList, raw: unknown, known: KnownIds): unknown {
   if (!isRecord(raw)) return raw;
   const spec = SPECS[list];
@@ -78,6 +79,8 @@ export function normalizeChange(list: PatchList, raw: unknown, known: KnownIds):
   const replaced: Record<string, string> = {};
   for (const field of spec.texts) if (typeof out[field] === 'string') out[field] = (out[field] as string).trim();
   for (const [field, kind] of Object.entries(spec.ids)) if (typeof out[field] === 'string') out[field] = canonical((out[field] as string).trim(), catalog(kind!, known));
+  // Missing or null: the input did not show whether the caller waits.
+  if ('mode' in spec.enums && (out.mode === undefined || out.mode === null)) out.mode = 'unknown';
   for (const [field, rule] of Object.entries(spec.enums)) {
     const value = out[field];
     if (typeof value !== 'string') continue;

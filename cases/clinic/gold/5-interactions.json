@@ -1,5 +1,5 @@
 {
-  "note": "Output mong muốn của bước 5-interactions cho case clinic, viết tay từ cases/clinic/input.json, cases/clinic/answers.json, analysis trong cases/clinic/gold/2-workflows.json, output trong cases/clinic/gold/3-components.json và cases/clinic/gold/4-mapping.json (không phải kết quả chạy LLM). Đây là kỳ vọng viết tay, cần chủ đồ án review trước khi dùng làm chuẩn. Ba relationship lấy nguyên từ cases/clinic/gold/model.json; operationIds là phần bước này thêm, workflowIds do code suy ra. Mỗi workflow có một scenario chính và một scenario ngoại lệ. Hai scenario hủy lịch là partial và not_covered vì chưa responsibility nào nêu điều Solution Architect đã trả lời (chỉ bệnh nhân được hủy lịch hẹn của chính mình); concern CN1 ghi lại thiếu sót đó để bước 7 xử lý. REL3 không thuộc scenario nào nên code sinh finding info STEP5-UNUSED-RELATIONSHIP. Không thêm business fact nào ngoài input và câu trả lời của Solution Architect.",
+  "note": "Output mong muốn của bước 5-interactions cho case clinic, viết tay từ cases/clinic/input.json, cases/clinic/answers.json, analysis trong cases/clinic/gold/2-workflows.json, output trong cases/clinic/gold/3-components.json và cases/clinic/gold/4-mapping.json (không phải kết quả chạy LLM). Đây là kỳ vọng viết tay, cần chủ đồ án review trước khi dùng làm chuẩn. Ba relationship lấy nguyên từ cases/clinic/gold/model.json; operationIds là phần bước này thêm, workflowIds do code suy ra. Mỗi workflow có một scenario chính và một scenario ngoại lệ. Hai scenario hủy lịch là partial và not_covered vì chưa responsibility nào nêu điều Solution Architect đã trả lời (chỉ bệnh nhân được hủy lịch hẹn của chính mình); concern CN1 ghi lại thiếu sót đó để bước 7 xử lý. REL3 không thuộc scenario nào nên code sinh finding info STEP5-UNUSED-RELATIONSHIP. Không thêm business fact nào ngoài input và câu trả lời của Solution Architect. mode (thêm 03/12/2026, mở rộng Table 4.3): REL1 và REL2 là sync vì Tra cứu dữ liệu phải có kết quả kiểm tra quyền trước khi trả dữ liệu (R4 chặn truy cập) và Quản lý lịch hẹn phải biết người thực hiện, cũng là người duy nhất được hủy lịch của mình theo câu trả lời của Solution Architect, trước khi hủy; REL3 là unknown vì input không cho biết dependency này có tồn tại hay không.",
   "output": {
     "relationships": [
       {
@@ -11,6 +11,7 @@
           "R4"
         ],
         "basis": "inferred",
+        "mode": "sync",
         "rationale": "R4 yêu cầu chặn truy cập sai chủ sở hữu và chéo phòng khám; việc để Tra cứu dữ liệu gọi một component quyền riêng là lựa chọn thiết kế.",
         "operationIds": [
           "OP3",
@@ -29,6 +30,7 @@
           "R2"
         ],
         "basis": "inferred",
+        "mode": "sync",
         "rationale": "R2 yêu cầu ghi người thực hiện khi hủy lịch, nên Quản lý lịch hẹn cần biết danh tính người yêu cầu.",
         "operationIds": [
           "OP2"
@@ -44,6 +46,7 @@
         "capability": "đọc lịch hẹn để hiển thị",
         "sourceRequirementIds": [],
         "basis": "unknown",
+        "mode": "unknown",
         "rationale": "Input không nói dữ liệu được xem có bao gồm lịch hẹn hay không; cần Solution Architect làm rõ.",
         "operationIds": [],
         "workflowIds": []

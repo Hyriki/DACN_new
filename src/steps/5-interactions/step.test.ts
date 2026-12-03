@@ -52,7 +52,7 @@ const keyOf = (ref: { requirementId: string; criterionIndex: number | null }) =>
 // The gold output as the LLM would answer it.
 const goldAnswers = {
   relationships: {
-    relationships: gold.relationships.map((r) => ({ from: r.from, to: r.to, capability: r.capability, operationIds: r.operationIds, requirementIds: r.sourceRequirementIds, basis: r.basis, rationale: r.rationale })),
+    relationships: gold.relationships.map((r) => ({ from: r.from, to: r.to, capability: r.capability, operationIds: r.operationIds, requirementIds: r.sourceRequirementIds, basis: r.basis, mode: r.mode, rationale: r.rationale })),
   },
   scenarios: {
     scenarios: gold.scenarios.map((s) => ({
@@ -70,7 +70,7 @@ const goldAnswers = {
   concerns: { concerns: gold.concerns.map((c) => ({ kind: c.kind, componentIds: c.componentIds, responsibilityIds: c.responsibilityIds, requirementIds: c.sourceRequirementIds, description: c.description })) },
 };
 
-const relRec = (o: Record<string, unknown> = {}) => ({ from: 'C3', to: 'C2', capability: 'kiểm tra quyền', operationIds: ['OP3'], requirementIds: ['R4'], basis: 'inferred', rationale: 'Vì R4.', ...o });
+const relRec = (o: Record<string, unknown> = {}) => ({ from: 'C3', to: 'C2', capability: 'kiểm tra quyền', operationIds: ['OP3'], requirementIds: ['R4'], basis: 'inferred', mode: 'sync', rationale: 'Vì R4.', ...o });
 const scRec = (o: Record<string, unknown> = {}) => ({
   name: 'Xem dữ liệu',
   workflowId: 'W3',
@@ -182,12 +182,13 @@ describe('contract.ts', () => {
 
   it('relationships provider schema', () => {
     const item = (toProviderSchema(buildRelationshipsSchema(COMP_IDS, OP_IDS, REQ_IDS)) as any).properties.relationships.items;
-    expect([...item.required].sort()).toEqual(['basis', 'capability', 'from', 'operationIds', 'rationale', 'requirementIds', 'to']);
+    expect([...item.required].sort()).toEqual(['basis', 'capability', 'from', 'mode', 'operationIds', 'rationale', 'requirementIds', 'to']);
     expect(item.properties.from.enum).toEqual(COMP_IDS);
     expect(item.properties.to.enum).toEqual(COMP_IDS);
     expect(item.properties.operationIds.items.enum).toEqual(OP_IDS);
     expect(item.properties.requirementIds.items.enum).toEqual(REQ_IDS);
     expect(item.properties.basis.enum).toEqual(['explicit', 'inferred', 'unknown']);
+    expect(item.properties.mode).toEqual({ type: 'string', enum: ['sync', 'async', 'unknown'] });
   });
 
   it('scenarios provider schema: unknown not offered, workflowId offers none in place of null', () => {
@@ -374,6 +375,15 @@ describe('normalize.ts', () => {
     expect(normalizeRelationship(relRec({ basis: ' Explicit ' }), relIds)).toEqual(relRec({ basis: 'explicit' }));
   });
 
+  it('relationship mode: case and spacing folded; odd value -> unknown with a mark; missing or null -> unknown without one', () => {
+    expect(normalizeRelationship(relRec({ mode: ' Async ' }), relIds)).toEqual(relRec({ mode: 'async' }));
+    expect(normalizeRelationship(relRec({ mode: 'SYNC' }), relIds)).toEqual(relRec({ mode: 'sync' }));
+    expect(normalizeRelationship(relRec({ mode: 'fire-and-forget' }), relIds)).toEqual({ ...relRec({ mode: 'unknown' }), replaced: { mode: 'fire-and-forget' } });
+    const { mode: _mode, ...missing } = relRec();
+    expect(normalizeRelationship(missing, relIds)).toEqual(relRec({ mode: 'unknown' }));
+    expect(normalizeRelationship(relRec({ mode: null }), relIds)).toEqual(relRec({ mode: 'unknown' }));
+  });
+
   it("scenario: 'null', '' and missing workflowId -> null; known spelling otherwise", () => {
     for (const w of ['null', '', undefined, 'NULL', 'none', ' None ']) expect((normalizeScenario(scRec({ workflowId: w }), scIds) as any).workflowId).toBeNull();
     expect((normalizeScenario(scRec({ workflowId: 'w3' }), scIds) as any).workflowId).toBe('W3');
@@ -454,7 +464,7 @@ describe('step.ts: recheck with the relationships of the current model', () => {
   // As step 7 leaves them: ids no longer in call order, one relationship no scenario uses.
   const current: InteractionRecord[] = [
     ...gold.relationships.map((r) => ({ ...r, id: `${r.id}x` })),
-    { id: 'REL9', from: 'C1', to: 'C3', capability: 'thêm sau bước 7', sourceRequirementIds: [], basis: 'unknown', rationale: null, operationIds: [], workflowIds: [] },
+    { id: 'REL9', from: 'C1', to: 'C3', capability: 'thêm sau bước 7', sourceRequirementIds: [], basis: 'unknown', mode: 'unknown', rationale: null, operationIds: [], workflowIds: [] },
   ];
 
   it('skips the relationships call and keeps the given relationships and their ids', async () => {
@@ -516,19 +526,20 @@ describe('rules.ts', () => {
     expect(result.ok).toBe(false);
   });
 
-  it('UNKNOWN-VALUE: replaced basis, kind, status and concern kind keep the record', async () => {
+  it('UNKNOWN-VALUE: replaced basis, mode, kind, status and concern kind keep the record', async () => {
     const { result } = await run({
-      relationships: rels(relRec({ basis: 'assumed' })),
+      relationships: rels(relRec({ basis: 'assumed', mode: 'queued' })),
       scenarios: scs(scRec({ kind: 'happy', status: 'maybe' })),
       concerns: cns(cnRec({ kind: 'odd' })),
     });
     expect(byRule(result.findings, RULES.UNKNOWN_VALUE).map((f) => [f.path, f.recordId])).toEqual([
       ['/relationships/0/basis', 'REL1'],
+      ['/relationships/0/mode', 'REL1'],
       ['/scenarios/0/kind', 'S1'],
       ['/scenarios/0/status', 'S1'],
       ['/concerns/0/kind', 'CN1'],
     ]);
-    expect(result.output.relationships[0]!.basis).toBe('unknown');
+    expect(result.output.relationships[0]).toMatchObject({ basis: 'unknown', mode: 'unknown' });
     expect(result.output.scenarios[0]).toMatchObject({ kind: 'unknown', status: 'unknown' });
   });
 

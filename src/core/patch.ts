@@ -102,7 +102,7 @@ export function applyPatch(model: PatchModel, ops: readonly PatchOp[]): { model:
         if (op.from === op.to) return rejected('self_dependency');
         if (relationships.some((r) => r.from === op.from && r.to === op.to)) return rejected('duplicate_pair');
         const id = `REL${next(relationships.map((r) => r.id).concat(model.relationships.map((r) => r.id)), 'REL')}`;
-        relationships.push({ id, from: op.from, to: op.to, capability: op.capability, sourceRequirementIds: op.sourceRequirementIds, basis: op.basis, rationale: op.rationale, operationIds: [], workflowIds: [] });
+        relationships.push({ id, from: op.from, to: op.to, capability: op.capability, sourceRequirementIds: op.sourceRequirementIds, basis: op.basis, mode: op.mode, rationale: op.rationale, operationIds: [], workflowIds: [] });
         return applied([id, op.from, op.to]);
       }
     }

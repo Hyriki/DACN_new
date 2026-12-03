@@ -132,7 +132,7 @@ function dependencySection(model: RestructuredModel): string {
   const name = (id: string) => model.components.find((c) => c.id === id)?.name ?? id;
   return section(
     'Dependencies',
-    model.relationships.map((r) => `- [${r.id}] ${name(r.from)} (${r.from}) depends on ${name(r.to)} (${r.to}) for: ${r.capability} [${r.basis}]`),
+    model.relationships.map((r) => `- [${r.id}] ${name(r.from)} (${r.from}) depends on ${name(r.to)} (${r.to}) for: ${r.capability} [${r.basis}; ${r.mode}]`),
   );
 }
 

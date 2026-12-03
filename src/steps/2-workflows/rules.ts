@@ -1,16 +1,17 @@
 import type { Finding, Severity } from '../../contracts/finding.js';
 import { SYSTEM_ACTOR } from '../../contracts/workflows.js';
-import { LlmOperation, LlmWorkflow } from './contract.js';
+import { LlmDataPolicy, LlmOperation, LlmWorkflow } from './contract.js';
 import { fold } from './normalize.js';
 
 // Rules of step 2. Per-record rules never block: a bad record is dropped or
-// fixed and the rest goes on. Blocking cases: a response without its list, and
-// a run that keeps no operation at all.
+// fixed and the rest goes on. Blocking cases: an operations or workflows response
+// without its list, and a run that keeps no operation at all. Nothing of the
+// data-policy call blocks: without a policy a data item is 'unknown'.
 
 export const RULES = {
-  /** The record does not fit the contract: the record is dropped. Or `operations` / `workflows` is not an array: blocking. */
+  /** The record does not fit the contract: the record is dropped. Or `operations` / `workflows` is not an array: blocking; `data` of the data-policy answer is not an array: warning. */
   SCHEMA: 'STEP2-SCHEMA',
-  /** basis held a value outside the list; normalize turned it into 'unknown' (an 'unknown' the LLM chose is not a finding). The record stays. */
+  /** basis or a data policy held a value outside its list; normalize turned it into 'unknown' (an 'unknown' the LLM chose is not a finding). The record stays. */
   UNKNOWN_VALUE: 'STEP2-UNKNOWN-VALUE',
   /** An actor that is neither an input actor nor 'system'. The actor is removed, the record stays. */
   UNKNOWN_ACTOR: 'STEP2-UNKNOWN-ACTOR',
@@ -34,6 +35,12 @@ export const RULES = {
   UNCOVERED_REQUIREMENT: 'STEP2-UNCOVERED-REQUIREMENT',
   /** Every operations call was usable but no operation is kept. Blocking: nothing to build on. */
   EMPTY_RESULT: 'STEP2-EMPTY-RESULT',
+  /** A data-policy record names an id that is not a data id. The record is dropped. */
+  UNKNOWN_DATA: 'STEP2-UNKNOWN-DATA',
+  /** A data-policy record repeats the id of an earlier kept one. The later one is dropped. */
+  DUPLICATE_POLICY: 'STEP2-DUPLICATE-POLICY',
+  /** The data-policy call was made but gave no usable policy for this data item, so its policy is 'unknown'. */
+  POLICY_MISSING: 'STEP2-POLICY-MISSING',
 } as const;
 
 type RuleId = (typeof RULES)[keyof typeof RULES];
@@ -52,9 +59,15 @@ const SEVERITY: Record<RuleId, Severity> = {
   [RULES.ORPHAN_OPERATION]: 'info',
   [RULES.UNCOVERED_REQUIREMENT]: 'warning',
   [RULES.EMPTY_RESULT]: 'blocking',
+  [RULES.UNKNOWN_DATA]: 'warning',
+  [RULES.DUPLICATE_POLICY]: 'info',
+  [RULES.POLICY_MISSING]: 'warning',
 };
 
-/** A finding of this step; `record` is the JSON pointer of the record it belongs to (null for list and set level). */
+/**
+ * A finding of this step; `record` is the JSON pointer of the record it belongs to (null for list and set level).
+ * Findings of the data-policy call belong to a data item: there `record` is the data id itself.
+ */
 export interface StepFinding extends Finding {
   record: string | null;
 }
@@ -75,6 +88,16 @@ export function notAList(list: 'operations' | 'workflows'): StepFinding {
   return { ...finding(RULES.SCHEMA, `/${list}`, null, `Field '/${list}' must be an array of records, so no ${list.slice(0, -1)} was read.`), severity: 'blocking' };
 }
 
+/** The data-policy answer has no `data` array. A warning: every data item keeps policy 'unknown'. */
+export function policiesNotAList(): StepFinding {
+  return finding(RULES.SCHEMA, '/data', null, "Field '/data' of the data-policy answer must be an array of records, so no policy was read.");
+}
+
+/** `record` is the data id itself: it is not a pointer into a normalized list. */
+export function policyMissing(dataId: string, name: string): StepFinding {
+  return finding(RULES.POLICY_MISSING, '/data', dataId, `Field '/data' of the data-policy answer gives no usable policy for ${dataId} (${JSON.stringify(name)}), so its policy is "unknown".`);
+}
+
 export function orphanOperation(index: number): StepFinding {
   return finding(RULES.ORPHAN_OPERATION, `/operations/${index}`, `/operations/${index}`, `Operation at '/operations/${index}' is listed by no workflow.`);
 }
@@ -87,12 +110,12 @@ export function emptyResult(): StepFinding {
   return finding(RULES.EMPTY_RESULT, '/operations', null, "Field '/operations' holds no usable operation, so there is nothing to build on.");
 }
 
-/** Splits the `replaced` mark of normalize off a plain object so the strict contract never sees it. */
-function splitMark(raw: unknown): { record: unknown; replacedBasis: string | undefined } {
-  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return { record: raw, replacedBasis: undefined };
+/** Splits the `replaced` mark of normalize off a plain object so the strict contract never sees it; returns the original value of `field`, if any. */
+function splitMark(raw: unknown, field: 'basis' | 'policy'): { record: unknown; replaced: string | undefined } {
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return { record: raw, replaced: undefined };
   const { replaced, ...record } = raw as Record<string, unknown>;
-  const basis = typeof replaced === 'object' && replaced !== null ? (replaced as Record<string, unknown>).basis : undefined;
-  return { record, replacedBasis: typeof basis === 'string' ? basis : undefined };
+  const value = typeof replaced === 'object' && replaced !== null ? (replaced as Record<string, unknown>)[field] : undefined;
+  return { record, replaced: typeof value === 'string' ? value : undefined };
 }
 
 export interface OperationContext {
@@ -114,7 +137,7 @@ export function checkOperations(records: readonly unknown[], context: OperationC
   records.forEach((raw, position) => {
     const index = context.offset + position;
     const at = `/operations/${index}`;
-    const { record: plain, replacedBasis } = splitMark(raw);
+    const { record: plain, replaced: replacedBasis } = splitMark(raw, 'basis');
     const parsed = LlmOperation.safeParse(plain);
     if (!parsed.success) {
       findings.push(finding(RULES.SCHEMA, at, null, `Operation at '${at}' does not fit the contract and was dropped: ${reasons(parsed.error.issues)}.`));
@@ -194,6 +217,39 @@ export function checkWorkflows(records: readonly unknown[], context: WorkflowCon
     keptNames.add(name);
     findings.push(...own);
     kept.push({ index, record });
+  });
+
+  return { kept, findings };
+}
+
+/** Checks normalized data-policy records one by one. Unknown ids and repeated ids are dropped; the first record of an id wins. */
+export function checkDataPolicies(records: readonly unknown[], dataIds: ReadonlySet<string>): { kept: Checked<LlmDataPolicy>[]; findings: StepFinding[] } {
+  const seen = new Set<string>();
+  const kept: Checked<LlmDataPolicy>[] = [];
+  const findings: StepFinding[] = [];
+
+  records.forEach((raw, index) => {
+    const at = `/data/${index}`;
+    const { record: plain, replaced: replacedPolicy } = splitMark(raw, 'policy');
+    const parsed = LlmDataPolicy.safeParse(plain);
+    if (!parsed.success) {
+      findings.push(finding(RULES.SCHEMA, at, null, `Data policy at '${at}' does not fit the contract and was dropped: ${reasons(parsed.error.issues)}.`));
+      return;
+    }
+    const { id } = parsed.data;
+    if (!dataIds.has(id)) {
+      findings.push(finding(RULES.UNKNOWN_DATA, `${at}/id`, null, `Field 'id' names ${JSON.stringify(id)}, which is not a data id, so the record was dropped.`));
+      return;
+    }
+    if (seen.has(id)) {
+      findings.push(finding(RULES.DUPLICATE_POLICY, `${at}/id`, id, `Field 'id' repeats ${id}, which an earlier record already judged, so the later record was dropped.`));
+      return;
+    }
+    seen.add(id);
+    if (replacedPolicy !== undefined) {
+      findings.push(finding(RULES.UNKNOWN_VALUE, `${at}/policy`, id, `Field 'policy' held ${JSON.stringify(replacedPolicy)}, which is outside its list, so it was set to "unknown".`));
+    }
+    kept.push({ index, record: parsed.data });
   });
 
   return { kept, findings };
