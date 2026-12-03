@@ -4,7 +4,7 @@ import { buildTrack } from './track';
 import { built, detail } from './track.fixtures';
 import { resolveView } from './views';
 
-// The stages that are not released: 4.4 and 4.5 as previews, folded or spread into their steps.
+// The stages that are not released: 4.4, 4.5 and 4.6 as previews, folded or spread into their steps.
 
 describe('buildTrack, unreleased stages', () => {
   it('unlocks the Quantum handoff only after acceptance of the exact current revision', () => {
@@ -15,7 +15,8 @@ describe('buildTrack, unreleased stages', () => {
     const t = buildTrack(reviewed, 'stage-4.5', 5);
     expect(t.stations.find((s) => s.id === 'stage-4.4')).toMatchObject({ status: 'available', sub: 'accepted · no LLM review', view: 'stage-4.4' });
     expect(t.stations.find((s) => s.id === 'stage-4.5-handoff')).toMatchObject({ status: 'available', view: 'stage-4.5-handoff', selected: true });
-    expect(t.stations.find((s) => s.id === 'stage-4.6')?.status).toBe('locked');
+    expect(t.stations.find((s) => s.id === 'stage-4.6')).toMatchObject({ status: 'available', sub: 'group quanta by hand', preview: true });
+    expect(t.stations.find((s) => s.id === 'stage-4.7')?.status).toBe('locked');
   });
 
   it('folds 4.4 into done only when the accepted revision has a usable LLM review', () => {
@@ -79,11 +80,23 @@ describe('buildTrack, unreleased stages', () => {
     expect(resolveView('stage-4.4-llm', detail(built))).toBe('stage-4.4-llm');
   });
 
-  it('draws 4.4 and 4.5 as previews of unreleased stages: reachable, with the lock', () => {
+  it('opens 4.6 after acceptance and says where its quanta will come from', () => {
+    const style = (d: RunDetail | null) => buildTrack(d, 'stage-4.6', 5).stations.find((s) => s.id === 'stage-4.6');
+    expect(style(built)).toMatchObject({ status: 'idle', sub: 'waiting for DACN review', selected: true, preview: true });
+    const accepted = [{ id: 'REV-1', revision: 1, decision: 'accept' as const, comment: null, reviewedAt: 'x', stopped: 'no_issues', openIssueIds: [] }];
+    expect(style(detail({ ...built, reviews: [{ ...accepted[0]!, decision: 'reject' }] }))).toMatchObject({ status: 'failed', sub: 'revise DACN first' });
+    expect(style(detail({ ...built, reviews: accepted }))).toMatchObject({ status: 'available', sub: 'group quanta by hand' });
+    const handoff = { handoffId: 'h1', revision: 1, reviewId: 'REV-1', packageSha256: 'a', bytes: 1, sentAt: 'x', artefactPath: 'p' };
+    const selection = { state: 'CONFIRMED', groups: [['C1'], ['C2']] } as any;
+    const receipt = { handoff_id: 'h1', stage: 'OPTIMIZED' as const, updated_at: 'x', events: [], optimizer: { candidates: 1, quantum_count: { proposals: [], options: [], selection } } };
+    expect(style(detail({ ...built, reviews: accepted, quantum: { handoff, receipt, receiptError: null, shaMatches: true } }))).toMatchObject({ sub: 'quanta confirmed · compute' });
+  });
+
+  it('draws 4.4, 4.5 and 4.6 as previews of unreleased stages: reachable, with the lock', () => {
     const folded = buildTrack(built, 'result', 5);
-    expect(folded.stations.filter((s) => s.preview).map((s) => s.id)).toEqual(['stage-4.4', 'stage-4.5']);
+    expect(folded.stations.filter((s) => s.preview).map((s) => s.id)).toEqual(['stage-4.4', 'stage-4.5', 'stage-4.6']);
     expect(folded.stations.filter((s) => s.status === 'locked').every((s) => !s.preview)).toBe(true);
-    expect(folded.released).toBe(folded.stations.findIndex((s) => s.id === 'stage-4.5'));
+    expect(folded.released).toBe(folded.stations.findIndex((s) => s.id === 'stage-4.6'));
     expect(buildTrack(built, 'stage-4.4-llm', 5).bracket).toMatchObject({ label: 'STAGE 4.4 · COMPONENT REFINEMENT & HUMAN REVIEW', preview: true });
     expect(buildTrack(built, 'stage-4.5', 5).bracket).toMatchObject({ preview: true });
     expect(buildTrack(built, 'result', 5).bracket?.preview).toBeUndefined();
