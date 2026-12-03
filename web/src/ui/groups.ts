@@ -1,5 +1,5 @@
-// The "group by hand" editor of stage 4.6: every component of the model gets a quantum number 1..k;
-// the server takes the quanta as lists of component ids (POST .../style { groups }).
+// Grouping components into quanta by hand (stage 4.5 selection, stage 4.6 "group by hand"): every component
+// gets a quantum number 1..k; the server takes the quanta as lists of component ids.
 
 export interface GroupDraft {
   /** Number of quanta, at least 1. */
@@ -8,7 +8,7 @@ export interface GroupDraft {
   of: Record<string, number>;
 }
 
-/** Starts from the groups the run already has (the last profile, or Quantum Studio's), else everything in quantum 1. */
+/** Starts from groups the run already has, else everything in quantum 1. */
 export function draftFrom(componentIds: string[], groups: string[][] | null | undefined): GroupDraft {
   const k = Math.max(1, groups?.length ?? 0);
   const of: Record<string, number> = {};
