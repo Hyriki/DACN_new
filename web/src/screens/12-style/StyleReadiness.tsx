@@ -2,7 +2,7 @@ import type { StyleStatus } from '../../api/types';
 import { fmtTime, plural } from '../../pipeline/format';
 import { Cells } from '../../ui';
 
-const FROM = { quantum_studio: 'Quantum Studio (confirmed choice)', given: 'Grouped by hand' } as const;
+const FROM = { stage_4_5: 'Stage 4.5 (confirmed selection)', given: 'Grouped by hand' } as const;
 
 /** What stage 4.6 works on: the revision, its Human Review, where the quanta came from, when it was computed. */
 export function StyleReadiness({ status }: { status: StyleStatus }) {

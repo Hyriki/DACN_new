@@ -81,7 +81,7 @@ export interface DecisionRecord {
   decidedAt: string;
 }
 
-export interface StyleProfileInfo { groupsFrom: 'quantum_studio' | 'given'; groups: string[][]; notes: string[]; computedAt: string }
+export interface StyleProfileInfo { groupsFrom: 'stage_4_5' | 'given'; groups: string[][]; notes: string[]; computedAt: string }
 
 export interface StyleStatus {
   revision: number | null;

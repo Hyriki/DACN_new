@@ -15,8 +15,9 @@ import { CharacteristicsScreen } from '../screens/6-characteristics/Characterist
 import { RestructureScreen } from '../screens/7-restructure/RestructureScreen';
 import { ResultScreen } from '../screens/8-9-result/ResultScreen';
 import { StageScreen } from '../screens/stage/StageScreen';
-import { QuantumStageScreen } from '../screens/stage/QuantumStageScreen';
-import { QUANTUM_SUBSTEPS, REFINEMENT_SUBSTEPS, type QuantumSubstepKey } from '../pipeline/stages';
+import { QuantumStageScreen } from '../screens/11-quantum/QuantumStageScreen';
+import { QUANTUM_SUBSTEPS, REFINEMENT_SUBSTEPS } from '../pipeline/stages';
+import { useQuantumStatus } from '../run/quantum';
 import { RefinementStageScreen } from '../screens/stage/RefinementStageScreen';
 import { StyleStageScreen } from '../screens/12-style/StyleStageScreen';
 
@@ -35,7 +36,10 @@ export function RunScreen({ view: asked, rev }: RunScreenProps) {
   const { detail, input, go } = useRun();
   const view = resolveView(asked, detail);
   const total = input ? countRequirements(input) : null;
-  const track = useMemo(() => buildTrack(detail, view, total), [detail, view, total]);
+  // Stage 4.5 is not in the run detail; the track and the 4.5 and 4.6 screens share one GET .../quantum.
+  const quantum = useQuantumStatus();
+  const track = useMemo(() => buildTrack(detail, view, total, quantum.status), [detail, view, total, quantum.status]);
+  const quantumStep = QUANTUM_SUBSTEPS.find((step) => step.view === view)?.key;
   return (
     <>
       <Track model={track} onPick={(v) => go(v)} />
@@ -49,11 +53,10 @@ export function RunScreen({ view: asked, rev }: RunScreenProps) {
       {view === '6-characteristics' && <CharacteristicsScreen rev={rev} />}
       {view === '7-restructure' && <RestructureScreen rev={rev} />}
       {view === 'result' && <ResultScreen />}
-      {(view === 'stage-4.5' || QUANTUM_SUBSTEPS.some((step) => step.view === view))
-        && <QuantumStageScreen step={QUANTUM_SUBSTEPS.find((step) => step.view === view)?.key as QuantumSubstepKey | undefined ?? 'handoff'} />}
+      {(view === 'stage-4.5' || quantumStep) && <QuantumStageScreen step={quantumStep} quantum={quantum} />}
       {REFINEMENT_SUBSTEPS.some((step) => step.view === view)
         && <RefinementStageScreen step={REFINEMENT_SUBSTEPS.find((step) => step.view === view)!.key} />}
-      {view === 'stage-4.6' && <StyleStageScreen />}
+      {view === 'stage-4.6' && <StyleStageScreen quantum={quantum.status} />}
       {view.startsWith('stage-') && view !== 'stage-4.5' && view !== 'stage-4.6' && !QUANTUM_SUBSTEPS.some((step) => step.view === view) && !REFINEMENT_SUBSTEPS.some((step) => step.view === view)
         && <StageScreen sec={view.slice('stage-'.length)} />}
     </>

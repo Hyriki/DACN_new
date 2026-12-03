@@ -6,7 +6,6 @@ import { OutputViews } from './OutputViews';
 import { Readiness } from './Readiness';
 import { plural } from '../../pipeline/format';
 import { RefinementStageScreen } from './RefinementStageScreen';
-import { QuantumStageScreen } from './QuantumStageScreen';
 
 // A stage of the journey that is not released yet (report 4.4-4.8). Nothing is drawn: the screen
 // says what the stage takes and hands over (report Table 4.1), what this run already has for it,
@@ -16,7 +15,6 @@ const DEPLOYMENT = 'Same frame as the component diagram: artifacts, execution en
 
 export function StageScreen({ sec }: { sec: string }) {
   if (sec === '4.4') return <RefinementStageScreen />;
-  if (sec === '4.5') return <QuantumStageScreen />;
   return <NotReleasedStageScreen sec={sec} />;
 }
 

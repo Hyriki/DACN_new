@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { StyleStatus } from '../../api/types';
+import type { QuantumStatus, StyleStatus } from '../../api/types';
 import { plural } from '../../pipeline/format';
 import { useRun } from '../../run/context';
 import { Button, Sheet, Spinner } from '../../ui';
@@ -10,18 +10,20 @@ interface Props {
   status: StyleStatus;
   names: Map<string, string>;
   style: ReturnType<typeof useStyle>;
+  /** GET .../quantum: stage 4.5's confirmed selection and whether it is still CURRENT. */
+  quantum: QuantumStatus | null;
 }
 
-/** Where the quanta come from: Quantum Studio's confirmed choice or groups by hand, and what was left out. */
-export function QuantaPanel({ status, names, style }: Props) {
+/** Where the quanta come from: stage 4.5's confirmed selection or groups by hand, and what was left out. */
+export function QuantaPanel({ status, names, style, quantum }: Props) {
   const { detail } = useRun();
   const [editing, setEditing] = useState(false);
   /** A compute that would clear saved answers waits here for a second click. */
   const [pending, setPending] = useState<{ groups?: string[][] } | null>(null);
   const profile = status.profile;
-  // Quantum Studio's choice counts only for a package of the current revision (as the server checks).
-  const sent = !!detail.model && detail.quantum?.handoff?.revision === detail.model.revision;
-  const studio = sent ? detail.quantum?.receipt?.optimizer?.quantum_count?.selection : undefined;
+  // The 4.5 selection counts only for the current revision and while it is CURRENT (as the server checks).
+  const selection = quantum?.revision === detail.model?.revision ? quantum?.selection ?? null : null;
+  const stale = selection !== null && quantum?.recheck?.status === 'STALE';
   const error = style.error?.action === 'compute' ? style.error : null;
   const busy = style.busy === 'compute' || style.running;
   const components = (detail.model?.components ?? []).map((c) => ({ id: c.id, name: c.name }));
@@ -52,8 +54,9 @@ export function QuantaPanel({ status, names, style }: Props) {
           </details>
         )}
         <p className="m-0 text-meta text-ink-2">
-          {studio?.state === 'CONFIRMED' ? `Quantum Studio confirmed ${plural(studio.groups.length, 'quantum', 'quanta')} for this run.`
-            : 'Quantum Studio has no confirmed quantum choice for this run; you can group the components by hand.'}
+          {!selection ? 'Stage 4.5 has no confirmed quantum selection for this revision; confirm one there, or group the components by hand.'
+            : stale ? `The 4.5 selection of round ${selection.round} is stale: a later round changed the problem. Confirm it again in 4.5, or group by hand.`
+            : `Stage 4.5 confirmed ${plural(selection.groups.length, 'quantum', 'quanta')} in round ${selection.round}.`}
         </p>
         {error && (
           <div role="alert" className="grid gap-1.5 border-l-2 border-bad pl-2 text-meta text-bad">
@@ -72,7 +75,7 @@ export function QuantaPanel({ status, names, style }: Props) {
         ) : !editing && (
           <div className="flex flex-wrap gap-2">
             <Button size="sm" variant={profile ? 'outline' : 'accent'} disabled={busy} onClick={() => ask()}>
-              {busy ? <><Spinner /> Computing…</> : "Use Quantum Studio's choice"}
+              {busy ? <><Spinner /> Computing…</> : 'Use the 4.5 selection'}
             </Button>
             <Button size="sm" variant="quiet" disabled={busy} onClick={() => setEditing(true)}>Group by hand</Button>
           </div>
@@ -80,7 +83,7 @@ export function QuantaPanel({ status, names, style }: Props) {
         {profile && !pending && !editing && status.answers.length > 0 && <p className="m-0 text-tag text-muted">Computing again clears the saved answers.</p>}
       </div>
       {editing && (
-        <GroupEditor components={components} initial={profile?.groups ?? studio?.groups ?? null} busy={busy}
+        <GroupEditor components={components} initial={profile?.groups ?? selection?.groups ?? null} busy={busy}
           onCompute={(groups) => ask(groups)} onCancel={() => setEditing(false)} />
       )}
     </Sheet>

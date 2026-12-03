@@ -1,50 +1,168 @@
-// The Quantum handoff of stage 4.5 and Quantum Studio's receipt for it, as the run detail carries it.
+import type { Finding } from './run';
 
-export type QuantumStage = 'IMPORTED' | 'REVIEWED' | 'OPTIMIZED' | 'REJECTED' | 'ROUND_STARTED';
+// Stage 4.5, quantum identification (src/steps/11-quantum/contract.ts, src/pipeline/quantum-proposal.ts,
+// src/pipeline/quantum-run.ts), as GET/POST /api/cases/:case/runs/:run/quantum… return it. Only the fields
+// the screens read are mirrored.
 
-/** src/pipeline/quantum-handoff.ts: the latest package of the run and what Quantum Studio reported for it. */
-export interface QuantumStatus {
-  handoff: { handoffId: string; revision: number; reviewId: string; packageSha256: string; bytes: number; sentAt: string; artefactPath: string } | null;
-  receipt: {
-    handoff_id: string;
-    package_sha256?: string | null;
-    stage: QuantumStage;
-    /** Quantum review round; step 6 loops back to step 2 with the reviewer's feedback. */
-    round?: number | null;
-    updated_at: string;
-    events: { stage: QuantumStage; at: string; reason?: string | null; actor?: string; round?: number | null }[];
-    reason?: string;
-    review?: { actor: string; decision: string; recorded_at: string; approved_quality_count?: number; deferred_quality_count?: number } | null;
-    optimizer?: {
-      candidates: number; feasible_found?: number | null; pareto?: number | null; recommended_candidate?: string | null;
-      search_status?: string | null; backend?: string | null; groups?: string[][] | null;
-      round?: number; leader_origin?: 'SOLVER' | 'LLM' | 'BOTH'; llm_valid?: number; llm_agrees_with_leader?: boolean; cross_quantum_sync?: string[];
-      options?: QuantumOption[]; tied_with_leader?: number; quantum_count?: QuantumCount;
-    } | null;
+/** ISO/IEC 25010:2023 product quality characteristics. */
+export const ISO25010 = [
+  'Functional suitability', 'Performance efficiency', 'Compatibility', 'Interaction capability',
+  'Reliability', 'Security', 'Maintainability', 'Flexibility', 'Safety',
+] as const;
+export type Iso25010 = (typeof ISO25010)[number];
+
+export const EDGE_MODES = ['SYNC', 'ASYNC', 'UNKNOWN'] as const;
+export type EdgeMode = (typeof EDGE_MODES)[number];
+export type OptionLabel = 'A' | 'B' | 'C';
+
+export interface QuantumComponent { id: string; name: string }
+
+export interface ProposalEdge {
+  id: string;
+  source: string;
+  target: string;
+  capability: string;
+  /** The relationship's mode in the DACN model (sync, async, unknown). */
+  dacnMode: string;
+  sourceRequirementIds: string[];
+  basis: string;
+  rationale: string | null;
+  /** The mode the solver uses this round. */
+  mode: EdgeMode;
+}
+
+export interface ProposalStore {
+  id: string;
+  name: string;
+  members: string[];
+  /** Step 2 policy: keep_shared, splittable or unknown. */
+  dacnPolicy: string;
+  policyReason: string | null;
+  proposedPolicy: 'KEEP_SHARED' | 'SPLITTABLE';
+  /** Confirmed by the reviewer as a hard KEEP_SHARED rule. */
+  keepShared: boolean;
+}
+
+export interface ProposalLabel {
+  characteristicId: string;
+  quality: string;
+  name: string;
+  iso: Iso25010 | null;
+  componentIds: string[];
+  apply: boolean;
+}
+
+export interface KeepApartPair { left: string; right: string; basis: string }
+
+export interface QuantumRequirement { id: string; kind: 'FR' | 'NFR' | 'CONSTRAINT'; text: string; componentIds: string[] }
+
+/** The prefill of a round, and the reviewed state a recorded round keeps. */
+export interface QuantumProposal {
+  revision: number;
+  components: QuantumComponent[];
+  externalSystems: QuantumComponent[];
+  edges: ProposalEdge[];
+  stores: ProposalStore[];
+  labels: ProposalLabel[];
+  keepApart: KeepApartPair[];
+  requirements: QuantumRequirement[];
+  notes: string[];
+}
+
+/** POST .../quantum/rounds. */
+export interface RoundReviewBody {
+  modes?: Record<string, EdgeMode>;
+  labels?: { characteristicId: string; iso: Iso25010 | null; componentIds: string[]; apply: boolean }[];
+  keepShared?: Record<string, boolean>;
+  keepApart?: KeepApartPair[];
+  actor: string;
+  rationale: string;
+}
+
+export interface AxisVector { syncCross: number; dataSplit: number; asyncShared: number; characteristicSpread: number; characteristicMix: number }
+
+export type Origin = 'SOLVER' | 'LLM' | 'BOTH';
+
+export interface TopOption {
+  rank: number; id: string; origin: Origin; pareto: boolean;
+  groups: string[][]; groupNames: string[][]; score: number; vector: AxisVector;
+  rationale: string | null; tradeoff: string | null;
+}
+
+export interface Leader { id: string; k: number; groups: string[][]; groupNames: string[][]; score: number; origin: Origin }
+
+export interface CountCriterion { ruleId: string; assessment: string; evidenceIds: string[] }
+
+export interface CountProposal { llmCount: number; guardedCount: number; guardReason: string; criteria: CountCriterion[]; rationale: string; checks: string[] }
+
+export interface CountOption {
+  option: OptionLabel; k: number; id: string; groups: string[][]; groupNames: string[][]; score: number; vector: AxisVector;
+  status: string; sources: string[]; guardOk: boolean; llmRationale: string | null; criteria: CountCriterion[]; checks: string[]; tradeoff: string;
+}
+
+export interface SearchStatus {
+  backend: 'EXHAUSTIVE' | 'EXHAUSTIVE_BLOCKS' | 'BOUNDED_SEARCH';
+  status: 'OPTIMAL' | 'FEASIBLE' | 'INFEASIBLE';
+  completeFeasibleSet: boolean;
+  optimalityProven: boolean;
+  blocks: number;
+  budgetExhausted?: boolean;
+}
+
+export interface GuardResult {
+  groups: string[][];
+  k: number;
+  checkedAt: string;
+  digest: string;
+  status: 'PASSED' | 'PASSED_WITH_WARNINGS' | 'BLOCKED';
+  blocking: string[];
+  warnings: string[];
+  score?: number;
+  vector?: AxisVector;
+  baseOption?: OptionLabel | null;
+  modified?: boolean;
+  deltaVsBase?: string[];
+}
+
+export interface QuantumSelection {
+  id: string; option: OptionLabel | null; modified: boolean; groups: string[][]; k: number; score: number; vector: AxisVector;
+  guardStatus: 'PASSED' | 'PASSED_WITH_WARNINGS'; guardWarnings: string[]; actor: string; rationale: string; recordedAt: string; round: number;
+}
+
+export type Recheck = null | { status: 'CURRENT'; guard: null } | { status: 'STALE'; guard: GuardResult };
+
+export interface RoundView {
+  round: number;
+  startedAt: string | null;
+  /** The feedback that started this round; null for round 1. */
+  feedback: string | null;
+  review: { review: RoundReviewBody; state: QuantumProposal; recordedAt: string } | null;
+  problem: { digest: string; findings: Finding[] } | null;
+  analysis: {
+    search: SearchStatus;
+    enumerated: number | null;
+    feasibleCount: number | null;
+    frontierSize: number;
+    conflicts: { text: string }[];
+    findings: Finding[];
   } | null;
-  receiptError: string | null;
-  shaMatches: boolean | null;
+  options: { top: TopOption[]; leader: Leader | null; tiedWithLeader: number } | null;
+  partitions: { summary: { solverCandidates: number; llmProposed: number; llmValid: number; agreements: string[]; llmOnly: string[]; llmAgreesWithLeader: boolean }; findings: Finding[]; at: string } | null;
+  count: { record: { proposals: CountProposal[] }; options: CountOption[]; leaderCount: number; findings: Finding[]; at: string } | null;
+  guard: GuardResult | null;
 }
 
-/** One candidate grouping that Quantum Studio returns for the package (receipt `optimizer.options`). */
-export interface QuantumOption {
-  rank: number; id: string; origin: 'SOLVER' | 'LLM' | 'BOTH'; pareto: boolean;
-  groups: string[][]; group_names?: string[][]; score: number;
-  vector: { sync_cross: number; data_split: number; async_shared: number; characteristic_spread: number; characteristic_mix: number };
-  rationale?: string | null; tradeoff?: string | null;
+export interface QuantumStatus {
+  revision: number | null;
+  accepted: boolean;
+  /** Why nothing can be done yet; null when the current round can go on. */
+  reason: string | null;
+  maxRounds: number;
+  currentRound: number;
+  proposal: QuantumProposal | null;
+  rounds: RoundView[];
+  selection: QuantumSelection | null;
+  recheck: Recheck;
 }
 
-/** Studio step 6a: LLM count proposals (Chapter 4 rules) → guard → three options → the reviewer's guarded choice. */
-export interface QuantumCount {
-  model?: string;
-  /** Parts of the receipt's count that were not readable and were left out (src/pipeline/quantum-handoff.ts readQuantumCount). */
-  dropped?: string[];
-  proposals: { llm_count: number; guarded_count: number; guard_reason: string; rationale: string; checks: string[];
-    criteria: { rule_id: string; assessment: string; evidence_ids: string[] }[] }[];
-  options: { option: 'A' | 'B' | 'C'; k: number; id: string; groups: string[][]; group_names?: string[][]; score: number;
-    vector: QuantumOption['vector']; sources: string[]; guard_ok?: boolean; tradeoff: string; llm_rationale?: string | null }[];
-  selection?: { option: 'A' | 'B' | 'C' | null; modified: boolean; groups: string[][]; k: number; score: number;
-    vector: QuantumOption['vector']; guard_status: 'PASSED' | 'PASSED_WITH_WARNINGS'; guard_warnings: string[]; actor: string;
-    rationale: string; recorded_at: string; state: 'CONFIRMED' | 'STALE';
-    recheck_status?: 'PASSED' | 'PASSED_WITH_WARNINGS' | 'BLOCKED'; recheck_findings?: string[] };
-}
+export interface GuardResponse { guard: GuardResult; findings: Finding[]; status: QuantumStatus }
