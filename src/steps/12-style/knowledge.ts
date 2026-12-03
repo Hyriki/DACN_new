@@ -10,6 +10,9 @@ import { STYLES, type Style } from './contract.js';
 
 export const KNOWLEDGE_DIR = fileURLToPath(new URL('../../../knowledge/style-selection/', import.meta.url));
 
+/** source_id of the book's star table (01_book). Model A rows with this source repeat the book and are skipped. */
+export const BOOK_SOURCE_ID = 'FSA1_2020';
+
 export const BOOK_ROWS = [
   'deployability', 'elasticity', 'evolutionary', 'fault_tolerance', 'modularity', 'overall_cost',
   'performance', 'reliability', 'scalability', 'simplicity', 'testability',
@@ -220,7 +223,8 @@ export function loadKnowledge(dir: string = KNOWLEDGE_DIR): Knowledge {
   for (const r of readCsv(dir, '02_model_A/model_A_style_quality.csv')) {
     const m = params.mModelA[r.status ?? '']; // UNKNOWN rows are skipped
     const style = r.style ?? '';
-    if (m === undefined || !isStyle(style)) continue;
+    // Rows copied from the book's own star table (D1) are the book channel again: count that source once.
+    if (m === undefined || !isStyle(style) || r.source_id === BOOK_SOURCE_ID) continue;
     for (const [c, share] of canon(r.quality_attribute ?? '')) {
       staticItems.push({ source: 'model_A', ref: `${r.source_id}:${r.quality_attribute}=${r.rating}`, style, char: c, x: Number(r.x_norm), m: m * share });
     }

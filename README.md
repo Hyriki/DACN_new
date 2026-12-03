@@ -228,7 +228,7 @@ What the parity covers, and what it does not:
 | Bundles: Q, B, coherence, distinct L2 styles | L2-V review cards and answers, and the architect's decision |
 
 The engine is not in this repo: it lives in the stage's deliverables (`style_selection/engine`). The fixture was
-produced with `l2_bundle.py` sha256 `e18717207be1…` and `s3_pooling.py` sha256 `e1ac29b501c3…`, reading this repo's
+produced with `l2_bundle.py` sha256 `e18717207be1…` and `s3_pooling.py` sha256 `7396200b0ea5…`, reading this repo's
 `knowledge/style-selection/` rather than the engine's own copy of the data, and rerunning
 `knowledge/style-selection/parity/parity_oracle.py <engine dir> cases.json 60 20261202` reproduces it byte for byte.
 
