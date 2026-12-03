@@ -31,7 +31,9 @@ export function ReviewCards({ rec, saved, groups, names, style }: Props) {
   const busy = style.busy === 'answers' || style.running;
 
   if (cards.length === 0) {
-    return <Sheet strip={['Review cards (L2-V)', 'none']}><p className="m-0 px-3.5 py-3 text-ink-2">No review cards: with one quantum the system style is the quantum's style.</p></Sheet>;
+    const why = rec.state === 'INCOMPATIBLE' ? 'the result is INCOMPATIBLE, so no L2 style was chosen to check.'
+      : rec.bundles.every((b) => b.quanta.length <= 1) ? "with one quantum the system style is the quantum's style." : 'no quantum has an L2 choice to check.';
+    return <Sheet strip={['Review cards (L2-V)', 'none']}><p className="m-0 px-3.5 py-3 text-ink-2">No review cards: {why}</p></Sheet>;
   }
 
   return (
