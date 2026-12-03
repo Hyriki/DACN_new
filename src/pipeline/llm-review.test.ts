@@ -2,15 +2,16 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { loadConfig } from '../llm/config.js';
+import { loadConfig, providerKind } from '../llm/config.js';
 import { toProviderSchema } from '../llm/schema.js';
 import type { StructuredCall, StructuredResult } from '../llm/structured.js';
 import { MemoryRunStore } from '../store/memory-run-store.js';
 import { runOf } from '../store/run-store.js';
 import { deterministicPrechecks } from './llm-review-guard.js';
-import { LlmReviewBlocked, runLlmReview } from './llm-review.js';
+import { contextTokensFromEnv, DEFAULT_REMOTE_CONTEXT_TOKENS, LlmReviewBlocked, runLlmReview } from './llm-review.js';
 
 const config = loadConfig({ LLM_BASE_URL: 'http://127.0.0.1:11434/v1', LLM_API_KEY: 'ollama', LLM_MODEL: 'qwen3:4b' });
+const cloud = loadConfig({ LLM_BASE_URL: 'https://api.anthropic.com/v1', LLM_API_KEY: 'key', LLM_MODEL: 'claude-opus-5-5' });
 const usage = { promptTokens: 3000, completionTokens: 20, totalTokens: 3020, reasoningTokens: null, cachedTokens: null };
 const reply = (data: unknown): StructuredResult => ({ ok: true, data: data as Record<string, unknown>, findings: [], usage, latencyMs: 10, attempts: 1, cached: false });
 
@@ -71,7 +72,7 @@ describe('runLlmReview loop', () => {
 
     expect(model.calls).toHaveLength(2);
     expect(model.calls[0]!.useCache).toBe(false);
-    expect(model.calls[0]!.messages[0]!.content).toContain('ID requirement hợp lệ duy nhất: R1, R2, R3, R4, R5');
+    expect(model.calls[0]!.messages[0]!.content).toContain('The only valid requirement IDs: R1, R2, R3, R4, R5');
     const second = model.calls[1]!.messages;
     expect(second.map((m) => m.role)).toEqual(['system', 'user', 'assistant', 'user']);
     expect(second[3]!.content).toContain('FR-01');
@@ -209,9 +210,111 @@ describe('review input guard', () => {
     expect(artifact.loop.iterations[0]!.attempts).toBe(2);
   });
 
+  it('keeps a cloud answer whose prompt is larger than the 16k local default, and runs later rounds', async () => {
+    const run = await setup();
+    const big = { ...usage, promptTokens: 16_500 };
+    const model = scripted({ ...reply(wrong), usage: big }, { ...reply(fixed), usage: big });
+    const artifact = await runLlmReview({ root, run, revision: 2, config: cloud, callStructured: model.fn });
+    expect(model.calls).toHaveLength(2);
+    expect(artifact).toMatchObject({ status: 'PROPOSED', provenance: 'LLM_PROPOSAL' });
+    expect(artifact.loop).toMatchObject({ stopReason: 'converged', selectedIteration: 2 });
+    expect(artifact.loop.iterations.flatMap((i) => i.issues.map((issue) => issue.code))).not.toContain('REVIEW-PROMPT-CUT');
+    expect(artifact.inputGuard.flags.some((f) => f.code === 'INPUT-TOO-LARGE')).toBe(false);
+    expect(artifact.inputGuard.budgetTokens).toBeGreaterThan(100_000);
+  });
+
+  it('names the local server, not Ollama, when another local server fills the window', async () => {
+    const run = await setup();
+    const local = loadConfig({ LLM_BASE_URL: 'http://localhost:1234/v1', LLM_API_KEY: 'x', LLM_MODEL: 'qwen3-4b' });
+    const model = scripted({ ...reply(fixed), usage: { ...usage, promptTokens: 16_000 } });
+    const artifact = await runLlmReview({ root, run, revision: 2, config: local, callStructured: model.fn });
+    expect(artifact.loop.iterations[0]!.issues[0]!.code).toBe('REVIEW-PROMPT-CUT');
+    const flag = artifact.inputGuard.flags.find((f) => f.code === 'INPUT-TOO-LARGE')!;
+    expect(flag.message).toContain("local server's context length");
+    expect(flag.message).not.toContain('OLLAMA');
+  });
+
   it('rejects a revision that is not the current model', async () => {
     const run = await setup();
     await expect(runLlmReview({ root, run, revision: 1, config, callStructured: scripted(reply(fixed)).fn })).rejects.toThrow('not the current component model');
+  });
+});
+
+describe('review of a later revision', () => {
+  it('reviews the mapping, interactions and characteristics of the requested revision, as the handoff sends them', async () => {
+    const run = await setup(undefined, 1);
+    const mappingOf = (id: string) => ({ mappings: [{ id, target: { requirementId: 'R1', criterionIndex: null }, status: 'covered', componentIds: ['C1'] }] });
+    await run.writeJson('4-mapping/output.json', mappingOf('M-REV0'));
+    await run.writeJson('7-restructure/rev-0/output.json', { mapping: mappingOf('M-REV1') });
+    for (const rev of [0, 1]) {
+      await run.writeJson(`5-interactions/rev-${rev}/output.json`, { relationships: [], scenarios: [{ id: `S-REV${rev}` }], concerns: [] });
+      await run.writeJson(`6-characteristics/rev-${rev}/output.json`, { characteristics: [{ id: `Q-REV${rev}`, componentIds: ['C1'] }], proposals: [] });
+    }
+    const model = scripted(reply(fixed));
+    await runLlmReview({ root, run, revision: 1, config, callStructured: model.fn });
+    const prompt = model.calls[0]!.messages[1]!.content;
+    for (const id of ['M-REV1', 'S-REV1', 'Q-REV1']) expect(prompt).toContain(id);
+    for (const id of ['M-REV0', 'S-REV0', 'Q-REV0']) expect(prompt).not.toContain(id);
+  });
+});
+
+describe('clarification context', () => {
+  it('sends the Solution Architect answers and the assumed answers of open questions, and says how to read them', async () => {
+    const run = await setup(undefined, 1);
+    await run.writeJson('model.json', {
+      revision: 1,
+      components: [{ id: 'C1', name: 'Booking', responsibilities: [
+        { id: 'C1.R1', text: 'Only the patient cancels their own booking.', sourceRequirementIds: ['R2'], basis: 'explicit' },
+        { id: 'C1.R2', text: 'Bookings are confirmed at once.', sourceRequirementIds: ['R1'], basis: 'unknown' },
+      ] }],
+      relationships: [],
+      openQuestions: [{ id: 'I2', requirementIds: ['R1'], question: 'How is a booking confirmed?', assumedAnswer: 'At once, automatically.',
+        neededBy: 'component_modelling', componentIds: ['C1'], responsibilityIds: ['C1.R2'], relationshipIds: [] }],
+    });
+    await run.writeJson('2-workflows/input.json', {
+      input: {}, assumed: [],
+      answered: [{ question: 'Who may cancel?', requirementIds: ['R2'], answer: 'Only the patient, their own booking.' }],
+    });
+    const model = scripted(reply(fixed));
+    await runLlmReview({ root, run, revision: 1, config, callStructured: model.fn });
+    const pkg = JSON.parse(model.calls[0]!.messages[1]!.content);
+    expect(pkg.clarifications).toEqual({
+      answered: [{ question: 'Who may cancel?', requirementIds: ['R2'], answer: 'Only the patient, their own booking.' }],
+      open_questions: [{ id: 'I2', requirementIds: ['R1'], question: 'How is a booking confirmed?', assumedAnswer: 'At once, automatically.',
+        responsibilityIds: ['C1.R2'], relationshipIds: [] }],
+    });
+    const system = model.calls[0]!.messages[0]!.content;
+    expect(system).toContain('clarifications.answered');
+    expect(system).toContain('assumedAnswer');
+  });
+
+  it('sends empty clarification lists when the run has neither answers nor open questions', async () => {
+    const run = await setup();
+    const model = scripted(reply(fixed));
+    await runLlmReview({ root, run, revision: 2, config, callStructured: model.fn });
+    expect(JSON.parse(model.calls[0]!.messages[1]!.content).clarifications).toEqual({ answered: [], open_questions: [] });
+  });
+});
+
+describe('provider kind and context window', () => {
+  it('tells Ollama, other local servers and cloud providers apart by the base URL', () => {
+    expect(providerKind('http://127.0.0.1:11434/v1')).toBe('ollama');
+    expect(providerKind('http://gpu-box:11434/v1')).toBe('ollama');
+    expect(providerKind('http://ollama:8080/v1')).toBe('ollama');
+    expect(providerKind('https://proxy.example.org/ollama/v1')).toBe('ollama');
+    expect(providerKind('http://localhost:1234/v1')).toBe('local');
+    expect(providerKind('http://192.168.1.20:8000/v1')).toBe('local');
+    expect(providerKind('http://[::1]:8000/v1')).toBe('local');
+    expect(providerKind('https://api.anthropic.com/v1')).toBe('remote');
+    expect(providerKind('https://api.moonshot.ai/v1')).toBe('remote');
+  });
+
+  it('uses LLM_CONTEXT_TOKENS for every provider and a large default for cloud providers only', () => {
+    expect(contextTokensFromEnv('ollama', {})).toBe(16_384);
+    expect(contextTokensFromEnv('local', {})).toBe(16_384);
+    expect(contextTokensFromEnv('remote', {})).toBe(DEFAULT_REMOTE_CONTEXT_TOKENS);
+    expect(contextTokensFromEnv('remote', { LLM_CONTEXT_TOKENS: '32000' })).toBe(32_000);
+    expect(contextTokensFromEnv('ollama', { LLM_CONTEXT_TOKENS: '32768' })).toBe(32_768);
   });
 });
 

@@ -130,11 +130,38 @@ describe('quantum handoff through the shared folder', () => {
     writeFileSync(path, JSON.stringify(receipt));
     expect((await quantumStatus('/unused', run, dir)).receipt?.optimizer?.quantum_count).toMatchObject({
       options: [{ option: 'A' }, { option: 'B', k: 2 }], selection: { option: 'B', modified: true, state: 'STALE' } });
-    // A choice the guard blocked can never be recorded as chosen.
-    writeFileSync(path, JSON.stringify({ ...receipt, optimizer: { ...receipt.optimizer, quantum_count: { ...count, selection: { ...count.selection, guard_status: 'BLOCKED' } } } }));
-    const kept = await quantumStatus('/unused', run, dir);
-    expect(kept.receiptError).toBeNull();
-    expect(kept.receipt?.optimizer?.quantum_count).toBeUndefined();
+    expect((await quantumStatus('/unused', run, dir)).receipt?.optimizer?.quantum_count?.dropped).toBeUndefined();
+    const read = async (quantum_count: unknown) => {
+      writeFileSync(path, JSON.stringify({ ...receipt, optimizer: { ...receipt.optimizer, quantum_count } }));
+      const status = await quantumStatus('/unused', run, dir);
+      expect(status.receiptError).toBeNull();
+      return status.receipt?.optimizer?.quantum_count;
+    };
+
+    // Text an LLM wrote too long is cut with a visible marker, not a reason to drop the count.
+    const long = 'x'.repeat(401);
+    const clipped = await read({ ...count, proposals: [{ ...count.proposals[0], rationale: long }], options: [{ ...count.options[0], tradeoff: long }, count.options[1]] });
+    expect(clipped?.proposals[0]?.rationale).toBe(`${'x'.repeat(399)}…`);
+    expect(clipped?.options[0]?.tradeoff).toHaveLength(400);
+    expect(clipped?.selection).toMatchObject({ option: 'B' });
+    expect(clipped?.dropped).toBeUndefined();
+
+    // A choice the guard blocked can never be shown as chosen; only the selection goes, with a line saying why.
+    const blocked = await read({ ...count, selection: { ...count.selection, guard_status: 'BLOCKED' } });
+    expect(blocked).toMatchObject({ options: [{ option: 'A' }, { option: 'B' }], proposals: [{ llm_count: 3 }] });
+    expect(blocked?.selection).toBeUndefined();
+    expect(blocked?.dropped).toEqual([expect.stringContaining('not passed by the guard (BLOCKED)')]);
+
+    // One malformed option or criterion is dropped alone and listed.
+    const partial = await read({ ...count, options: [{ ...count.options[0], vector: 'bad' }, count.options[1]],
+      proposals: [{ ...count.proposals[0], criteria: [{ rule_id: 7 }, ...count.proposals[0]!.criteria] }] });
+    expect(partial?.options?.map((o) => o.option)).toEqual(['B']);
+    expect(partial?.proposals[0]?.criteria).toHaveLength(1);
+    expect(partial?.dropped).toEqual([expect.stringContaining('Criterion 1 of proposal k=3'), expect.stringContaining('Option 1')]);
+
+    // A count whose outer shape is wrong is replaced by an empty one that says so; the receipt is kept.
+    const broken = await read({ ...count, options: 'bad' });
+    expect(broken).toEqual({ proposals: [], options: [], dropped: [expect.stringContaining('unexpected shape at options')] });
   });
 
   it('uses <repo>/.runtime/quantum-handoff unless QUANTUM_HANDOFF_DIR is set', () => {

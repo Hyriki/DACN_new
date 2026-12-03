@@ -8,7 +8,7 @@ export interface StageMeta {
   name: string;
   short: string;
   released: boolean;
-  /** Implemented in the local DACN + Quantum demo, without claiming report-stage completion. */
+  /** Not released, but its screens already work (local DACN + Quantum demo): reachable, drawn with the lock and 'preview'. */
   integrated?: boolean;
   steps: StepKey[];
   /** The diagram the stage hands over, when it draws one. */

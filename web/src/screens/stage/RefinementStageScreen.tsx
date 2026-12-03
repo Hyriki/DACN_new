@@ -8,6 +8,7 @@ import { Button, cx, Empty, PageHead, Sheet, Spinner } from '../../ui';
 import { Canvas } from '../8-9-result/Canvas';
 import { ReviewCard } from '../8-9-result/ReviewCard';
 import { LlmReviewPanel } from './LlmReviewPanel';
+import { NotReleased } from './NotReleased';
 
 // Stage 4.4 one step at a time: (1) the advisory LLM review, (2) the Human Review decision.
 // The next step's controls appear when the one before has a record; nothing else is on screen.
@@ -46,7 +47,7 @@ export function RefinementStageScreen({ step }: { step?: RefinementSubstepKey })
 
   return (
     <Scroll>
-      <PageHead tag={`Stage 4.4 · Refinement · ${index + 1}/2 · rev ${model.revision}`} title={meta.title}
+      <PageHead tag={`Stage 4.4 · Refinement · ${index + 1}/2 · rev ${model.revision}`} title={meta.title} right={<NotReleased preview />}
         lead={current === 'llm'
           ? 'The local model reads the requirements and the model; code checks every answer and sends the problems back for another round. Advisory only.'
           : 'Look at the diagram and the model’s findings, then decide. Only an accepted revision can go to Quantum.'} />

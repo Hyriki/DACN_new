@@ -169,6 +169,14 @@ const ReceiptEvent = z.object({
   round: ROUND.nullable().optional(),
 }).passthrough();
 
+/** Free text written by an LLM or a reviewer in Studio: longer than `max` is cut and ends in "…", never rejected. */
+export function clipped(max: number) {
+  return z.string().transform((text) => {
+    const chars = Array.from(text);
+    return chars.length > max ? `${chars.slice(0, max - 1).join('')}…` : text;
+  });
+}
+
 /** One candidate grouping Quantum returns for the package (ranked frontier first). */
 export const QuantumOption = z.object({
   rank: z.number().int().min(1).max(50),
@@ -180,8 +188,8 @@ export const QuantumOption = z.object({
   score: z.number().int(),
   vector: z.object({ sync_cross: z.number().int(), data_split: z.number().int(), async_shared: z.number().int(),
     characteristic_spread: z.number().int(), characteristic_mix: z.number().int() }),
-  rationale: z.string().max(400).nullable().optional(),
-  tradeoff: z.string().max(400).nullable().optional(),
+  rationale: clipped(400).nullable().optional(),
+  tradeoff: clipped(400).nullable().optional(),
 });
 export type QuantumOption = z.infer<typeof QuantumOption>;
 
@@ -189,31 +197,78 @@ const Vector = z.object({ sync_cross: z.number().int(), data_split: z.number().i
   characteristic_spread: z.number().int(), characteristic_mix: z.number().int() });
 
 const Groups = z.array(z.array(z.string().max(120)).max(60)).max(60);
-const Criterion = z.object({ rule_id: z.string().max(40), assessment: z.string().max(240), evidence_ids: z.array(z.string().max(80)).max(10) });
+const Criterion = z.object({ rule_id: z.string().max(40), assessment: clipped(240), evidence_ids: z.array(z.string().max(80)).max(10) });
+const CountProposal = z.object({
+  llm_count: z.number().int().min(1).max(50), guarded_count: z.number().int().min(1).max(50),
+  guard_reason: clipped(400), rationale: clipped(400), checks: z.array(clipped(400)).max(6),
+  criteria: z.array(z.unknown()).max(5),
+});
+const CountOption = z.object({
+  option: z.enum(['A', 'B', 'C']), k: z.number().int().min(1).max(50), id: z.string().max(80),
+  groups: Groups, group_names: Groups.optional(), score: z.number().int(), vector: Vector,
+  sources: z.array(z.string().max(120)).max(8), guard_ok: z.boolean().optional(), tradeoff: clipped(400), llm_rationale: clipped(400).nullable().optional(),
+});
+const GUARD_PASSED = ['PASSED', 'PASSED_WITH_WARNINGS'] as const;
+/** A choice the guard blocked can never be shown as chosen: it fails here and only the selection is dropped. */
+const CountSelection = z.object({
+  option: z.enum(['A', 'B', 'C']).nullable(), modified: z.boolean(), groups: Groups, k: z.number().int().min(1).max(50),
+  score: z.number().int(), vector: Vector, guard_status: z.enum(GUARD_PASSED),
+  guard_warnings: z.array(clipped(400)).max(60), actor: z.string().max(100), rationale: clipped(1000),
+  recorded_at: z.string().max(64), state: z.enum(['CONFIRMED', 'STALE']),
+  recheck_status: z.enum(['PASSED', 'PASSED_WITH_WARNINGS', 'BLOCKED']).optional(), recheck_findings: z.array(clipped(400)).max(8).optional(),
+});
+const CountShell = z.object({
+  model: z.string().max(80).optional(),
+  proposals: z.array(z.unknown()).max(4),
+  options: z.array(z.unknown()).max(3),
+  selection: z.unknown().optional(),
+}).passthrough();
+
+export interface QuantumCount extends Record<string, unknown> {
+  model?: string;
+  proposals: (Omit<z.infer<typeof CountProposal>, 'criteria'> & { criteria: z.infer<typeof Criterion>[] })[];
+  options: z.infer<typeof CountOption>[];
+  selection?: z.infer<typeof CountSelection>;
+  /** What was in the receipt but could not be read, one line each, for the UI to show; absent when nothing was dropped. */
+  dropped?: string[];
+}
+
+const where = (error: z.ZodError) => error.issues[0]?.path.join('.') || 'top level';
+
+/** Keeps the items that parse; each one that does not becomes a line in `dropped`. */
+function readable<T>(items: unknown[], schema: z.ZodType<T>, label: (index: number) => string, dropped: string[]): T[] {
+  return items.flatMap((item, index) => {
+    const parsed = schema.safeParse(item);
+    if (parsed.success) return [parsed.data];
+    dropped.push(`${label(index)} has an unexpected shape at ${where(parsed.error)}; not shown.`);
+    return [];
+  });
+}
 
 /** Studio step 6a: the LLM proposes 2–4 quantum counts on the Chapter 4 rules, a guard caps each against the SYNC
- *  clusters, code keeps three options, the reviewer picks one (optionally edited) after the guard re-verified it. */
-export const QuantumCount = z.object({
-  model: z.string().max(80).optional(),
-  proposals: z.array(z.object({
-    llm_count: z.number().int().min(1).max(50), guarded_count: z.number().int().min(1).max(50),
-    guard_reason: z.string().max(400), rationale: z.string().max(400), checks: z.array(z.string().max(400)).max(6),
-    criteria: z.array(Criterion).max(5),
-  })).max(4),
-  options: z.array(z.object({
-    option: z.enum(['A', 'B', 'C']), k: z.number().int().min(1).max(50), id: z.string().max(80),
-    groups: Groups, group_names: Groups.optional(), score: z.number().int(), vector: Vector,
-    sources: z.array(z.string().max(120)).max(8), guard_ok: z.boolean().optional(), tradeoff: z.string().max(400), llm_rationale: z.string().max(400).nullable().optional(),
-  })).max(3),
-  selection: z.object({
-    option: z.enum(['A', 'B', 'C']).nullable(), modified: z.boolean(), groups: Groups, k: z.number().int().min(1).max(50),
-    score: z.number().int(), vector: Vector, guard_status: z.enum(['PASSED', 'PASSED_WITH_WARNINGS']),
-    guard_warnings: z.array(z.string().max(400)).max(60), actor: z.string().max(100), rationale: z.string().max(1000),
-    recorded_at: z.string().max(64), state: z.enum(['CONFIRMED', 'STALE']),
-    recheck_status: z.enum(['PASSED', 'PASSED_WITH_WARNINGS', 'BLOCKED']).optional(), recheck_findings: z.array(z.string().max(400)).max(8).optional(),
-  }).optional(),
-}).passthrough();
-export type QuantumCount = z.infer<typeof QuantumCount>;
+ *  clusters, code keeps three options, the reviewer picks one (optionally edited) after the guard re-verified it.
+ *  Read item by item: a malformed proposal, option, criterion or selection is dropped alone and listed in `dropped`;
+ *  only a count whose outer shape is wrong is replaced by an empty one that says so. */
+export function readQuantumCount(raw: unknown): QuantumCount | undefined {
+  if (raw === undefined || raw === null) return undefined;
+  const shell = CountShell.safeParse(raw);
+  if (!shell.success) return { proposals: [], options: [], dropped: [`The quantum count has an unexpected shape at ${where(shell.error)}; not shown.`] };
+  const dropped: string[] = [];
+  const { selection: rawSelection, dropped: _fromStudio, ...rest } = shell.data;
+  const proposals = readable(shell.data.proposals, CountProposal, (i) => `LLM proposal ${i + 1}`, dropped)
+    .map((proposal) => ({ ...proposal, criteria: readable(proposal.criteria, Criterion, (i) => `Criterion ${i + 1} of proposal k=${proposal.llm_count}`, dropped) }));
+  const options = readable(shell.data.options, CountOption, (i) => `Option ${i + 1}`, dropped);
+  let selection: z.infer<typeof CountSelection> | undefined;
+  if (rawSelection !== undefined && rawSelection !== null) {
+    const parsed = CountSelection.safeParse(rawSelection);
+    const status = (rawSelection as { guard_status?: unknown }).guard_status;
+    if (parsed.success) selection = parsed.data;
+    else if (typeof status === 'string' && !(GUARD_PASSED as readonly string[]).includes(status)) {
+      dropped.push(`The reviewer's choice was not passed by the guard (${status.slice(0, 40)}); not shown as chosen.`);
+    } else dropped.push(`The reviewer's choice has an unexpected shape at ${where(parsed.error)}; not shown.`);
+  }
+  return { ...rest, proposals, options, ...(selection ? { selection } : {}), ...(dropped.length ? { dropped } : {}) };
+}
 
 export const Receipt = z.object({
   handoff_id: z.string().regex(HANDOFF_ID),
@@ -234,8 +289,8 @@ export const Receipt = z.object({
     options: z.array(QuantumOption).max(10).optional().catch(undefined),
     /** Ranked candidates with the leader's exact cost vector: >1 means the leader is only the tie-break. */
     tied_with_leader: z.number().int().nonnegative().optional().catch(undefined),
-    /** Quantum count decided in Studio step 6a; malformed → dropped, the receipt is kept. */
-    quantum_count: QuantumCount.optional().catch(undefined),
+    /** Quantum count decided in Studio step 6a; read item by item (readQuantumCount), the receipt is always kept. */
+    quantum_count: z.unknown().optional().transform(readQuantumCount),
   }).passthrough().nullable().optional(),
 }).passthrough();
 export type Receipt = z.infer<typeof Receipt>;

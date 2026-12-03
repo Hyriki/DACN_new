@@ -73,3 +73,22 @@ export function loadConfigFromProcess(): LlmConfig {
   if (existsSync('.env')) process.loadEnvFile('.env');
   return loadConfig(process.env);
 }
+
+/**
+ * Where the endpoint runs, derived from LLM_BASE_URL. ollama: Ollama's port 11434 or "ollama" in the
+ * host or path; it cuts a prompt longer than its context window without an error. local: another
+ * server on this machine or a private network (LM Studio, llama.cpp), usually with a small window.
+ * remote: a cloud provider, which answers an over-long prompt with an error and has a large window.
+ */
+export type ProviderKind = 'ollama' | 'local' | 'remote';
+
+export function providerKind(baseUrl: string): ProviderKind {
+  let url: URL;
+  try { url = new URL(baseUrl); } catch { return 'remote'; }
+  const host = url.hostname.toLowerCase().replace(/^\[|\]$/g, '');
+  if (url.port === '11434' || host.includes('ollama') || /(^|\/)ollama(\/|$)/i.test(url.pathname)) return 'ollama';
+  const local = host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.local') || host === 'host.docker.internal'
+    || host === '::1' || host === '0.0.0.0' || /^127\./.test(host) || /^10\./.test(host) || /^192\.168\./.test(host)
+    || /^172\.(1[6-9]|2\d|3[01])\./.test(host) || /^f[cd][0-9a-f]{2}:/.test(host);
+  return local ? 'local' : 'remote';
+}

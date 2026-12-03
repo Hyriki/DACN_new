@@ -14,3 +14,4 @@ export { Cells, Empty, Sheet, type Cell } from './Sheet';
 export { StackBar, type BarPart } from './StackBar';
 export { Tabs, type Tab } from './Tabs';
 export { useMore } from './useMore';
+export { usePolling } from './usePolling';

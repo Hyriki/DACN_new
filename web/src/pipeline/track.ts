@@ -1,15 +1,15 @@
 import type { RunDetail } from '../api/types';
-import { quantumProgress, substepState } from './quantum';
-import { currentRefinementStep, refinementProgress, refinementState } from './refinement';
-import { QUANTUM_SUBSTEPS, REFINEMENT_SUBSTEPS, STAGES, type StageMeta } from './stages';
-import { revisionsOf, rowOf, statusOf, type StepStatus } from './status';
-import { stepMeta, type StepKey } from './steps';
+import { quantumProgress } from './quantum';
+import { QUANTUM_SUBSTEPS, REFINEMENT_SUBSTEPS, STAGES } from './stages';
+import { revisionsOf, type StepStatus } from './status';
+import { foldedStation, runStage, stepStation } from './track-released';
+import { lockedStation, quantumStageStation, quantumStation, refinementStation, refinementStepStation } from './track-unreleased';
 import { viewOfStep, type ViewId } from './views';
-import { plural } from './format';
 
 // The stations of the journey for one screen (layout/Track.tsx draws them). Only the stage in
 // focus is spread into its steps; any other released stage is one square station, and a stage
-// that is not released is a locked one.
+// that is not released is a locked one (a preview when its screens already work). The stations
+// themselves are built in track-released.ts and track-unreleased.ts.
 
 export type StationStatus = StepStatus | 'locked' | 'available';
 export type SubTone = 'muted' | 'wait' | 'accent' | 'bad';
@@ -26,136 +26,20 @@ export interface Station {
   subTone: SubTone;
   status: StationStatus;
   selected: boolean;
+  /** A stage that is not released but can be opened already (stages.ts `integrated`): drawn with the lock. */
+  preview?: boolean;
 }
 
 export interface TrackModel {
   stations: Station[];
   /** The stage whose steps are spread out, as station indexes. */
-  bracket: { from: number; to: number; label: string } | null;
+  bracket: { from: number; to: number; label: string; preview?: boolean } | null;
   /** Steps 5-7, when they are on the track. */
   loop: { from: number; to: number; label: string } | null;
   /** Index of the last station the run has reached; -1 before step 0. */
   reached: number;
   /** Index of the last released station. */
   released: number;
-}
-
-interface Figure { sub: string; tone: SubTone }
-
-const first = (summary: string | undefined) => summary?.split(',')[0]?.trim() ?? '';
-
-/** The line under a step's name: what the step produced, or that it runs, waits or failed. */
-function figure(detail: RunDetail, key: StepKey, totalReq: number | null): Figure {
-  const status = statusOf(detail, key);
-  if (status === 'running') return { sub: 'running', tone: 'accent' };
-  if (status === 'failed') return { sub: 'failed', tone: 'bad' };
-
-  if (key === '0-input') return { sub: totalReq === null ? first(rowOf(detail, key)?.summary) : `${totalReq} req`, tone: 'muted' };
-  if (key === '1-clarify') {
-    if (!rowOf(detail, key)) return { sub: '', tone: 'muted' };
-    const asked = detail.issues.filter((i) => i.question !== null).length;
-    return status === 'waiting' ? { sub: `${plural(asked, 'question')} · awaiting BA`, tone: 'wait' } : { sub: plural(asked, 'question'), tone: 'muted' };
-  }
-  if (key === '8-render') return { sub: '◆ Initial component', tone: status === 'done' ? 'accent' : 'muted' };
-  if (key === '9-review') {
-    if (status === 'waiting') return { sub: 'awaiting review', tone: 'wait' };
-    const latest = detail.reviews.filter((r) => r.revision === detail.package?.revision).at(-1);
-    if (!latest) return { sub: '', tone: 'muted' };
-    return latest.decision === 'accept' ? { sub: 'accepted', tone: 'muted' } : { sub: 'rejected', tone: 'bad' };
-  }
-  if (stepMeta(key)!.loop) {
-    const revs = revisionsOf(detail, key);
-    const summary = revs.length ? rowOf(detail, key, revs.at(-1))?.summary : undefined;
-    return { sub: first(summary).replace(/^-> /, '→ '), tone: 'muted' };
-  }
-  return { sub: first(rowOf(detail, key)?.summary), tone: 'muted' };
-}
-
-/** The stage a run has got to: 4.3 once anything after step 1 ran or the build phase started. */
-function runStage(detail: RunDetail | null): string {
-  if (!detail) return '4.2';
-  const beyondClarify = (detail.summary?.rows ?? []).some((r) => !['0-input', '1-clarify'].includes(r.step.split('@')[0]!));
-  return detail.phase === 'build' || beyondClarify ? '4.3' : '4.2';
-}
-
-function stageStatus(detail: RunDetail | null, steps: StepKey[]): StepStatus {
-  if (!detail) return 'idle';
-  const all = steps.map((k) => statusOf(detail, k));
-  for (const s of ['failed', 'running', 'waiting'] as const) if (all.includes(s)) return s;
-  return all.every((s) => s === 'done') ? 'done' : 'idle';
-}
-
-/** A stage that is not released: locked, with the diagram it will hand over when it draws one. */
-function lockedStation(stage: StageMeta, view: ViewId): Station {
-  const id = `stage-${stage.sec}` as ViewId;
-  const selected = view === id;
-  return {
-    id, view: id, mark: stage.sec, shape: 'stage', name: stage.short,
-    sub: stage.diagram ? `◆ ${stage.diagram}` : 'not released', subTone: selected ? 'accent' : 'muted',
-    status: 'locked', selected,
-  };
-}
-
-/** An integrated demo station is clickable, but stays distinct from a pipeline result. */
-function integratedStation(stage: StageMeta, detail: RunDetail | null, view: ViewId): Station {
-  const id = `stage-${stage.sec}` as ViewId;
-  const selected = view === id;
-  const model = detail?.model;
-  const latest = model ? [...detail!.reviews].reverse().find((item) => item.revision === model.revision) : undefined;
-  const status: StationStatus = stage.sec === '4.4'
-    ? !model ? 'idle' : latest?.decision === 'accept' ? 'done' : latest?.decision === 'reject' ? 'failed' : 'waiting'
-    : !model ? 'idle' : latest?.decision === 'accept' ? (quantumProgress(detail).optimized ? 'done' : 'available') : latest?.decision === 'reject' ? 'failed' : 'idle';
-  const sub = stage.sec === '4.4'
-    ? status === 'done' ? 'DACN review accepted' : status === 'failed' ? 'DACN review rejected' : status === 'waiting' ? 'human review needed' : 'connected demo'
-    : status === 'done' ? 'Quantum candidates ready' : status === 'available' ? quantumLine(detail) : status === 'failed' ? 'revise DACN first'
-      : model && status === 'idle' ? 'waiting for DACN review' : 'connected demo';
-  const subTone: SubTone = status === 'waiting' || (stage.sec === '4.5' && !!model && status === 'idle') ? 'wait'
-    : status === 'failed' ? 'bad' : status === 'available' || status === 'done' ? 'accent' : 'muted';
-  return { id, view: id, mark: stage.sec, shape: 'stage', name: stage.short, sub,
-    subTone,
-    status, selected };
-}
-
-function quantumLine(detail: RunDetail | null): string {
-  const p = quantumProgress(detail);
-  return p.reviewed ? 'reviewed in Quantum' : p.imported ? 'imported · review in Quantum' : p.sent ? 'sent · waiting for import' : 'handoff ready';
-}
-
-/** A released stage that is not in focus: one station for all its steps. */
-function foldedStation(stage: StageMeta, detail: RunDetail | null): Station {
-  const status = stageStatus(detail, stage.steps);
-  const range = `${stepMeta(stage.steps[0]!)!.n}–${stepMeta(stage.steps.at(-1)!)!.n}`;
-  const sub = status === 'done' ? `${range} · done`
-    : status === 'running' ? 'running'
-    : status === 'failed' ? 'failed'
-    : status === 'waiting' ? (stage.sec === '4.2' ? 'awaiting BA' : 'awaiting review')
-    : stage.diagram ? `◆ ${stage.diagram}` : `steps ${range}`;
-  const subTone: SubTone = status === 'waiting' ? 'wait' : status === 'failed' ? 'bad' : status === 'running' ? 'accent' : 'muted';
-  return { id: `stage-${stage.sec}`, view: foldedTarget(stage, detail), mark: stage.sec, shape: 'stage', name: stage.short, sub, subTone, status, selected: false };
-}
-
-/** Where a click on a folded stage goes: the screen of that stage that has most to show. */
-function foldedTarget(stage: StageMeta, detail: RunDetail | null): ViewId {
-  if (!detail) return 'new';
-  if (stage.sec === '4.2') return rowOf(detail, '1-clarify') ? '1-clarify' : '0-input';
-  if (detail.model) return 'result';
-  const lastRun = [...stage.steps].reverse().find((k) => statusOf(detail, k) !== 'idle');
-  return viewOfStep(lastRun ?? stage.steps[0]!);
-}
-
-/** A step of the stage in focus. Before a run exists, step 0 is the one being worked on. */
-function stepStation(key: StepKey, detail: RunDetail | null, view: ViewId, totalReq: number | null): Station {
-  const meta = stepMeta(key)!;
-  const target = viewOfStep(key);
-  const base = { id: key, mark: String(meta.n), shape: 'step' as const, name: meta.short };
-  if (!detail) {
-    const sub = key !== '0-input' ? 'not run' : totalReq === null ? 'choose input' : `${totalReq} req`;
-    return { ...base, view: 'new', sub, subTone: 'muted', status: 'idle', selected: key === '0-input' };
-  }
-  const fig = figure(detail, key, totalReq);
-  // Steps 8 and 9 share the result screen; the diagram's station is the one marked.
-  const selected = target === view && !(key === '9-review' && view === 'result');
-  return { ...base, view: target, sub: fig.sub, subTone: fig.tone, status: statusOf(detail, key), selected };
 }
 
 export function buildTrack(detail: RunDetail | null, view: ViewId, totalReq: number | null): TrackModel {
@@ -168,23 +52,15 @@ export function buildTrack(detail: RunDetail | null, view: ViewId, totalReq: num
   for (const stage of STAGES) {
     if (stage.sec === '4.4' && refinementFocus) {
       const from = stations.length;
-      const progress = refinementProgress(detail);
-      for (const step of REFINEMENT_SUBSTEPS) {
-        const { state, sub } = refinementState(step.key, progress);
-        stations.push({
-          id: step.view, view: step.view, mark: step.mark, shape: 'step', name: step.name, sub, status: state,
-          subTone: state === 'waiting' ? 'wait' : state === 'failed' ? 'bad' : state === 'available' || state === 'done' ? 'accent' : 'muted',
-          selected: view === step.view || (view === 'stage-4.4' && step.key === currentRefinementStep(progress)),
-        });
-      }
-      bracket = { from, to: stations.length - 1, label: `STAGE 4.4 · ${stage.name.toUpperCase()}` };
+      for (const step of REFINEMENT_SUBSTEPS) stations.push(refinementStepStation(step, detail, view));
+      bracket = { from, to: stations.length - 1, label: `STAGE 4.4 · ${stage.name.toUpperCase()}`, preview: !stage.released };
     }
     else if (stage.sec === '4.5' && quantumFocus) {
       const from = stations.length;
       for (const [index, step] of QUANTUM_SUBSTEPS.entries()) stations.push(quantumStation(step, index, detail, view));
-      bracket = { from, to: stations.length - 1, label: `STAGE 4.5 · ${stage.name.toUpperCase()}` };
+      bracket = { from, to: stations.length - 1, label: `STAGE 4.5 · ${stage.name.toUpperCase()}`, preview: !stage.released };
     }
-    else if (stage.integrated) stations.push(integratedStation(stage, detail, view));
+    else if (stage.integrated) stations.push(stage.sec === '4.4' ? refinementStation(stage, detail, view) : quantumStageStation(stage, detail, view));
     else if (!stage.released) stations.push(lockedStation(stage, view));
     else if (stage.sec !== inFocus) stations.push(foldedStation(stage, detail));
     else {
@@ -201,17 +77,6 @@ export function buildTrack(detail: RunDetail | null, view: ViewId, totalReq: num
     loop: loopOf(stations, detail),
     reached: stations.reduce((last, s, i) => (reachedStatuses.includes(s.status) ? i : last), -1),
     released: stations.reduce((last, s, i) => (s.status === 'locked' ? last : i), -1),
-  };
-}
-
-function quantumStation(step: (typeof QUANTUM_SUBSTEPS)[number], index: number, detail: RunDetail | null, view: ViewId): Station {
-  const selected = view === step.view || (view === 'stage-4.5' && index === 0);
-  const { state, sub } = substepState(step.key, quantumProgress(detail));
-  const status: StationStatus = state;
-  return {
-    id: step.view, view: step.view, mark: step.mark, shape: 'step', name: step.name, sub,
-    subTone: state === 'waiting' ? 'wait' : state === 'failed' ? 'bad' : state === 'available' || state === 'done' ? 'accent' : 'muted',
-    status, selected,
   };
 }
 
