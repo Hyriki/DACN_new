@@ -1,0 +1,36 @@
+{
+  "case": "timing",
+  "produced_by": "make_parity.py::timing (chain(n), one ASYNC edge, wall clock on the dev Mac)",
+  "rows": [
+    {
+      "n": 6,
+      "partitions": 203,
+      "python_seconds": 0.001
+    },
+    {
+      "n": 7,
+      "partitions": 877,
+      "python_seconds": 0.005
+    },
+    {
+      "n": 8,
+      "partitions": 4140,
+      "python_seconds": 0.024
+    },
+    {
+      "n": 9,
+      "partitions": 21147,
+      "python_seconds": 0.138
+    },
+    {
+      "n": 10,
+      "partitions": 115975,
+      "python_seconds": 0.831
+    },
+    {
+      "n": 11,
+      "partitions": 678570,
+      "python_seconds": 5.246
+    }
+  ]
+}

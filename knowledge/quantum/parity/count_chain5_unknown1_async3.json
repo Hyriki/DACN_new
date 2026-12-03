@@ -1,0 +1,3576 @@
+{
+  "case": "count_chain5_unknown1_async3",
+  "produced_by": "make_parity.py::count_cases (new case: chain(5, asyncs={3}, unknown={1}); recorded proposals k=4 and k=2)",
+  "preferences": {
+    "sync": 3,
+    "data": 6,
+    "async_seam": 1,
+    "characteristics": 2
+  },
+  "ranking": "SYNC_FIRST",
+  "leader_count": 1,
+  "input": {
+    "architecture": {
+      "input_origin": "UNCLASSIFIED",
+      "components": [
+        {
+          "id": "C1",
+          "name": "C1",
+          "characteristics": [],
+          "characteristic_requirements": {}
+        },
+        {
+          "id": "C2",
+          "name": "C2",
+          "characteristics": [],
+          "characteristic_requirements": {}
+        },
+        {
+          "id": "C3",
+          "name": "C3",
+          "characteristics": [],
+          "characteristic_requirements": {}
+        },
+        {
+          "id": "C4",
+          "name": "C4",
+          "characteristics": [],
+          "characteristic_requirements": {}
+        },
+        {
+          "id": "C5",
+          "name": "C5",
+          "characteristics": [],
+          "characteristic_requirements": {}
+        }
+      ],
+      "interactions": [
+        {
+          "source": "C1",
+          "target": "C2",
+          "mode": "SYNC",
+          "weight": 1,
+          "local_transaction": false,
+          "basis": "",
+          "cases": [],
+          "review_policy": {
+            "protected": false,
+            "change_cost": 1
+          },
+          "evidence": null
+        },
+        {
+          "source": "C2",
+          "target": "C3",
+          "mode": "UNKNOWN",
+          "weight": 1,
+          "local_transaction": false,
+          "basis": "",
+          "cases": [],
+          "review_policy": {
+            "protected": false,
+            "change_cost": 1
+          },
+          "evidence": null
+        },
+        {
+          "source": "C3",
+          "target": "C4",
+          "mode": "SYNC",
+          "weight": 1,
+          "local_transaction": false,
+          "basis": "",
+          "cases": [],
+          "review_policy": {
+            "protected": false,
+            "change_cost": 1
+          },
+          "evidence": null
+        },
+        {
+          "source": "C4",
+          "target": "C5",
+          "mode": "ASYNC",
+          "weight": 1,
+          "local_transaction": false,
+          "basis": "",
+          "cases": [],
+          "review_policy": {
+            "protected": false,
+            "change_cost": 1
+          },
+          "evidence": null
+        }
+      ],
+      "stores": [],
+      "keep_apart": [],
+      "requirements": [],
+      "quality_scenarios": [],
+      "interaction_contracts": [],
+      "ownership_decisions": []
+    },
+    "recorded_answer": null
+  },
+  "expected": {
+    "signals": {
+      "sync_clusters": [
+        [
+          "C1",
+          "C2"
+        ],
+        [
+          "C3",
+          "C4"
+        ],
+        [
+          "C5"
+        ]
+      ],
+      "max_quanta_without_cutting_sync": 3,
+      "max_quanta_if_unknown_edges_are_sync": 2,
+      "cluster_characteristics": [
+        [],
+        [],
+        []
+      ],
+      "components_by_characteristic_set": [
+        {
+          "characteristics": [],
+          "components": [
+            "C1",
+            "C2",
+            "C3",
+            "C4",
+            "C5"
+          ]
+        }
+      ],
+      "distinct_component_characteristic_sets": 1,
+      "data_store_count": 0,
+      "stores_spanning_clusters": [],
+      "keep_apart_pairs": 0,
+      "min_quanta": 1,
+      "edges": {
+        "SYNC": 2,
+        "ASYNC": 1,
+        "UNKNOWN": 1
+      }
+    },
+    "validated": {
+      "proposals": [
+        {
+          "llm_count": 4,
+          "guarded_count": 3,
+          "guard_reason": "LLM chọn 4 nhưng chỉ có 3 cụm gắn bằng SYNC/ràng buộc giữ chung; theo S69-DEFINITION dùng k=3. Muốn nhiều quantum hơn thì đổi cạnh SYNC cần cắt sang ASYNC ở bước 3.",
+          "criteria": [
+            {
+              "rule_id": "S69-DEFINITION",
+              "assessment": "a",
+              "evidence_ids": [
+                "E1"
+              ]
+            },
+            {
+              "rule_id": "S40-GRANULARITY",
+              "assessment": "b",
+              "evidence_ids": []
+            }
+          ],
+          "rationale": "x",
+          "checks": [
+            "k=4 lớn hơn số cụm SYNC (3): mọi cách chia k quantum phải cắt ít nhất một lời gọi SYNC, trái định nghĩa quantum (S69-DEFINITION) trừ khi đổi cạnh đó sang ASYNC."
+          ]
+        },
+        {
+          "llm_count": 2,
+          "guarded_count": 2,
+          "guard_reason": "Giữ k của LLM: nhất quán với các cụm SYNC và ràng buộc cứng.",
+          "criteria": [
+            {
+              "rule_id": "S75-ASYNC-SPLIT",
+              "assessment": "a",
+              "evidence_ids": [
+                "E4"
+              ]
+            },
+            {
+              "rule_id": "S40-GRANULARITY",
+              "assessment": "b",
+              "evidence_ids": []
+            }
+          ],
+          "rationale": "x",
+          "checks": []
+        }
+      ],
+      "signals": {
+        "sync_clusters": [
+          [
+            "C1",
+            "C2"
+          ],
+          [
+            "C3",
+            "C4"
+          ],
+          [
+            "C5"
+          ]
+        ],
+        "max_quanta_without_cutting_sync": 3,
+        "max_quanta_if_unknown_edges_are_sync": 2,
+        "cluster_characteristics": [
+          [],
+          [],
+          []
+        ],
+        "components_by_characteristic_set": [
+          {
+            "characteristics": [],
+            "components": [
+              "C1",
+              "C2",
+              "C3",
+              "C4",
+              "C5"
+            ]
+          }
+        ],
+        "distinct_component_characteristic_sets": 1,
+        "data_store_count": 0,
+        "stores_spanning_clusters": [],
+        "keep_apart_pairs": 0,
+        "min_quanta": 1,
+        "edges": {
+          "SYNC": 2,
+          "ASYNC": 1,
+          "UNKNOWN": 1
+        }
+      }
+    },
+    "issues": [],
+    "options": [
+      {
+        "option": "A",
+        "k": 2,
+        "id": "P002",
+        "groups": [
+          [
+            "C1",
+            "C2",
+            "C3",
+            "C4"
+          ],
+          [
+            "C5"
+          ]
+        ],
+        "group_names": [
+          [
+            "C1",
+            "C2",
+            "C3",
+            "C4"
+          ],
+          [
+            "C5"
+          ]
+        ],
+        "score": 0,
+        "vector": {
+          "sync_cross": 0,
+          "data_split": 0,
+          "async_shared": 0,
+          "characteristic_spread": 0,
+          "characteristic_mix": 0
+        },
+        "status": "EXHAUSTIVE_OPTIMAL",
+        "sources": [
+          "LLM k=2",
+          "Code: số cụm nếu UNKNOWN là SYNC"
+        ],
+        "guard_ok": true,
+        "llm_rationale": "x",
+        "criteria": [
+          {
+            "rule_id": "S75-ASYNC-SPLIT",
+            "assessment": "a",
+            "evidence_ids": [
+              "E4"
+            ]
+          },
+          {
+            "rule_id": "S40-GRANULARITY",
+            "assessment": "b",
+            "evidence_ids": []
+          }
+        ],
+        "checks": [],
+        "tradeoff": "Rẻ nhất theo hàm chi phí trong ba phương án."
+      },
+      {
+        "option": "B",
+        "k": 3,
+        "id": "P011",
+        "groups": [
+          [
+            "C1",
+            "C2"
+          ],
+          [
+            "C3",
+            "C4"
+          ],
+          [
+            "C5"
+          ]
+        ],
+        "group_names": [
+          [
+            "C1",
+            "C2"
+          ],
+          [
+            "C3",
+            "C4"
+          ],
+          [
+            "C5"
+          ]
+        ],
+        "score": 0,
+        "vector": {
+          "sync_cross": 0,
+          "data_split": 0,
+          "async_shared": 0,
+          "characteristic_spread": 0,
+          "characteristic_mix": 0
+        },
+        "status": "EXHAUSTIVE_OPTIMAL",
+        "sources": [
+          "LLM k=4 → guard k=3",
+          "Code: số cụm SYNC"
+        ],
+        "guard_ok": true,
+        "llm_rationale": "x",
+        "criteria": [
+          {
+            "rule_id": "S69-DEFINITION",
+            "assessment": "a",
+            "evidence_ids": [
+              "E1"
+            ]
+          },
+          {
+            "rule_id": "S40-GRANULARITY",
+            "assessment": "b",
+            "evidence_ids": []
+          }
+        ],
+        "checks": [
+          "k=4 lớn hơn số cụm SYNC (3): mọi cách chia k quantum phải cắt ít nhất một lời gọi SYNC, trái định nghĩa quantum (S69-DEFINITION) trừ khi đổi cạnh đó sang ASYNC."
+        ],
+        "tradeoff": "Cùng chi phí với A; chỉ khác số quantum (S40, S19)."
+      },
+      {
+        "option": "C",
+        "k": 1,
+        "id": "P001",
+        "groups": [
+          [
+            "C1",
+            "C2",
+            "C3",
+            "C4",
+            "C5"
+          ]
+        ],
+        "group_names": [
+          [
+            "C1",
+            "C2",
+            "C3",
+            "C4",
+            "C5"
+          ]
+        ],
+        "score": 1,
+        "vector": {
+          "sync_cross": 0,
+          "data_split": 0,
+          "async_shared": 1,
+          "characteristic_spread": 0,
+          "characteristic_mix": 0
+        },
+        "status": "EXHAUSTIVE_OPTIMAL",
+        "sources": [
+          "Bộ giải: phương án dẫn đầu bước 6"
+        ],
+        "guard_ok": true,
+        "llm_rationale": null,
+        "criteria": [],
+        "checks": [],
+        "tradeoff": "So với A: ASYNC giữ chung +1."
+      }
+    ],
+    "guard_per_option": [
+      {
+        "groups": [
+          [
+            "C1",
+            "C2",
+            "C3",
+            "C4"
+          ],
+          [
+            "C5"
+          ]
+        ],
+        "k": 2,
+        "input_digest": "<volatile>",
+        "checked_at": "<volatile>",
+        "digest": "<volatile>",
+        "status": "PASSED",
+        "blocking": [],
+        "warnings": [],
+        "score": 0,
+        "vector": {
+          "sync_cross": 0,
+          "data_split": 0,
+          "async_shared": 0,
+          "characteristic_spread": 0,
+          "characteristic_mix": 0
+        },
+        "base_option": "A",
+        "modified": false,
+        "delta_vs_base": []
+      },
+      {
+        "groups": [
+          [
+            "C1",
+            "C2"
+          ],
+          [
+            "C3",
+            "C4"
+          ],
+          [
+            "C5"
+          ]
+        ],
+        "k": 3,
+        "input_digest": "<volatile>",
+        "checked_at": "<volatile>",
+        "digest": "<volatile>",
+        "status": "PASSED_WITH_WARNINGS",
+        "blocking": [],
+        "warnings": [
+          "E2 C2→C3 chưa rõ mode mà bị cắt; chỉ tách được ở chỗ ASYNC (S75)."
+        ],
+        "score": 0,
+        "vector": {
+          "sync_cross": 0,
+          "data_split": 0,
+          "async_shared": 0,
+          "characteristic_spread": 0,
+          "characteristic_mix": 0
+        },
+        "base_option": "B",
+        "modified": false,
+        "delta_vs_base": []
+      },
+      {
+        "groups": [
+          [
+            "C1",
+            "C2",
+            "C3",
+            "C4",
+            "C5"
+          ]
+        ],
+        "k": 1,
+        "input_digest": "<volatile>",
+        "checked_at": "<volatile>",
+        "digest": "<volatile>",
+        "status": "PASSED_WITH_WARNINGS",
+        "blocking": [],
+        "warnings": [
+          "Phương án A, B tốt hơn hoặc bằng trên mọi trục chi phí."
+        ],
+        "score": 1,
+        "vector": {
+          "sync_cross": 0,
+          "data_split": 0,
+          "async_shared": 1,
+          "characteristic_spread": 0,
+          "characteristic_mix": 0
+        },
+        "base_option": "C",
+        "modified": false,
+        "delta_vs_base": []
+      }
+    ],
+    "extra_guards": [],
+    "analysis": {
+      "enumerated": 52,
+      "feasible_count": 52,
+      "status": "OPTIMAL",
+      "feasible": [
+        {
+          "id": "P001",
+          "groups": [
+            [
+              "C1",
+              "C2",
+              "C3",
+              "C4",
+              "C5"
+            ]
+          ],
+          "k": 1,
+          "vector": [
+            0,
+            0,
+            1,
+            0,
+            0
+          ],
+          "score": 1,
+          "score_bounds": {
+            "lower": 1,
+            "upper": 2,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          },
+          "drivers": [
+            {
+              "axis": 2,
+              "subject": "C4 → C5",
+              "components": [
+                "C4",
+                "C5"
+              ],
+              "quanta": [
+                1
+              ],
+              "units": 1
+            }
+          ]
+        },
+        {
+          "id": "P002",
+          "groups": [
+            [
+              "C1",
+              "C2",
+              "C3",
+              "C4"
+            ],
+            [
+              "C5"
+            ]
+          ],
+          "k": 2,
+          "vector": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "score": 0,
+          "score_bounds": {
+            "lower": 0,
+            "upper": 1,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          },
+          "drivers": []
+        },
+        {
+          "id": "P003",
+          "groups": [
+            [
+              "C1",
+              "C2",
+              "C3",
+              "C5"
+            ],
+            [
+              "C4"
+            ]
+          ],
+          "k": 2,
+          "vector": [
+            1,
+            0,
+            0,
+            0,
+            0
+          ],
+          "score": 3,
+          "score_bounds": {
+            "lower": 3,
+            "upper": 4,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          },
+          "drivers": [
+            {
+              "axis": 0,
+              "subject": "C3 → C4",
+              "components": [
+                "C3",
+                "C4"
+              ],
+              "quanta": [
+                1,
+                2
+              ],
+              "units": 1
+            }
+          ]
+        },
+        {
+          "id": "P004",
+          "groups": [
+            [
+              "C1",
+              "C2",
+              "C3"
+            ],
+            [
+              "C4",
+              "C5"
+            ]
+          ],
+          "k": 2,
+          "vector": [
+            1,
+            0,
+            1,
+            0,
+            0
+          ],
+          "score": 4,
+          "score_bounds": {
+            "lower": 4,
+            "upper": 5,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          },
+          "drivers": [
+            {
+              "axis": 0,
+              "subject": "C3 → C4",
+              "components": [
+                "C3",
+                "C4"
+              ],
+              "quanta": [
+                1,
+                2
+              ],
+              "units": 1
+            },
+            {
+              "axis": 2,
+              "subject": "C4 → C5",
+              "components": [
+                "C4",
+                "C5"
+              ],
+              "quanta": [
+                2
+              ],
+              "units": 1
+            }
+          ]
+        },
+        {
+          "id": "P005",
+          "groups": [
+            [
+              "C1",
+              "C2",
+              "C3"
+            ],
+            [
+              "C4"
+            ],
+            [
+              "C5"
+            ]
+          ],
+          "k": 3,
+          "vector": [
+            1,
+            0,
+            0,
+            0,
+            0
+          ],
+          "score": 3,
+          "score_bounds": {
+            "lower": 3,
+            "upper": 4,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          },
+          "drivers": [
+            {
+              "axis": 0,
+              "subject": "C3 → C4",
+              "components": [
+                "C3",
+                "C4"
+              ],
+              "quanta": [
+                1,
+                2
+              ],
+              "units": 1
+            }
+          ]
+        },
+        {
+          "id": "P006",
+          "groups": [
+            [
+              "C1",
+              "C2",
+              "C4",
+              "C5"
+            ],
+            [
+              "C3"
+            ]
+          ],
+          "k": 2,
+          "vector": [
+            1,
+            0,
+            1,
+            0,
+            0
+          ],
+          "score": 4,
+          "score_bounds": {
+            "lower": 4,
+            "upper": 7,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          },
+          "drivers": [
+            {
+              "axis": 0,
+              "subject": "C3 → C4",
+              "components": [
+                "C3",
+                "C4"
+              ],
+              "quanta": [
+                2,
+                1
+              ],
+              "units": 1
+            },
+            {
+              "axis": 2,
+              "subject": "C4 → C5",
+              "components": [
+                "C4",
+                "C5"
+              ],
+              "quanta": [
+                1
+              ],
+              "units": 1
+            }
+          ]
+        },
+        {
+          "id": "P007",
+          "groups": [
+            [
+              "C1",
+              "C2",
+              "C4"
+            ],
+            [
+              "C3",
+              "C5"
+            ]
+          ],
+          "k": 2,
+          "vector": [
+            1,
+            0,
+            0,
+            0,
+            0
+          ],
+          "score": 3,
+          "score_bounds": {
+            "lower": 3,
+            "upper": 6,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          },
+          "drivers": [
+            {
+              "axis": 0,
+              "subject": "C3 → C4",
+              "components": [
+                "C3",
+                "C4"
+              ],
+              "quanta": [
+                2,
+                1
+              ],
+              "units": 1
+            }
+          ]
+        },
+        {
+          "id": "P008",
+          "groups": [
+            [
+              "C1",
+              "C2",
+              "C4"
+            ],
+            [
+              "C3"
+            ],
+            [
+              "C5"
+            ]
+          ],
+          "k": 3,
+          "vector": [
+            1,
+            0,
+            0,
+            0,
+            0
+          ],
+          "score": 3,
+          "score_bounds": {
+            "lower": 3,
+            "upper": 6,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          },
+          "drivers": [
+            {
+              "axis": 0,
+              "subject": "C3 → C4",
+              "components": [
+                "C3",
+                "C4"
+              ],
+              "quanta": [
+                2,
+                1
+              ],
+              "units": 1
+            }
+          ]
+        },
+        {
+          "id": "P009",
+          "groups": [
+            [
+              "C1",
+              "C2",
+              "C5"
+            ],
+            [
+              "C3",
+              "C4"
+            ]
+          ],
+          "k": 2,
+          "vector": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "score": 0,
+          "score_bounds": {
+            "lower": 0,
+            "upper": 3,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          },
+          "drivers": []
+        },
+        {
+          "id": "P010",
+          "groups": [
+            [
+              "C1",
+              "C2"
+            ],
+            [
+              "C3",
+              "C4",
+              "C5"
+            ]
+          ],
+          "k": 2,
+          "vector": [
+            0,
+            0,
+            1,
+            0,
+            0
+          ],
+          "score": 1,
+          "score_bounds": {
+            "lower": 1,
+            "upper": 4,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          },
+          "drivers": [
+            {
+              "axis": 2,
+              "subject": "C4 → C5",
+              "components": [
+                "C4",
+                "C5"
+              ],
+              "quanta": [
+                2
+              ],
+              "units": 1
+            }
+          ]
+        },
+        {
+          "id": "P011",
+          "groups": [
+            [
+              "C1",
+              "C2"
+            ],
+            [
+              "C3",
+              "C4"
+            ],
+            [
+              "C5"
+            ]
+          ],
+          "k": 3,
+          "vector": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "score": 0,
+          "score_bounds": {
+            "lower": 0,
+            "upper": 3,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          },
+          "drivers": []
+        },
+        {
+          "id": "P012",
+          "groups": [
+            [
+              "C1",
+              "C2",
+              "C5"
+            ],
+            [
+              "C3"
+            ],
+            [
+              "C4"
+            ]
+          ],
+          "k": 3,
+          "vector": [
+            1,
+            0,
+            0,
+            0,
+            0
+          ],
+          "score": 3,
+          "score_bounds": {
+            "lower": 3,
+            "upper": 6,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          },
+          "drivers": [
+            {
+              "axis": 0,
+              "subject": "C3 → C4",
+              "components": [
+                "C3",
+                "C4"
+              ],
+              "quanta": [
+                2,
+                3
+              ],
+              "units": 1
+            }
+          ]
+        },
+        {
+          "id": "P013",
+          "groups": [
+            [
+              "C1",
+              "C2"
+            ],
+            [
+              "C3",
+              "C5"
+            ],
+            [
+              "C4"
+            ]
+          ],
+          "k": 3,
+          "vector": [
+            1,
+            0,
+            0,
+            0,
+            0
+          ],
+          "score": 3,
+          "score_bounds": {
+            "lower": 3,
+            "upper": 6,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          },
+          "drivers": [
+            {
+              "axis": 0,
+              "subject": "C3 → C4",
+              "components": [
+                "C3",
+                "C4"
+              ],
+              "quanta": [
+                2,
+                3
+              ],
+              "units": 1
+            }
+          ]
+        },
+        {
+          "id": "P014",
+          "groups": [
+            [
+              "C1",
+              "C2"
+            ],
+            [
+              "C3"
+            ],
+            [
+              "C4",
+              "C5"
+            ]
+          ],
+          "k": 3,
+          "vector": [
+            1,
+            0,
+            1,
+            0,
+            0
+          ],
+          "score": 4,
+          "score_bounds": {
+            "lower": 4,
+            "upper": 7,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          },
+          "drivers": [
+            {
+              "axis": 0,
+              "subject": "C3 → C4",
+              "components": [
+                "C3",
+                "C4"
+              ],
+              "quanta": [
+                2,
+                3
+              ],
+              "units": 1
+            },
+            {
+              "axis": 2,
+              "subject": "C4 → C5",
+              "components": [
+                "C4",
+                "C5"
+              ],
+              "quanta": [
+                3
+              ],
+              "units": 1
+            }
+          ]
+        },
+        {
+          "id": "P015",
+          "groups": [
+            [
+              "C1",
+              "C2"
+            ],
+            [
+              "C3"
+            ],
+            [
+              "C4"
+            ],
+            [
+              "C5"
+            ]
+          ],
+          "k": 4,
+          "vector": [
+            1,
+            0,
+            0,
+            0,
+            0
+          ],
+          "score": 3,
+          "score_bounds": {
+            "lower": 3,
+            "upper": 6,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          },
+          "drivers": [
+            {
+              "axis": 0,
+              "subject": "C3 → C4",
+              "components": [
+                "C3",
+                "C4"
+              ],
+              "quanta": [
+                2,
+                3
+              ],
+              "units": 1
+            }
+          ]
+        },
+        {
+          "id": "P016",
+          "groups": [
+            [
+              "C1",
+              "C3",
+              "C4",
+              "C5"
+            ],
+            [
+              "C2"
+            ]
+          ],
+          "k": 2,
+          "vector": [
+            1,
+            0,
+            1,
+            0,
+            0
+          ],
+          "score": 4,
+          "score_bounds": {
+            "lower": 4,
+            "upper": 7,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          },
+          "drivers": [
+            {
+              "axis": 0,
+              "subject": "C1 → C2",
+              "components": [
+                "C1",
+                "C2"
+              ],
+              "quanta": [
+                1,
+                2
+              ],
+              "units": 1
+            },
+            {
+              "axis": 2,
+              "subject": "C4 → C5",
+              "components": [
+                "C4",
+                "C5"
+              ],
+              "quanta": [
+                1
+              ],
+              "units": 1
+            }
+          ]
+        },
+        {
+          "id": "P017",
+          "groups": [
+            [
+              "C1",
+              "C3",
+              "C4"
+            ],
+            [
+              "C2",
+              "C5"
+            ]
+          ],
+          "k": 2,
+          "vector": [
+            1,
+            0,
+            0,
+            0,
+            0
+          ],
+          "score": 3,
+          "score_bounds": {
+            "lower": 3,
+            "upper": 6,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          },
+          "drivers": [
+            {
+              "axis": 0,
+              "subject": "C1 → C2",
+              "components": [
+                "C1",
+                "C2"
+              ],
+              "quanta": [
+                1,
+                2
+              ],
+              "units": 1
+            }
+          ]
+        },
+        {
+          "id": "P018",
+          "groups": [
+            [
+              "C1",
+              "C3",
+              "C4"
+            ],
+            [
+              "C2"
+            ],
+            [
+              "C5"
+            ]
+          ],
+          "k": 3,
+          "vector": [
+            1,
+            0,
+            0,
+            0,
+            0
+          ],
+          "score": 3,
+          "score_bounds": {
+            "lower": 3,
+            "upper": 6,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          },
+          "drivers": [
+            {
+              "axis": 0,
+              "subject": "C1 → C2",
+              "components": [
+                "C1",
+                "C2"
+              ],
+              "quanta": [
+                1,
+                2
+              ],
+              "units": 1
+            }
+          ]
+        },
+        {
+          "id": "P019",
+          "groups": [
+            [
+              "C1",
+              "C3",
+              "C5"
+            ],
+            [
+              "C2",
+              "C4"
+            ]
+          ],
+          "k": 2,
+          "vector": [
+            2,
+            0,
+            0,
+            0,
+            0
+          ],
+          "score": 6,
+          "score_bounds": {
+            "lower": 6,
+            "upper": 9,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          },
+          "drivers": [
+            {
+              "axis": 0,
+              "subject": "C1 → C2",
+              "components": [
+                "C1",
+                "C2"
+              ],
+              "quanta": [
+                1,
+                2
+              ],
+              "units": 1
+            },
+            {
+              "axis": 0,
+              "subject": "C3 → C4",
+              "components": [
+                "C3",
+                "C4"
+              ],
+              "quanta": [
+                1,
+                2
+              ],
+              "units": 1
+            }
+          ]
+        },
+        {
+          "id": "P020",
+          "groups": [
+            [
+              "C1",
+              "C3"
+            ],
+            [
+              "C2",
+              "C4",
+              "C5"
+            ]
+          ],
+          "k": 2,
+          "vector": [
+            2,
+            0,
+            1,
+            0,
+            0
+          ],
+          "score": 7,
+          "score_bounds": {
+            "lower": 7,
+            "upper": 10,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          },
+          "drivers": [
+            {
+              "axis": 0,
+              "subject": "C1 → C2",
+              "components": [
+                "C1",
+                "C2"
+              ],
+              "quanta": [
+                1,
+                2
+              ],
+              "units": 1
+            },
+            {
+              "axis": 0,
+              "subject": "C3 → C4",
+              "components": [
+                "C3",
+                "C4"
+              ],
+              "quanta": [
+                1,
+                2
+              ],
+              "units": 1
+            },
+            {
+              "axis": 2,
+              "subject": "C4 → C5",
+              "components": [
+                "C4",
+                "C5"
+              ],
+              "quanta": [
+                2
+              ],
+              "units": 1
+            }
+          ]
+        },
+        {
+          "id": "P021",
+          "groups": [
+            [
+              "C1",
+              "C3"
+            ],
+            [
+              "C2",
+              "C4"
+            ],
+            [
+              "C5"
+            ]
+          ],
+          "k": 3,
+          "vector": [
+            2,
+            0,
+            0,
+            0,
+            0
+          ],
+          "score": 6,
+          "score_bounds": {
+            "lower": 6,
+            "upper": 9,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          },
+          "drivers": [
+            {
+              "axis": 0,
+              "subject": "C1 → C2",
+              "components": [
+                "C1",
+                "C2"
+              ],
+              "quanta": [
+                1,
+                2
+              ],
+              "units": 1
+            },
+            {
+              "axis": 0,
+              "subject": "C3 → C4",
+              "components": [
+                "C3",
+                "C4"
+              ],
+              "quanta": [
+                1,
+                2
+              ],
+              "units": 1
+            }
+          ]
+        },
+        {
+          "id": "P022",
+          "groups": [
+            [
+              "C1",
+              "C3",
+              "C5"
+            ],
+            [
+              "C2"
+            ],
+            [
+              "C4"
+            ]
+          ],
+          "k": 3,
+          "vector": [
+            2,
+            0,
+            0,
+            0,
+            0
+          ],
+          "score": 6,
+          "score_bounds": {
+            "lower": 6,
+            "upper": 9,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          },
+          "drivers": [
+            {
+              "axis": 0,
+              "subject": "C1 → C2",
+              "components": [
+                "C1",
+                "C2"
+              ],
+              "quanta": [
+                1,
+                2
+              ],
+              "units": 1
+            },
+            {
+              "axis": 0,
+              "subject": "C3 → C4",
+              "components": [
+                "C3",
+                "C4"
+              ],
+              "quanta": [
+                1,
+                3
+              ],
+              "units": 1
+            }
+          ]
+        },
+        {
+          "id": "P023",
+          "groups": [
+            [
+              "C1",
+              "C3"
+            ],
+            [
+              "C2",
+              "C5"
+            ],
+            [
+              "C4"
+            ]
+          ],
+          "k": 3,
+          "vector": [
+            2,
+            0,
+            0,
+            0,
+            0
+          ],
+          "score": 6,
+          "score_bounds": {
+            "lower": 6,
+            "upper": 9,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          },
+          "drivers": [
+            {
+              "axis": 0,
+              "subject": "C1 → C2",
+              "components": [
+                "C1",
+                "C2"
+              ],
+              "quanta": [
+                1,
+                2
+              ],
+              "units": 1
+            },
+            {
+              "axis": 0,
+              "subject": "C3 → C4",
+              "components": [
+                "C3",
+                "C4"
+              ],
+              "quanta": [
+                1,
+                3
+              ],
+              "units": 1
+            }
+          ]
+        },
+        {
+          "id": "P024",
+          "groups": [
+            [
+              "C1",
+              "C3"
+            ],
+            [
+              "C2"
+            ],
+            [
+              "C4",
+              "C5"
+            ]
+          ],
+          "k": 3,
+          "vector": [
+            2,
+            0,
+            1,
+            0,
+            0
+          ],
+          "score": 7,
+          "score_bounds": {
+            "lower": 7,
+            "upper": 10,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          },
+          "drivers": [
+            {
+              "axis": 0,
+              "subject": "C1 → C2",
+              "components": [
+                "C1",
+                "C2"
+              ],
+              "quanta": [
+                1,
+                2
+              ],
+              "units": 1
+            },
+            {
+              "axis": 0,
+              "subject": "C3 → C4",
+              "components": [
+                "C3",
+                "C4"
+              ],
+              "quanta": [
+                1,
+                3
+              ],
+              "units": 1
+            },
+            {
+              "axis": 2,
+              "subject": "C4 → C5",
+              "components": [
+                "C4",
+                "C5"
+              ],
+              "quanta": [
+                3
+              ],
+              "units": 1
+            }
+          ]
+        },
+        {
+          "id": "P025",
+          "groups": [
+            [
+              "C1",
+              "C3"
+            ],
+            [
+              "C2"
+            ],
+            [
+              "C4"
+            ],
+            [
+              "C5"
+            ]
+          ],
+          "k": 4,
+          "vector": [
+            2,
+            0,
+            0,
+            0,
+            0
+          ],
+          "score": 6,
+          "score_bounds": {
+            "lower": 6,
+            "upper": 9,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          },
+          "drivers": [
+            {
+              "axis": 0,
+              "subject": "C1 → C2",
+              "components": [
+                "C1",
+                "C2"
+              ],
+              "quanta": [
+                1,
+                2
+              ],
+              "units": 1
+            },
+            {
+              "axis": 0,
+              "subject": "C3 → C4",
+              "components": [
+                "C3",
+                "C4"
+              ],
+              "quanta": [
+                1,
+                3
+              ],
+              "units": 1
+            }
+          ]
+        },
+        {
+          "id": "P026",
+          "groups": [
+            [
+              "C1",
+              "C4",
+              "C5"
+            ],
+            [
+              "C2",
+              "C3"
+            ]
+          ],
+          "k": 2,
+          "vector": [
+            2,
+            0,
+            1,
+            0,
+            0
+          ],
+          "score": 7,
+          "score_bounds": {
+            "lower": 7,
+            "upper": 8,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          },
+          "drivers": [
+            {
+              "axis": 0,
+              "subject": "C1 → C2",
+              "components": [
+                "C1",
+                "C2"
+              ],
+              "quanta": [
+                1,
+                2
+              ],
+              "units": 1
+            },
+            {
+              "axis": 0,
+              "subject": "C3 → C4",
+              "components": [
+                "C3",
+                "C4"
+              ],
+              "quanta": [
+                2,
+                1
+              ],
+              "units": 1
+            },
+            {
+              "axis": 2,
+              "subject": "C4 → C5",
+              "components": [
+                "C4",
+                "C5"
+              ],
+              "quanta": [
+                1
+              ],
+              "units": 1
+            }
+          ]
+        },
+        {
+          "id": "P027",
+          "groups": [
+            [
+              "C1",
+              "C4"
+            ],
+            [
+              "C2",
+              "C3",
+              "C5"
+            ]
+          ],
+          "k": 2,
+          "vector": [
+            2,
+            0,
+            0,
+            0,
+            0
+          ],
+          "score": 6,
+          "score_bounds": {
+            "lower": 6,
+            "upper": 7,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          },
+          "drivers": [
+            {
+              "axis": 0,
+              "subject": "C1 → C2",
+              "components": [
+                "C1",
+                "C2"
+              ],
+              "quanta": [
+                1,
+                2
+              ],
+              "units": 1
+            },
+            {
+              "axis": 0,
+              "subject": "C3 → C4",
+              "components": [
+                "C3",
+                "C4"
+              ],
+              "quanta": [
+                2,
+                1
+              ],
+              "units": 1
+            }
+          ]
+        },
+        {
+          "id": "P028",
+          "groups": [
+            [
+              "C1",
+              "C4"
+            ],
+            [
+              "C2",
+              "C3"
+            ],
+            [
+              "C5"
+            ]
+          ],
+          "k": 3,
+          "vector": [
+            2,
+            0,
+            0,
+            0,
+            0
+          ],
+          "score": 6,
+          "score_bounds": {
+            "lower": 6,
+            "upper": 7,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          },
+          "drivers": [
+            {
+              "axis": 0,
+              "subject": "C1 → C2",
+              "components": [
+                "C1",
+                "C2"
+              ],
+              "quanta": [
+                1,
+                2
+              ],
+              "units": 1
+            },
+            {
+              "axis": 0,
+              "subject": "C3 → C4",
+              "components": [
+                "C3",
+                "C4"
+              ],
+              "quanta": [
+                2,
+                1
+              ],
+              "units": 1
+            }
+          ]
+        },
+        {
+          "id": "P029",
+          "groups": [
+            [
+              "C1",
+              "C5"
+            ],
+            [
+              "C2",
+              "C3",
+              "C4"
+            ]
+          ],
+          "k": 2,
+          "vector": [
+            1,
+            0,
+            0,
+            0,
+            0
+          ],
+          "score": 3,
+          "score_bounds": {
+            "lower": 3,
+            "upper": 4,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          },
+          "drivers": [
+            {
+              "axis": 0,
+              "subject": "C1 → C2",
+              "components": [
+                "C1",
+                "C2"
+              ],
+              "quanta": [
+                1,
+                2
+              ],
+              "units": 1
+            }
+          ]
+        },
+        {
+          "id": "P030",
+          "groups": [
+            [
+              "C1"
+            ],
+            [
+              "C2",
+              "C3",
+              "C4",
+              "C5"
+            ]
+          ],
+          "k": 2,
+          "vector": [
+            1,
+            0,
+            1,
+            0,
+            0
+          ],
+          "score": 4,
+          "score_bounds": {
+            "lower": 4,
+            "upper": 5,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          },
+          "drivers": [
+            {
+              "axis": 0,
+              "subject": "C1 → C2",
+              "components": [
+                "C1",
+                "C2"
+              ],
+              "quanta": [
+                1,
+                2
+              ],
+              "units": 1
+            },
+            {
+              "axis": 2,
+              "subject": "C4 → C5",
+              "components": [
+                "C4",
+                "C5"
+              ],
+              "quanta": [
+                2
+              ],
+              "units": 1
+            }
+          ]
+        },
+        {
+          "id": "P031",
+          "groups": [
+            [
+              "C1"
+            ],
+            [
+              "C2",
+              "C3",
+              "C4"
+            ],
+            [
+              "C5"
+            ]
+          ],
+          "k": 3,
+          "vector": [
+            1,
+            0,
+            0,
+            0,
+            0
+          ],
+          "score": 3,
+          "score_bounds": {
+            "lower": 3,
+            "upper": 4,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          },
+          "drivers": [
+            {
+              "axis": 0,
+              "subject": "C1 → C2",
+              "components": [
+                "C1",
+                "C2"
+              ],
+              "quanta": [
+                1,
+                2
+              ],
+              "units": 1
+            }
+          ]
+        },
+        {
+          "id": "P032",
+          "groups": [
+            [
+              "C1",
+              "C5"
+            ],
+            [
+              "C2",
+              "C3"
+            ],
+            [
+              "C4"
+            ]
+          ],
+          "k": 3,
+          "vector": [
+            2,
+            0,
+            0,
+            0,
+            0
+          ],
+          "score": 6,
+          "score_bounds": {
+            "lower": 6,
+            "upper": 7,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          },
+          "drivers": [
+            {
+              "axis": 0,
+              "subject": "C1 → C2",
+              "components": [
+                "C1",
+                "C2"
+              ],
+              "quanta": [
+                1,
+                2
+              ],
+              "units": 1
+            },
+            {
+              "axis": 0,
+              "subject": "C3 → C4",
+              "components": [
+                "C3",
+                "C4"
+              ],
+              "quanta": [
+                2,
+                3
+              ],
+              "units": 1
+            }
+          ]
+        },
+        {
+          "id": "P033",
+          "groups": [
+            [
+              "C1"
+            ],
+            [
+              "C2",
+              "C3",
+              "C5"
+            ],
+            [
+              "C4"
+            ]
+          ],
+          "k": 3,
+          "vector": [
+            2,
+            0,
+            0,
+            0,
+            0
+          ],
+          "score": 6,
+          "score_bounds": {
+            "lower": 6,
+            "upper": 7,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          },
+          "drivers": [
+            {
+              "axis": 0,
+              "subject": "C1 → C2",
+              "components": [
+                "C1",
+                "C2"
+              ],
+              "quanta": [
+                1,
+                2
+              ],
+              "units": 1
+            },
+            {
+              "axis": 0,
+              "subject": "C3 → C4",
+              "components": [
+                "C3",
+                "C4"
+              ],
+              "quanta": [
+                2,
+                3
+              ],
+              "units": 1
+            }
+          ]
+        },
+        {
+          "id": "P034",
+          "groups": [
+            [
+              "C1"
+            ],
+            [
+              "C2",
+              "C3"
+            ],
+            [
+              "C4",
+              "C5"
+            ]
+          ],
+          "k": 3,
+          "vector": [
+            2,
+            0,
+            1,
+            0,
+            0
+          ],
+          "score": 7,
+          "score_bounds": {
+            "lower": 7,
+            "upper": 8,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          },
+          "drivers": [
+            {
+              "axis": 0,
+              "subject": "C1 → C2",
+              "components": [
+                "C1",
+                "C2"
+              ],
+              "quanta": [
+                1,
+                2
+              ],
+              "units": 1
+            },
+            {
+              "axis": 0,
+              "subject": "C3 → C4",
+              "components": [
+                "C3",
+                "C4"
+              ],
+              "quanta": [
+                2,
+                3
+              ],
+              "units": 1
+            },
+            {
+              "axis": 2,
+              "subject": "C4 → C5",
+              "components": [
+                "C4",
+                "C5"
+              ],
+              "quanta": [
+                3
+              ],
+              "units": 1
+            }
+          ]
+        },
+        {
+          "id": "P035",
+          "groups": [
+            [
+              "C1"
+            ],
+            [
+              "C2",
+              "C3"
+            ],
+            [
+              "C4"
+            ],
+            [
+              "C5"
+            ]
+          ],
+          "k": 4,
+          "vector": [
+            2,
+            0,
+            0,
+            0,
+            0
+          ],
+          "score": 6,
+          "score_bounds": {
+            "lower": 6,
+            "upper": 7,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          },
+          "drivers": [
+            {
+              "axis": 0,
+              "subject": "C1 → C2",
+              "components": [
+                "C1",
+                "C2"
+              ],
+              "quanta": [
+                1,
+                2
+              ],
+              "units": 1
+            },
+            {
+              "axis": 0,
+              "subject": "C3 → C4",
+              "components": [
+                "C3",
+                "C4"
+              ],
+              "quanta": [
+                2,
+                3
+              ],
+              "units": 1
+            }
+          ]
+        },
+        {
+          "id": "P036",
+          "groups": [
+            [
+              "C1",
+              "C4",
+              "C5"
+            ],
+            [
+              "C2"
+            ],
+            [
+              "C3"
+            ]
+          ],
+          "k": 3,
+          "vector": [
+            2,
+            0,
+            1,
+            0,
+            0
+          ],
+          "score": 7,
+          "score_bounds": {
+            "lower": 7,
+            "upper": 10,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          },
+          "drivers": [
+            {
+              "axis": 0,
+              "subject": "C1 → C2",
+              "components": [
+                "C1",
+                "C2"
+              ],
+              "quanta": [
+                1,
+                2
+              ],
+              "units": 1
+            },
+            {
+              "axis": 0,
+              "subject": "C3 → C4",
+              "components": [
+                "C3",
+                "C4"
+              ],
+              "quanta": [
+                3,
+                1
+              ],
+              "units": 1
+            },
+            {
+              "axis": 2,
+              "subject": "C4 → C5",
+              "components": [
+                "C4",
+                "C5"
+              ],
+              "quanta": [
+                1
+              ],
+              "units": 1
+            }
+          ]
+        },
+        {
+          "id": "P037",
+          "groups": [
+            [
+              "C1",
+              "C4"
+            ],
+            [
+              "C2",
+              "C5"
+            ],
+            [
+              "C3"
+            ]
+          ],
+          "k": 3,
+          "vector": [
+            2,
+            0,
+            0,
+            0,
+            0
+          ],
+          "score": 6,
+          "score_bounds": {
+            "lower": 6,
+            "upper": 9,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          },
+          "drivers": [
+            {
+              "axis": 0,
+              "subject": "C1 → C2",
+              "components": [
+                "C1",
+                "C2"
+              ],
+              "quanta": [
+                1,
+                2
+              ],
+              "units": 1
+            },
+            {
+              "axis": 0,
+              "subject": "C3 → C4",
+              "components": [
+                "C3",
+                "C4"
+              ],
+              "quanta": [
+                3,
+                1
+              ],
+              "units": 1
+            }
+          ]
+        },
+        {
+          "id": "P038",
+          "groups": [
+            [
+              "C1",
+              "C4"
+            ],
+            [
+              "C2"
+            ],
+            [
+              "C3",
+              "C5"
+            ]
+          ],
+          "k": 3,
+          "vector": [
+            2,
+            0,
+            0,
+            0,
+            0
+          ],
+          "score": 6,
+          "score_bounds": {
+            "lower": 6,
+            "upper": 9,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          },
+          "drivers": [
+            {
+              "axis": 0,
+              "subject": "C1 → C2",
+              "components": [
+                "C1",
+                "C2"
+              ],
+              "quanta": [
+                1,
+                2
+              ],
+              "units": 1
+            },
+            {
+              "axis": 0,
+              "subject": "C3 → C4",
+              "components": [
+                "C3",
+                "C4"
+              ],
+              "quanta": [
+                3,
+                1
+              ],
+              "units": 1
+            }
+          ]
+        },
+        {
+          "id": "P039",
+          "groups": [
+            [
+              "C1",
+              "C4"
+            ],
+            [
+              "C2"
+            ],
+            [
+              "C3"
+            ],
+            [
+              "C5"
+            ]
+          ],
+          "k": 4,
+          "vector": [
+            2,
+            0,
+            0,
+            0,
+            0
+          ],
+          "score": 6,
+          "score_bounds": {
+            "lower": 6,
+            "upper": 9,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          },
+          "drivers": [
+            {
+              "axis": 0,
+              "subject": "C1 → C2",
+              "components": [
+                "C1",
+                "C2"
+              ],
+              "quanta": [
+                1,
+                2
+              ],
+              "units": 1
+            },
+            {
+              "axis": 0,
+              "subject": "C3 → C4",
+              "components": [
+                "C3",
+                "C4"
+              ],
+              "quanta": [
+                3,
+                1
+              ],
+              "units": 1
+            }
+          ]
+        },
+        {
+          "id": "P040",
+          "groups": [
+            [
+              "C1",
+              "C5"
+            ],
+            [
+              "C2",
+              "C4"
+            ],
+            [
+              "C3"
+            ]
+          ],
+          "k": 3,
+          "vector": [
+            2,
+            0,
+            0,
+            0,
+            0
+          ],
+          "score": 6,
+          "score_bounds": {
+            "lower": 6,
+            "upper": 9,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          },
+          "drivers": [
+            {
+              "axis": 0,
+              "subject": "C1 → C2",
+              "components": [
+                "C1",
+                "C2"
+              ],
+              "quanta": [
+                1,
+                2
+              ],
+              "units": 1
+            },
+            {
+              "axis": 0,
+              "subject": "C3 → C4",
+              "components": [
+                "C3",
+                "C4"
+              ],
+              "quanta": [
+                3,
+                2
+              ],
+              "units": 1
+            }
+          ]
+        },
+        {
+          "id": "P041",
+          "groups": [
+            [
+              "C1"
+            ],
+            [
+              "C2",
+              "C4",
+              "C5"
+            ],
+            [
+              "C3"
+            ]
+          ],
+          "k": 3,
+          "vector": [
+            2,
+            0,
+            1,
+            0,
+            0
+          ],
+          "score": 7,
+          "score_bounds": {
+            "lower": 7,
+            "upper": 10,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          },
+          "drivers": [
+            {
+              "axis": 0,
+              "subject": "C1 → C2",
+              "components": [
+                "C1",
+                "C2"
+              ],
+              "quanta": [
+                1,
+                2
+              ],
+              "units": 1
+            },
+            {
+              "axis": 0,
+              "subject": "C3 → C4",
+              "components": [
+                "C3",
+                "C4"
+              ],
+              "quanta": [
+                3,
+                2
+              ],
+              "units": 1
+            },
+            {
+              "axis": 2,
+              "subject": "C4 → C5",
+              "components": [
+                "C4",
+                "C5"
+              ],
+              "quanta": [
+                2
+              ],
+              "units": 1
+            }
+          ]
+        },
+        {
+          "id": "P042",
+          "groups": [
+            [
+              "C1"
+            ],
+            [
+              "C2",
+              "C4"
+            ],
+            [
+              "C3",
+              "C5"
+            ]
+          ],
+          "k": 3,
+          "vector": [
+            2,
+            0,
+            0,
+            0,
+            0
+          ],
+          "score": 6,
+          "score_bounds": {
+            "lower": 6,
+            "upper": 9,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          },
+          "drivers": [
+            {
+              "axis": 0,
+              "subject": "C1 → C2",
+              "components": [
+                "C1",
+                "C2"
+              ],
+              "quanta": [
+                1,
+                2
+              ],
+              "units": 1
+            },
+            {
+              "axis": 0,
+              "subject": "C3 → C4",
+              "components": [
+                "C3",
+                "C4"
+              ],
+              "quanta": [
+                3,
+                2
+              ],
+              "units": 1
+            }
+          ]
+        },
+        {
+          "id": "P043",
+          "groups": [
+            [
+              "C1"
+            ],
+            [
+              "C2",
+              "C4"
+            ],
+            [
+              "C3"
+            ],
+            [
+              "C5"
+            ]
+          ],
+          "k": 4,
+          "vector": [
+            2,
+            0,
+            0,
+            0,
+            0
+          ],
+          "score": 6,
+          "score_bounds": {
+            "lower": 6,
+            "upper": 9,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          },
+          "drivers": [
+            {
+              "axis": 0,
+              "subject": "C1 → C2",
+              "components": [
+                "C1",
+                "C2"
+              ],
+              "quanta": [
+                1,
+                2
+              ],
+              "units": 1
+            },
+            {
+              "axis": 0,
+              "subject": "C3 → C4",
+              "components": [
+                "C3",
+                "C4"
+              ],
+              "quanta": [
+                3,
+                2
+              ],
+              "units": 1
+            }
+          ]
+        },
+        {
+          "id": "P044",
+          "groups": [
+            [
+              "C1",
+              "C5"
+            ],
+            [
+              "C2"
+            ],
+            [
+              "C3",
+              "C4"
+            ]
+          ],
+          "k": 3,
+          "vector": [
+            1,
+            0,
+            0,
+            0,
+            0
+          ],
+          "score": 3,
+          "score_bounds": {
+            "lower": 3,
+            "upper": 6,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          },
+          "drivers": [
+            {
+              "axis": 0,
+              "subject": "C1 → C2",
+              "components": [
+                "C1",
+                "C2"
+              ],
+              "quanta": [
+                1,
+                2
+              ],
+              "units": 1
+            }
+          ]
+        },
+        {
+          "id": "P045",
+          "groups": [
+            [
+              "C1"
+            ],
+            [
+              "C2",
+              "C5"
+            ],
+            [
+              "C3",
+              "C4"
+            ]
+          ],
+          "k": 3,
+          "vector": [
+            1,
+            0,
+            0,
+            0,
+            0
+          ],
+          "score": 3,
+          "score_bounds": {
+            "lower": 3,
+            "upper": 6,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          },
+          "drivers": [
+            {
+              "axis": 0,
+              "subject": "C1 → C2",
+              "components": [
+                "C1",
+                "C2"
+              ],
+              "quanta": [
+                1,
+                2
+              ],
+              "units": 1
+            }
+          ]
+        },
+        {
+          "id": "P046",
+          "groups": [
+            [
+              "C1"
+            ],
+            [
+              "C2"
+            ],
+            [
+              "C3",
+              "C4",
+              "C5"
+            ]
+          ],
+          "k": 3,
+          "vector": [
+            1,
+            0,
+            1,
+            0,
+            0
+          ],
+          "score": 4,
+          "score_bounds": {
+            "lower": 4,
+            "upper": 7,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          },
+          "drivers": [
+            {
+              "axis": 0,
+              "subject": "C1 → C2",
+              "components": [
+                "C1",
+                "C2"
+              ],
+              "quanta": [
+                1,
+                2
+              ],
+              "units": 1
+            },
+            {
+              "axis": 2,
+              "subject": "C4 → C5",
+              "components": [
+                "C4",
+                "C5"
+              ],
+              "quanta": [
+                3
+              ],
+              "units": 1
+            }
+          ]
+        },
+        {
+          "id": "P047",
+          "groups": [
+            [
+              "C1"
+            ],
+            [
+              "C2"
+            ],
+            [
+              "C3",
+              "C4"
+            ],
+            [
+              "C5"
+            ]
+          ],
+          "k": 4,
+          "vector": [
+            1,
+            0,
+            0,
+            0,
+            0
+          ],
+          "score": 3,
+          "score_bounds": {
+            "lower": 3,
+            "upper": 6,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          },
+          "drivers": [
+            {
+              "axis": 0,
+              "subject": "C1 → C2",
+              "components": [
+                "C1",
+                "C2"
+              ],
+              "quanta": [
+                1,
+                2
+              ],
+              "units": 1
+            }
+          ]
+        },
+        {
+          "id": "P048",
+          "groups": [
+            [
+              "C1",
+              "C5"
+            ],
+            [
+              "C2"
+            ],
+            [
+              "C3"
+            ],
+            [
+              "C4"
+            ]
+          ],
+          "k": 4,
+          "vector": [
+            2,
+            0,
+            0,
+            0,
+            0
+          ],
+          "score": 6,
+          "score_bounds": {
+            "lower": 6,
+            "upper": 9,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          },
+          "drivers": [
+            {
+              "axis": 0,
+              "subject": "C1 → C2",
+              "components": [
+                "C1",
+                "C2"
+              ],
+              "quanta": [
+                1,
+                2
+              ],
+              "units": 1
+            },
+            {
+              "axis": 0,
+              "subject": "C3 → C4",
+              "components": [
+                "C3",
+                "C4"
+              ],
+              "quanta": [
+                3,
+                4
+              ],
+              "units": 1
+            }
+          ]
+        },
+        {
+          "id": "P049",
+          "groups": [
+            [
+              "C1"
+            ],
+            [
+              "C2",
+              "C5"
+            ],
+            [
+              "C3"
+            ],
+            [
+              "C4"
+            ]
+          ],
+          "k": 4,
+          "vector": [
+            2,
+            0,
+            0,
+            0,
+            0
+          ],
+          "score": 6,
+          "score_bounds": {
+            "lower": 6,
+            "upper": 9,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          },
+          "drivers": [
+            {
+              "axis": 0,
+              "subject": "C1 → C2",
+              "components": [
+                "C1",
+                "C2"
+              ],
+              "quanta": [
+                1,
+                2
+              ],
+              "units": 1
+            },
+            {
+              "axis": 0,
+              "subject": "C3 → C4",
+              "components": [
+                "C3",
+                "C4"
+              ],
+              "quanta": [
+                3,
+                4
+              ],
+              "units": 1
+            }
+          ]
+        },
+        {
+          "id": "P050",
+          "groups": [
+            [
+              "C1"
+            ],
+            [
+              "C2"
+            ],
+            [
+              "C3",
+              "C5"
+            ],
+            [
+              "C4"
+            ]
+          ],
+          "k": 4,
+          "vector": [
+            2,
+            0,
+            0,
+            0,
+            0
+          ],
+          "score": 6,
+          "score_bounds": {
+            "lower": 6,
+            "upper": 9,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          },
+          "drivers": [
+            {
+              "axis": 0,
+              "subject": "C1 → C2",
+              "components": [
+                "C1",
+                "C2"
+              ],
+              "quanta": [
+                1,
+                2
+              ],
+              "units": 1
+            },
+            {
+              "axis": 0,
+              "subject": "C3 → C4",
+              "components": [
+                "C3",
+                "C4"
+              ],
+              "quanta": [
+                3,
+                4
+              ],
+              "units": 1
+            }
+          ]
+        },
+        {
+          "id": "P051",
+          "groups": [
+            [
+              "C1"
+            ],
+            [
+              "C2"
+            ],
+            [
+              "C3"
+            ],
+            [
+              "C4",
+              "C5"
+            ]
+          ],
+          "k": 4,
+          "vector": [
+            2,
+            0,
+            1,
+            0,
+            0
+          ],
+          "score": 7,
+          "score_bounds": {
+            "lower": 7,
+            "upper": 10,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          },
+          "drivers": [
+            {
+              "axis": 0,
+              "subject": "C1 → C2",
+              "components": [
+                "C1",
+                "C2"
+              ],
+              "quanta": [
+                1,
+                2
+              ],
+              "units": 1
+            },
+            {
+              "axis": 0,
+              "subject": "C3 → C4",
+              "components": [
+                "C3",
+                "C4"
+              ],
+              "quanta": [
+                3,
+                4
+              ],
+              "units": 1
+            },
+            {
+              "axis": 2,
+              "subject": "C4 → C5",
+              "components": [
+                "C4",
+                "C5"
+              ],
+              "quanta": [
+                4
+              ],
+              "units": 1
+            }
+          ]
+        },
+        {
+          "id": "P052",
+          "groups": [
+            [
+              "C1"
+            ],
+            [
+              "C2"
+            ],
+            [
+              "C3"
+            ],
+            [
+              "C4"
+            ],
+            [
+              "C5"
+            ]
+          ],
+          "k": 5,
+          "vector": [
+            2,
+            0,
+            0,
+            0,
+            0
+          ],
+          "score": 6,
+          "score_bounds": {
+            "lower": 6,
+            "upper": 9,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          },
+          "drivers": [
+            {
+              "axis": 0,
+              "subject": "C1 → C2",
+              "components": [
+                "C1",
+                "C2"
+              ],
+              "quanta": [
+                1,
+                2
+              ],
+              "units": 1
+            },
+            {
+              "axis": 0,
+              "subject": "C3 → C4",
+              "components": [
+                "C3",
+                "C4"
+              ],
+              "quanta": [
+                3,
+                4
+              ],
+              "units": 1
+            }
+          ]
+        }
+      ],
+      "frontier_ids": [
+        "P002",
+        "P009",
+        "P011"
+      ],
+      "ranked_ids": {
+        "WEIGHTED": [
+          "P002",
+          "P009",
+          "P011"
+        ],
+        "SYNC_FIRST": [
+          "P002",
+          "P009",
+          "P011"
+        ],
+        "CHARACTERISTIC_FIRST": [
+          "P002",
+          "P009",
+          "P011"
+        ]
+      },
+      "profiles": {
+        "C1": {},
+        "C2": {},
+        "C3": {},
+        "C4": {},
+        "C5": {}
+      },
+      "hard_constraints": []
+    },
+    "best_with_count_SYNC_FIRST": [
+      {
+        "k": 1,
+        "status": "EXHAUSTIVE_OPTIMAL",
+        "best": {
+          "id": "P001",
+          "groups": [
+            [
+              "C1",
+              "C2",
+              "C3",
+              "C4",
+              "C5"
+            ]
+          ],
+          "k": 1,
+          "vector": [
+            0,
+            0,
+            1,
+            0,
+            0
+          ],
+          "score": 1,
+          "score_bounds": {
+            "lower": 1,
+            "upper": 2,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        }
+      },
+      {
+        "k": 2,
+        "status": "EXHAUSTIVE_OPTIMAL",
+        "best": {
+          "id": "P002",
+          "groups": [
+            [
+              "C1",
+              "C2",
+              "C3",
+              "C4"
+            ],
+            [
+              "C5"
+            ]
+          ],
+          "k": 2,
+          "vector": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "score": 0,
+          "score_bounds": {
+            "lower": 0,
+            "upper": 1,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        }
+      },
+      {
+        "k": 3,
+        "status": "EXHAUSTIVE_OPTIMAL",
+        "best": {
+          "id": "P011",
+          "groups": [
+            [
+              "C1",
+              "C2"
+            ],
+            [
+              "C3",
+              "C4"
+            ],
+            [
+              "C5"
+            ]
+          ],
+          "k": 3,
+          "vector": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "score": 0,
+          "score_bounds": {
+            "lower": 0,
+            "upper": 3,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        }
+      },
+      {
+        "k": 4,
+        "status": "EXHAUSTIVE_OPTIMAL",
+        "best": {
+          "id": "P015",
+          "groups": [
+            [
+              "C1",
+              "C2"
+            ],
+            [
+              "C3"
+            ],
+            [
+              "C4"
+            ],
+            [
+              "C5"
+            ]
+          ],
+          "k": 4,
+          "vector": [
+            1,
+            0,
+            0,
+            0,
+            0
+          ],
+          "score": 3,
+          "score_bounds": {
+            "lower": 3,
+            "upper": 6,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        }
+      },
+      {
+        "k": 5,
+        "status": "EXHAUSTIVE_OPTIMAL",
+        "best": {
+          "id": "P052",
+          "groups": [
+            [
+              "C1"
+            ],
+            [
+              "C2"
+            ],
+            [
+              "C3"
+            ],
+            [
+              "C4"
+            ],
+            [
+              "C5"
+            ]
+          ],
+          "k": 5,
+          "vector": [
+            2,
+            0,
+            0,
+            0,
+            0
+          ],
+          "score": 6,
+          "score_bounds": {
+            "lower": 6,
+            "upper": 9,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        }
+      }
+    ]
+  }
+}

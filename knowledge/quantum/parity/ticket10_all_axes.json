@@ -1,0 +1,6775 @@
+{
+  "case": "ticket10_all_axes",
+  "preferences": {
+    "sync": 3,
+    "data": 6,
+    "async_seam": 1,
+    "characteristics": 2
+  },
+  "produced_by": "make_parity.py::ticket10_case: ticket_example() + NOTIFY, AUDIT, BILLING, SEARCH, 5 more edges (one UNKNOWN), a SPLITTABLE store of weight 2 and three ISO allocations. exact_by_enumeration = exhaustive algorithm on 10 components (exact gold, P-ids from the full enumeration); python_cpsat_* = analyze() output (found pool, reference only).",
+  "input": {
+    "architecture": {
+      "input_origin": "PREPARED_FIXTURE",
+      "components": [
+        {
+          "id": "LOGIN",
+          "name": "Customer Login",
+          "characteristics": [
+            "Trải nghiệm khách hàng"
+          ],
+          "characteristic_requirements": {
+            "Trải nghiệm khách hàng": [
+              "REQ-01"
+            ]
+          }
+        },
+        {
+          "id": "PROFILE",
+          "name": "Customer Profile",
+          "characteristics": [
+            "Trải nghiệm khách hàng"
+          ],
+          "characteristic_requirements": {
+            "Trải nghiệm khách hàng": [
+              "REQ-01"
+            ]
+          }
+        },
+        {
+          "id": "CREATE",
+          "name": "Ticket Creation",
+          "characteristics": [
+            "Trải nghiệm khách hàng"
+          ],
+          "characteristic_requirements": {
+            "Trải nghiệm khách hàng": [
+              "REQ-01"
+            ]
+          }
+        },
+        {
+          "id": "ROUTE",
+          "name": "Ticket Router",
+          "characteristics": [
+            "Nhất quán luồng ticket"
+          ],
+          "characteristic_requirements": {
+            "Nhất quán luồng ticket": [
+              "REQ-02"
+            ]
+          }
+        },
+        {
+          "id": "COMPLETE",
+          "name": "Ticket Completion",
+          "characteristics": [
+            "Nhất quán luồng ticket"
+          ],
+          "characteristic_requirements": {
+            "Nhất quán luồng ticket": [
+              "REQ-02"
+            ]
+          }
+        },
+        {
+          "id": "REPORT",
+          "name": "Operations Reporting",
+          "characteristics": [
+            "Cô lập tải báo cáo"
+          ],
+          "characteristic_requirements": {
+            "Cô lập tải báo cáo": [
+              "REQ-03"
+            ]
+          }
+        },
+        {
+          "id": "NOTIFY",
+          "name": "Notification",
+          "characteristics": [],
+          "characteristic_requirements": {}
+        },
+        {
+          "id": "AUDIT",
+          "name": "Audit Log",
+          "characteristics": [],
+          "characteristic_requirements": {}
+        },
+        {
+          "id": "BILLING",
+          "name": "Billing",
+          "characteristics": [],
+          "characteristic_requirements": {}
+        },
+        {
+          "id": "SEARCH",
+          "name": "Ticket Search",
+          "characteristics": [],
+          "characteristic_requirements": {}
+        }
+      ],
+      "interactions": [
+        {
+          "source": "CREATE",
+          "target": "ROUTE",
+          "mode": "ASYNC",
+          "weight": 1,
+          "local_transaction": false,
+          "basis": "Hình có đường nét đứt. Giả định demo: có thể định tuyến sau khi tiếp nhận ticket.",
+          "cases": [],
+          "review_policy": {
+            "protected": false,
+            "change_cost": 1
+          },
+          "evidence": null
+        },
+        {
+          "source": "ROUTE",
+          "target": "COMPLETE",
+          "mode": "SYNC",
+          "weight": 2,
+          "local_transaction": false,
+          "basis": "Giả định demo: hai component trao đổi trạng thái ticket trước khi trả kết quả.",
+          "cases": [],
+          "review_policy": {
+            "protected": false,
+            "change_cost": 1
+          },
+          "evidence": null
+        },
+        {
+          "source": "COMPLETE",
+          "target": "NOTIFY",
+          "mode": "ASYNC",
+          "weight": 1,
+          "local_transaction": false,
+          "basis": "Prepared: notice sent after completion.",
+          "cases": [],
+          "review_policy": {
+            "protected": false,
+            "change_cost": 1
+          },
+          "evidence": null
+        },
+        {
+          "source": "ROUTE",
+          "target": "AUDIT",
+          "mode": "ASYNC",
+          "weight": 2,
+          "local_transaction": false,
+          "basis": "Prepared: audit written later.",
+          "cases": [],
+          "review_policy": {
+            "protected": false,
+            "change_cost": 1
+          },
+          "evidence": null
+        },
+        {
+          "source": "COMPLETE",
+          "target": "BILLING",
+          "mode": "SYNC",
+          "weight": 3,
+          "local_transaction": false,
+          "basis": "Prepared: billing confirms before completion returns.",
+          "cases": [],
+          "review_policy": {
+            "protected": false,
+            "change_cost": 1
+          },
+          "evidence": null
+        },
+        {
+          "source": "SEARCH",
+          "target": "REPORT",
+          "mode": "SYNC",
+          "weight": 1,
+          "local_transaction": false,
+          "basis": "Prepared: search reads the report index.",
+          "cases": [],
+          "review_policy": {
+            "protected": false,
+            "change_cost": 1
+          },
+          "evidence": null
+        },
+        {
+          "source": "SEARCH",
+          "target": "CREATE",
+          "mode": "UNKNOWN",
+          "weight": 1,
+          "local_transaction": false,
+          "basis": "Prepared: mode not stated.",
+          "cases": [],
+          "review_policy": {
+            "protected": false,
+            "change_cost": 1
+          },
+          "evidence": null
+        }
+      ],
+      "stores": [
+        {
+          "id": "CUSTOMER_DB",
+          "name": "Customer DB",
+          "members": [
+            "LOGIN",
+            "PROFILE"
+          ],
+          "policy": "KEEP_SHARED",
+          "weight": 1,
+          "basis": "Hình 1 vẽ một kho dùng chung. Demo giữ kho này trong một Quantum.",
+          "review_policy": {
+            "protected": false,
+            "change_cost": 1
+          }
+        },
+        {
+          "id": "TICKET_DB",
+          "name": "Ticket DB",
+          "members": [
+            "CREATE",
+            "ROUTE",
+            "COMPLETE"
+          ],
+          "policy": "SPLITTABLE",
+          "weight": 1,
+          "basis": "Hình 3 minh hoạ hai kho và một tiến trình đồng bộ. Demo cho phép tách với chi phí dữ liệu.",
+          "review_policy": {
+            "protected": false,
+            "change_cost": 1
+          }
+        },
+        {
+          "id": "REPORT_DB",
+          "name": "Reporting DB",
+          "members": [
+            "REPORT"
+          ],
+          "policy": "KEEP_SHARED",
+          "weight": 1,
+          "basis": "Hình 1 vẽ kho riêng cho báo cáo.",
+          "review_policy": {
+            "protected": false,
+            "change_cost": 1
+          }
+        },
+        {
+          "id": "BILL_DB",
+          "name": "Billing DB",
+          "members": [
+            "BILLING",
+            "COMPLETE"
+          ],
+          "policy": "SPLITTABLE",
+          "weight": 2,
+          "basis": "Prepared: invoices read ticket completion data.",
+          "review_policy": {
+            "protected": false,
+            "change_cost": 1
+          }
+        }
+      ],
+      "keep_apart": [
+        {
+          "left": "LOGIN",
+          "right": "ROUTE",
+          "basis": "Giả định demo: tài khoản khách hàng và xử lý định tuyến phải ở hai Quantum riêng.",
+          "review_policy": {
+            "protected": false,
+            "change_cost": 1
+          },
+          "evidence": null
+        }
+      ],
+      "requirements": [
+        {
+          "id": "REQ-01",
+          "text": "Khách hàng có thể đăng nhập, quản lý hồ sơ và gửi ticket trong luồng tự phục vụ.",
+          "kind": "FR",
+          "component_ids": [
+            "LOGIN",
+            "PROFILE",
+            "CREATE"
+          ],
+          "quality_allocations": [],
+          "generation": null,
+          "duplicate_of": null
+        },
+        {
+          "id": "REQ-02",
+          "text": "Định tuyến và hoàn tất phải sử dụng trạng thái nhất quán của cùng một ticket.",
+          "kind": "UNSPECIFIED",
+          "component_ids": [
+            "ROUTE",
+            "COMPLETE"
+          ],
+          "quality_allocations": [],
+          "generation": null,
+          "duplicate_of": null
+        },
+        {
+          "id": "REQ-03",
+          "text": "Quản lý có thể xem báo cáo vận hành với tải báo cáo được cô lập khỏi luồng xử lý ticket.",
+          "kind": "UNSPECIFIED",
+          "component_ids": [
+            "REPORT"
+          ],
+          "quality_allocations": [],
+          "generation": null,
+          "duplicate_of": null
+        },
+        {
+          "id": "NFR-01",
+          "text": "Ở tải cao, luồng qua Ticket Creation và Ticket Router phải có thời gian phản hồi p95 tối đa 200 ms.",
+          "kind": "NFR",
+          "component_ids": [
+            "CREATE",
+            "ROUTE"
+          ],
+          "quality_allocations": [
+            {
+              "characteristic": "Performance efficiency",
+              "component_ids": [
+                "CREATE",
+                "ROUTE",
+                "SEARCH"
+              ],
+              "source_quote": "",
+              "semantic_reviews": []
+            }
+          ],
+          "generation": null,
+          "duplicate_of": null
+        },
+        {
+          "id": "NFR-02",
+          "text": "Operations Reporting phải khôi phục trong vòng 10 phút sau khi tiến trình bị dừng.",
+          "kind": "NFR",
+          "component_ids": [
+            "REPORT"
+          ],
+          "quality_allocations": [
+            {
+              "characteristic": "Reliability",
+              "component_ids": [
+                "REPORT",
+                "AUDIT"
+              ],
+              "source_quote": "",
+              "semantic_reviews": []
+            }
+          ],
+          "generation": null,
+          "duplicate_of": null
+        },
+        {
+          "id": "NFR-03",
+          "text": "Dữ liệu hồ sơ cá nhân phải được mã hóa khi gửi và nhận qua mạng.",
+          "kind": "NFR",
+          "component_ids": [
+            "PROFILE"
+          ],
+          "quality_allocations": [
+            {
+              "characteristic": "Security",
+              "component_ids": [
+                "PROFILE",
+                "BILLING"
+              ],
+              "source_quote": "",
+              "semantic_reviews": []
+            }
+          ],
+          "generation": null,
+          "duplicate_of": null
+        }
+      ],
+      "quality_scenarios": [],
+      "interaction_contracts": [],
+      "ownership_decisions": []
+    }
+  },
+  "expected": {
+    "exact_by_enumeration_WEIGHTED": {
+      "enumerated": 115975,
+      "feasible_count": 17007,
+      "python_seconds": 0.38,
+      "frontier": [
+        {
+          "id": "P1552",
+          "groups": [
+            [
+              "LOGIN",
+              "PROFILE",
+              "CREATE",
+              "REPORT",
+              "NOTIFY",
+              "AUDIT",
+              "BILLING",
+              "SEARCH"
+            ],
+            [
+              "ROUTE",
+              "COMPLETE"
+            ]
+          ],
+          "k": 2,
+          "vector": [
+            3,
+            3,
+            0,
+            1,
+            5
+          ],
+          "score": 39,
+          "score_bounds": {
+            "lower": 39,
+            "upper": 40,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        },
+        {
+          "id": "P1555",
+          "groups": [
+            [
+              "LOGIN",
+              "PROFILE",
+              "CREATE",
+              "REPORT",
+              "NOTIFY",
+              "AUDIT",
+              "SEARCH"
+            ],
+            [
+              "ROUTE",
+              "COMPLETE",
+              "BILLING"
+            ]
+          ],
+          "k": 2,
+          "vector": [
+            0,
+            1,
+            0,
+            2,
+            6
+          ],
+          "score": 22,
+          "score_bounds": {
+            "lower": 22,
+            "upper": 23,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        },
+        {
+          "id": "P1626",
+          "groups": [
+            [
+              "LOGIN",
+              "PROFILE",
+              "CREATE",
+              "REPORT",
+              "AUDIT",
+              "BILLING",
+              "SEARCH"
+            ],
+            [
+              "ROUTE",
+              "COMPLETE"
+            ],
+            [
+              "NOTIFY"
+            ]
+          ],
+          "k": 3,
+          "vector": [
+            3,
+            3,
+            0,
+            1,
+            5
+          ],
+          "score": 39,
+          "score_bounds": {
+            "lower": 39,
+            "upper": 40,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        },
+        {
+          "id": "P1630",
+          "groups": [
+            [
+              "LOGIN",
+              "PROFILE",
+              "CREATE",
+              "REPORT",
+              "AUDIT",
+              "SEARCH"
+            ],
+            [
+              "ROUTE",
+              "COMPLETE",
+              "BILLING"
+            ],
+            [
+              "NOTIFY"
+            ]
+          ],
+          "k": 3,
+          "vector": [
+            0,
+            1,
+            0,
+            2,
+            6
+          ],
+          "score": 22,
+          "score_bounds": {
+            "lower": 22,
+            "upper": 23,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        },
+        {
+          "id": "P1888",
+          "groups": [
+            [
+              "LOGIN",
+              "PROFILE",
+              "CREATE",
+              "NOTIFY",
+              "BILLING",
+              "SEARCH"
+            ],
+            [
+              "ROUTE",
+              "COMPLETE"
+            ],
+            [
+              "REPORT",
+              "AUDIT"
+            ]
+          ],
+          "k": 3,
+          "vector": [
+            4,
+            3,
+            0,
+            1,
+            4
+          ],
+          "score": 40,
+          "score_bounds": {
+            "lower": 40,
+            "upper": 41,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        },
+        {
+          "id": "P1889",
+          "groups": [
+            [
+              "LOGIN",
+              "PROFILE",
+              "CREATE",
+              "NOTIFY",
+              "BILLING"
+            ],
+            [
+              "ROUTE",
+              "COMPLETE",
+              "SEARCH"
+            ],
+            [
+              "REPORT",
+              "AUDIT"
+            ]
+          ],
+          "k": 3,
+          "vector": [
+            4,
+            3,
+            0,
+            1,
+            4
+          ],
+          "score": 40,
+          "score_bounds": {
+            "lower": 40,
+            "upper": 43,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        },
+        {
+          "id": "P1892",
+          "groups": [
+            [
+              "LOGIN",
+              "PROFILE",
+              "CREATE",
+              "NOTIFY",
+              "SEARCH"
+            ],
+            [
+              "ROUTE",
+              "COMPLETE",
+              "BILLING"
+            ],
+            [
+              "REPORT",
+              "AUDIT"
+            ]
+          ],
+          "k": 3,
+          "vector": [
+            1,
+            1,
+            0,
+            2,
+            5
+          ],
+          "score": 23,
+          "score_bounds": {
+            "lower": 23,
+            "upper": 24,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        },
+        {
+          "id": "P1893",
+          "groups": [
+            [
+              "LOGIN",
+              "PROFILE",
+              "CREATE",
+              "NOTIFY"
+            ],
+            [
+              "ROUTE",
+              "COMPLETE",
+              "BILLING",
+              "SEARCH"
+            ],
+            [
+              "REPORT",
+              "AUDIT"
+            ]
+          ],
+          "k": 3,
+          "vector": [
+            1,
+            1,
+            0,
+            2,
+            5
+          ],
+          "score": 23,
+          "score_bounds": {
+            "lower": 23,
+            "upper": 26,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        },
+        {
+          "id": "P2042",
+          "groups": [
+            [
+              "LOGIN",
+              "PROFILE",
+              "CREATE",
+              "BILLING",
+              "SEARCH"
+            ],
+            [
+              "ROUTE",
+              "COMPLETE"
+            ],
+            [
+              "REPORT",
+              "NOTIFY",
+              "AUDIT"
+            ]
+          ],
+          "k": 3,
+          "vector": [
+            4,
+            3,
+            0,
+            1,
+            4
+          ],
+          "score": 40,
+          "score_bounds": {
+            "lower": 40,
+            "upper": 41,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        },
+        {
+          "id": "P2043",
+          "groups": [
+            [
+              "LOGIN",
+              "PROFILE",
+              "CREATE",
+              "BILLING"
+            ],
+            [
+              "ROUTE",
+              "COMPLETE",
+              "SEARCH"
+            ],
+            [
+              "REPORT",
+              "NOTIFY",
+              "AUDIT"
+            ]
+          ],
+          "k": 3,
+          "vector": [
+            4,
+            3,
+            0,
+            1,
+            4
+          ],
+          "score": 40,
+          "score_bounds": {
+            "lower": 40,
+            "upper": 43,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        },
+        {
+          "id": "P2046",
+          "groups": [
+            [
+              "LOGIN",
+              "PROFILE",
+              "CREATE",
+              "SEARCH"
+            ],
+            [
+              "ROUTE",
+              "COMPLETE",
+              "BILLING"
+            ],
+            [
+              "REPORT",
+              "NOTIFY",
+              "AUDIT"
+            ]
+          ],
+          "k": 3,
+          "vector": [
+            1,
+            1,
+            0,
+            2,
+            5
+          ],
+          "score": 23,
+          "score_bounds": {
+            "lower": 23,
+            "upper": 24,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        },
+        {
+          "id": "P2047",
+          "groups": [
+            [
+              "LOGIN",
+              "PROFILE",
+              "CREATE"
+            ],
+            [
+              "ROUTE",
+              "COMPLETE",
+              "BILLING",
+              "SEARCH"
+            ],
+            [
+              "REPORT",
+              "NOTIFY",
+              "AUDIT"
+            ]
+          ],
+          "k": 3,
+          "vector": [
+            1,
+            1,
+            0,
+            2,
+            5
+          ],
+          "score": 23,
+          "score_bounds": {
+            "lower": 23,
+            "upper": 26,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        },
+        {
+          "id": "P2137",
+          "groups": [
+            [
+              "LOGIN",
+              "PROFILE",
+              "CREATE",
+              "BILLING",
+              "SEARCH"
+            ],
+            [
+              "ROUTE",
+              "COMPLETE"
+            ],
+            [
+              "REPORT",
+              "AUDIT"
+            ],
+            [
+              "NOTIFY"
+            ]
+          ],
+          "k": 4,
+          "vector": [
+            4,
+            3,
+            0,
+            1,
+            4
+          ],
+          "score": 40,
+          "score_bounds": {
+            "lower": 40,
+            "upper": 41,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        },
+        {
+          "id": "P2138",
+          "groups": [
+            [
+              "LOGIN",
+              "PROFILE",
+              "CREATE",
+              "BILLING"
+            ],
+            [
+              "ROUTE",
+              "COMPLETE",
+              "SEARCH"
+            ],
+            [
+              "REPORT",
+              "AUDIT"
+            ],
+            [
+              "NOTIFY"
+            ]
+          ],
+          "k": 4,
+          "vector": [
+            4,
+            3,
+            0,
+            1,
+            4
+          ],
+          "score": 40,
+          "score_bounds": {
+            "lower": 40,
+            "upper": 43,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        },
+        {
+          "id": "P2142",
+          "groups": [
+            [
+              "LOGIN",
+              "PROFILE",
+              "CREATE",
+              "SEARCH"
+            ],
+            [
+              "ROUTE",
+              "COMPLETE",
+              "BILLING"
+            ],
+            [
+              "REPORT",
+              "AUDIT"
+            ],
+            [
+              "NOTIFY"
+            ]
+          ],
+          "k": 4,
+          "vector": [
+            1,
+            1,
+            0,
+            2,
+            5
+          ],
+          "score": 23,
+          "score_bounds": {
+            "lower": 23,
+            "upper": 24,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        },
+        {
+          "id": "P2143",
+          "groups": [
+            [
+              "LOGIN",
+              "PROFILE",
+              "CREATE"
+            ],
+            [
+              "ROUTE",
+              "COMPLETE",
+              "BILLING",
+              "SEARCH"
+            ],
+            [
+              "REPORT",
+              "AUDIT"
+            ],
+            [
+              "NOTIFY"
+            ]
+          ],
+          "k": 4,
+          "vector": [
+            1,
+            1,
+            0,
+            2,
+            5
+          ],
+          "score": 23,
+          "score_bounds": {
+            "lower": 23,
+            "upper": 26,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        },
+        {
+          "id": "P8240",
+          "groups": [
+            [
+              "LOGIN",
+              "PROFILE",
+              "NOTIFY",
+              "BILLING"
+            ],
+            [
+              "CREATE",
+              "ROUTE",
+              "COMPLETE",
+              "REPORT",
+              "AUDIT",
+              "SEARCH"
+            ]
+          ],
+          "k": 2,
+          "vector": [
+            3,
+            2,
+            3,
+            1,
+            5
+          ],
+          "score": 36,
+          "score_bounds": {
+            "lower": 36,
+            "upper": 37,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        },
+        {
+          "id": "P8243",
+          "groups": [
+            [
+              "LOGIN",
+              "PROFILE",
+              "NOTIFY"
+            ],
+            [
+              "CREATE",
+              "ROUTE",
+              "COMPLETE",
+              "REPORT",
+              "AUDIT",
+              "BILLING",
+              "SEARCH"
+            ]
+          ],
+          "k": 2,
+          "vector": [
+            0,
+            0,
+            3,
+            2,
+            6
+          ],
+          "score": 19,
+          "score_bounds": {
+            "lower": 19,
+            "upper": 20,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        },
+        {
+          "id": "P8254",
+          "groups": [
+            [
+              "LOGIN",
+              "PROFILE",
+              "NOTIFY"
+            ],
+            [
+              "CREATE",
+              "ROUTE",
+              "COMPLETE",
+              "REPORT",
+              "BILLING",
+              "SEARCH"
+            ],
+            [
+              "AUDIT"
+            ]
+          ],
+          "k": 3,
+          "vector": [
+            0,
+            0,
+            1,
+            3,
+            6
+          ],
+          "score": 19,
+          "score_bounds": {
+            "lower": 19,
+            "upper": 20,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        },
+        {
+          "id": "P8321",
+          "groups": [
+            [
+              "LOGIN",
+              "PROFILE",
+              "BILLING"
+            ],
+            [
+              "CREATE",
+              "ROUTE",
+              "COMPLETE",
+              "REPORT",
+              "AUDIT",
+              "SEARCH"
+            ],
+            [
+              "NOTIFY"
+            ]
+          ],
+          "k": 3,
+          "vector": [
+            3,
+            2,
+            3,
+            1,
+            5
+          ],
+          "score": 36,
+          "score_bounds": {
+            "lower": 36,
+            "upper": 37,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        },
+        {
+          "id": "P8325",
+          "groups": [
+            [
+              "LOGIN",
+              "PROFILE"
+            ],
+            [
+              "CREATE",
+              "ROUTE",
+              "COMPLETE",
+              "REPORT",
+              "AUDIT",
+              "BILLING",
+              "SEARCH"
+            ],
+            [
+              "NOTIFY"
+            ]
+          ],
+          "k": 3,
+          "vector": [
+            0,
+            0,
+            3,
+            2,
+            6
+          ],
+          "score": 19,
+          "score_bounds": {
+            "lower": 19,
+            "upper": 20,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        },
+        {
+          "id": "P8342",
+          "groups": [
+            [
+              "LOGIN",
+              "PROFILE"
+            ],
+            [
+              "CREATE",
+              "ROUTE",
+              "COMPLETE",
+              "REPORT",
+              "BILLING",
+              "SEARCH"
+            ],
+            [
+              "NOTIFY",
+              "AUDIT"
+            ]
+          ],
+          "k": 3,
+          "vector": [
+            0,
+            0,
+            1,
+            3,
+            6
+          ],
+          "score": 19,
+          "score_bounds": {
+            "lower": 19,
+            "upper": 20,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        },
+        {
+          "id": "P8360",
+          "groups": [
+            [
+              "LOGIN",
+              "PROFILE"
+            ],
+            [
+              "CREATE",
+              "ROUTE",
+              "COMPLETE",
+              "REPORT",
+              "BILLING",
+              "SEARCH"
+            ],
+            [
+              "NOTIFY"
+            ],
+            [
+              "AUDIT"
+            ]
+          ],
+          "k": 4,
+          "vector": [
+            0,
+            0,
+            1,
+            3,
+            6
+          ],
+          "score": 19,
+          "score_bounds": {
+            "lower": 19,
+            "upper": 20,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        },
+        {
+          "id": "P8415",
+          "groups": [
+            [
+              "LOGIN",
+              "PROFILE",
+              "NOTIFY",
+              "BILLING"
+            ],
+            [
+              "CREATE",
+              "ROUTE",
+              "COMPLETE",
+              "SEARCH"
+            ],
+            [
+              "REPORT",
+              "AUDIT"
+            ]
+          ],
+          "k": 3,
+          "vector": [
+            4,
+            2,
+            1,
+            1,
+            4
+          ],
+          "score": 35,
+          "score_bounds": {
+            "lower": 35,
+            "upper": 36,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        },
+        {
+          "id": "P8419",
+          "groups": [
+            [
+              "LOGIN",
+              "PROFILE",
+              "NOTIFY"
+            ],
+            [
+              "CREATE",
+              "ROUTE",
+              "COMPLETE",
+              "BILLING",
+              "SEARCH"
+            ],
+            [
+              "REPORT",
+              "AUDIT"
+            ]
+          ],
+          "k": 3,
+          "vector": [
+            1,
+            0,
+            1,
+            2,
+            5
+          ],
+          "score": 18,
+          "score_bounds": {
+            "lower": 18,
+            "upper": 19,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        },
+        {
+          "id": "P8420",
+          "groups": [
+            [
+              "LOGIN",
+              "PROFILE",
+              "NOTIFY"
+            ],
+            [
+              "CREATE",
+              "ROUTE",
+              "COMPLETE",
+              "BILLING"
+            ],
+            [
+              "REPORT",
+              "AUDIT",
+              "SEARCH"
+            ]
+          ],
+          "k": 3,
+          "vector": [
+            0,
+            0,
+            1,
+            3,
+            6
+          ],
+          "score": 19,
+          "score_bounds": {
+            "lower": 19,
+            "upper": 22,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        },
+        {
+          "id": "P8569",
+          "groups": [
+            [
+              "LOGIN",
+              "PROFILE",
+              "BILLING"
+            ],
+            [
+              "CREATE",
+              "ROUTE",
+              "COMPLETE",
+              "SEARCH"
+            ],
+            [
+              "REPORT",
+              "NOTIFY",
+              "AUDIT"
+            ]
+          ],
+          "k": 3,
+          "vector": [
+            4,
+            2,
+            1,
+            1,
+            4
+          ],
+          "score": 35,
+          "score_bounds": {
+            "lower": 35,
+            "upper": 36,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        },
+        {
+          "id": "P8573",
+          "groups": [
+            [
+              "LOGIN",
+              "PROFILE"
+            ],
+            [
+              "CREATE",
+              "ROUTE",
+              "COMPLETE",
+              "BILLING",
+              "SEARCH"
+            ],
+            [
+              "REPORT",
+              "NOTIFY",
+              "AUDIT"
+            ]
+          ],
+          "k": 3,
+          "vector": [
+            1,
+            0,
+            1,
+            2,
+            5
+          ],
+          "score": 18,
+          "score_bounds": {
+            "lower": 18,
+            "upper": 19,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        },
+        {
+          "id": "P8574",
+          "groups": [
+            [
+              "LOGIN",
+              "PROFILE"
+            ],
+            [
+              "CREATE",
+              "ROUTE",
+              "COMPLETE",
+              "BILLING"
+            ],
+            [
+              "REPORT",
+              "NOTIFY",
+              "AUDIT",
+              "SEARCH"
+            ]
+          ],
+          "k": 3,
+          "vector": [
+            0,
+            0,
+            1,
+            3,
+            6
+          ],
+          "score": 19,
+          "score_bounds": {
+            "lower": 19,
+            "upper": 22,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        },
+        {
+          "id": "P8664",
+          "groups": [
+            [
+              "LOGIN",
+              "PROFILE",
+              "BILLING"
+            ],
+            [
+              "CREATE",
+              "ROUTE",
+              "COMPLETE",
+              "SEARCH"
+            ],
+            [
+              "REPORT",
+              "AUDIT"
+            ],
+            [
+              "NOTIFY"
+            ]
+          ],
+          "k": 4,
+          "vector": [
+            4,
+            2,
+            1,
+            1,
+            4
+          ],
+          "score": 35,
+          "score_bounds": {
+            "lower": 35,
+            "upper": 36,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        },
+        {
+          "id": "P8669",
+          "groups": [
+            [
+              "LOGIN",
+              "PROFILE"
+            ],
+            [
+              "CREATE",
+              "ROUTE",
+              "COMPLETE",
+              "BILLING",
+              "SEARCH"
+            ],
+            [
+              "REPORT",
+              "AUDIT"
+            ],
+            [
+              "NOTIFY"
+            ]
+          ],
+          "k": 4,
+          "vector": [
+            1,
+            0,
+            1,
+            2,
+            5
+          ],
+          "score": 18,
+          "score_bounds": {
+            "lower": 18,
+            "upper": 19,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        },
+        {
+          "id": "P8670",
+          "groups": [
+            [
+              "LOGIN",
+              "PROFILE"
+            ],
+            [
+              "CREATE",
+              "ROUTE",
+              "COMPLETE",
+              "BILLING"
+            ],
+            [
+              "REPORT",
+              "AUDIT",
+              "SEARCH"
+            ],
+            [
+              "NOTIFY"
+            ]
+          ],
+          "k": 4,
+          "vector": [
+            0,
+            0,
+            1,
+            3,
+            6
+          ],
+          "score": 19,
+          "score_bounds": {
+            "lower": 19,
+            "upper": 22,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        }
+      ],
+      "ranked_ids": [
+        "P8419",
+        "P8573",
+        "P8669",
+        "P8243",
+        "P8254",
+        "P8325",
+        "P8342",
+        "P8420",
+        "P8574",
+        "P8360",
+        "P8670",
+        "P1555",
+        "P1630",
+        "P1892",
+        "P1893",
+        "P2046",
+        "P2047",
+        "P2142",
+        "P2143",
+        "P8415",
+        "P8569",
+        "P8664",
+        "P8240",
+        "P8321",
+        "P1552",
+        "P1626",
+        "P1888",
+        "P1889",
+        "P2042",
+        "P2043",
+        "P2137",
+        "P2138"
+      ],
+      "best_per_k": {
+        "2": {
+          "id": "P8243",
+          "groups": [
+            [
+              "LOGIN",
+              "PROFILE",
+              "NOTIFY"
+            ],
+            [
+              "CREATE",
+              "ROUTE",
+              "COMPLETE",
+              "REPORT",
+              "AUDIT",
+              "BILLING",
+              "SEARCH"
+            ]
+          ],
+          "k": 2,
+          "vector": [
+            0,
+            0,
+            3,
+            2,
+            6
+          ],
+          "score": 19,
+          "score_bounds": {
+            "lower": 19,
+            "upper": 20,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        },
+        "3": {
+          "id": "P8419",
+          "groups": [
+            [
+              "LOGIN",
+              "PROFILE",
+              "NOTIFY"
+            ],
+            [
+              "CREATE",
+              "ROUTE",
+              "COMPLETE",
+              "BILLING",
+              "SEARCH"
+            ],
+            [
+              "REPORT",
+              "AUDIT"
+            ]
+          ],
+          "k": 3,
+          "vector": [
+            1,
+            0,
+            1,
+            2,
+            5
+          ],
+          "score": 18,
+          "score_bounds": {
+            "lower": 18,
+            "upper": 19,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        },
+        "4": {
+          "id": "P8669",
+          "groups": [
+            [
+              "LOGIN",
+              "PROFILE"
+            ],
+            [
+              "CREATE",
+              "ROUTE",
+              "COMPLETE",
+              "BILLING",
+              "SEARCH"
+            ],
+            [
+              "REPORT",
+              "AUDIT"
+            ],
+            [
+              "NOTIFY"
+            ]
+          ],
+          "k": 4,
+          "vector": [
+            1,
+            0,
+            1,
+            2,
+            5
+          ],
+          "score": 18,
+          "score_bounds": {
+            "lower": 18,
+            "upper": 19,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        },
+        "5": {
+          "id": "P8672",
+          "groups": [
+            [
+              "LOGIN",
+              "PROFILE"
+            ],
+            [
+              "CREATE",
+              "ROUTE",
+              "COMPLETE",
+              "BILLING"
+            ],
+            [
+              "REPORT",
+              "AUDIT"
+            ],
+            [
+              "NOTIFY"
+            ],
+            [
+              "SEARCH"
+            ]
+          ],
+          "k": 5,
+          "vector": [
+            1,
+            0,
+            1,
+            3,
+            5
+          ],
+          "score": 20,
+          "score_bounds": {
+            "lower": 20,
+            "upper": 23,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        },
+        "6": {
+          "id": "P8726",
+          "groups": [
+            [
+              "LOGIN",
+              "PROFILE"
+            ],
+            [
+              "CREATE",
+              "ROUTE",
+              "COMPLETE",
+              "BILLING"
+            ],
+            [
+              "REPORT"
+            ],
+            [
+              "NOTIFY"
+            ],
+            [
+              "AUDIT"
+            ],
+            [
+              "SEARCH"
+            ]
+          ],
+          "k": 6,
+          "vector": [
+            1,
+            0,
+            1,
+            4,
+            5
+          ],
+          "score": 22,
+          "score_bounds": {
+            "lower": 22,
+            "upper": 25,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        },
+        "7": {
+          "id": "P16382",
+          "groups": [
+            [
+              "LOGIN",
+              "PROFILE"
+            ],
+            [
+              "CREATE"
+            ],
+            [
+              "ROUTE",
+              "COMPLETE",
+              "BILLING"
+            ],
+            [
+              "REPORT"
+            ],
+            [
+              "NOTIFY"
+            ],
+            [
+              "AUDIT"
+            ],
+            [
+              "SEARCH"
+            ]
+          ],
+          "k": 7,
+          "vector": [
+            1,
+            1,
+            0,
+            5,
+            5
+          ],
+          "score": 29,
+          "score_bounds": {
+            "lower": 29,
+            "upper": 32,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        },
+        "8": {
+          "id": "P21114",
+          "groups": [
+            [
+              "LOGIN",
+              "PROFILE"
+            ],
+            [
+              "CREATE"
+            ],
+            [
+              "ROUTE"
+            ],
+            [
+              "COMPLETE",
+              "BILLING"
+            ],
+            [
+              "REPORT"
+            ],
+            [
+              "NOTIFY"
+            ],
+            [
+              "AUDIT"
+            ],
+            [
+              "SEARCH"
+            ]
+          ],
+          "k": 8,
+          "vector": [
+            3,
+            2,
+            0,
+            6,
+            5
+          ],
+          "score": 43,
+          "score_bounds": {
+            "lower": 43,
+            "upper": 46,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        },
+        "9": {
+          "id": "P21147",
+          "groups": [
+            [
+              "LOGIN",
+              "PROFILE"
+            ],
+            [
+              "CREATE"
+            ],
+            [
+              "ROUTE"
+            ],
+            [
+              "COMPLETE"
+            ],
+            [
+              "REPORT"
+            ],
+            [
+              "NOTIFY"
+            ],
+            [
+              "AUDIT"
+            ],
+            [
+              "BILLING"
+            ],
+            [
+              "SEARCH"
+            ]
+          ],
+          "k": 9,
+          "vector": [
+            6,
+            4,
+            0,
+            6,
+            4
+          ],
+          "score": 62,
+          "score_bounds": {
+            "lower": 62,
+            "upper": 65,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        }
+      }
+    },
+    "python_cpsat_WEIGHTED": {
+      "search": {
+        "backend": "CP-SAT",
+        "seed": 611,
+        "workers": 1,
+        "status": "OPTIMAL",
+        "primary_status": "OPTIMAL",
+        "optimality_proven": true,
+        "frontier_scope": "FOUND_POOL",
+        "complete_feasible_set": false,
+        "time_limit_seconds": 8.0,
+        "conservative": false,
+        "ranking": "WEIGHTED",
+        "cost_validation": "PYTHON_RECOMPUTED",
+        "tie_policy": "GROUP_COUNT_THEN_FOUND_POOL_ID; GLOBAL_PARETO_NOT_ENUMERATED",
+        "optimality_scope": "REQUESTED_PRIMARY_COSTS; GLOBAL_PARETO_AND_ID_TIES_NOT_PROVEN",
+        "candidate_count_lower_bound": 10
+      },
+      "attempt_objectives": [
+        {
+          "objective": "REQUESTED",
+          "solver_status": "OPTIMAL",
+          "candidate_id": "CP-8e2342fd00752b16",
+          "vector": [
+            1,
+            0,
+            1,
+            2,
+            5
+          ],
+          "objective_values": [
+            18,
+            3
+          ]
+        },
+        {
+          "objective": "DEFAULT_WEIGHTED",
+          "solver_status": "OPTIMAL",
+          "candidate_id": "CP-8e2342fd00752b16",
+          "vector": [
+            1,
+            0,
+            1,
+            2,
+            5
+          ],
+          "objective_values": [
+            18,
+            3
+          ]
+        },
+        {
+          "objective": "AXIS_0",
+          "solver_status": "OPTIMAL",
+          "candidate_id": "CP-7761c8efc86aadf6",
+          "vector": [
+            0,
+            0,
+            3,
+            2,
+            6
+          ],
+          "objective_values": [
+            0,
+            19,
+            2
+          ]
+        },
+        {
+          "objective": "AXIS_1",
+          "solver_status": "OPTIMAL",
+          "candidate_id": "CP-8e2342fd00752b16",
+          "vector": [
+            1,
+            0,
+            1,
+            2,
+            5
+          ],
+          "objective_values": [
+            0,
+            18,
+            3
+          ]
+        },
+        {
+          "objective": "AXIS_2",
+          "solver_status": "OPTIMAL",
+          "candidate_id": "CP-73a2b979bc5c4c1a",
+          "vector": [
+            0,
+            1,
+            0,
+            2,
+            6
+          ],
+          "objective_values": [
+            0,
+            22,
+            2
+          ]
+        },
+        {
+          "objective": "AXIS_3",
+          "solver_status": "OPTIMAL",
+          "candidate_id": "CP-7de206852737abc3",
+          "vector": [
+            4,
+            2,
+            1,
+            1,
+            4
+          ],
+          "objective_values": [
+            1,
+            35,
+            3
+          ]
+        },
+        {
+          "objective": "AXIS_4",
+          "solver_status": "OPTIMAL",
+          "candidate_id": "CP-7de206852737abc3",
+          "vector": [
+            4,
+            2,
+            1,
+            1,
+            4
+          ],
+          "objective_values": [
+            4,
+            35,
+            3
+          ]
+        }
+      ],
+      "pool": [
+        {
+          "id": "CP-deca9cf2fdd52961",
+          "groups": [
+            [
+              "AUDIT"
+            ],
+            [
+              "BILLING"
+            ],
+            [
+              "COMPLETE"
+            ],
+            [
+              "CREATE"
+            ],
+            [
+              "LOGIN",
+              "PROFILE"
+            ],
+            [
+              "NOTIFY"
+            ],
+            [
+              "REPORT"
+            ],
+            [
+              "ROUTE"
+            ],
+            [
+              "SEARCH"
+            ]
+          ],
+          "k": 9,
+          "vector": [
+            6,
+            4,
+            0,
+            6,
+            4
+          ],
+          "score": 62,
+          "score_bounds": {
+            "lower": 62,
+            "upper": 65,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        },
+        {
+          "id": "CP-b4f81fceb711f8ac",
+          "groups": [
+            [
+              "AUDIT"
+            ],
+            [
+              "BILLING"
+            ],
+            [
+              "COMPLETE"
+            ],
+            [
+              "CREATE",
+              "LOGIN",
+              "PROFILE"
+            ],
+            [
+              "NOTIFY"
+            ],
+            [
+              "REPORT"
+            ],
+            [
+              "ROUTE"
+            ],
+            [
+              "SEARCH"
+            ]
+          ],
+          "k": 8,
+          "vector": [
+            6,
+            4,
+            0,
+            5,
+            4
+          ],
+          "score": 60,
+          "score_bounds": {
+            "lower": 60,
+            "upper": 63,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        },
+        {
+          "id": "CP-07238dce913f8a64",
+          "groups": [
+            [
+              "AUDIT"
+            ],
+            [
+              "BILLING"
+            ],
+            [
+              "COMPLETE",
+              "LOGIN",
+              "PROFILE"
+            ],
+            [
+              "CREATE"
+            ],
+            [
+              "NOTIFY"
+            ],
+            [
+              "REPORT"
+            ],
+            [
+              "ROUTE"
+            ],
+            [
+              "SEARCH"
+            ]
+          ],
+          "k": 8,
+          "vector": [
+            6,
+            4,
+            0,
+            6,
+            5
+          ],
+          "score": 64,
+          "score_bounds": {
+            "lower": 64,
+            "upper": 67,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        },
+        {
+          "id": "CP-1a24bcff2814f14b",
+          "groups": [
+            [
+              "AUDIT",
+              "BILLING",
+              "COMPLETE",
+              "CREATE",
+              "LOGIN",
+              "NOTIFY",
+              "PROFILE",
+              "REPORT",
+              "SEARCH"
+            ],
+            [
+              "ROUTE"
+            ]
+          ],
+          "k": 2,
+          "vector": [
+            2,
+            1,
+            1,
+            2,
+            6
+          ],
+          "score": 29,
+          "score_bounds": {
+            "lower": 29,
+            "upper": 30,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        },
+        {
+          "id": "CP-a1f4c2e7a0a83f31",
+          "groups": [
+            [
+              "AUDIT"
+            ],
+            [
+              "BILLING",
+              "COMPLETE",
+              "ROUTE"
+            ],
+            [
+              "CREATE"
+            ],
+            [
+              "LOGIN",
+              "PROFILE"
+            ],
+            [
+              "NOTIFY"
+            ],
+            [
+              "REPORT",
+              "SEARCH"
+            ]
+          ],
+          "k": 6,
+          "vector": [
+            0,
+            1,
+            0,
+            5,
+            6
+          ],
+          "score": 28,
+          "score_bounds": {
+            "lower": 28,
+            "upper": 31,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        },
+        {
+          "id": "CP-152bc3372883d39b",
+          "groups": [
+            [
+              "AUDIT"
+            ],
+            [
+              "BILLING",
+              "COMPLETE",
+              "CREATE",
+              "ROUTE"
+            ],
+            [
+              "LOGIN",
+              "PROFILE"
+            ],
+            [
+              "NOTIFY"
+            ],
+            [
+              "REPORT"
+            ],
+            [
+              "SEARCH"
+            ]
+          ],
+          "k": 6,
+          "vector": [
+            1,
+            0,
+            1,
+            4,
+            5
+          ],
+          "score": 22,
+          "score_bounds": {
+            "lower": 22,
+            "upper": 25,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        },
+        {
+          "id": "CP-8e2342fd00752b16",
+          "groups": [
+            [
+              "AUDIT",
+              "REPORT"
+            ],
+            [
+              "BILLING",
+              "COMPLETE",
+              "CREATE",
+              "ROUTE",
+              "SEARCH"
+            ],
+            [
+              "LOGIN",
+              "NOTIFY",
+              "PROFILE"
+            ]
+          ],
+          "k": 3,
+          "vector": [
+            1,
+            0,
+            1,
+            2,
+            5
+          ],
+          "score": 18,
+          "score_bounds": {
+            "lower": 18,
+            "upper": 19,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        },
+        {
+          "id": "CP-7761c8efc86aadf6",
+          "groups": [
+            [
+              "AUDIT",
+              "BILLING",
+              "COMPLETE",
+              "CREATE",
+              "REPORT",
+              "ROUTE",
+              "SEARCH"
+            ],
+            [
+              "LOGIN",
+              "NOTIFY",
+              "PROFILE"
+            ]
+          ],
+          "k": 2,
+          "vector": [
+            0,
+            0,
+            3,
+            2,
+            6
+          ],
+          "score": 19,
+          "score_bounds": {
+            "lower": 19,
+            "upper": 20,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        },
+        {
+          "id": "CP-73a2b979bc5c4c1a",
+          "groups": [
+            [
+              "AUDIT",
+              "CREATE",
+              "LOGIN",
+              "NOTIFY",
+              "PROFILE",
+              "REPORT",
+              "SEARCH"
+            ],
+            [
+              "BILLING",
+              "COMPLETE",
+              "ROUTE"
+            ]
+          ],
+          "k": 2,
+          "vector": [
+            0,
+            1,
+            0,
+            2,
+            6
+          ],
+          "score": 22,
+          "score_bounds": {
+            "lower": 22,
+            "upper": 23,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        },
+        {
+          "id": "CP-7de206852737abc3",
+          "groups": [
+            [
+              "AUDIT",
+              "REPORT"
+            ],
+            [
+              "BILLING",
+              "LOGIN",
+              "NOTIFY",
+              "PROFILE"
+            ],
+            [
+              "COMPLETE",
+              "CREATE",
+              "ROUTE",
+              "SEARCH"
+            ]
+          ],
+          "k": 3,
+          "vector": [
+            4,
+            2,
+            1,
+            1,
+            4
+          ],
+          "score": 35,
+          "score_bounds": {
+            "lower": 35,
+            "upper": 36,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        }
+      ],
+      "ranked_ids": [
+        "CP-8e2342fd00752b16",
+        "CP-7761c8efc86aadf6",
+        "CP-73a2b979bc5c4c1a",
+        "CP-7de206852737abc3",
+        "CP-b4f81fceb711f8ac"
+      ]
+    },
+    "exact_by_enumeration_SYNC_FIRST": {
+      "enumerated": 115975,
+      "feasible_count": 17007,
+      "python_seconds": 0.38,
+      "frontier": [
+        {
+          "id": "P1552",
+          "groups": [
+            [
+              "LOGIN",
+              "PROFILE",
+              "CREATE",
+              "REPORT",
+              "NOTIFY",
+              "AUDIT",
+              "BILLING",
+              "SEARCH"
+            ],
+            [
+              "ROUTE",
+              "COMPLETE"
+            ]
+          ],
+          "k": 2,
+          "vector": [
+            3,
+            3,
+            0,
+            1,
+            5
+          ],
+          "score": 39,
+          "score_bounds": {
+            "lower": 39,
+            "upper": 40,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        },
+        {
+          "id": "P1555",
+          "groups": [
+            [
+              "LOGIN",
+              "PROFILE",
+              "CREATE",
+              "REPORT",
+              "NOTIFY",
+              "AUDIT",
+              "SEARCH"
+            ],
+            [
+              "ROUTE",
+              "COMPLETE",
+              "BILLING"
+            ]
+          ],
+          "k": 2,
+          "vector": [
+            0,
+            1,
+            0,
+            2,
+            6
+          ],
+          "score": 22,
+          "score_bounds": {
+            "lower": 22,
+            "upper": 23,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        },
+        {
+          "id": "P1626",
+          "groups": [
+            [
+              "LOGIN",
+              "PROFILE",
+              "CREATE",
+              "REPORT",
+              "AUDIT",
+              "BILLING",
+              "SEARCH"
+            ],
+            [
+              "ROUTE",
+              "COMPLETE"
+            ],
+            [
+              "NOTIFY"
+            ]
+          ],
+          "k": 3,
+          "vector": [
+            3,
+            3,
+            0,
+            1,
+            5
+          ],
+          "score": 39,
+          "score_bounds": {
+            "lower": 39,
+            "upper": 40,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        },
+        {
+          "id": "P1630",
+          "groups": [
+            [
+              "LOGIN",
+              "PROFILE",
+              "CREATE",
+              "REPORT",
+              "AUDIT",
+              "SEARCH"
+            ],
+            [
+              "ROUTE",
+              "COMPLETE",
+              "BILLING"
+            ],
+            [
+              "NOTIFY"
+            ]
+          ],
+          "k": 3,
+          "vector": [
+            0,
+            1,
+            0,
+            2,
+            6
+          ],
+          "score": 22,
+          "score_bounds": {
+            "lower": 22,
+            "upper": 23,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        },
+        {
+          "id": "P1888",
+          "groups": [
+            [
+              "LOGIN",
+              "PROFILE",
+              "CREATE",
+              "NOTIFY",
+              "BILLING",
+              "SEARCH"
+            ],
+            [
+              "ROUTE",
+              "COMPLETE"
+            ],
+            [
+              "REPORT",
+              "AUDIT"
+            ]
+          ],
+          "k": 3,
+          "vector": [
+            4,
+            3,
+            0,
+            1,
+            4
+          ],
+          "score": 40,
+          "score_bounds": {
+            "lower": 40,
+            "upper": 41,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        },
+        {
+          "id": "P1889",
+          "groups": [
+            [
+              "LOGIN",
+              "PROFILE",
+              "CREATE",
+              "NOTIFY",
+              "BILLING"
+            ],
+            [
+              "ROUTE",
+              "COMPLETE",
+              "SEARCH"
+            ],
+            [
+              "REPORT",
+              "AUDIT"
+            ]
+          ],
+          "k": 3,
+          "vector": [
+            4,
+            3,
+            0,
+            1,
+            4
+          ],
+          "score": 40,
+          "score_bounds": {
+            "lower": 40,
+            "upper": 43,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        },
+        {
+          "id": "P1892",
+          "groups": [
+            [
+              "LOGIN",
+              "PROFILE",
+              "CREATE",
+              "NOTIFY",
+              "SEARCH"
+            ],
+            [
+              "ROUTE",
+              "COMPLETE",
+              "BILLING"
+            ],
+            [
+              "REPORT",
+              "AUDIT"
+            ]
+          ],
+          "k": 3,
+          "vector": [
+            1,
+            1,
+            0,
+            2,
+            5
+          ],
+          "score": 23,
+          "score_bounds": {
+            "lower": 23,
+            "upper": 24,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        },
+        {
+          "id": "P1893",
+          "groups": [
+            [
+              "LOGIN",
+              "PROFILE",
+              "CREATE",
+              "NOTIFY"
+            ],
+            [
+              "ROUTE",
+              "COMPLETE",
+              "BILLING",
+              "SEARCH"
+            ],
+            [
+              "REPORT",
+              "AUDIT"
+            ]
+          ],
+          "k": 3,
+          "vector": [
+            1,
+            1,
+            0,
+            2,
+            5
+          ],
+          "score": 23,
+          "score_bounds": {
+            "lower": 23,
+            "upper": 26,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        },
+        {
+          "id": "P2042",
+          "groups": [
+            [
+              "LOGIN",
+              "PROFILE",
+              "CREATE",
+              "BILLING",
+              "SEARCH"
+            ],
+            [
+              "ROUTE",
+              "COMPLETE"
+            ],
+            [
+              "REPORT",
+              "NOTIFY",
+              "AUDIT"
+            ]
+          ],
+          "k": 3,
+          "vector": [
+            4,
+            3,
+            0,
+            1,
+            4
+          ],
+          "score": 40,
+          "score_bounds": {
+            "lower": 40,
+            "upper": 41,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        },
+        {
+          "id": "P2043",
+          "groups": [
+            [
+              "LOGIN",
+              "PROFILE",
+              "CREATE",
+              "BILLING"
+            ],
+            [
+              "ROUTE",
+              "COMPLETE",
+              "SEARCH"
+            ],
+            [
+              "REPORT",
+              "NOTIFY",
+              "AUDIT"
+            ]
+          ],
+          "k": 3,
+          "vector": [
+            4,
+            3,
+            0,
+            1,
+            4
+          ],
+          "score": 40,
+          "score_bounds": {
+            "lower": 40,
+            "upper": 43,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        },
+        {
+          "id": "P2046",
+          "groups": [
+            [
+              "LOGIN",
+              "PROFILE",
+              "CREATE",
+              "SEARCH"
+            ],
+            [
+              "ROUTE",
+              "COMPLETE",
+              "BILLING"
+            ],
+            [
+              "REPORT",
+              "NOTIFY",
+              "AUDIT"
+            ]
+          ],
+          "k": 3,
+          "vector": [
+            1,
+            1,
+            0,
+            2,
+            5
+          ],
+          "score": 23,
+          "score_bounds": {
+            "lower": 23,
+            "upper": 24,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        },
+        {
+          "id": "P2047",
+          "groups": [
+            [
+              "LOGIN",
+              "PROFILE",
+              "CREATE"
+            ],
+            [
+              "ROUTE",
+              "COMPLETE",
+              "BILLING",
+              "SEARCH"
+            ],
+            [
+              "REPORT",
+              "NOTIFY",
+              "AUDIT"
+            ]
+          ],
+          "k": 3,
+          "vector": [
+            1,
+            1,
+            0,
+            2,
+            5
+          ],
+          "score": 23,
+          "score_bounds": {
+            "lower": 23,
+            "upper": 26,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        },
+        {
+          "id": "P2137",
+          "groups": [
+            [
+              "LOGIN",
+              "PROFILE",
+              "CREATE",
+              "BILLING",
+              "SEARCH"
+            ],
+            [
+              "ROUTE",
+              "COMPLETE"
+            ],
+            [
+              "REPORT",
+              "AUDIT"
+            ],
+            [
+              "NOTIFY"
+            ]
+          ],
+          "k": 4,
+          "vector": [
+            4,
+            3,
+            0,
+            1,
+            4
+          ],
+          "score": 40,
+          "score_bounds": {
+            "lower": 40,
+            "upper": 41,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        },
+        {
+          "id": "P2138",
+          "groups": [
+            [
+              "LOGIN",
+              "PROFILE",
+              "CREATE",
+              "BILLING"
+            ],
+            [
+              "ROUTE",
+              "COMPLETE",
+              "SEARCH"
+            ],
+            [
+              "REPORT",
+              "AUDIT"
+            ],
+            [
+              "NOTIFY"
+            ]
+          ],
+          "k": 4,
+          "vector": [
+            4,
+            3,
+            0,
+            1,
+            4
+          ],
+          "score": 40,
+          "score_bounds": {
+            "lower": 40,
+            "upper": 43,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        },
+        {
+          "id": "P2142",
+          "groups": [
+            [
+              "LOGIN",
+              "PROFILE",
+              "CREATE",
+              "SEARCH"
+            ],
+            [
+              "ROUTE",
+              "COMPLETE",
+              "BILLING"
+            ],
+            [
+              "REPORT",
+              "AUDIT"
+            ],
+            [
+              "NOTIFY"
+            ]
+          ],
+          "k": 4,
+          "vector": [
+            1,
+            1,
+            0,
+            2,
+            5
+          ],
+          "score": 23,
+          "score_bounds": {
+            "lower": 23,
+            "upper": 24,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        },
+        {
+          "id": "P2143",
+          "groups": [
+            [
+              "LOGIN",
+              "PROFILE",
+              "CREATE"
+            ],
+            [
+              "ROUTE",
+              "COMPLETE",
+              "BILLING",
+              "SEARCH"
+            ],
+            [
+              "REPORT",
+              "AUDIT"
+            ],
+            [
+              "NOTIFY"
+            ]
+          ],
+          "k": 4,
+          "vector": [
+            1,
+            1,
+            0,
+            2,
+            5
+          ],
+          "score": 23,
+          "score_bounds": {
+            "lower": 23,
+            "upper": 26,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        },
+        {
+          "id": "P8240",
+          "groups": [
+            [
+              "LOGIN",
+              "PROFILE",
+              "NOTIFY",
+              "BILLING"
+            ],
+            [
+              "CREATE",
+              "ROUTE",
+              "COMPLETE",
+              "REPORT",
+              "AUDIT",
+              "SEARCH"
+            ]
+          ],
+          "k": 2,
+          "vector": [
+            3,
+            2,
+            3,
+            1,
+            5
+          ],
+          "score": 36,
+          "score_bounds": {
+            "lower": 36,
+            "upper": 37,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        },
+        {
+          "id": "P8243",
+          "groups": [
+            [
+              "LOGIN",
+              "PROFILE",
+              "NOTIFY"
+            ],
+            [
+              "CREATE",
+              "ROUTE",
+              "COMPLETE",
+              "REPORT",
+              "AUDIT",
+              "BILLING",
+              "SEARCH"
+            ]
+          ],
+          "k": 2,
+          "vector": [
+            0,
+            0,
+            3,
+            2,
+            6
+          ],
+          "score": 19,
+          "score_bounds": {
+            "lower": 19,
+            "upper": 20,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        },
+        {
+          "id": "P8254",
+          "groups": [
+            [
+              "LOGIN",
+              "PROFILE",
+              "NOTIFY"
+            ],
+            [
+              "CREATE",
+              "ROUTE",
+              "COMPLETE",
+              "REPORT",
+              "BILLING",
+              "SEARCH"
+            ],
+            [
+              "AUDIT"
+            ]
+          ],
+          "k": 3,
+          "vector": [
+            0,
+            0,
+            1,
+            3,
+            6
+          ],
+          "score": 19,
+          "score_bounds": {
+            "lower": 19,
+            "upper": 20,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        },
+        {
+          "id": "P8321",
+          "groups": [
+            [
+              "LOGIN",
+              "PROFILE",
+              "BILLING"
+            ],
+            [
+              "CREATE",
+              "ROUTE",
+              "COMPLETE",
+              "REPORT",
+              "AUDIT",
+              "SEARCH"
+            ],
+            [
+              "NOTIFY"
+            ]
+          ],
+          "k": 3,
+          "vector": [
+            3,
+            2,
+            3,
+            1,
+            5
+          ],
+          "score": 36,
+          "score_bounds": {
+            "lower": 36,
+            "upper": 37,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        },
+        {
+          "id": "P8325",
+          "groups": [
+            [
+              "LOGIN",
+              "PROFILE"
+            ],
+            [
+              "CREATE",
+              "ROUTE",
+              "COMPLETE",
+              "REPORT",
+              "AUDIT",
+              "BILLING",
+              "SEARCH"
+            ],
+            [
+              "NOTIFY"
+            ]
+          ],
+          "k": 3,
+          "vector": [
+            0,
+            0,
+            3,
+            2,
+            6
+          ],
+          "score": 19,
+          "score_bounds": {
+            "lower": 19,
+            "upper": 20,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        },
+        {
+          "id": "P8342",
+          "groups": [
+            [
+              "LOGIN",
+              "PROFILE"
+            ],
+            [
+              "CREATE",
+              "ROUTE",
+              "COMPLETE",
+              "REPORT",
+              "BILLING",
+              "SEARCH"
+            ],
+            [
+              "NOTIFY",
+              "AUDIT"
+            ]
+          ],
+          "k": 3,
+          "vector": [
+            0,
+            0,
+            1,
+            3,
+            6
+          ],
+          "score": 19,
+          "score_bounds": {
+            "lower": 19,
+            "upper": 20,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        },
+        {
+          "id": "P8360",
+          "groups": [
+            [
+              "LOGIN",
+              "PROFILE"
+            ],
+            [
+              "CREATE",
+              "ROUTE",
+              "COMPLETE",
+              "REPORT",
+              "BILLING",
+              "SEARCH"
+            ],
+            [
+              "NOTIFY"
+            ],
+            [
+              "AUDIT"
+            ]
+          ],
+          "k": 4,
+          "vector": [
+            0,
+            0,
+            1,
+            3,
+            6
+          ],
+          "score": 19,
+          "score_bounds": {
+            "lower": 19,
+            "upper": 20,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        },
+        {
+          "id": "P8415",
+          "groups": [
+            [
+              "LOGIN",
+              "PROFILE",
+              "NOTIFY",
+              "BILLING"
+            ],
+            [
+              "CREATE",
+              "ROUTE",
+              "COMPLETE",
+              "SEARCH"
+            ],
+            [
+              "REPORT",
+              "AUDIT"
+            ]
+          ],
+          "k": 3,
+          "vector": [
+            4,
+            2,
+            1,
+            1,
+            4
+          ],
+          "score": 35,
+          "score_bounds": {
+            "lower": 35,
+            "upper": 36,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        },
+        {
+          "id": "P8419",
+          "groups": [
+            [
+              "LOGIN",
+              "PROFILE",
+              "NOTIFY"
+            ],
+            [
+              "CREATE",
+              "ROUTE",
+              "COMPLETE",
+              "BILLING",
+              "SEARCH"
+            ],
+            [
+              "REPORT",
+              "AUDIT"
+            ]
+          ],
+          "k": 3,
+          "vector": [
+            1,
+            0,
+            1,
+            2,
+            5
+          ],
+          "score": 18,
+          "score_bounds": {
+            "lower": 18,
+            "upper": 19,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        },
+        {
+          "id": "P8420",
+          "groups": [
+            [
+              "LOGIN",
+              "PROFILE",
+              "NOTIFY"
+            ],
+            [
+              "CREATE",
+              "ROUTE",
+              "COMPLETE",
+              "BILLING"
+            ],
+            [
+              "REPORT",
+              "AUDIT",
+              "SEARCH"
+            ]
+          ],
+          "k": 3,
+          "vector": [
+            0,
+            0,
+            1,
+            3,
+            6
+          ],
+          "score": 19,
+          "score_bounds": {
+            "lower": 19,
+            "upper": 22,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        },
+        {
+          "id": "P8569",
+          "groups": [
+            [
+              "LOGIN",
+              "PROFILE",
+              "BILLING"
+            ],
+            [
+              "CREATE",
+              "ROUTE",
+              "COMPLETE",
+              "SEARCH"
+            ],
+            [
+              "REPORT",
+              "NOTIFY",
+              "AUDIT"
+            ]
+          ],
+          "k": 3,
+          "vector": [
+            4,
+            2,
+            1,
+            1,
+            4
+          ],
+          "score": 35,
+          "score_bounds": {
+            "lower": 35,
+            "upper": 36,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        },
+        {
+          "id": "P8573",
+          "groups": [
+            [
+              "LOGIN",
+              "PROFILE"
+            ],
+            [
+              "CREATE",
+              "ROUTE",
+              "COMPLETE",
+              "BILLING",
+              "SEARCH"
+            ],
+            [
+              "REPORT",
+              "NOTIFY",
+              "AUDIT"
+            ]
+          ],
+          "k": 3,
+          "vector": [
+            1,
+            0,
+            1,
+            2,
+            5
+          ],
+          "score": 18,
+          "score_bounds": {
+            "lower": 18,
+            "upper": 19,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        },
+        {
+          "id": "P8574",
+          "groups": [
+            [
+              "LOGIN",
+              "PROFILE"
+            ],
+            [
+              "CREATE",
+              "ROUTE",
+              "COMPLETE",
+              "BILLING"
+            ],
+            [
+              "REPORT",
+              "NOTIFY",
+              "AUDIT",
+              "SEARCH"
+            ]
+          ],
+          "k": 3,
+          "vector": [
+            0,
+            0,
+            1,
+            3,
+            6
+          ],
+          "score": 19,
+          "score_bounds": {
+            "lower": 19,
+            "upper": 22,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        },
+        {
+          "id": "P8664",
+          "groups": [
+            [
+              "LOGIN",
+              "PROFILE",
+              "BILLING"
+            ],
+            [
+              "CREATE",
+              "ROUTE",
+              "COMPLETE",
+              "SEARCH"
+            ],
+            [
+              "REPORT",
+              "AUDIT"
+            ],
+            [
+              "NOTIFY"
+            ]
+          ],
+          "k": 4,
+          "vector": [
+            4,
+            2,
+            1,
+            1,
+            4
+          ],
+          "score": 35,
+          "score_bounds": {
+            "lower": 35,
+            "upper": 36,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        },
+        {
+          "id": "P8669",
+          "groups": [
+            [
+              "LOGIN",
+              "PROFILE"
+            ],
+            [
+              "CREATE",
+              "ROUTE",
+              "COMPLETE",
+              "BILLING",
+              "SEARCH"
+            ],
+            [
+              "REPORT",
+              "AUDIT"
+            ],
+            [
+              "NOTIFY"
+            ]
+          ],
+          "k": 4,
+          "vector": [
+            1,
+            0,
+            1,
+            2,
+            5
+          ],
+          "score": 18,
+          "score_bounds": {
+            "lower": 18,
+            "upper": 19,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        },
+        {
+          "id": "P8670",
+          "groups": [
+            [
+              "LOGIN",
+              "PROFILE"
+            ],
+            [
+              "CREATE",
+              "ROUTE",
+              "COMPLETE",
+              "BILLING"
+            ],
+            [
+              "REPORT",
+              "AUDIT",
+              "SEARCH"
+            ],
+            [
+              "NOTIFY"
+            ]
+          ],
+          "k": 4,
+          "vector": [
+            0,
+            0,
+            1,
+            3,
+            6
+          ],
+          "score": 19,
+          "score_bounds": {
+            "lower": 19,
+            "upper": 22,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        }
+      ],
+      "ranked_ids": [
+        "P1555",
+        "P1630",
+        "P8254",
+        "P8342",
+        "P8420",
+        "P8574",
+        "P8360",
+        "P8670",
+        "P8243",
+        "P8325",
+        "P1892",
+        "P1893",
+        "P2046",
+        "P2047",
+        "P2142",
+        "P2143",
+        "P8419",
+        "P8573",
+        "P8669",
+        "P1552",
+        "P1626",
+        "P8240",
+        "P8321",
+        "P1888",
+        "P1889",
+        "P2042",
+        "P2043",
+        "P2137",
+        "P2138",
+        "P8415",
+        "P8569",
+        "P8664"
+      ],
+      "best_per_k": {
+        "2": {
+          "id": "P1555",
+          "groups": [
+            [
+              "LOGIN",
+              "PROFILE",
+              "CREATE",
+              "REPORT",
+              "NOTIFY",
+              "AUDIT",
+              "SEARCH"
+            ],
+            [
+              "ROUTE",
+              "COMPLETE",
+              "BILLING"
+            ]
+          ],
+          "k": 2,
+          "vector": [
+            0,
+            1,
+            0,
+            2,
+            6
+          ],
+          "score": 22,
+          "score_bounds": {
+            "lower": 22,
+            "upper": 23,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        },
+        "3": {
+          "id": "P1630",
+          "groups": [
+            [
+              "LOGIN",
+              "PROFILE",
+              "CREATE",
+              "REPORT",
+              "AUDIT",
+              "SEARCH"
+            ],
+            [
+              "ROUTE",
+              "COMPLETE",
+              "BILLING"
+            ],
+            [
+              "NOTIFY"
+            ]
+          ],
+          "k": 3,
+          "vector": [
+            0,
+            1,
+            0,
+            2,
+            6
+          ],
+          "score": 22,
+          "score_bounds": {
+            "lower": 22,
+            "upper": 23,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        },
+        "4": {
+          "id": "P15137",
+          "groups": [
+            [
+              "LOGIN",
+              "PROFILE"
+            ],
+            [
+              "CREATE",
+              "REPORT",
+              "AUDIT",
+              "SEARCH"
+            ],
+            [
+              "ROUTE",
+              "COMPLETE",
+              "BILLING"
+            ],
+            [
+              "NOTIFY"
+            ]
+          ],
+          "k": 4,
+          "vector": [
+            0,
+            1,
+            0,
+            3,
+            6
+          ],
+          "score": 24,
+          "score_bounds": {
+            "lower": 24,
+            "upper": 25,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        },
+        "5": {
+          "id": "P15217",
+          "groups": [
+            [
+              "LOGIN",
+              "PROFILE"
+            ],
+            [
+              "CREATE",
+              "REPORT",
+              "SEARCH"
+            ],
+            [
+              "ROUTE",
+              "COMPLETE",
+              "BILLING"
+            ],
+            [
+              "NOTIFY"
+            ],
+            [
+              "AUDIT"
+            ]
+          ],
+          "k": 5,
+          "vector": [
+            0,
+            1,
+            0,
+            4,
+            6
+          ],
+          "score": 26,
+          "score_bounds": {
+            "lower": 26,
+            "upper": 27,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        },
+        "6": {
+          "id": "P16379",
+          "groups": [
+            [
+              "LOGIN",
+              "PROFILE"
+            ],
+            [
+              "CREATE"
+            ],
+            [
+              "ROUTE",
+              "COMPLETE",
+              "BILLING"
+            ],
+            [
+              "REPORT",
+              "SEARCH"
+            ],
+            [
+              "NOTIFY"
+            ],
+            [
+              "AUDIT"
+            ]
+          ],
+          "k": 6,
+          "vector": [
+            0,
+            1,
+            0,
+            5,
+            6
+          ],
+          "score": 28,
+          "score_bounds": {
+            "lower": 28,
+            "upper": 31,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        },
+        "7": {
+          "id": "P16382",
+          "groups": [
+            [
+              "LOGIN",
+              "PROFILE"
+            ],
+            [
+              "CREATE"
+            ],
+            [
+              "ROUTE",
+              "COMPLETE",
+              "BILLING"
+            ],
+            [
+              "REPORT"
+            ],
+            [
+              "NOTIFY"
+            ],
+            [
+              "AUDIT"
+            ],
+            [
+              "SEARCH"
+            ]
+          ],
+          "k": 7,
+          "vector": [
+            1,
+            1,
+            0,
+            5,
+            5
+          ],
+          "score": 29,
+          "score_bounds": {
+            "lower": 29,
+            "upper": 32,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        },
+        "8": {
+          "id": "P21114",
+          "groups": [
+            [
+              "LOGIN",
+              "PROFILE"
+            ],
+            [
+              "CREATE"
+            ],
+            [
+              "ROUTE"
+            ],
+            [
+              "COMPLETE",
+              "BILLING"
+            ],
+            [
+              "REPORT"
+            ],
+            [
+              "NOTIFY"
+            ],
+            [
+              "AUDIT"
+            ],
+            [
+              "SEARCH"
+            ]
+          ],
+          "k": 8,
+          "vector": [
+            3,
+            2,
+            0,
+            6,
+            5
+          ],
+          "score": 43,
+          "score_bounds": {
+            "lower": 43,
+            "upper": 46,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        },
+        "9": {
+          "id": "P21147",
+          "groups": [
+            [
+              "LOGIN",
+              "PROFILE"
+            ],
+            [
+              "CREATE"
+            ],
+            [
+              "ROUTE"
+            ],
+            [
+              "COMPLETE"
+            ],
+            [
+              "REPORT"
+            ],
+            [
+              "NOTIFY"
+            ],
+            [
+              "AUDIT"
+            ],
+            [
+              "BILLING"
+            ],
+            [
+              "SEARCH"
+            ]
+          ],
+          "k": 9,
+          "vector": [
+            6,
+            4,
+            0,
+            6,
+            4
+          ],
+          "score": 62,
+          "score_bounds": {
+            "lower": 62,
+            "upper": 65,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        }
+      }
+    },
+    "python_cpsat_SYNC_FIRST": {
+      "search": {
+        "backend": "CP-SAT",
+        "seed": 611,
+        "workers": 1,
+        "status": "OPTIMAL",
+        "primary_status": "OPTIMAL",
+        "optimality_proven": true,
+        "frontier_scope": "FOUND_POOL",
+        "complete_feasible_set": false,
+        "time_limit_seconds": 8.0,
+        "conservative": false,
+        "ranking": "SYNC_FIRST",
+        "cost_validation": "PYTHON_RECOMPUTED",
+        "tie_policy": "GROUP_COUNT_THEN_FOUND_POOL_ID; GLOBAL_PARETO_NOT_ENUMERATED",
+        "optimality_scope": "REQUESTED_PRIMARY_COSTS; GLOBAL_PARETO_AND_ID_TIES_NOT_PROVEN",
+        "candidate_count_lower_bound": 10
+      },
+      "attempt_objectives": [
+        {
+          "objective": "REQUESTED",
+          "solver_status": "OPTIMAL",
+          "candidate_id": "CP-73a2b979bc5c4c1a",
+          "vector": [
+            0,
+            1,
+            0,
+            2,
+            6
+          ],
+          "objective_values": [
+            0,
+            0,
+            22,
+            2
+          ]
+        },
+        {
+          "objective": "DEFAULT_WEIGHTED",
+          "solver_status": "OPTIMAL",
+          "candidate_id": "CP-8e2342fd00752b16",
+          "vector": [
+            1,
+            0,
+            1,
+            2,
+            5
+          ],
+          "objective_values": [
+            18,
+            3
+          ]
+        },
+        {
+          "objective": "AXIS_0",
+          "solver_status": "OPTIMAL",
+          "candidate_id": "CP-7761c8efc86aadf6",
+          "vector": [
+            0,
+            0,
+            3,
+            2,
+            6
+          ],
+          "objective_values": [
+            0,
+            19,
+            2
+          ]
+        },
+        {
+          "objective": "AXIS_1",
+          "solver_status": "OPTIMAL",
+          "candidate_id": "CP-8e2342fd00752b16",
+          "vector": [
+            1,
+            0,
+            1,
+            2,
+            5
+          ],
+          "objective_values": [
+            0,
+            18,
+            3
+          ]
+        },
+        {
+          "objective": "AXIS_2",
+          "solver_status": "OPTIMAL",
+          "candidate_id": "CP-73a2b979bc5c4c1a",
+          "vector": [
+            0,
+            1,
+            0,
+            2,
+            6
+          ],
+          "objective_values": [
+            0,
+            22,
+            2
+          ]
+        },
+        {
+          "objective": "AXIS_3",
+          "solver_status": "OPTIMAL",
+          "candidate_id": "CP-7de206852737abc3",
+          "vector": [
+            4,
+            2,
+            1,
+            1,
+            4
+          ],
+          "objective_values": [
+            1,
+            35,
+            3
+          ]
+        },
+        {
+          "objective": "AXIS_4",
+          "solver_status": "OPTIMAL",
+          "candidate_id": "CP-7de206852737abc3",
+          "vector": [
+            4,
+            2,
+            1,
+            1,
+            4
+          ],
+          "objective_values": [
+            4,
+            35,
+            3
+          ]
+        }
+      ],
+      "pool": [
+        {
+          "id": "CP-deca9cf2fdd52961",
+          "groups": [
+            [
+              "AUDIT"
+            ],
+            [
+              "BILLING"
+            ],
+            [
+              "COMPLETE"
+            ],
+            [
+              "CREATE"
+            ],
+            [
+              "LOGIN",
+              "PROFILE"
+            ],
+            [
+              "NOTIFY"
+            ],
+            [
+              "REPORT"
+            ],
+            [
+              "ROUTE"
+            ],
+            [
+              "SEARCH"
+            ]
+          ],
+          "k": 9,
+          "vector": [
+            6,
+            4,
+            0,
+            6,
+            4
+          ],
+          "score": 62,
+          "score_bounds": {
+            "lower": 62,
+            "upper": 65,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        },
+        {
+          "id": "CP-b4f81fceb711f8ac",
+          "groups": [
+            [
+              "AUDIT"
+            ],
+            [
+              "BILLING"
+            ],
+            [
+              "COMPLETE"
+            ],
+            [
+              "CREATE",
+              "LOGIN",
+              "PROFILE"
+            ],
+            [
+              "NOTIFY"
+            ],
+            [
+              "REPORT"
+            ],
+            [
+              "ROUTE"
+            ],
+            [
+              "SEARCH"
+            ]
+          ],
+          "k": 8,
+          "vector": [
+            6,
+            4,
+            0,
+            5,
+            4
+          ],
+          "score": 60,
+          "score_bounds": {
+            "lower": 60,
+            "upper": 63,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        },
+        {
+          "id": "CP-07238dce913f8a64",
+          "groups": [
+            [
+              "AUDIT"
+            ],
+            [
+              "BILLING"
+            ],
+            [
+              "COMPLETE",
+              "LOGIN",
+              "PROFILE"
+            ],
+            [
+              "CREATE"
+            ],
+            [
+              "NOTIFY"
+            ],
+            [
+              "REPORT"
+            ],
+            [
+              "ROUTE"
+            ],
+            [
+              "SEARCH"
+            ]
+          ],
+          "k": 8,
+          "vector": [
+            6,
+            4,
+            0,
+            6,
+            5
+          ],
+          "score": 64,
+          "score_bounds": {
+            "lower": 64,
+            "upper": 67,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        },
+        {
+          "id": "CP-1a24bcff2814f14b",
+          "groups": [
+            [
+              "AUDIT",
+              "BILLING",
+              "COMPLETE",
+              "CREATE",
+              "LOGIN",
+              "NOTIFY",
+              "PROFILE",
+              "REPORT",
+              "SEARCH"
+            ],
+            [
+              "ROUTE"
+            ]
+          ],
+          "k": 2,
+          "vector": [
+            2,
+            1,
+            1,
+            2,
+            6
+          ],
+          "score": 29,
+          "score_bounds": {
+            "lower": 29,
+            "upper": 30,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        },
+        {
+          "id": "CP-a1f4c2e7a0a83f31",
+          "groups": [
+            [
+              "AUDIT"
+            ],
+            [
+              "BILLING",
+              "COMPLETE",
+              "ROUTE"
+            ],
+            [
+              "CREATE"
+            ],
+            [
+              "LOGIN",
+              "PROFILE"
+            ],
+            [
+              "NOTIFY"
+            ],
+            [
+              "REPORT",
+              "SEARCH"
+            ]
+          ],
+          "k": 6,
+          "vector": [
+            0,
+            1,
+            0,
+            5,
+            6
+          ],
+          "score": 28,
+          "score_bounds": {
+            "lower": 28,
+            "upper": 31,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        },
+        {
+          "id": "CP-152bc3372883d39b",
+          "groups": [
+            [
+              "AUDIT"
+            ],
+            [
+              "BILLING",
+              "COMPLETE",
+              "CREATE",
+              "ROUTE"
+            ],
+            [
+              "LOGIN",
+              "PROFILE"
+            ],
+            [
+              "NOTIFY"
+            ],
+            [
+              "REPORT"
+            ],
+            [
+              "SEARCH"
+            ]
+          ],
+          "k": 6,
+          "vector": [
+            1,
+            0,
+            1,
+            4,
+            5
+          ],
+          "score": 22,
+          "score_bounds": {
+            "lower": 22,
+            "upper": 25,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        },
+        {
+          "id": "CP-73a2b979bc5c4c1a",
+          "groups": [
+            [
+              "AUDIT",
+              "CREATE",
+              "LOGIN",
+              "NOTIFY",
+              "PROFILE",
+              "REPORT",
+              "SEARCH"
+            ],
+            [
+              "BILLING",
+              "COMPLETE",
+              "ROUTE"
+            ]
+          ],
+          "k": 2,
+          "vector": [
+            0,
+            1,
+            0,
+            2,
+            6
+          ],
+          "score": 22,
+          "score_bounds": {
+            "lower": 22,
+            "upper": 23,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        },
+        {
+          "id": "CP-8e2342fd00752b16",
+          "groups": [
+            [
+              "AUDIT",
+              "REPORT"
+            ],
+            [
+              "BILLING",
+              "COMPLETE",
+              "CREATE",
+              "ROUTE",
+              "SEARCH"
+            ],
+            [
+              "LOGIN",
+              "NOTIFY",
+              "PROFILE"
+            ]
+          ],
+          "k": 3,
+          "vector": [
+            1,
+            0,
+            1,
+            2,
+            5
+          ],
+          "score": 18,
+          "score_bounds": {
+            "lower": 18,
+            "upper": 19,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        },
+        {
+          "id": "CP-7761c8efc86aadf6",
+          "groups": [
+            [
+              "AUDIT",
+              "BILLING",
+              "COMPLETE",
+              "CREATE",
+              "REPORT",
+              "ROUTE",
+              "SEARCH"
+            ],
+            [
+              "LOGIN",
+              "NOTIFY",
+              "PROFILE"
+            ]
+          ],
+          "k": 2,
+          "vector": [
+            0,
+            0,
+            3,
+            2,
+            6
+          ],
+          "score": 19,
+          "score_bounds": {
+            "lower": 19,
+            "upper": 20,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        },
+        {
+          "id": "CP-7de206852737abc3",
+          "groups": [
+            [
+              "AUDIT",
+              "REPORT"
+            ],
+            [
+              "BILLING",
+              "LOGIN",
+              "NOTIFY",
+              "PROFILE"
+            ],
+            [
+              "COMPLETE",
+              "CREATE",
+              "ROUTE",
+              "SEARCH"
+            ]
+          ],
+          "k": 3,
+          "vector": [
+            4,
+            2,
+            1,
+            1,
+            4
+          ],
+          "score": 35,
+          "score_bounds": {
+            "lower": 35,
+            "upper": 36,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        }
+      ],
+      "ranked_ids": [
+        "CP-73a2b979bc5c4c1a",
+        "CP-7761c8efc86aadf6",
+        "CP-8e2342fd00752b16",
+        "CP-7de206852737abc3",
+        "CP-b4f81fceb711f8ac"
+      ]
+    },
+    "exact_by_enumeration_CHARACTERISTIC_FIRST": {
+      "enumerated": 115975,
+      "feasible_count": 17007,
+      "python_seconds": 0.38,
+      "frontier": [
+        {
+          "id": "P1552",
+          "groups": [
+            [
+              "LOGIN",
+              "PROFILE",
+              "CREATE",
+              "REPORT",
+              "NOTIFY",
+              "AUDIT",
+              "BILLING",
+              "SEARCH"
+            ],
+            [
+              "ROUTE",
+              "COMPLETE"
+            ]
+          ],
+          "k": 2,
+          "vector": [
+            3,
+            3,
+            0,
+            1,
+            5
+          ],
+          "score": 39,
+          "score_bounds": {
+            "lower": 39,
+            "upper": 40,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        },
+        {
+          "id": "P1555",
+          "groups": [
+            [
+              "LOGIN",
+              "PROFILE",
+              "CREATE",
+              "REPORT",
+              "NOTIFY",
+              "AUDIT",
+              "SEARCH"
+            ],
+            [
+              "ROUTE",
+              "COMPLETE",
+              "BILLING"
+            ]
+          ],
+          "k": 2,
+          "vector": [
+            0,
+            1,
+            0,
+            2,
+            6
+          ],
+          "score": 22,
+          "score_bounds": {
+            "lower": 22,
+            "upper": 23,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        },
+        {
+          "id": "P1626",
+          "groups": [
+            [
+              "LOGIN",
+              "PROFILE",
+              "CREATE",
+              "REPORT",
+              "AUDIT",
+              "BILLING",
+              "SEARCH"
+            ],
+            [
+              "ROUTE",
+              "COMPLETE"
+            ],
+            [
+              "NOTIFY"
+            ]
+          ],
+          "k": 3,
+          "vector": [
+            3,
+            3,
+            0,
+            1,
+            5
+          ],
+          "score": 39,
+          "score_bounds": {
+            "lower": 39,
+            "upper": 40,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        },
+        {
+          "id": "P1630",
+          "groups": [
+            [
+              "LOGIN",
+              "PROFILE",
+              "CREATE",
+              "REPORT",
+              "AUDIT",
+              "SEARCH"
+            ],
+            [
+              "ROUTE",
+              "COMPLETE",
+              "BILLING"
+            ],
+            [
+              "NOTIFY"
+            ]
+          ],
+          "k": 3,
+          "vector": [
+            0,
+            1,
+            0,
+            2,
+            6
+          ],
+          "score": 22,
+          "score_bounds": {
+            "lower": 22,
+            "upper": 23,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        },
+        {
+          "id": "P1888",
+          "groups": [
+            [
+              "LOGIN",
+              "PROFILE",
+              "CREATE",
+              "NOTIFY",
+              "BILLING",
+              "SEARCH"
+            ],
+            [
+              "ROUTE",
+              "COMPLETE"
+            ],
+            [
+              "REPORT",
+              "AUDIT"
+            ]
+          ],
+          "k": 3,
+          "vector": [
+            4,
+            3,
+            0,
+            1,
+            4
+          ],
+          "score": 40,
+          "score_bounds": {
+            "lower": 40,
+            "upper": 41,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        },
+        {
+          "id": "P1889",
+          "groups": [
+            [
+              "LOGIN",
+              "PROFILE",
+              "CREATE",
+              "NOTIFY",
+              "BILLING"
+            ],
+            [
+              "ROUTE",
+              "COMPLETE",
+              "SEARCH"
+            ],
+            [
+              "REPORT",
+              "AUDIT"
+            ]
+          ],
+          "k": 3,
+          "vector": [
+            4,
+            3,
+            0,
+            1,
+            4
+          ],
+          "score": 40,
+          "score_bounds": {
+            "lower": 40,
+            "upper": 43,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        },
+        {
+          "id": "P1892",
+          "groups": [
+            [
+              "LOGIN",
+              "PROFILE",
+              "CREATE",
+              "NOTIFY",
+              "SEARCH"
+            ],
+            [
+              "ROUTE",
+              "COMPLETE",
+              "BILLING"
+            ],
+            [
+              "REPORT",
+              "AUDIT"
+            ]
+          ],
+          "k": 3,
+          "vector": [
+            1,
+            1,
+            0,
+            2,
+            5
+          ],
+          "score": 23,
+          "score_bounds": {
+            "lower": 23,
+            "upper": 24,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        },
+        {
+          "id": "P1893",
+          "groups": [
+            [
+              "LOGIN",
+              "PROFILE",
+              "CREATE",
+              "NOTIFY"
+            ],
+            [
+              "ROUTE",
+              "COMPLETE",
+              "BILLING",
+              "SEARCH"
+            ],
+            [
+              "REPORT",
+              "AUDIT"
+            ]
+          ],
+          "k": 3,
+          "vector": [
+            1,
+            1,
+            0,
+            2,
+            5
+          ],
+          "score": 23,
+          "score_bounds": {
+            "lower": 23,
+            "upper": 26,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        },
+        {
+          "id": "P2042",
+          "groups": [
+            [
+              "LOGIN",
+              "PROFILE",
+              "CREATE",
+              "BILLING",
+              "SEARCH"
+            ],
+            [
+              "ROUTE",
+              "COMPLETE"
+            ],
+            [
+              "REPORT",
+              "NOTIFY",
+              "AUDIT"
+            ]
+          ],
+          "k": 3,
+          "vector": [
+            4,
+            3,
+            0,
+            1,
+            4
+          ],
+          "score": 40,
+          "score_bounds": {
+            "lower": 40,
+            "upper": 41,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        },
+        {
+          "id": "P2043",
+          "groups": [
+            [
+              "LOGIN",
+              "PROFILE",
+              "CREATE",
+              "BILLING"
+            ],
+            [
+              "ROUTE",
+              "COMPLETE",
+              "SEARCH"
+            ],
+            [
+              "REPORT",
+              "NOTIFY",
+              "AUDIT"
+            ]
+          ],
+          "k": 3,
+          "vector": [
+            4,
+            3,
+            0,
+            1,
+            4
+          ],
+          "score": 40,
+          "score_bounds": {
+            "lower": 40,
+            "upper": 43,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        },
+        {
+          "id": "P2046",
+          "groups": [
+            [
+              "LOGIN",
+              "PROFILE",
+              "CREATE",
+              "SEARCH"
+            ],
+            [
+              "ROUTE",
+              "COMPLETE",
+              "BILLING"
+            ],
+            [
+              "REPORT",
+              "NOTIFY",
+              "AUDIT"
+            ]
+          ],
+          "k": 3,
+          "vector": [
+            1,
+            1,
+            0,
+            2,
+            5
+          ],
+          "score": 23,
+          "score_bounds": {
+            "lower": 23,
+            "upper": 24,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        },
+        {
+          "id": "P2047",
+          "groups": [
+            [
+              "LOGIN",
+              "PROFILE",
+              "CREATE"
+            ],
+            [
+              "ROUTE",
+              "COMPLETE",
+              "BILLING",
+              "SEARCH"
+            ],
+            [
+              "REPORT",
+              "NOTIFY",
+              "AUDIT"
+            ]
+          ],
+          "k": 3,
+          "vector": [
+            1,
+            1,
+            0,
+            2,
+            5
+          ],
+          "score": 23,
+          "score_bounds": {
+            "lower": 23,
+            "upper": 26,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        },
+        {
+          "id": "P2137",
+          "groups": [
+            [
+              "LOGIN",
+              "PROFILE",
+              "CREATE",
+              "BILLING",
+              "SEARCH"
+            ],
+            [
+              "ROUTE",
+              "COMPLETE"
+            ],
+            [
+              "REPORT",
+              "AUDIT"
+            ],
+            [
+              "NOTIFY"
+            ]
+          ],
+          "k": 4,
+          "vector": [
+            4,
+            3,
+            0,
+            1,
+            4
+          ],
+          "score": 40,
+          "score_bounds": {
+            "lower": 40,
+            "upper": 41,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        },
+        {
+          "id": "P2138",
+          "groups": [
+            [
+              "LOGIN",
+              "PROFILE",
+              "CREATE",
+              "BILLING"
+            ],
+            [
+              "ROUTE",
+              "COMPLETE",
+              "SEARCH"
+            ],
+            [
+              "REPORT",
+              "AUDIT"
+            ],
+            [
+              "NOTIFY"
+            ]
+          ],
+          "k": 4,
+          "vector": [
+            4,
+            3,
+            0,
+            1,
+            4
+          ],
+          "score": 40,
+          "score_bounds": {
+            "lower": 40,
+            "upper": 43,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        },
+        {
+          "id": "P2142",
+          "groups": [
+            [
+              "LOGIN",
+              "PROFILE",
+              "CREATE",
+              "SEARCH"
+            ],
+            [
+              "ROUTE",
+              "COMPLETE",
+              "BILLING"
+            ],
+            [
+              "REPORT",
+              "AUDIT"
+            ],
+            [
+              "NOTIFY"
+            ]
+          ],
+          "k": 4,
+          "vector": [
+            1,
+            1,
+            0,
+            2,
+            5
+          ],
+          "score": 23,
+          "score_bounds": {
+            "lower": 23,
+            "upper": 24,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        },
+        {
+          "id": "P2143",
+          "groups": [
+            [
+              "LOGIN",
+              "PROFILE",
+              "CREATE"
+            ],
+            [
+              "ROUTE",
+              "COMPLETE",
+              "BILLING",
+              "SEARCH"
+            ],
+            [
+              "REPORT",
+              "AUDIT"
+            ],
+            [
+              "NOTIFY"
+            ]
+          ],
+          "k": 4,
+          "vector": [
+            1,
+            1,
+            0,
+            2,
+            5
+          ],
+          "score": 23,
+          "score_bounds": {
+            "lower": 23,
+            "upper": 26,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        },
+        {
+          "id": "P8240",
+          "groups": [
+            [
+              "LOGIN",
+              "PROFILE",
+              "NOTIFY",
+              "BILLING"
+            ],
+            [
+              "CREATE",
+              "ROUTE",
+              "COMPLETE",
+              "REPORT",
+              "AUDIT",
+              "SEARCH"
+            ]
+          ],
+          "k": 2,
+          "vector": [
+            3,
+            2,
+            3,
+            1,
+            5
+          ],
+          "score": 36,
+          "score_bounds": {
+            "lower": 36,
+            "upper": 37,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        },
+        {
+          "id": "P8243",
+          "groups": [
+            [
+              "LOGIN",
+              "PROFILE",
+              "NOTIFY"
+            ],
+            [
+              "CREATE",
+              "ROUTE",
+              "COMPLETE",
+              "REPORT",
+              "AUDIT",
+              "BILLING",
+              "SEARCH"
+            ]
+          ],
+          "k": 2,
+          "vector": [
+            0,
+            0,
+            3,
+            2,
+            6
+          ],
+          "score": 19,
+          "score_bounds": {
+            "lower": 19,
+            "upper": 20,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        },
+        {
+          "id": "P8254",
+          "groups": [
+            [
+              "LOGIN",
+              "PROFILE",
+              "NOTIFY"
+            ],
+            [
+              "CREATE",
+              "ROUTE",
+              "COMPLETE",
+              "REPORT",
+              "BILLING",
+              "SEARCH"
+            ],
+            [
+              "AUDIT"
+            ]
+          ],
+          "k": 3,
+          "vector": [
+            0,
+            0,
+            1,
+            3,
+            6
+          ],
+          "score": 19,
+          "score_bounds": {
+            "lower": 19,
+            "upper": 20,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        },
+        {
+          "id": "P8321",
+          "groups": [
+            [
+              "LOGIN",
+              "PROFILE",
+              "BILLING"
+            ],
+            [
+              "CREATE",
+              "ROUTE",
+              "COMPLETE",
+              "REPORT",
+              "AUDIT",
+              "SEARCH"
+            ],
+            [
+              "NOTIFY"
+            ]
+          ],
+          "k": 3,
+          "vector": [
+            3,
+            2,
+            3,
+            1,
+            5
+          ],
+          "score": 36,
+          "score_bounds": {
+            "lower": 36,
+            "upper": 37,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        },
+        {
+          "id": "P8325",
+          "groups": [
+            [
+              "LOGIN",
+              "PROFILE"
+            ],
+            [
+              "CREATE",
+              "ROUTE",
+              "COMPLETE",
+              "REPORT",
+              "AUDIT",
+              "BILLING",
+              "SEARCH"
+            ],
+            [
+              "NOTIFY"
+            ]
+          ],
+          "k": 3,
+          "vector": [
+            0,
+            0,
+            3,
+            2,
+            6
+          ],
+          "score": 19,
+          "score_bounds": {
+            "lower": 19,
+            "upper": 20,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        },
+        {
+          "id": "P8342",
+          "groups": [
+            [
+              "LOGIN",
+              "PROFILE"
+            ],
+            [
+              "CREATE",
+              "ROUTE",
+              "COMPLETE",
+              "REPORT",
+              "BILLING",
+              "SEARCH"
+            ],
+            [
+              "NOTIFY",
+              "AUDIT"
+            ]
+          ],
+          "k": 3,
+          "vector": [
+            0,
+            0,
+            1,
+            3,
+            6
+          ],
+          "score": 19,
+          "score_bounds": {
+            "lower": 19,
+            "upper": 20,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        },
+        {
+          "id": "P8360",
+          "groups": [
+            [
+              "LOGIN",
+              "PROFILE"
+            ],
+            [
+              "CREATE",
+              "ROUTE",
+              "COMPLETE",
+              "REPORT",
+              "BILLING",
+              "SEARCH"
+            ],
+            [
+              "NOTIFY"
+            ],
+            [
+              "AUDIT"
+            ]
+          ],
+          "k": 4,
+          "vector": [
+            0,
+            0,
+            1,
+            3,
+            6
+          ],
+          "score": 19,
+          "score_bounds": {
+            "lower": 19,
+            "upper": 20,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        },
+        {
+          "id": "P8415",
+          "groups": [
+            [
+              "LOGIN",
+              "PROFILE",
+              "NOTIFY",
+              "BILLING"
+            ],
+            [
+              "CREATE",
+              "ROUTE",
+              "COMPLETE",
+              "SEARCH"
+            ],
+            [
+              "REPORT",
+              "AUDIT"
+            ]
+          ],
+          "k": 3,
+          "vector": [
+            4,
+            2,
+            1,
+            1,
+            4
+          ],
+          "score": 35,
+          "score_bounds": {
+            "lower": 35,
+            "upper": 36,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        },
+        {
+          "id": "P8419",
+          "groups": [
+            [
+              "LOGIN",
+              "PROFILE",
+              "NOTIFY"
+            ],
+            [
+              "CREATE",
+              "ROUTE",
+              "COMPLETE",
+              "BILLING",
+              "SEARCH"
+            ],
+            [
+              "REPORT",
+              "AUDIT"
+            ]
+          ],
+          "k": 3,
+          "vector": [
+            1,
+            0,
+            1,
+            2,
+            5
+          ],
+          "score": 18,
+          "score_bounds": {
+            "lower": 18,
+            "upper": 19,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        },
+        {
+          "id": "P8420",
+          "groups": [
+            [
+              "LOGIN",
+              "PROFILE",
+              "NOTIFY"
+            ],
+            [
+              "CREATE",
+              "ROUTE",
+              "COMPLETE",
+              "BILLING"
+            ],
+            [
+              "REPORT",
+              "AUDIT",
+              "SEARCH"
+            ]
+          ],
+          "k": 3,
+          "vector": [
+            0,
+            0,
+            1,
+            3,
+            6
+          ],
+          "score": 19,
+          "score_bounds": {
+            "lower": 19,
+            "upper": 22,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        },
+        {
+          "id": "P8569",
+          "groups": [
+            [
+              "LOGIN",
+              "PROFILE",
+              "BILLING"
+            ],
+            [
+              "CREATE",
+              "ROUTE",
+              "COMPLETE",
+              "SEARCH"
+            ],
+            [
+              "REPORT",
+              "NOTIFY",
+              "AUDIT"
+            ]
+          ],
+          "k": 3,
+          "vector": [
+            4,
+            2,
+            1,
+            1,
+            4
+          ],
+          "score": 35,
+          "score_bounds": {
+            "lower": 35,
+            "upper": 36,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        },
+        {
+          "id": "P8573",
+          "groups": [
+            [
+              "LOGIN",
+              "PROFILE"
+            ],
+            [
+              "CREATE",
+              "ROUTE",
+              "COMPLETE",
+              "BILLING",
+              "SEARCH"
+            ],
+            [
+              "REPORT",
+              "NOTIFY",
+              "AUDIT"
+            ]
+          ],
+          "k": 3,
+          "vector": [
+            1,
+            0,
+            1,
+            2,
+            5
+          ],
+          "score": 18,
+          "score_bounds": {
+            "lower": 18,
+            "upper": 19,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        },
+        {
+          "id": "P8574",
+          "groups": [
+            [
+              "LOGIN",
+              "PROFILE"
+            ],
+            [
+              "CREATE",
+              "ROUTE",
+              "COMPLETE",
+              "BILLING"
+            ],
+            [
+              "REPORT",
+              "NOTIFY",
+              "AUDIT",
+              "SEARCH"
+            ]
+          ],
+          "k": 3,
+          "vector": [
+            0,
+            0,
+            1,
+            3,
+            6
+          ],
+          "score": 19,
+          "score_bounds": {
+            "lower": 19,
+            "upper": 22,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        },
+        {
+          "id": "P8664",
+          "groups": [
+            [
+              "LOGIN",
+              "PROFILE",
+              "BILLING"
+            ],
+            [
+              "CREATE",
+              "ROUTE",
+              "COMPLETE",
+              "SEARCH"
+            ],
+            [
+              "REPORT",
+              "AUDIT"
+            ],
+            [
+              "NOTIFY"
+            ]
+          ],
+          "k": 4,
+          "vector": [
+            4,
+            2,
+            1,
+            1,
+            4
+          ],
+          "score": 35,
+          "score_bounds": {
+            "lower": 35,
+            "upper": 36,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        },
+        {
+          "id": "P8669",
+          "groups": [
+            [
+              "LOGIN",
+              "PROFILE"
+            ],
+            [
+              "CREATE",
+              "ROUTE",
+              "COMPLETE",
+              "BILLING",
+              "SEARCH"
+            ],
+            [
+              "REPORT",
+              "AUDIT"
+            ],
+            [
+              "NOTIFY"
+            ]
+          ],
+          "k": 4,
+          "vector": [
+            1,
+            0,
+            1,
+            2,
+            5
+          ],
+          "score": 18,
+          "score_bounds": {
+            "lower": 18,
+            "upper": 19,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        },
+        {
+          "id": "P8670",
+          "groups": [
+            [
+              "LOGIN",
+              "PROFILE"
+            ],
+            [
+              "CREATE",
+              "ROUTE",
+              "COMPLETE",
+              "BILLING"
+            ],
+            [
+              "REPORT",
+              "AUDIT",
+              "SEARCH"
+            ],
+            [
+              "NOTIFY"
+            ]
+          ],
+          "k": 4,
+          "vector": [
+            0,
+            0,
+            1,
+            3,
+            6
+          ],
+          "score": 19,
+          "score_bounds": {
+            "lower": 19,
+            "upper": 22,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        }
+      ],
+      "ranked_ids": [
+        "P8415",
+        "P8569",
+        "P8664",
+        "P1888",
+        "P1889",
+        "P2042",
+        "P2043",
+        "P2137",
+        "P2138",
+        "P8240",
+        "P8321",
+        "P1552",
+        "P1626",
+        "P8419",
+        "P8573",
+        "P8669",
+        "P1892",
+        "P1893",
+        "P2046",
+        "P2047",
+        "P2142",
+        "P2143",
+        "P8243",
+        "P8325",
+        "P1555",
+        "P1630",
+        "P8254",
+        "P8342",
+        "P8420",
+        "P8574",
+        "P8360",
+        "P8670"
+      ],
+      "best_per_k": {
+        "2": {
+          "id": "P8240",
+          "groups": [
+            [
+              "LOGIN",
+              "PROFILE",
+              "NOTIFY",
+              "BILLING"
+            ],
+            [
+              "CREATE",
+              "ROUTE",
+              "COMPLETE",
+              "REPORT",
+              "AUDIT",
+              "SEARCH"
+            ]
+          ],
+          "k": 2,
+          "vector": [
+            3,
+            2,
+            3,
+            1,
+            5
+          ],
+          "score": 36,
+          "score_bounds": {
+            "lower": 36,
+            "upper": 37,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        },
+        "3": {
+          "id": "P8415",
+          "groups": [
+            [
+              "LOGIN",
+              "PROFILE",
+              "NOTIFY",
+              "BILLING"
+            ],
+            [
+              "CREATE",
+              "ROUTE",
+              "COMPLETE",
+              "SEARCH"
+            ],
+            [
+              "REPORT",
+              "AUDIT"
+            ]
+          ],
+          "k": 3,
+          "vector": [
+            4,
+            2,
+            1,
+            1,
+            4
+          ],
+          "score": 35,
+          "score_bounds": {
+            "lower": 35,
+            "upper": 36,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        },
+        "4": {
+          "id": "P8664",
+          "groups": [
+            [
+              "LOGIN",
+              "PROFILE",
+              "BILLING"
+            ],
+            [
+              "CREATE",
+              "ROUTE",
+              "COMPLETE",
+              "SEARCH"
+            ],
+            [
+              "REPORT",
+              "AUDIT"
+            ],
+            [
+              "NOTIFY"
+            ]
+          ],
+          "k": 4,
+          "vector": [
+            4,
+            2,
+            1,
+            1,
+            4
+          ],
+          "score": 35,
+          "score_bounds": {
+            "lower": 35,
+            "upper": 36,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        },
+        "5": {
+          "id": "P8667",
+          "groups": [
+            [
+              "LOGIN",
+              "PROFILE",
+              "BILLING"
+            ],
+            [
+              "CREATE",
+              "ROUTE",
+              "COMPLETE"
+            ],
+            [
+              "REPORT",
+              "AUDIT"
+            ],
+            [
+              "NOTIFY"
+            ],
+            [
+              "SEARCH"
+            ]
+          ],
+          "k": 5,
+          "vector": [
+            4,
+            2,
+            1,
+            2,
+            4
+          ],
+          "score": 37,
+          "score_bounds": {
+            "lower": 37,
+            "upper": 40,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        },
+        "6": {
+          "id": "P8688",
+          "groups": [
+            [
+              "LOGIN",
+              "PROFILE"
+            ],
+            [
+              "CREATE",
+              "ROUTE",
+              "COMPLETE"
+            ],
+            [
+              "REPORT",
+              "AUDIT"
+            ],
+            [
+              "NOTIFY"
+            ],
+            [
+              "BILLING"
+            ],
+            [
+              "SEARCH"
+            ]
+          ],
+          "k": 6,
+          "vector": [
+            4,
+            2,
+            1,
+            3,
+            4
+          ],
+          "score": 39,
+          "score_bounds": {
+            "lower": 39,
+            "upper": 42,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        },
+        "7": {
+          "id": "P8751",
+          "groups": [
+            [
+              "LOGIN",
+              "PROFILE"
+            ],
+            [
+              "CREATE",
+              "ROUTE",
+              "COMPLETE"
+            ],
+            [
+              "REPORT"
+            ],
+            [
+              "NOTIFY"
+            ],
+            [
+              "AUDIT"
+            ],
+            [
+              "BILLING"
+            ],
+            [
+              "SEARCH"
+            ]
+          ],
+          "k": 7,
+          "vector": [
+            4,
+            2,
+            1,
+            4,
+            4
+          ],
+          "score": 41,
+          "score_bounds": {
+            "lower": 41,
+            "upper": 44,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        },
+        "8": {
+          "id": "P16411",
+          "groups": [
+            [
+              "LOGIN",
+              "PROFILE"
+            ],
+            [
+              "CREATE"
+            ],
+            [
+              "ROUTE",
+              "COMPLETE"
+            ],
+            [
+              "REPORT"
+            ],
+            [
+              "NOTIFY"
+            ],
+            [
+              "AUDIT"
+            ],
+            [
+              "BILLING"
+            ],
+            [
+              "SEARCH"
+            ]
+          ],
+          "k": 8,
+          "vector": [
+            4,
+            3,
+            0,
+            5,
+            4
+          ],
+          "score": 48,
+          "score_bounds": {
+            "lower": 48,
+            "upper": 51,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        },
+        "9": {
+          "id": "P21147",
+          "groups": [
+            [
+              "LOGIN",
+              "PROFILE"
+            ],
+            [
+              "CREATE"
+            ],
+            [
+              "ROUTE"
+            ],
+            [
+              "COMPLETE"
+            ],
+            [
+              "REPORT"
+            ],
+            [
+              "NOTIFY"
+            ],
+            [
+              "AUDIT"
+            ],
+            [
+              "BILLING"
+            ],
+            [
+              "SEARCH"
+            ]
+          ],
+          "k": 9,
+          "vector": [
+            6,
+            4,
+            0,
+            6,
+            4
+          ],
+          "score": 62,
+          "score_bounds": {
+            "lower": 62,
+            "upper": 65,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        }
+      }
+    },
+    "python_cpsat_CHARACTERISTIC_FIRST": {
+      "search": {
+        "backend": "CP-SAT",
+        "seed": 611,
+        "workers": 1,
+        "status": "OPTIMAL",
+        "primary_status": "OPTIMAL",
+        "optimality_proven": true,
+        "frontier_scope": "FOUND_POOL",
+        "complete_feasible_set": false,
+        "time_limit_seconds": 8.0,
+        "conservative": false,
+        "ranking": "CHARACTERISTIC_FIRST",
+        "cost_validation": "PYTHON_RECOMPUTED",
+        "tie_policy": "GROUP_COUNT_THEN_FOUND_POOL_ID; GLOBAL_PARETO_NOT_ENUMERATED",
+        "optimality_scope": "REQUESTED_PRIMARY_COSTS; GLOBAL_PARETO_AND_ID_TIES_NOT_PROVEN",
+        "candidate_count_lower_bound": 10
+      },
+      "attempt_objectives": [
+        {
+          "objective": "REQUESTED",
+          "solver_status": "OPTIMAL",
+          "candidate_id": "CP-7de206852737abc3",
+          "vector": [
+            4,
+            2,
+            1,
+            1,
+            4
+          ],
+          "objective_values": [
+            1,
+            4,
+            35,
+            3
+          ]
+        },
+        {
+          "objective": "DEFAULT_WEIGHTED",
+          "solver_status": "OPTIMAL",
+          "candidate_id": "CP-8e2342fd00752b16",
+          "vector": [
+            1,
+            0,
+            1,
+            2,
+            5
+          ],
+          "objective_values": [
+            18,
+            3
+          ]
+        },
+        {
+          "objective": "AXIS_0",
+          "solver_status": "OPTIMAL",
+          "candidate_id": "CP-7761c8efc86aadf6",
+          "vector": [
+            0,
+            0,
+            3,
+            2,
+            6
+          ],
+          "objective_values": [
+            0,
+            19,
+            2
+          ]
+        },
+        {
+          "objective": "AXIS_1",
+          "solver_status": "OPTIMAL",
+          "candidate_id": "CP-8e2342fd00752b16",
+          "vector": [
+            1,
+            0,
+            1,
+            2,
+            5
+          ],
+          "objective_values": [
+            0,
+            18,
+            3
+          ]
+        },
+        {
+          "objective": "AXIS_2",
+          "solver_status": "OPTIMAL",
+          "candidate_id": "CP-73a2b979bc5c4c1a",
+          "vector": [
+            0,
+            1,
+            0,
+            2,
+            6
+          ],
+          "objective_values": [
+            0,
+            22,
+            2
+          ]
+        },
+        {
+          "objective": "AXIS_3",
+          "solver_status": "OPTIMAL",
+          "candidate_id": "CP-7de206852737abc3",
+          "vector": [
+            4,
+            2,
+            1,
+            1,
+            4
+          ],
+          "objective_values": [
+            1,
+            35,
+            3
+          ]
+        },
+        {
+          "objective": "AXIS_4",
+          "solver_status": "OPTIMAL",
+          "candidate_id": "CP-7de206852737abc3",
+          "vector": [
+            4,
+            2,
+            1,
+            1,
+            4
+          ],
+          "objective_values": [
+            4,
+            35,
+            3
+          ]
+        }
+      ],
+      "pool": [
+        {
+          "id": "CP-deca9cf2fdd52961",
+          "groups": [
+            [
+              "AUDIT"
+            ],
+            [
+              "BILLING"
+            ],
+            [
+              "COMPLETE"
+            ],
+            [
+              "CREATE"
+            ],
+            [
+              "LOGIN",
+              "PROFILE"
+            ],
+            [
+              "NOTIFY"
+            ],
+            [
+              "REPORT"
+            ],
+            [
+              "ROUTE"
+            ],
+            [
+              "SEARCH"
+            ]
+          ],
+          "k": 9,
+          "vector": [
+            6,
+            4,
+            0,
+            6,
+            4
+          ],
+          "score": 62,
+          "score_bounds": {
+            "lower": 62,
+            "upper": 65,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        },
+        {
+          "id": "CP-b4f81fceb711f8ac",
+          "groups": [
+            [
+              "AUDIT"
+            ],
+            [
+              "BILLING"
+            ],
+            [
+              "COMPLETE"
+            ],
+            [
+              "CREATE",
+              "LOGIN",
+              "PROFILE"
+            ],
+            [
+              "NOTIFY"
+            ],
+            [
+              "REPORT"
+            ],
+            [
+              "ROUTE"
+            ],
+            [
+              "SEARCH"
+            ]
+          ],
+          "k": 8,
+          "vector": [
+            6,
+            4,
+            0,
+            5,
+            4
+          ],
+          "score": 60,
+          "score_bounds": {
+            "lower": 60,
+            "upper": 63,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        },
+        {
+          "id": "CP-07238dce913f8a64",
+          "groups": [
+            [
+              "AUDIT"
+            ],
+            [
+              "BILLING"
+            ],
+            [
+              "COMPLETE",
+              "LOGIN",
+              "PROFILE"
+            ],
+            [
+              "CREATE"
+            ],
+            [
+              "NOTIFY"
+            ],
+            [
+              "REPORT"
+            ],
+            [
+              "ROUTE"
+            ],
+            [
+              "SEARCH"
+            ]
+          ],
+          "k": 8,
+          "vector": [
+            6,
+            4,
+            0,
+            6,
+            5
+          ],
+          "score": 64,
+          "score_bounds": {
+            "lower": 64,
+            "upper": 67,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        },
+        {
+          "id": "CP-1a24bcff2814f14b",
+          "groups": [
+            [
+              "AUDIT",
+              "BILLING",
+              "COMPLETE",
+              "CREATE",
+              "LOGIN",
+              "NOTIFY",
+              "PROFILE",
+              "REPORT",
+              "SEARCH"
+            ],
+            [
+              "ROUTE"
+            ]
+          ],
+          "k": 2,
+          "vector": [
+            2,
+            1,
+            1,
+            2,
+            6
+          ],
+          "score": 29,
+          "score_bounds": {
+            "lower": 29,
+            "upper": 30,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        },
+        {
+          "id": "CP-a1f4c2e7a0a83f31",
+          "groups": [
+            [
+              "AUDIT"
+            ],
+            [
+              "BILLING",
+              "COMPLETE",
+              "ROUTE"
+            ],
+            [
+              "CREATE"
+            ],
+            [
+              "LOGIN",
+              "PROFILE"
+            ],
+            [
+              "NOTIFY"
+            ],
+            [
+              "REPORT",
+              "SEARCH"
+            ]
+          ],
+          "k": 6,
+          "vector": [
+            0,
+            1,
+            0,
+            5,
+            6
+          ],
+          "score": 28,
+          "score_bounds": {
+            "lower": 28,
+            "upper": 31,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        },
+        {
+          "id": "CP-152bc3372883d39b",
+          "groups": [
+            [
+              "AUDIT"
+            ],
+            [
+              "BILLING",
+              "COMPLETE",
+              "CREATE",
+              "ROUTE"
+            ],
+            [
+              "LOGIN",
+              "PROFILE"
+            ],
+            [
+              "NOTIFY"
+            ],
+            [
+              "REPORT"
+            ],
+            [
+              "SEARCH"
+            ]
+          ],
+          "k": 6,
+          "vector": [
+            1,
+            0,
+            1,
+            4,
+            5
+          ],
+          "score": 22,
+          "score_bounds": {
+            "lower": 22,
+            "upper": 25,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        },
+        {
+          "id": "CP-7de206852737abc3",
+          "groups": [
+            [
+              "AUDIT",
+              "REPORT"
+            ],
+            [
+              "BILLING",
+              "LOGIN",
+              "NOTIFY",
+              "PROFILE"
+            ],
+            [
+              "COMPLETE",
+              "CREATE",
+              "ROUTE",
+              "SEARCH"
+            ]
+          ],
+          "k": 3,
+          "vector": [
+            4,
+            2,
+            1,
+            1,
+            4
+          ],
+          "score": 35,
+          "score_bounds": {
+            "lower": 35,
+            "upper": 36,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        },
+        {
+          "id": "CP-8e2342fd00752b16",
+          "groups": [
+            [
+              "AUDIT",
+              "REPORT"
+            ],
+            [
+              "BILLING",
+              "COMPLETE",
+              "CREATE",
+              "ROUTE",
+              "SEARCH"
+            ],
+            [
+              "LOGIN",
+              "NOTIFY",
+              "PROFILE"
+            ]
+          ],
+          "k": 3,
+          "vector": [
+            1,
+            0,
+            1,
+            2,
+            5
+          ],
+          "score": 18,
+          "score_bounds": {
+            "lower": 18,
+            "upper": 19,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        },
+        {
+          "id": "CP-7761c8efc86aadf6",
+          "groups": [
+            [
+              "AUDIT",
+              "BILLING",
+              "COMPLETE",
+              "CREATE",
+              "REPORT",
+              "ROUTE",
+              "SEARCH"
+            ],
+            [
+              "LOGIN",
+              "NOTIFY",
+              "PROFILE"
+            ]
+          ],
+          "k": 2,
+          "vector": [
+            0,
+            0,
+            3,
+            2,
+            6
+          ],
+          "score": 19,
+          "score_bounds": {
+            "lower": 19,
+            "upper": 20,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        },
+        {
+          "id": "CP-73a2b979bc5c4c1a",
+          "groups": [
+            [
+              "AUDIT",
+              "CREATE",
+              "LOGIN",
+              "NOTIFY",
+              "PROFILE",
+              "REPORT",
+              "SEARCH"
+            ],
+            [
+              "BILLING",
+              "COMPLETE",
+              "ROUTE"
+            ]
+          ],
+          "k": 2,
+          "vector": [
+            0,
+            1,
+            0,
+            2,
+            6
+          ],
+          "score": 22,
+          "score_bounds": {
+            "lower": 22,
+            "upper": 23,
+            "unresolved_edges": 1,
+            "conditional_edges": 0
+          }
+        }
+      ],
+      "ranked_ids": [
+        "CP-7de206852737abc3",
+        "CP-8e2342fd00752b16",
+        "CP-7761c8efc86aadf6",
+        "CP-73a2b979bc5c4c1a",
+        "CP-b4f81fceb711f8ac"
+      ]
+    },
+    "count_signals": {
+      "sync_clusters": [
+        [
+          "LOGIN",
+          "PROFILE"
+        ],
+        [
+          "CREATE"
+        ],
+        [
+          "ROUTE",
+          "COMPLETE",
+          "BILLING"
+        ],
+        [
+          "REPORT",
+          "SEARCH"
+        ],
+        [
+          "NOTIFY"
+        ],
+        [
+          "AUDIT"
+        ]
+      ],
+      "max_quanta_without_cutting_sync": 6,
+      "max_quanta_if_unknown_edges_are_sync": 5,
+      "cluster_characteristics": [
+        [
+          "Security",
+          "Trải nghiệm khách hàng"
+        ],
+        [
+          "Performance efficiency",
+          "Trải nghiệm khách hàng"
+        ],
+        [
+          "Nhất quán luồng ticket",
+          "Performance efficiency",
+          "Security"
+        ],
+        [
+          "Cô lập tải báo cáo",
+          "Performance efficiency",
+          "Reliability"
+        ],
+        [],
+        [
+          "Reliability"
+        ]
+      ],
+      "components_by_characteristic_set": [
+        {
+          "characteristics": [
+            "Trải nghiệm khách hàng"
+          ],
+          "components": [
+            "LOGIN"
+          ]
+        },
+        {
+          "characteristics": [
+            "Security",
+            "Trải nghiệm khách hàng"
+          ],
+          "components": [
+            "PROFILE"
+          ]
+        },
+        {
+          "characteristics": [
+            "Performance efficiency",
+            "Trải nghiệm khách hàng"
+          ],
+          "components": [
+            "CREATE"
+          ]
+        },
+        {
+          "characteristics": [
+            "Nhất quán luồng ticket",
+            "Performance efficiency"
+          ],
+          "components": [
+            "ROUTE"
+          ]
+        },
+        {
+          "characteristics": [
+            "Nhất quán luồng ticket"
+          ],
+          "components": [
+            "COMPLETE"
+          ]
+        },
+        {
+          "characteristics": [
+            "Cô lập tải báo cáo",
+            "Reliability"
+          ],
+          "components": [
+            "REPORT"
+          ]
+        },
+        {
+          "characteristics": [],
+          "components": [
+            "NOTIFY"
+          ]
+        },
+        {
+          "characteristics": [
+            "Reliability"
+          ],
+          "components": [
+            "AUDIT"
+          ]
+        },
+        {
+          "characteristics": [
+            "Security"
+          ],
+          "components": [
+            "BILLING"
+          ]
+        },
+        {
+          "characteristics": [
+            "Performance efficiency"
+          ],
+          "components": [
+            "SEARCH"
+          ]
+        }
+      ],
+      "distinct_component_characteristic_sets": 10,
+      "data_store_count": 4,
+      "stores_spanning_clusters": [
+        "TICKET_DB"
+      ],
+      "keep_apart_pairs": 1,
+      "min_quanta": 2,
+      "edges": {
+        "SYNC": 3,
+        "ASYNC": 3,
+        "UNKNOWN": 1
+      }
+    }
+  }
+}

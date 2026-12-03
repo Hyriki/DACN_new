@@ -1,0 +1,1110 @@
+{
+  "case": "chain10_async4_cpsat",
+  "preferences": {
+    "sync": 3,
+    "data": 6,
+    "async_seam": 1,
+    "characteristics": 2
+  },
+  "ranking": "SYNC_FIRST",
+  "produced_by": "make_parity.py::cpsat_case: chain(10, asyncs={4}) (tests/test_quantum_count.py::test_cpsat_path_respects_the_requested_count). exact_by_enumeration = the <=8 exhaustive algorithm run on 10 components (Bell(10)=115975) = exact gold; python_cpsat = what analyze() returns (CP-SAT found pool, seed 611, 1 worker, 8 s) = reference only.",
+  "input": {
+    "architecture": {
+      "input_origin": "UNCLASSIFIED",
+      "components": [
+        {
+          "id": "C1",
+          "name": "C1",
+          "characteristics": [],
+          "characteristic_requirements": {}
+        },
+        {
+          "id": "C2",
+          "name": "C2",
+          "characteristics": [],
+          "characteristic_requirements": {}
+        },
+        {
+          "id": "C3",
+          "name": "C3",
+          "characteristics": [],
+          "characteristic_requirements": {}
+        },
+        {
+          "id": "C4",
+          "name": "C4",
+          "characteristics": [],
+          "characteristic_requirements": {}
+        },
+        {
+          "id": "C5",
+          "name": "C5",
+          "characteristics": [],
+          "characteristic_requirements": {}
+        },
+        {
+          "id": "C6",
+          "name": "C6",
+          "characteristics": [],
+          "characteristic_requirements": {}
+        },
+        {
+          "id": "C7",
+          "name": "C7",
+          "characteristics": [],
+          "characteristic_requirements": {}
+        },
+        {
+          "id": "C8",
+          "name": "C8",
+          "characteristics": [],
+          "characteristic_requirements": {}
+        },
+        {
+          "id": "C9",
+          "name": "C9",
+          "characteristics": [],
+          "characteristic_requirements": {}
+        },
+        {
+          "id": "C10",
+          "name": "C10",
+          "characteristics": [],
+          "characteristic_requirements": {}
+        }
+      ],
+      "interactions": [
+        {
+          "source": "C1",
+          "target": "C2",
+          "mode": "SYNC",
+          "weight": 1,
+          "local_transaction": false,
+          "basis": "",
+          "cases": [],
+          "review_policy": {
+            "protected": false,
+            "change_cost": 1
+          },
+          "evidence": null
+        },
+        {
+          "source": "C2",
+          "target": "C3",
+          "mode": "SYNC",
+          "weight": 1,
+          "local_transaction": false,
+          "basis": "",
+          "cases": [],
+          "review_policy": {
+            "protected": false,
+            "change_cost": 1
+          },
+          "evidence": null
+        },
+        {
+          "source": "C3",
+          "target": "C4",
+          "mode": "SYNC",
+          "weight": 1,
+          "local_transaction": false,
+          "basis": "",
+          "cases": [],
+          "review_policy": {
+            "protected": false,
+            "change_cost": 1
+          },
+          "evidence": null
+        },
+        {
+          "source": "C4",
+          "target": "C5",
+          "mode": "SYNC",
+          "weight": 1,
+          "local_transaction": false,
+          "basis": "",
+          "cases": [],
+          "review_policy": {
+            "protected": false,
+            "change_cost": 1
+          },
+          "evidence": null
+        },
+        {
+          "source": "C5",
+          "target": "C6",
+          "mode": "ASYNC",
+          "weight": 1,
+          "local_transaction": false,
+          "basis": "",
+          "cases": [],
+          "review_policy": {
+            "protected": false,
+            "change_cost": 1
+          },
+          "evidence": null
+        },
+        {
+          "source": "C6",
+          "target": "C7",
+          "mode": "SYNC",
+          "weight": 1,
+          "local_transaction": false,
+          "basis": "",
+          "cases": [],
+          "review_policy": {
+            "protected": false,
+            "change_cost": 1
+          },
+          "evidence": null
+        },
+        {
+          "source": "C7",
+          "target": "C8",
+          "mode": "SYNC",
+          "weight": 1,
+          "local_transaction": false,
+          "basis": "",
+          "cases": [],
+          "review_policy": {
+            "protected": false,
+            "change_cost": 1
+          },
+          "evidence": null
+        },
+        {
+          "source": "C8",
+          "target": "C9",
+          "mode": "SYNC",
+          "weight": 1,
+          "local_transaction": false,
+          "basis": "",
+          "cases": [],
+          "review_policy": {
+            "protected": false,
+            "change_cost": 1
+          },
+          "evidence": null
+        },
+        {
+          "source": "C9",
+          "target": "C10",
+          "mode": "SYNC",
+          "weight": 1,
+          "local_transaction": false,
+          "basis": "",
+          "cases": [],
+          "review_policy": {
+            "protected": false,
+            "change_cost": 1
+          },
+          "evidence": null
+        }
+      ],
+      "stores": [],
+      "keep_apart": [],
+      "requirements": [],
+      "quality_scenarios": [],
+      "interaction_contracts": [],
+      "ownership_decisions": []
+    }
+  },
+  "expected": {
+    "exact_by_enumeration": {
+      "enumerated": 115975,
+      "feasible_count": 115975,
+      "python_seconds": 1.03,
+      "frontier": [
+        {
+          "id": "P104",
+          "groups": [
+            [
+              "C1",
+              "C2",
+              "C3",
+              "C4",
+              "C5"
+            ],
+            [
+              "C6",
+              "C7",
+              "C8",
+              "C9",
+              "C10"
+            ]
+          ],
+          "k": 2,
+          "vector": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "score": 0,
+          "score_bounds": {
+            "lower": 0,
+            "upper": 0,
+            "unresolved_edges": 0,
+            "conditional_edges": 0
+          }
+        }
+      ],
+      "ranked_ids_SYNC_FIRST": [
+        "P104"
+      ],
+      "best_per_k_SYNC_FIRST": {
+        "1": {
+          "id": "P001",
+          "groups": [
+            [
+              "C1",
+              "C2",
+              "C3",
+              "C4",
+              "C5",
+              "C6",
+              "C7",
+              "C8",
+              "C9",
+              "C10"
+            ]
+          ],
+          "k": 1,
+          "vector": [
+            0,
+            0,
+            1,
+            0,
+            0
+          ],
+          "score": 1,
+          "score_bounds": {
+            "lower": 1,
+            "upper": 1,
+            "unresolved_edges": 0,
+            "conditional_edges": 0
+          }
+        },
+        "2": {
+          "id": "P104",
+          "groups": [
+            [
+              "C1",
+              "C2",
+              "C3",
+              "C4",
+              "C5"
+            ],
+            [
+              "C6",
+              "C7",
+              "C8",
+              "C9",
+              "C10"
+            ]
+          ],
+          "k": 2,
+          "vector": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "score": 0,
+          "score_bounds": {
+            "lower": 0,
+            "upper": 0,
+            "unresolved_edges": 0,
+            "conditional_edges": 0
+          }
+        },
+        "3": {
+          "id": "P105",
+          "groups": [
+            [
+              "C1",
+              "C2",
+              "C3",
+              "C4",
+              "C5"
+            ],
+            [
+              "C6",
+              "C7",
+              "C8",
+              "C9"
+            ],
+            [
+              "C10"
+            ]
+          ],
+          "k": 3,
+          "vector": [
+            1,
+            0,
+            0,
+            0,
+            0
+          ],
+          "score": 3,
+          "score_bounds": {
+            "lower": 3,
+            "upper": 3,
+            "unresolved_edges": 0,
+            "conditional_edges": 0
+          }
+        },
+        "4": {
+          "id": "P10387",
+          "groups": [
+            [
+              "C1",
+              "C2"
+            ],
+            [
+              "C3",
+              "C4"
+            ],
+            [
+              "C5"
+            ],
+            [
+              "C6",
+              "C7",
+              "C8",
+              "C9",
+              "C10"
+            ]
+          ],
+          "k": 4,
+          "vector": [
+            2,
+            0,
+            0,
+            0,
+            0
+          ],
+          "score": 6,
+          "score_bounds": {
+            "lower": 6,
+            "upper": 6,
+            "unresolved_edges": 0,
+            "conditional_edges": 0
+          }
+        },
+        "5": {
+          "id": "P10388",
+          "groups": [
+            [
+              "C1",
+              "C2"
+            ],
+            [
+              "C3",
+              "C4"
+            ],
+            [
+              "C5"
+            ],
+            [
+              "C6",
+              "C7",
+              "C8",
+              "C9"
+            ],
+            [
+              "C10"
+            ]
+          ],
+          "k": 5,
+          "vector": [
+            3,
+            0,
+            0,
+            0,
+            0
+          ],
+          "score": 9,
+          "score_bounds": {
+            "lower": 9,
+            "upper": 9,
+            "unresolved_edges": 0,
+            "conditional_edges": 0
+          }
+        },
+        "6": {
+          "id": "P10394",
+          "groups": [
+            [
+              "C1",
+              "C2"
+            ],
+            [
+              "C3",
+              "C4"
+            ],
+            [
+              "C5"
+            ],
+            [
+              "C6",
+              "C7",
+              "C8"
+            ],
+            [
+              "C9"
+            ],
+            [
+              "C10"
+            ]
+          ],
+          "k": 6,
+          "vector": [
+            4,
+            0,
+            0,
+            0,
+            0
+          ],
+          "score": 12,
+          "score_bounds": {
+            "lower": 12,
+            "upper": 12,
+            "unresolved_edges": 0,
+            "conditional_edges": 0
+          }
+        },
+        "7": {
+          "id": "P10431",
+          "groups": [
+            [
+              "C1",
+              "C2"
+            ],
+            [
+              "C3",
+              "C4"
+            ],
+            [
+              "C5"
+            ],
+            [
+              "C6",
+              "C7"
+            ],
+            [
+              "C8"
+            ],
+            [
+              "C9"
+            ],
+            [
+              "C10"
+            ]
+          ],
+          "k": 7,
+          "vector": [
+            5,
+            0,
+            0,
+            0,
+            0
+          ],
+          "score": 15,
+          "score_bounds": {
+            "lower": 15,
+            "upper": 15,
+            "unresolved_edges": 0,
+            "conditional_edges": 0
+          }
+        },
+        "8": {
+          "id": "P105183",
+          "groups": [
+            [
+              "C1"
+            ],
+            [
+              "C2"
+            ],
+            [
+              "C3"
+            ],
+            [
+              "C4",
+              "C5"
+            ],
+            [
+              "C6",
+              "C7"
+            ],
+            [
+              "C8"
+            ],
+            [
+              "C9"
+            ],
+            [
+              "C10"
+            ]
+          ],
+          "k": 8,
+          "vector": [
+            6,
+            0,
+            0,
+            0,
+            0
+          ],
+          "score": 18,
+          "score_bounds": {
+            "lower": 18,
+            "upper": 18,
+            "unresolved_edges": 0,
+            "conditional_edges": 0
+          }
+        },
+        "9": {
+          "id": "P105548",
+          "groups": [
+            [
+              "C1"
+            ],
+            [
+              "C2"
+            ],
+            [
+              "C3"
+            ],
+            [
+              "C4",
+              "C5"
+            ],
+            [
+              "C6"
+            ],
+            [
+              "C7"
+            ],
+            [
+              "C8"
+            ],
+            [
+              "C9"
+            ],
+            [
+              "C10"
+            ]
+          ],
+          "k": 9,
+          "vector": [
+            7,
+            0,
+            0,
+            0,
+            0
+          ],
+          "score": 21,
+          "score_bounds": {
+            "lower": 21,
+            "upper": 21,
+            "unresolved_edges": 0,
+            "conditional_edges": 0
+          }
+        },
+        "10": {
+          "id": "P115975",
+          "groups": [
+            [
+              "C1"
+            ],
+            [
+              "C2"
+            ],
+            [
+              "C3"
+            ],
+            [
+              "C4"
+            ],
+            [
+              "C5"
+            ],
+            [
+              "C6"
+            ],
+            [
+              "C7"
+            ],
+            [
+              "C8"
+            ],
+            [
+              "C9"
+            ],
+            [
+              "C10"
+            ]
+          ],
+          "k": 10,
+          "vector": [
+            8,
+            0,
+            0,
+            0,
+            0
+          ],
+          "score": 24,
+          "score_bounds": {
+            "lower": 24,
+            "upper": 24,
+            "unresolved_edges": 0,
+            "conditional_edges": 0
+          }
+        }
+      }
+    },
+    "python_cpsat": {
+      "search": {
+        "backend": "CP-SAT",
+        "seed": 611,
+        "workers": 1,
+        "status": "OPTIMAL",
+        "primary_status": "OPTIMAL",
+        "optimality_proven": true,
+        "frontier_scope": "FOUND_POOL",
+        "complete_feasible_set": false,
+        "time_limit_seconds": 8.0,
+        "conservative": false,
+        "ranking": "SYNC_FIRST",
+        "cost_validation": "PYTHON_RECOMPUTED",
+        "tie_policy": "GROUP_COUNT_THEN_FOUND_POOL_ID; GLOBAL_PARETO_NOT_ENUMERATED",
+        "optimality_scope": "REQUESTED_PRIMARY_COSTS; GLOBAL_PARETO_AND_ID_TIES_NOT_PROVEN",
+        "candidate_count_lower_bound": 5
+      },
+      "attempt_objectives": [
+        {
+          "objective": "REQUESTED",
+          "solver_status": "OPTIMAL",
+          "candidate_id": "CP-b96b87d5642fbce2",
+          "vector": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "objective_values": [
+            0,
+            0,
+            0,
+            2
+          ]
+        },
+        {
+          "objective": "DEFAULT_WEIGHTED",
+          "solver_status": "OPTIMAL",
+          "candidate_id": "CP-b96b87d5642fbce2",
+          "vector": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "objective_values": [
+            0,
+            2
+          ]
+        },
+        {
+          "objective": "AXIS_0",
+          "solver_status": "OPTIMAL",
+          "candidate_id": "CP-b96b87d5642fbce2",
+          "vector": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "objective_values": [
+            0,
+            0,
+            2
+          ]
+        },
+        {
+          "objective": "AXIS_1",
+          "solver_status": "OPTIMAL",
+          "candidate_id": "CP-b96b87d5642fbce2",
+          "vector": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "objective_values": [
+            0,
+            0,
+            2
+          ]
+        },
+        {
+          "objective": "AXIS_2",
+          "solver_status": "OPTIMAL",
+          "candidate_id": "CP-b96b87d5642fbce2",
+          "vector": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "objective_values": [
+            0,
+            0,
+            2
+          ]
+        },
+        {
+          "objective": "AXIS_3",
+          "solver_status": "OPTIMAL",
+          "candidate_id": "CP-b96b87d5642fbce2",
+          "vector": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "objective_values": [
+            0,
+            0,
+            2
+          ]
+        },
+        {
+          "objective": "AXIS_4",
+          "solver_status": "OPTIMAL",
+          "candidate_id": "CP-b96b87d5642fbce2",
+          "vector": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "objective_values": [
+            0,
+            0,
+            2
+          ]
+        }
+      ],
+      "pool": [
+        {
+          "id": "CP-26cc7bca4f34419c",
+          "groups": [
+            [
+              "C1"
+            ],
+            [
+              "C10"
+            ],
+            [
+              "C2"
+            ],
+            [
+              "C3"
+            ],
+            [
+              "C4"
+            ],
+            [
+              "C5"
+            ],
+            [
+              "C6"
+            ],
+            [
+              "C7"
+            ],
+            [
+              "C8"
+            ],
+            [
+              "C9"
+            ]
+          ],
+          "k": 10,
+          "vector": [
+            8,
+            0,
+            0,
+            0,
+            0
+          ],
+          "score": 24,
+          "score_bounds": {
+            "lower": 24,
+            "upper": 24,
+            "unresolved_edges": 0,
+            "conditional_edges": 0
+          }
+        },
+        {
+          "id": "CP-7595912f5cca39f7",
+          "groups": [
+            [
+              "C1",
+              "C2"
+            ],
+            [
+              "C10"
+            ],
+            [
+              "C3"
+            ],
+            [
+              "C4"
+            ],
+            [
+              "C5"
+            ],
+            [
+              "C6"
+            ],
+            [
+              "C7"
+            ],
+            [
+              "C8"
+            ],
+            [
+              "C9"
+            ]
+          ],
+          "k": 9,
+          "vector": [
+            7,
+            0,
+            0,
+            0,
+            0
+          ],
+          "score": 21,
+          "score_bounds": {
+            "lower": 21,
+            "upper": 21,
+            "unresolved_edges": 0,
+            "conditional_edges": 0
+          }
+        },
+        {
+          "id": "CP-a1311914c22d8cc8",
+          "groups": [
+            [
+              "C1",
+              "C3"
+            ],
+            [
+              "C10"
+            ],
+            [
+              "C2"
+            ],
+            [
+              "C4"
+            ],
+            [
+              "C5"
+            ],
+            [
+              "C6"
+            ],
+            [
+              "C7"
+            ],
+            [
+              "C8"
+            ],
+            [
+              "C9"
+            ]
+          ],
+          "k": 9,
+          "vector": [
+            8,
+            0,
+            0,
+            0,
+            0
+          ],
+          "score": 24,
+          "score_bounds": {
+            "lower": 24,
+            "upper": 24,
+            "unresolved_edges": 0,
+            "conditional_edges": 0
+          }
+        },
+        {
+          "id": "CP-58548c709bcd112a",
+          "groups": [
+            [
+              "C1",
+              "C10",
+              "C2",
+              "C3",
+              "C4",
+              "C5",
+              "C6",
+              "C7",
+              "C8",
+              "C9"
+            ]
+          ],
+          "k": 1,
+          "vector": [
+            0,
+            0,
+            1,
+            0,
+            0
+          ],
+          "score": 1,
+          "score_bounds": {
+            "lower": 1,
+            "upper": 1,
+            "unresolved_edges": 0,
+            "conditional_edges": 0
+          }
+        },
+        {
+          "id": "CP-b96b87d5642fbce2",
+          "groups": [
+            [
+              "C1",
+              "C2",
+              "C3",
+              "C4",
+              "C5"
+            ],
+            [
+              "C10",
+              "C6",
+              "C7",
+              "C8",
+              "C9"
+            ]
+          ],
+          "k": 2,
+          "vector": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "score": 0,
+          "score_bounds": {
+            "lower": 0,
+            "upper": 0,
+            "unresolved_edges": 0,
+            "conditional_edges": 0
+          }
+        }
+      ],
+      "frontier_ids": [
+        "CP-b96b87d5642fbce2"
+      ],
+      "ranked_ids": [
+        "CP-b96b87d5642fbce2"
+      ]
+    },
+    "python_best_with_count": [
+      {
+        "k": 2,
+        "status": "CPSAT_OPTIMAL",
+        "best": {
+          "id": "CP-b96b87d5642fbce2",
+          "groups": [
+            [
+              "C1",
+              "C2",
+              "C3",
+              "C4",
+              "C5"
+            ],
+            [
+              "C10",
+              "C6",
+              "C7",
+              "C8",
+              "C9"
+            ]
+          ],
+          "k": 2,
+          "vector": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "score": 0,
+          "score_bounds": {
+            "lower": 0,
+            "upper": 0,
+            "unresolved_edges": 0,
+            "conditional_edges": 0
+          }
+        }
+      },
+      {
+        "k": 3,
+        "status": "CPSAT_OPTIMAL",
+        "best": {
+          "id": "CP-73a82fc814aef8b3",
+          "groups": [
+            [
+              "C1",
+              "C2",
+              "C3",
+              "C4",
+              "C5"
+            ],
+            [
+              "C10"
+            ],
+            [
+              "C6",
+              "C7",
+              "C8",
+              "C9"
+            ]
+          ],
+          "k": 3,
+          "vector": [
+            1,
+            0,
+            0,
+            0,
+            0
+          ],
+          "score": 3,
+          "score_bounds": {
+            "lower": 3,
+            "upper": 3,
+            "unresolved_edges": 0,
+            "conditional_edges": 0
+          }
+        }
+      }
+    ]
+  }
+}
