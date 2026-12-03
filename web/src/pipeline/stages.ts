@@ -51,7 +51,7 @@ export const STAGES: StageMeta[] = [
     input: 'DACN model, requirement mappings and the recorded revision loop', output: 'Reviewed component model, revision history and explicit human decision' },
   { sec: '4.5', name: 'Quantum identification & profiling', short: 'Quantum', released: false, integrated: true, steps: [], diagram: null,
     input: 'DACN export accepted by a reviewer, with requirements, dependencies and quality proposals', output: 'Quantum candidates, trade-offs and review record in Quantum Studio' },
-  { sec: '4.6', name: 'Architectural style recommendation', short: 'Style', released: false, steps: [], diagram: null,
+  { sec: '4.6', name: 'Architectural style recommendation', short: 'Style', released: false, integrated: true, steps: [], diagram: null,
     input: 'Quantum profiles and relevant architectural knowledge', output: 'Proposed style per quantum, with rationale and trade-offs' },
   { sec: '4.7', name: 'System-wide architecture integration', short: 'Integration', released: false, steps: [], diagram: 'System architecture',
     input: 'Relations between quanta, proposed styles, system-wide requirements', output: 'Architectural proposal, verification results, unresolved issues' },

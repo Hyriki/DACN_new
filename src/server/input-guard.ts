@@ -20,6 +20,15 @@ export const LlmReviewRequest = z.strictObject({
 
 export const HandoffRequest = z.strictObject({ revision });
 
+/** Stage 4.6: quanta by hand (component ids), or none to take Quantum Studio's confirmed choice. */
+export const StyleRequest = z.strictObject({ groups: z.array(z.array(z.string().max(80)).min(1).max(60)).min(1).max(60).optional() });
+
+/** Only the size limits; the shape of each answer and of the decision is checked by step 12, which reports findings. */
+export const StyleAnswersLimits = z.object({ answers: z.array(z.unknown()).max(MAX_ANSWERS) });
+export const StyleDecisionLimits = z.object({
+  comment: z.unknown().optional().refine((v) => typeof v !== 'string' || v.length <= MAX_COMMENT_CHARS, `comment is longer than ${MAX_COMMENT_CHARS} characters`),
+});
+
 /** Only the size limits; the shape of a review is checked by step 9, which records refused submissions. */
 export const ReviewLimits = z.object({
   comment: z.unknown().refine((v) => typeof v !== 'string' || v.length <= MAX_COMMENT_CHARS, `comment is longer than ${MAX_COMMENT_CHARS} characters`),

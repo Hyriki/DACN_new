@@ -1,0 +1,74 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { MemoryRunStore } from '../store/memory-run-store.js';
+import { runOf, type RunHandle } from '../store/run-store.js';
+import { answerStyleCards, computeStyle, decideStyle, StyleProfileRefused, styleStatus } from './style-run.js';
+
+const gold = (name: string) => JSON.parse(readFileSync(new URL(`../../cases/clinic/gold/${name}.json`, import.meta.url), 'utf8'));
+const input = JSON.parse(readFileSync(new URL('../../cases/clinic/input.json', import.meta.url), 'utf8'));
+const GROUPS = [['C1'], ['C2', 'C3']];
+const NOW = new Date('2026-12-03T00:00:00.000Z');
+
+/** A clinic run at revision 0; `performance` counts as architectural so the system has a characteristic the style knowledge rates. */
+async function clinicRun(accepted = true): Promise<RunHandle> {
+  const run = runOf(new MemoryRunStore(), 'clinic', 'r1');
+  await run.ensure();
+  await run.writeJson('0-input/output.json', input);
+  await run.writeJson('2-workflows/output.json', gold('2-workflows').analysis);
+  await run.writeJson('3-components/output.json', gold('3-components').output);
+  const characteristics = gold('6-characteristics').output;
+  characteristics.characteristics = characteristics.characteristics.map((c: { quality: string }) => (c.quality === 'performance' ? { ...c, architectural: true } : c));
+  await run.writeJson('6-characteristics/rev-0/output.json', characteristics);
+  await run.writeJson('model.json', { revision: 0, stopped: 'no_issues', openIssueIds: [], ...gold('model') });
+  if (accepted) await run.writeJson('9-review/reviews.json', { reviews: [{ id: 'V1', revision: 0, decision: 'accept', comment: 'ok', reviewedAt: 'x', stopped: 'no_issues', openIssueIds: [] }] });
+  return run;
+}
+
+describe('stage 4.6 on a run', () => {
+  it('works only on an accepted revision', async () => {
+    const run = await clinicRun(false);
+    await expect(computeStyle('/unused', run, GROUPS, NOW)).rejects.toThrow(/no Human Review "accept"/);
+    expect(await styleStatus(run)).toMatchObject({ revision: 0, accepted: false, recommendation: null });
+  });
+
+  it('computes, takes answers on the cards, and records a decision with what it was made on', async () => {
+    const run = await clinicRun();
+    const first = await computeStyle('/unused', run, GROUPS, NOW);
+    expect(first.profile).toEqual({ groupsFrom: 'given', groups: GROUPS, notes: [], computedAt: NOW.toISOString() });
+    expect(first.recommendation?.state).toBe('RECOMMENDED');
+    expect(first.answers).toEqual([]);
+
+    const card = first.recommendation!.cards[0]!;
+    const answer = { l1: card.l1, quantumId: card.quantumId, l2: card.proposed, answer: 'fits_naturally', reasons: [{ code: 'AGREE', text: '' }], confidence: 'fairly_sure', scope: 'project' };
+    const answered = await answerStyleCards(run, [answer]);
+    expect(answered.answers).toEqual([answer]);
+    expect(answered.recommendation!.cards.find((c) => c.id === card.id)!.answered).toBe(true);
+
+    const l1 = answered.recommendation!.bundles[0]!.l1;
+    const decided = await decideStyle(run, { decision: 'HUMAN_APPROVED', l1, comment: 'fits' }, NOW);
+    expect(decided.ok).toBe(true);
+    expect(decided.status.decisions).toHaveLength(1);
+    const saved = await run.json<{ recommendation: unknown; review: unknown }>(`12-style/rev-0/recommendations/${decided.record!.recommendationHash}.json`);
+    expect(saved).toMatchObject({ review: { answers: [answer] }, recommendation: { state: 'RECOMMENDED' } });
+
+    // A new profile starts without answers; earlier decisions stay.
+    const again = await computeStyle('/unused', run, [['C1', 'C2', 'C3']], NOW);
+    expect(again.answers).toEqual([]);
+    expect(again.decisions).toHaveLength(1);
+  });
+
+  it('refuses an approval that names no bundle and writes nothing', async () => {
+    const run = await clinicRun();
+    await computeStyle('/unused', run, GROUPS, NOW);
+    const refused = await decideStyle(run, { decision: 'HUMAN_APPROVED', l1: null }, NOW);
+    expect(refused.ok).toBe(false);
+    expect(refused.findings[0]).toMatchObject({ ruleId: 'STEP12-DECISION-INVALID' });
+    expect(refused.status.decisions).toEqual([]);
+  });
+
+  it('asks to compute before answers or a decision', async () => {
+    const run = await clinicRun();
+    await expect(answerStyleCards(run, [])).rejects.toThrow(StyleProfileRefused);
+    await expect(decideStyle(run, { decision: 'HUMAN_REJECTED', comment: 'no' })).rejects.toThrow(/Compute the style recommendation first/);
+  });
+});

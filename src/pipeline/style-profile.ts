@@ -18,6 +18,8 @@ export interface StyleProfile {
   input: Record<string, unknown>;
   /** Where the quanta came from. */
   groupsFrom: 'quantum_studio' | 'given';
+  /** The component ids of Q1..Qk as used, after what was left out. */
+  groups: string[][];
   /** Everything left out, one sentence each. */
   notes: string[];
 }
@@ -126,6 +128,7 @@ export async function styleProfile(root: string, run: RunHandle, given?: string[
       quanta, edges, stores, mustLinks: [], gaps: [],
     },
     groupsFrom: given ? 'given' : 'quantum_studio',
+    groups: members,
     notes,
   };
 }

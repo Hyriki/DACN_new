@@ -1,4 +1,7 @@
-import type { CaseBrief, Finding, Job, LlmReviewArtifact, Providers, QuantumStatus, RunBrief, RunDetail, RunHistory, User } from './types';
+import type {
+  CaseBrief, Finding, Job, LlmReviewArtifact, Providers, QuantumStatus, ReviewAnswer, RunBrief, RunDetail, RunHistory, StyleDecisionRequest,
+  StyleDecisionResult, StyleStatus, User,
+} from './types';
 
 // Every call the UI makes to src/server/app.ts. A screen shows something wrong while the response
 // is right: the screen. The response itself is wrong: server/app.ts.
@@ -76,6 +79,17 @@ export const api = {
   quantumHandoff: (caseName: string, run: string, body: { revision: number }) =>
     request<{ handoff: NonNullable<QuantumStatus['handoff']> }>(`${runBase(caseName, run)}/quantum-handoff`, { body }),
   quantumStatus: (caseName: string, run: string) => request<QuantumStatus>(`${runBase(caseName, run)}/quantum-status`),
+  /** Stage 4.6 on the run's accepted revision: its profile, recommendation, answers and decisions. */
+  style: (caseName: string, run: string) => request<StyleStatus>(`${runBase(caseName, run)}/style`),
+  /** A new profile and recommendation; without `groups` the quanta are Quantum Studio's confirmed choice. Answers start empty. */
+  computeStyle: (caseName: string, run: string, groups?: string[][]) =>
+    request<StyleStatus>(`${runBase(caseName, run)}/style`, { body: groups ? { groups } : {} }),
+  /** The whole list of review card answers; it replaces the one before. */
+  answerStyle: (caseName: string, run: string, answers: ReviewAnswer[]) =>
+    request<StyleStatus>(`${runBase(caseName, run)}/style/answers`, { body: { answers } }),
+  /** A refused decision (422) comes back with ok false and its findings, not as an error. */
+  decideStyle: (caseName: string, run: string, body: StyleDecisionRequest) =>
+    request<StyleDecisionResult>(`${runBase(caseName, run)}/style/decision`, { body }),
   stopJob: () => request<{ stopped: boolean }>('/api/job/stop', { body: {} }),
   svgUrl: (caseName: string, run: string, version: string) => `${runBase(caseName, run)}/diagram.svg?v=${enc(version)}`,
   pumlUrl: (caseName: string, run: string) => `${runBase(caseName, run)}/diagram.puml`,

@@ -3,7 +3,7 @@ import type { StageMeta } from '../../pipeline/stages';
 import { STAGES } from '../../pipeline/stages';
 import { useRun } from '../../run/context';
 import { Check, Sheet } from '../../ui';
-import { plural } from '../../pipeline/format';
+import { andList, plural } from '../../pipeline/format';
 
 /** What this run already has of the things a later stage will need. */
 export function Readiness({ stage }: { stage: StageMeta }) {
@@ -40,9 +40,9 @@ export function Readiness({ stage }: { stage: StageMeta }) {
           </Item>
         )}
         <Item on={false} title={final ? 'Architectural proposal' : 'Results of earlier stages'}>
-          {final ? 'Produced in stage 4.7, after refinement, Quantum and style. Not released.'
+          {final ? 'Produced in stage 4.7, after refinement, Quantum and style (4.4–4.6 run as previews). Not released.'
             : before.length ? `Needs stage ${before.join(', ')}. Not released.`
-            : connectedBefore.length ? `Local demo integration is available through stages ${connectedBefore.join(' and ')}; this downstream stage is not released.`
+            : connectedBefore.length ? `Local demo integration is available through stages ${andList(connectedBefore)}; this downstream stage is not released.`
             : 'This stage comes right after the Initial Component Diagram. Not released.'}
         </Item>
       </ul>

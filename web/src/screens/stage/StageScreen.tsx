@@ -1,8 +1,7 @@
 import { Scroll } from '../../layout/Page';
 import { stageOf, STAGES } from '../../pipeline/stages';
 import { useRun } from '../../run/context';
-import { Button, Cells, Lock, PageHead } from '../../ui';
-import { NotReleased } from './NotReleased';
+import { Button, Cells, Lock, NotReleased, PageHead } from '../../ui';
 import { OutputViews } from './OutputViews';
 import { Readiness } from './Readiness';
 import { plural } from '../../pipeline/format';

@@ -11,6 +11,8 @@ export const fmtNum = (n: number) => (n >= 10_000 ? `${(n / 1000).toFixed(n >= 1
 export const label = (s: string) => s.replace(/_/g, ' ');
 /** A count with its noun: `1 question`, `3 questions`, `2 dependencies` (irregular plural given). */
 export const plural = (n: number, word: string, many = `${word}s`) => `${n} ${n === 1 ? word : many}`;
+/** `a`, `a and b`, `a, b and c`. */
+export const andList = (items: string[]) => (items.length <= 1 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`);
 /** A run id is its start time in UTC (2026-11-27T15-33-41-495Z); shown in local time as `27-11 22:33`. */
 export function fmtRun(run: string): string {
   const m = /^(\d{4}-\d\d-\d\d)T(\d\d)-(\d\d)-(\d\d)-(\d+)Z$/.exec(run);

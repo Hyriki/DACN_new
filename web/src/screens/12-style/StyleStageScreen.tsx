@@ -1,0 +1,66 @@
+import { useMemo } from 'react';
+import { Loading, Scroll } from '../../layout/Page';
+import { useRun } from '../../run/context';
+import { Button, Empty, NotReleased, PageHead, Spinner } from '../../ui';
+import { DecisionPanel } from './DecisionPanel';
+import { QuantaPanel } from './QuantaPanel';
+import { ResultPanel } from './ResultPanel';
+import { ReviewCards } from './ReviewCards';
+import { StyleFindings } from './StyleFindings';
+import { StyleReadiness } from './StyleReadiness';
+import { useStyle } from './useStyle';
+
+// Stage 4.6, a preview: the style recommendation of the accepted revision. (1) compute it, with the quanta
+// Quantum Studio confirmed or grouped by hand, (2) read the result, (3) answer the review cards, (4) decide.
+// Code only on the server (src/pipeline/style-run.ts); nothing here calls an LLM.
+
+export function StyleStageScreen() {
+  const { detail, go } = useRun();
+  const style = useStyle();
+  const { status } = style;
+  const names = useMemo(() => new Map((detail.model?.components ?? []).map((c) => [c.id, c.name])), [detail.model]);
+  const rec = status?.recommendation ?? null;
+  const groups = status?.profile?.groups ?? [];
+  // A new computation starts the review over, so the forms below start again from what the server has.
+  const computed = `${status?.revision ?? ''}-${status?.profile?.computedAt ?? ''}`;
+
+  const head = (
+    <PageHead tag={`Stage 4.6 · Style${status?.revision != null ? ` · rev ${status.revision}` : ''}`} title="Recommend an architectural style"
+      right={<><NotReleased preview /><Button onClick={() => go('stage-4.5')}>← 4.5 Quantum</Button></>}
+      lead="Computed from the quanta, their characteristics and the style knowledge base; no LLM. The proposal is advisory: you answer the review cards and record the decision." />
+  );
+
+  if (!detail.model) {
+    return <Scroll>{head}<Empty>{detail.state === 'running' ? <><Spinner /> Waiting for the component model…</> : 'Run DACN through the component diagram (stage 4.3) first.'}</Empty></Scroll>;
+  }
+  if (style.loadError) return <Scroll>{head}<p role="alert" className="m-0 text-bad">Could not load stage 4.6: {style.loadError}</p></Scroll>;
+  if (!status) return <Scroll>{head}<Loading /></Scroll>;
+
+  return (
+    <Scroll>
+      {head}
+      <StyleReadiness status={status} />
+      {!status.accepted ? (
+        <Empty>
+          <span className="grid justify-items-center gap-2.5">
+            <span>Accept revision {status.revision ?? detail.model.revision} in stage 4.4 first; 4.6 works only on an accepted revision.</span>
+            <Button variant="accent" onClick={() => go('stage-4.4-decision')}>Go to 4.4 Human review →</Button>
+          </span>
+        </Empty>
+      ) : (
+        <div className="grid gap-3.5 lg:grid-cols-[minmax(0,1fr)_380px]">
+          <div className="flex min-w-0 flex-col gap-3.5">
+            {rec ? <ResultPanel rec={rec} findings={status.findings} groups={groups} names={names} />
+              : <Empty>No recommendation yet. Pick where the quanta come from and compute it.</Empty>}
+            {rec && <ReviewCards key={computed} rec={rec} saved={status.answers} groups={groups} names={names} style={style} />}
+          </div>
+          <aside className="flex min-w-0 flex-col gap-3.5">
+            <QuantaPanel status={status} names={names} style={style} />
+            {rec && <StyleFindings findings={status.findings} />}
+            {rec && <DecisionPanel key={computed} rec={rec} decisions={status.decisions} style={style} />}
+          </aside>
+        </div>
+      )}
+    </Scroll>
+  );
+}

@@ -3,7 +3,7 @@ import { quantumProgress } from './quantum';
 import { QUANTUM_SUBSTEPS, REFINEMENT_SUBSTEPS, STAGES } from './stages';
 import { revisionsOf, type StepStatus } from './status';
 import { foldedStation, runStage, stepStation } from './track-released';
-import { lockedStation, quantumStageStation, quantumStation, refinementStation, refinementStepStation } from './track-unreleased';
+import { integratedStation, lockedStation, quantumStation, refinementStepStation } from './track-unreleased';
 import { viewOfStep, type ViewId } from './views';
 
 // The stations of the journey for one screen (layout/Track.tsx draws them). Only the stage in
@@ -60,7 +60,7 @@ export function buildTrack(detail: RunDetail | null, view: ViewId, totalReq: num
       for (const [index, step] of QUANTUM_SUBSTEPS.entries()) stations.push(quantumStation(step, index, detail, view));
       bracket = { from, to: stations.length - 1, label: `STAGE 4.5 · ${stage.name.toUpperCase()}`, preview: !stage.released };
     }
-    else if (stage.integrated) stations.push(stage.sec === '4.4' ? refinementStation(stage, detail, view) : quantumStageStation(stage, detail, view));
+    else if (stage.integrated) stations.push(integratedStation(stage, detail, view));
     else if (!stage.released) stations.push(lockedStation(stage, view));
     else if (stage.sec !== inFocus) stations.push(foldedStation(stage, detail));
     else {
