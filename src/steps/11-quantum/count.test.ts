@@ -1,0 +1,254 @@
+import { describe, expect, it } from 'vitest';
+import type { CountOption, CountProposal, GuardResult, Preferences, QuantumProblem } from './contract.js';
+import { DEFAULT_PREFERENCES } from './contract.js';
+import { countChecks, reconcile, signals, threeOptions, validateCountProposals } from './count.js';
+import { confirmSelection, guardFindings, problemDigest, recheck, recheckFindings, verifyPartition } from './guard.js';
+import { type Json, fixture, toCriteria, toPrefs, toProblem, toSignals, toVector, translate, translateAll } from './parity-fixtures.js';
+import { RULES } from './rules.js';
+
+// Parity of the quantum count with Quantum Studio (`quantum_count.py`). Studio's texts are Vietnamese;
+// `translate` maps each Studio template onto this port's English template, so strings compare exactly.
+// Two fixtures differ on purpose (ADR 0006 point 5, the guard fix): Studio's `reconcile` stops after the
+// SYNC-cluster cap, so a count that still cuts an UNKNOWN edge passes the guard; this port also caps at
+// the cautious bound. Those fixtures assert the new behaviour below, with the reason.
+
+const studioProposal = (p: Json): CountProposal => ({
+  llmCount: p.llm_count, guardedCount: p.guarded_count, guardReason: translate(p.guard_reason), criteria: toCriteria(p.criteria),
+  rationale: p.rationale, checks: translateAll(p.checks),
+});
+const studioOption = (o: Json): CountOption => ({
+  option: o.option, k: o.k, id: o.id, groups: o.groups, groupNames: o.group_names, score: o.score, vector: toVector(o.vector),
+  status: o.status, sources: translateAll(o.sources), guardOk: o.guard_ok, llmRationale: o.llm_rationale, criteria: toCriteria(o.criteria),
+  checks: translateAll(o.checks), tradeoff: translate(o.tradeoff),
+});
+/** Studio guard result without the volatile fields (digests, time). */
+const studioGuard = (g: Json) => ({
+  groups: g.groups, k: g.k, status: g.status, blocking: translateAll(g.blocking), warnings: translateAll(g.warnings),
+  ...(g.vector ? { score: g.score, vector: toVector(g.vector), baseOption: g.base_option, modified: g.modified, deltaVsBase: translateAll(g.delta_vs_base) } : {}),
+});
+const stable = ({ inputDigest: _i, checkedAt: _c, digest: _d, ...rest }: GuardResult) => rest;
+/** Raw LLM answer (camelCase) rebuilt from the proposals Studio validated. */
+const rawFrom = (proposals: Json[]) => ({ proposals: proposals.map((p) => ({ quantumCount: p.llm_count, criteria: toCriteria(p.criteria), rationale: p.rationale })) });
+
+const UPPER = (k: number, u: number) => `The LLM chose ${k}, but only ${u} clusters are joined by SYNC edges or keep-together rules; by S69-DEFINITION use k=${u}. To get more quanta, change the SYNC edge that would be cut to ASYNC in step 3.`;
+const CAUTIOUS = (k: number, c: number) => `k=${k} still cuts an edge of UNKNOWN mode; an edge whose mode is not known is no basis for a split (S75-ASYNC-SPLIT), so use k=${c} (UNKNOWN counted as SYNC). Set those edges to ASYNC in step 3 if there is a basis.`;
+const NOT_GUARDED = ' Does not pass the quantum-count guard: it cuts a SYNC/UNKNOWN call (S69, S75).';
+
+describe.each(['count_chain4_all_sync_collapse', 'count_chain4_async1_guard', 'count_chain6_async13'])('count parity: %s', (name) => {
+  const f = fixture(name);
+  const problem = toProblem(f.input.architecture);
+  const prefs = toPrefs(f.preferences);
+  const { record, findings } = validateCountProposals(problem, rawFrom(f.expected.validated.proposals));
+  const options = threeOptions(problem, record, prefs, {}, 'SYNC_FIRST', f.leader_count);
+
+  it('validates and guards the counts as Studio does', () => {
+    expect(record.signals).toEqual(toSignals(f.expected.signals));
+    expect(record.proposals).toEqual(f.expected.validated.proposals.map(studioProposal));
+    expect(findings.filter((x) => x.ruleId.startsWith('STEP11-COUNT-') && x.ruleId !== RULES.COUNT_GUARDED && x.ruleId !== RULES.COUNT_CHECK)).toEqual([]);
+  });
+
+  it('builds the same options A/B/C', () => {
+    expect(options).toEqual(f.expected.options.map(studioOption));
+  });
+
+  it('guards every option the same way', () => {
+    options.forEach((o, i) => {
+      expect(stable(verifyPartition(problem, o.groups, prefs, options, o.option))).toEqual(studioGuard(f.expected.guard_per_option[i]));
+    });
+  });
+});
+
+describe('count parity: count_chain4_async1_guard edits, confirmation and recheck', () => {
+  const f = fixture('count_chain4_async1_guard');
+  const problem = toProblem(f.input.architecture);
+  const prefs = toPrefs(f.preferences);
+  const { record } = validateCountProposals(problem, rawFrom(f.expected.validated.proposals));
+  const options = threeOptions(problem, record, prefs, {}, 'SYNC_FIRST', null);
+  const [edited, broken, after] = f.expected.extra_guards;
+
+  it('flags a cut SYNC edge and blocks a partition that misses a component', () => {
+    expect(stable(verifyPartition(problem, edited.groups, prefs, options, 'A'))).toEqual(studioGuard(edited.result));
+    const blocked = verifyPartition(problem, broken.groups, prefs, options, 'A');
+    expect(stable(blocked)).toEqual(studioGuard(broken.result));
+    expect(guardFindings(blocked)).toEqual([expect.objectContaining({ ruleId: RULES.GUARD_BLOCKED, severity: 'blocking', message: 'Missing components: C4' })]);
+  });
+
+  it('confirms a fresh passing guard and marks the selection STALE after E2 becomes SYNC', () => {
+    const groups = [['C1', 'C2'], ['C3', 'C4']];
+    const guard = verifyPartition(problem, groups, prefs);
+    const confirmed = confirmSelection(problem, guard, groups, { actor: 'Sang', rationale: 'Tách ở chỗ ASYNC.' });
+    if (!confirmed.ok) throw new Error(confirmed.error);
+    const s = after.selection;
+    expect(confirmed.selection).toMatchObject({
+      option: s.option, modified: s.modified, groups: s.groups, k: s.k, score: s.score, vector: toVector(s.vector), guardStatus: s.guard_status,
+      guardWarnings: s.guard_warnings, actor: s.actor, rationale: s.rationale, provenance: 'HUMAN_DECISION', inputDigest: problemDigest(problem), guardDigest: guard.digest,
+    });
+    expect(recheck(problem, confirmed.selection, prefs)).toEqual({ status: 'CURRENT', guard: null });
+    const allSync: QuantumProblem = { ...problem, edges: problem.edges.map((e) => ({ ...e, mode: 'SYNC' as const })) };
+    const result = recheck(allSync, confirmed.selection, prefs);
+    expect(result?.status).toBe('STALE');
+    expect(stable(result!.guard!)).toEqual(studioGuard(after.recheck_after_all_sync.guard));
+    expect(recheckFindings(result).map((x) => x.ruleId)).toEqual([RULES.SELECTION_STALE, RULES.GUARD_WARNING]);
+  });
+
+  it('refuses to confirm without reviewer, after an edit, or when blocked', () => {
+    const groups = [['C1', 'C2'], ['C3', 'C4']];
+    const guard = verifyPartition(problem, groups, prefs);
+    expect(confirmSelection(problem, guard, groups, { actor: ' ', rationale: 'x' })).toMatchObject({ ok: false });
+    expect(confirmSelection(problem, guard, [['C1'], ['C2', 'C3', 'C4']], { actor: 'a', rationale: 'x' }))
+      .toEqual({ ok: false, error: 'The partition changed after the last check. Run the guard again before confirming.' });
+    const blocked = verifyPartition(problem, [['C1', 'C2'], ['C3']], prefs);
+    expect(confirmSelection(problem, blocked, [['C1', 'C2'], ['C3']], { actor: 'a', rationale: 'x' })).toEqual({ ok: false, error: 'Guard blocked: Missing components: C4' });
+    expect(recheck(problem, null, prefs)).toBeNull();
+  });
+});
+
+describe('count with the ADR 0006 guard fix: count_chain5_unknown1_async3 (intentional difference from Studio)', () => {
+  // chain C1–C2 SYNC, C2–C3 UNKNOWN, C3–C4 SYNC, C4–C5 ASYNC: 3 SYNC clusters, 2 if the UNKNOWN edge is SYNC.
+  // Studio: LLM k=4 → guard k=3 (stops at the SYNC cap); option B (k=3) cuts the UNKNOWN edge E2 with guard_ok = true.
+  // Here: k=4 → 3 → 2 (cautious cap), k=3 is offered only as the code's SYNC-cluster count and fails the guard.
+  const f = fixture('count_chain5_unknown1_async3');
+  const problem = toProblem(f.input.architecture);
+  const prefs = toPrefs(f.preferences);
+  const { record } = validateCountProposals(problem, rawFrom(f.expected.validated.proposals));
+  const options = threeOptions(problem, record, prefs, {}, 'SYNC_FIRST', f.leader_count);
+  const [studioK4, studioK2] = f.expected.validated.proposals.map(studioProposal);
+  const unknownCheck = 'k=4 cuts an edge of UNKNOWN mode (1 edges of unknown mode); if they are SYNC there are only 2 clusters. Confirm the mode in step 3 before splitting further.';
+
+  it('caps k=4 at the SYNC bound and then at the cautious bound, and warns about both cuts', () => {
+    expect(record.signals).toEqual(toSignals(f.expected.signals));
+    expect(record.proposals[0]).toEqual({ ...studioK4, guardedCount: 2, guardReason: `${UPPER(4, 3)} ${CAUTIOUS(3, 2)}`, checks: [...studioK4!.checks, unknownCheck] });
+    expect(record.proposals[1]).toEqual(studioK2);
+  });
+
+  it('keeps the same three partitions; B (k=3, cuts E2) no longer passes the count guard', () => {
+    const [a, b, c] = f.expected.options.map(studioOption);
+    expect(options).toEqual([
+      { ...a, sources: ['LLM k=4 → guard k=2', 'LLM k=2', 'Code: number of clusters if UNKNOWN edges are SYNC'], llmRationale: 'x', criteria: record.proposals[0]!.criteria, checks: record.proposals[0]!.checks },
+      { ...b, sources: ['Code: number of SYNC clusters'], guardOk: false, llmRationale: null, criteria: [], checks: [], tradeoff: `${b.tradeoff}${NOT_GUARDED}` },
+      c,
+    ]);
+    options.forEach((o, i) => expect(stable(verifyPartition(problem, o.groups, prefs, options, o.option))).toEqual(studioGuard(f.expected.guard_per_option[i])));
+  });
+});
+
+describe('clinic_round_flow: count, selection and recheck (with the ADR 0006 guard fix)', () => {
+  const f = fixture('clinic_round_flow');
+  const problem = toProblem(f.expected.round1_review.architecture);
+  const prefs: Preferences = toPrefs(f.preferences);
+  const names = Object.fromEntries(problem.components.map((c) => [c.id, c.name]));
+  const gold = f.expected.round1_count;
+  // tests/test_dacn_round_flow.py: the recorded count answer (X9 is not an input id).
+  const recorded = {
+    proposals: [
+      { quantumCount: 3, rationale: 'Hai bộ đặc tính khác nhau.', criteria: [
+        { ruleId: 'S69-DEFINITION', assessment: 'E1 là SYNC.', evidenceIds: ['E1'] },
+        { ruleId: 'S69-DIFFERING', assessment: 'C1 có Performance.', evidenceIds: ['C1', 'X9'] }] },
+      { quantumCount: 1, rationale: 'Một bộ đặc tính là đủ.', criteria: [
+        { ruleId: 'S69-SCOPE', assessment: 'Monolith đơn giản.', evidenceIds: ['C1'] },
+        { ruleId: 'S19-KEEP-SIMPLE', assessment: 'Giữ đơn giản.', evidenceIds: [] }] },
+    ],
+  };
+  const requirementIds = f.expected.round1_review.architecture.requirements.map((r: Json) => r.id);
+  const { record, findings } = validateCountProposals(problem, recorded, requirementIds);
+  const leaderK = f.expected.round1_hybrid.leader.k;
+  const options = threeOptions(problem, record, prefs, names, 'SYNC_FIRST', leaderK);
+  const [k3, k1] = gold.validated.proposals.map(studioProposal);
+
+  it('drops the unknown evidence id with a finding, as Studio does', () => {
+    expect(findings.filter((x) => x.ruleId === RULES.COUNT_EVIDENCE_DROPPED).map((x) => x.message)).toEqual(translateAll(gold.issues));
+    expect(record.signals).toEqual(toSignals(gold.validated.signals));
+  });
+
+  it('caps k=3 at 2 SYNC clusters and then at 1 cautious cluster (Studio stops at 2: E2 and E3 are UNKNOWN)', () => {
+    expect(record.proposals).toEqual([
+      { ...k3, guardedCount: 1, guardReason: `${UPPER(3, 2)} ${CAUTIOUS(2, 1)}`,
+        checks: [...k3!.checks, 'k=3 cuts an edge of UNKNOWN mode (2 edges of unknown mode); if they are SYNC there are only 1 clusters. Confirm the mode in step 3 before splitting further.'] },
+      k1,
+    ]);
+  });
+
+  it('offers the same three partitions; only k=1 passes the count guard', () => {
+    const [a, b, c] = gold.options.map(studioOption);
+    expect(options).toEqual([
+      // A: both LLM counts now land on k=1; the first proposal with guarded k=1 (the k=3 one) supplies the text.
+      { ...a, sources: ['LLM k=3 → guard k=1', 'LLM k=1', 'Code: number of clusters if UNKNOWN edges are SYNC', 'Solver: step 6 leading partition'],
+        llmRationale: record.proposals[0]!.rationale, criteria: record.proposals[0]!.criteria, checks: record.proposals[0]!.checks },
+      // B: k=2 only as the code's SYNC-cluster count; it cuts the UNKNOWN edge E2, so it fails the guard.
+      { ...b, sources: ['Code: number of SYNC clusters'], guardOk: false, llmRationale: null, criteria: [], checks: [], tradeoff: `${b.tradeoff}${NOT_GUARDED}` },
+      { ...c, checks: record.proposals[0]!.checks },
+    ]);
+  });
+
+  it('guards the picked option and its edit, confirms, and stays CURRENT in the same round', () => {
+    const sel = f.expected.round1_selection;
+    const picked = options.find((o) => o.option === sel.picked)!;
+    expect(stable(verifyPartition(problem, picked.groups, prefs, options, picked.option))).toEqual(studioGuard(sel.guard_unedited));
+    const guard = verifyPartition(problem, sel.edited_groups, prefs, options, picked.option);
+    expect(stable(guard)).toEqual(studioGuard(sel.guard_edited));
+    const confirmed = confirmSelection(problem, guard, sel.edited_groups, { actor: 'Sang', rationale: sel.selection.rationale });
+    if (!confirmed.ok) throw new Error(confirmed.error);
+    expect(confirmed.selection).toMatchObject({ option: 'C', modified: true, groups: sel.selection.groups, k: 2, score: 3, guardStatus: 'PASSED_WITH_WARNINGS', guardWarnings: translateAll(sel.selection.guard_warnings) });
+    expect(recheck(problem, confirmed.selection, prefs, options)).toEqual(sel.recheck_same_round);
+
+    // Round 2: the reviewer sets E1 to ASYNC; the selection is rechecked on the new problem.
+    const round2 = toProblem(f.expected.round2_review.architecture);
+    const result = recheck(round2, confirmed.selection, prefs);
+    expect(result?.status).toBe('STALE');
+    expect(stable(result!.guard!)).toEqual(studioGuard(f.expected.round2_recheck.guard));
+  });
+});
+
+describe('reconcile and countChecks', () => {
+  const s = signals({
+    components: ['A', 'B', 'C', 'D'].map((id) => ({ id, name: id })),
+    edges: [{ id: 'E1', source: 'A', target: 'B', mode: 'SYNC', weight: 1, localTransaction: false, basis: '' }],
+    stores: [], keepApart: [{ left: 'A', right: 'B', basis: 'x' }, { left: 'C', right: 'D', basis: 'y' }], labels: {},
+  });
+
+  it('skips a cap whose bound is below the KEEP_APART minimum, and raises a low count to the minimum', () => {
+    const lonely = { ...s, maxQuantaWithoutCuttingSync: 1, maxQuantaIfUnknownEdgesAreSync: 1 };
+    expect(reconcile(3, lonely).guardedCount).toBe(3);
+    expect(reconcile(1, s)).toEqual({ guardedCount: 2, guardReason: 'The LLM chose 1, but it is below the minimum: a KEEP_APART pair needs at least 2 quanta.' });
+    expect(reconcile(2, s).guardReason).toBe("Keeps the LLM's k: consistent with the SYNC clusters and hard constraints.");
+  });
+
+  it('warns when a database claim has no store and when a rule that needs ids cites none', () => {
+    const problem: QuantumProblem = { components: [{ id: 'A', name: 'A' }, { id: 'B', name: 'B' }], edges: [], stores: [], keepApart: [], labels: {} };
+    const checks = countChecks(problem, 2, [
+      { ruleId: 'S73-SHARED-DB', assessment: 'They share one database.', evidenceIds: ['A'] },
+      { ruleId: 'S75-ASYNC-SPLIT', assessment: 'Async.', evidenceIds: [] },
+    ], signals(problem));
+    expect(checks).toEqual([
+      'The problem declares no data store; the S72/S73 claim about a shared or own database has no basis in the input.',
+      'Criteria that need evidence from the input cite no id: S75-ASYNC-SPLIT.',
+    ]);
+  });
+
+  it('drops malformed proposals record by record and still builds code options', () => {
+    const problem: QuantumProblem = { components: [{ id: 'A', name: 'A' }, { id: 'B', name: 'B' }], edges: [], stores: [], keepApart: [], labels: {} };
+    const { record, findings } = validateCountProposals(problem, { proposals: [
+      { quantumCount: 7, criteria: [] }, { quantumCount: true, criteria: [] }, { quantumCount: 2, criteria: [{ ruleId: 'MADE-UP', assessment: 'x' }] },
+    ] });
+    expect(record.proposals).toEqual([]);
+    expect(findings.map((x) => x.ruleId)).toEqual([RULES.COUNT_PROPOSAL_DROPPED, RULES.COUNT_PROPOSAL_DROPPED, RULES.COUNT_CRITERION_DROPPED, RULES.COUNT_PROPOSAL_DROPPED, RULES.COUNT_NO_PROPOSAL]);
+    const options = threeOptions(problem, record, DEFAULT_PREFERENCES);
+    expect(options.map((o) => [o.option, o.k, o.sources])).toEqual([
+      ['A', 2, ['Code: number of SYNC clusters', 'Code: number of clusters if UNKNOWN edges are SYNC']],
+      ['B', 1, ['Code: k=1 for comparison (did not pass the guard)']],
+    ]);
+  });
+
+  it('caps the counts the same way on a 10-component problem (exact over blocks)', () => {
+    const f = fixture('chain10_async4_cpsat');
+    const problem = toProblem(f.input.architecture);
+    const { record } = validateCountProposals(problem, { proposals: [
+      { quantumCount: 3, rationale: 'r', criteria: [{ ruleId: 'S75-ASYNC-SPLIT', assessment: 'split at E5', evidenceIds: ['E5'] }] },
+      { quantumCount: 1, rationale: 'r', criteria: [{ ruleId: 'S19-KEEP-SIMPLE', assessment: 'simple', evidenceIds: [] }] },
+    ] });
+    expect(record.proposals.map((p) => p.guardedCount)).toEqual([2, 1]);
+    const options = threeOptions(problem, record, DEFAULT_PREFERENCES, {}, 'SYNC_FIRST', 2);
+    expect(options.map((o) => [o.k, o.vector.syncCross, o.vector.asyncShared, o.status])).toEqual([[2, 0, 0, 'EXHAUSTIVE_OPTIMAL'], [1, 0, 1, 'EXHAUSTIVE_OPTIMAL'], [3, 1, 0, 'EXHAUSTIVE_OPTIMAL']]);
+    expect(options[0]!.groups).toEqual([['C1', 'C2', 'C3', 'C4', 'C5'], ['C10', 'C6', 'C7', 'C8', 'C9']]);
+  });
+});

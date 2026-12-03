@@ -95,6 +95,7 @@ const TEMPLATES: [RegExp, (...m: string[]) => string][] = [
   [/^So với A: (.*?)\.( Không qua.*)?$/, (_, list, rest) => `Compared with A: ${deltas(list)}.${rest ? translate(rest) : ''}`],
   [/^Cùng chi phí với A; chỉ khác số quantum \(S40, S19\)\.(.*)$/, (_, rest) => `Same cost as A; only the number of quanta differs (S40, S19).${translate(rest)}`],
   [/^ Không qua guard số quantum: phải cắt lời gọi SYNC\/UNKNOWN \(S69, S75\)\.$/, () => ' Does not pass the quantum-count guard: it cuts a SYNC/UNKNOWN call (S69, S75).'],
+  [/^(SYNC qua ranh giới|tách kho dữ liệu|ASYNC giữ chung|đặc tính rải|đặc tính trộn) ([+-]\d+)$/, (_, axis, n) => `${AXES[axis]} ${n}`],
   [/^Code: số cụm SYNC$/, () => 'Code: number of SYNC clusters'],
   [/^Code: số cụm nếu UNKNOWN là SYNC$/, () => 'Code: number of clusters if UNKNOWN edges are SYNC'],
   [/^Bộ giải: phương án dẫn đầu bước 6$/, () => 'Solver: step 6 leading partition'],
