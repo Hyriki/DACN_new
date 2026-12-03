@@ -79,6 +79,7 @@ afterAll(() => {
       ok: result.ok,
       relationships: result.output.relationships.length,
       basis: count(result.output.relationships, (r) => r.basis),
+      mode: count(result.output.relationships, (r) => r.mode),
       scenarios: result.output.scenarios.length,
       status: count(result.output.scenarios, (s) => s.status),
       assumptions: result.output.scenarios.reduce((n, s) => n + s.assumptions.length, 0),
@@ -92,7 +93,7 @@ afterAll(() => {
     })),
   );
   for (const { name, result } of runs) {
-    const names = new Map(result.output.relationships.map((r) => [r.id, `${r.from}->${r.to} ${r.capability} [${r.basis}]`]));
+    const names = new Map(result.output.relationships.map((r) => [r.id, `${r.from}->${r.to} ${r.capability} [${r.basis}; ${r.mode}] ${r.rationale ?? ''}`]));
     console.log(`${name} relationships:\n${[...names.values()].map((s) => `  ${s}`).join('\n')}`);
     console.log(`${name} scenarios:\n${result.output.scenarios.map((s) => `  ${s.workflowId ?? '-'} ${s.kind} ${s.status} ${s.componentIds.join(',')}: ${s.name}${s.uncovered ? ` | ${s.uncovered}` : ''}`).join('\n')}`);
     console.log(`${name} concerns:\n${result.output.concerns.map((c) => `  ${c.kind} ${c.componentIds.join(',')}: ${c.description}`).join('\n')}`);
