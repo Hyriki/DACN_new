@@ -1,5 +1,5 @@
 import type { RunDetail } from '../api/types';
-import { STAGES } from './stages';
+import { QUANTUM_SUBSTEPS, REFINEMENT_SUBSTEPS, STAGES } from './stages';
 import { nextStep } from './status';
 import { stepMeta, STEPS, type StepKey } from './steps';
 
@@ -12,7 +12,7 @@ export type ViewId = 'new' | '0-input' | '1-clarify' | '2-workflows' | '3-compon
 export const viewOfStep = (key: StepKey): ViewId => (key === '8-render' || key === '9-review' ? 'result' : key);
 
 const isView = (v: string): v is ViewId =>
-  v === 'result' || (v.startsWith('stage-') && STAGES.some((s) => !s.released && `stage-${s.sec}` === v)) || STEPS.some((s) => s.key === v && viewOfStep(s.key) === v);
+  v === 'result' || QUANTUM_SUBSTEPS.some((step) => step.view === v) || REFINEMENT_SUBSTEPS.some((step) => step.view === v) || (v.startsWith('stage-') && STAGES.some((s) => !s.released && `stage-${s.sec}` === v)) || STEPS.some((s) => s.key === v && viewOfStep(s.key) === v);
 
 /**
  * The view a route shows. Without a step it follows the run: the questions while the Solution Architect is

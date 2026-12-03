@@ -3,7 +3,10 @@ import { existsSync } from 'node:fs';
 // The provider also accepts "medium" (measured 13/11/2026 by eval/clarify-empty.ts, arm E2, on
 // step 1 of clinic: 0/10 empty answers against 1/10 for low, but about 14x the reasoning tokens
 // and 3x the time). It is deliberately not listed: no step uses it.
-export const REASONING_EFFORTS = ['low', 'high', 'max'] as const;
+// "none" is a provider-level switch for local models (Ollama: reasoning_effort "none" turns thinking
+// off). qwen3:4b with thinking on wrote 6k+ reasoning tokens for step 1 of clinic and timed out at
+// 240 s twice (01/12/2026); with "none" it answers. Set in .env, it wins over every per-call effort.
+export const REASONING_EFFORTS = ['none', 'low', 'high', 'max'] as const;
 
 // No sampling parameters are sent. Probed 29/11/2026 on claude-opus-5-5 through the
 // OpenAI-compatible endpoint (reasoning_effort low, strict json_schema): `temperature: 0` and
@@ -69,4 +72,23 @@ export function loadConfig(env: Env): LlmConfig {
 export function loadConfigFromProcess(): LlmConfig {
   if (existsSync('.env')) process.loadEnvFile('.env');
   return loadConfig(process.env);
+}
+
+/**
+ * Where the endpoint runs, derived from LLM_BASE_URL. ollama: Ollama's port 11434 or "ollama" in the
+ * host or path; it cuts a prompt longer than its context window without an error. local: another
+ * server on this machine or a private network (LM Studio, llama.cpp), usually with a small window.
+ * remote: a cloud provider, which answers an over-long prompt with an error and has a large window.
+ */
+export type ProviderKind = 'ollama' | 'local' | 'remote';
+
+export function providerKind(baseUrl: string): ProviderKind {
+  let url: URL;
+  try { url = new URL(baseUrl); } catch { return 'remote'; }
+  const host = url.hostname.toLowerCase().replace(/^\[|\]$/g, '');
+  if (url.port === '11434' || host.includes('ollama') || /(^|\/)ollama(\/|$)/i.test(url.pathname)) return 'ollama';
+  const local = host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.local') || host === 'host.docker.internal'
+    || host === '::1' || host === '0.0.0.0' || /^127\./.test(host) || /^10\./.test(host) || /^192\.168\./.test(host)
+    || /^172\.(1[6-9]|2\d|3[01])\./.test(host) || /^f[cd][0-9a-f]{2}:/.test(host);
+  return local ? 'local' : 'remote';
 }

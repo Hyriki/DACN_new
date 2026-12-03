@@ -1,16 +1,17 @@
 import { cpSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { MemoryRunStore } from '../store/memory-run-store.js';
 import { MemoryUserStore } from '../store/memory-user-store.js';
-import { createApp, type AuthOptions } from './app.js';
+import { createApp, type AppOptions } from './app.js';
 import { BusyError, type ActiveJob, type JobRunner, type JobSpec } from './jobs.js';
 
 // What the server tests share: the API on a temporary root with the shipped example inputs,
 // stores in memory, a fake job runner instead of child processes, and a client that keeps a
 // session cookie. No LLM, no PlantUML, no database.
 
-const REPO = new URL('../../', import.meta.url).pathname;
+const REPO = fileURLToPath(new URL('../../', import.meta.url));
 
 export class FakeJobs implements JobRunner {
   started: JobSpec[] = [];
@@ -42,7 +43,7 @@ export function cookieOf(res: Response, name = 'cms_session'): string | null {
   return pair === `${name}=` || pair === '' ? null : pair;
 }
 
-export function testServer(examples: string[] = ['clinic'], auth: AuthOptions = {}) {
+export function testServer(examples: string[] = ['clinic'], auth: AppOptions = {}) {
   const root = mkdtempSync(join(tmpdir(), 'dacn-ui-'));
   for (const name of examples) cpSync(join(REPO, `cases/${name}/input.json`), join(root, `cases/${name}/input.json`));
   const jobs = new FakeJobs();

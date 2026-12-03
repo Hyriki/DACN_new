@@ -1,5 +1,6 @@
 import { rmSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
+import { isLocalAppUrl } from './app.js';
 import { LoginLimiter } from './rate-limit.js';
 import { hashToken } from './session.js';
 import { cookieOf, testServer } from './test-kit.js';
@@ -29,6 +30,37 @@ describe('sign-up, sign-in and sign-out', () => {
       expect(res.status, path).toBe(401);
       expect(await res.json()).toEqual({ error: 'not signed in' });
     }
+  });
+
+  it('keeps no-account demo sign-in disabled by default', async () => {
+    const { call } = open();
+    expect((await call('/api/auth/demo')).status).toBe(404);
+  });
+
+  it('creates a local demo session only when explicitly enabled', async () => {
+    const { call, users } = open([], { localDemoAuth: true });
+    const response = await call('/api/auth/demo');
+    expect(response.status).toBe(302);
+    expect(response.headers.get('location')).toBe('/');
+    const cookie = cookieOf(response)!;
+    expect(await json(call('/api/auth/me', {}, cookie))).toMatchObject({
+      user: { id: 'local-demo', email: 'demo@local.test', name: 'Local demo' },
+    });
+    expect(await users.userById('local-demo')).toMatchObject({ passwordHash: null });
+  });
+
+  it('refuses demo sign-in when APP_URL is not a local address, even when enabled', async () => {
+    const local = testServer([], { localDemoAuth: true, appUrl: 'http://127.0.0.1:8787' });
+    expect((await local.call('/api/auth/demo')).status).toBe(302);
+    rmSync(local.root, { recursive: true, force: true });
+    const { call, users } = open([], { localDemoAuth: true, appUrl: 'https://dacn.example.org' });
+    expect((await call('/api/auth/demo')).status).toBe(404);
+    expect(await users.userById('local-demo')).toBeNull();
+  });
+
+  it('treats only loopback hosts as local', () => {
+    for (const url of [undefined, '', 'http://localhost:8787', 'http://127.0.0.1', 'http://[::1]:8787', 'http://app.localhost']) expect(isLocalAppUrl(url), String(url)).toBe(true);
+    for (const url of ['https://dacn.example.org', 'http://10.0.0.5', 'http://localhost.example.org', 'not a url']) expect(isLocalAppUrl(url), url).toBe(false);
   });
 
   it('signs up with a normalised email and a default name, and sets an httpOnly session cookie', async () => {

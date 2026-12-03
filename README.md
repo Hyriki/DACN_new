@@ -158,6 +158,13 @@ Three cases ship with the repo: `clinic` (5 requirements, Vietnamese, hand-writt
 > **Graphviz** (`brew install graphviz`) gives step 8 the `dot` layout. Without it step 8 falls back to `smetana`
 > and records the finding `STEP8-LAYOUT-FALLBACK`. `pnpm test` needs neither a database nor an LLM.
 
+> **Stage 4.4 and 4.5 settings.** The advisory LLM review (4.4) uses the same `LLM_*` settings. With Ollama or
+> another local server, set `LLM_CONTEXT_TOKENS` to the server's context window (default 16384) and start Ollama with
+> `OLLAMA_CONTEXT_LENGTH` at least as large; a cloud provider needs neither (the review assumes 128000 tokens unless
+> `LLM_CONTEXT_TOKENS` says otherwise). The 4.5 handoff writes to `QUANTUM_HANDOFF_DIR`, default
+> `<repo>/../.runtime/quantum-handoff` — outside this repository, and only where Quantum Studio reads it when the two
+> repositories sit side by side; set it otherwise.
+
 ## Evaluation
 
 A benchmark on `biking2` — a case none of the prompts were tuned on — compared three runs of the previous version

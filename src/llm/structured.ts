@@ -154,7 +154,8 @@ export async function callStructured(call: StructuredCall, deps: Partial<Structu
   const sample = call.sample ?? 0;
   const redact = (text: string) => text.split(config.apiKey).join('[REDACTED]');
 
-  const reasoningEffort = call.reasoningEffort ?? config.reasoningEffort;
+  // LLM_REASONING_EFFORT=none switches reasoning off for the provider; steps cannot turn it back on.
+  const reasoningEffort = config.reasoningEffort === 'none' ? 'none' : (call.reasoningEffort ?? config.reasoningEffort);
   const maxOutputTokens = call.maxOutputTokens ?? config.maxOutputTokens;
   if (reasoningEffort !== null && !REASONING_EFFORTS.includes(reasoningEffort)) {
     throw new Error(`reasoningEffort must be one of ${REASONING_EFFORTS.join(', ')}.`);
