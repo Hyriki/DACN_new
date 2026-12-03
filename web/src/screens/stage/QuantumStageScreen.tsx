@@ -1,20 +1,21 @@
-import { useEffect } from 'react';
+import { useCallback } from 'react';
+import { api } from '../../api/client';
 import { Scroll } from '../../layout/Page';
 import { quantumProgress, substepState } from '../../pipeline/quantum';
 import { QUANTUM_SUBSTEPS, type QuantumSubstepKey } from '../../pipeline/stages';
 import { useRun } from '../../run/context';
-import { Button, cx } from '../../ui';
+import { Button, cx, usePolling } from '../../ui';
 import { NotReleased } from './NotReleased';
 import { QuantumHandoffPanel } from './QuantumHandoffPanel';
 import { QuantumCountSheet } from './QuantumCount';
 import { QuantumOptions } from './QuantumOptions';
 
-const POLL_MS = 4000;
+const POLL = { everyMs: 4000, maxMs: 60_000 };
 const STEP_MARK = { done: '✓', available: '→', waiting: '…', failed: '✕', idle: '', locked: '🔒' } as const;
 
 /** Stage 4.5: six steps, one status card, and Quantum Studio where the work is done. */
 export function QuantumStageScreen({ step: stepKey = 'handoff' }: { step?: QuantumSubstepKey }) {
-  const { detail, reload, go } = useRun();
+  const { detail, caseName, run, reload, go } = useRun();
   const progress = quantumProgress(detail);
   const studioUrl = `${window.location.protocol}//${window.location.hostname}:8501`;
   const current = QUANTUM_SUBSTEPS.find((item) => item.key === stepKey) ?? QUANTUM_SUBSTEPS[0];
@@ -22,14 +23,17 @@ export function QuantumStageScreen({ step: stepKey = 'handoff' }: { step?: Quant
   // The frame address changes only with the package, so moving between steps keeps the Studio session.
   const frameUrl = `${studioUrl}/${handoffId ? `?dacn_handoff=${encodeURIComponent(handoffId)}` : ''}`;
 
-  // Quantum writes receipts as the reviewer works there; follow them while a package is open.
-  const following = progress.sent && !progress.refused;
+  // Quantum writes receipts as the reviewer works there; follow them until the round has its
+  // candidates (OPTIMIZED) or Quantum refused the package. Each tick fetches the run alone and
+  // reloads everything only when the Quantum part changed; a failed fetch backs off.
   const optimizer = progress.optimized ? detail.quantum?.receipt?.optimizer : null;
-  useEffect(() => {
-    if (!following) return;
-    const timer = window.setInterval(() => { void reload(); }, POLL_MS);
-    return () => window.clearInterval(timer);
-  }, [following, reload]);
+  const final = progress.refused || detail.quantum?.receipt?.stage === 'OPTIMIZED';
+  const seen = JSON.stringify(detail.quantum ?? null);
+  const check = useCallback(async () => {
+    const next = await api.run(caseName, run);
+    if (JSON.stringify(next.quantum ?? null) !== seen) await reload();
+  }, [caseName, run, seen, reload]);
+  usePolling(check, progress.sent && !final, POLL);
 
   return (
     <Scroll>
@@ -61,7 +65,12 @@ export function QuantumStageScreen({ step: stepKey = 'handoff' }: { step?: Quant
         <section className="flex min-h-[720px] min-w-0 flex-col overflow-hidden border-[1.5px] border-ink bg-sheet shadow-sheet">
           <div className="flex items-center justify-between gap-2 bg-ink px-3.5 py-1.5 text-white">
             <span className="font-mono text-meta uppercase">Quantum Studio</span>
-            <a href={`${frameUrl}${current.anchor}`} target="_blank" rel="noreferrer" className="font-mono text-meta text-white underline">Open separately ↗</a>
+            <span className="flex items-center gap-3">
+              {progress.sent && final && !progress.refused && (
+                <button type="button" onClick={() => void reload()} className="border-0 bg-transparent font-mono text-meta text-white underline">Check for a new round</button>
+              )}
+              <a href={`${frameUrl}${current.anchor}`} target="_blank" rel="noreferrer" className="font-mono text-meta text-white underline">Open separately ↗</a>
+            </span>
           </div>
           {handoffId
             ? <iframe key={handoffId} title="Quantum Studio" src={frameUrl} className="min-h-[720px] w-full flex-1 border-0 bg-white" loading="lazy" />
