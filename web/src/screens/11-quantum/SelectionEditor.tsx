@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import type { OptionLabel, QuantumComponent, RoundView } from '../../api/types';
 import { Button, cx, draftFrom, INPUT, QuantaAssign, Segments, Sheet, TAG, toGroups } from '../../ui';
 import { ActionNote } from './ActionNote';
@@ -33,6 +33,7 @@ export function SelectionEditor({ round, components, actor: initialActor, q }: P
       setDraft(draftFrom(ids, next.groups));
     }
   }
+  const field = useId();
   const [actor, setActor] = useState(initialActor);
   const [rationale, setRationale] = useState('');
   const groups = toGroups(draft, ids);
@@ -67,13 +68,13 @@ export function SelectionEditor({ round, components, actor: initialActor, q }: P
         <ActionNote q={q} action="guard" />
         {guard && <GuardCheck guard={guard} />}
         <div className="grid gap-2 sm:grid-cols-[180px_minmax(0,1fr)]">
-          <label className="grid gap-1">
+          <label htmlFor={`${field}-actor`} className="grid gap-1">
             <span className={TAG}>ACTOR</span>
-            <input className={INPUT} value={actor} maxLength={100} onChange={(e) => setActor(e.target.value)} />
+            <input id={`${field}-actor`} aria-label="Actor who confirms the selection" className={INPUT} value={actor} maxLength={100} onChange={(e) => setActor(e.target.value)} />
           </label>
-          <label className="grid gap-1">
+          <label htmlFor={`${field}-rationale`} className="grid gap-1">
             <span className={TAG}>RATIONALE</span>
-            <textarea className={cx(INPUT, 'min-h-[56px]')} value={rationale} maxLength={1000} onChange={(e) => setRationale(e.target.value)} placeholder="Why these quanta" />
+            <textarea id={`${field}-rationale`} aria-label="Rationale for the selection" className={cx(INPUT, 'min-h-[56px]')} value={rationale} maxLength={1000} onChange={(e) => setRationale(e.target.value)} placeholder="Why these quanta" />
           </label>
         </div>
         <div className="flex flex-wrap items-center gap-2">

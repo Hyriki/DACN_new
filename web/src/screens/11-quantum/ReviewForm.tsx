@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useId, useMemo } from 'react';
 import type { QuantumProposal } from '../../api/types';
 import { useRun } from '../../run/context';
 import { Button, cx, INPUT, Sheet, TAG } from '../../ui';
@@ -23,6 +23,7 @@ interface Props {
 /** The current round's review, editable: steps 2–5 on the prefill, then who records it and why. */
 export function ReviewForm({ revision, round, proposal, names, actor, q, onRecorded }: Props) {
   const { caseName, run } = useRun();
+  const field = useId();
   const [draft, setDraft, forget] = useReviewDraft(`${caseName}/${run}`, `${revision}/${round}`, () => draftFrom(proposal, round === 1, actor));
   const changed = useMemo(() => ({ edges: changedEdges(draft, proposal), labels: changedLabels(draft, proposal) }), [draft, proposal]);
   const issues = reviewIssues(draft, proposal);
@@ -38,13 +39,13 @@ export function ReviewForm({ revision, round, proposal, names, actor, q, onRecor
       <Sheet strip={[`Record round ${round}`, `${changed.edges.size} modes · ${changed.labels.size} labels changed`]}>
         <div className="grid gap-2.5 px-3.5 py-3">
           <div className="grid gap-2.5 sm:grid-cols-[220px_minmax(0,1fr)]">
-            <label className="grid gap-1">
+            <label htmlFor={`${field}-actor`} className="grid gap-1">
               <span className={TAG}>ACTOR</span>
-              <input className={INPUT} value={draft.actor} maxLength={100} onChange={(e) => setDraft((d) => ({ ...d, actor: e.target.value }))} placeholder="Your name or role" />
+              <input id={`${field}-actor`} aria-label={`Actor who records round ${round}`} className={INPUT} value={draft.actor} maxLength={100} onChange={(e) => setDraft((d) => ({ ...d, actor: e.target.value }))} placeholder="Your name or role" />
             </label>
-            <label className="grid gap-1">
+            <label htmlFor={`${field}-rationale`} className="grid gap-1">
               <span className={TAG}>RATIONALE</span>
-              <textarea className={cx(INPUT, 'min-h-[64px]')} value={draft.rationale} maxLength={1500}
+              <textarea id={`${field}-rationale`} aria-label={`Rationale for round ${round}`} className={cx(INPUT, 'min-h-[64px]')} value={draft.rationale} maxLength={1500}
                 onChange={(e) => setDraft((d) => ({ ...d, rationale: e.target.value }))} placeholder="Why these modes, labels and rules" />
             </label>
           </div>
