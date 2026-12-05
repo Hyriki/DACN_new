@@ -21,14 +21,31 @@ export function SelectionEditor({ round, components, actor: initialActor, q }: P
   const [start] = useState(() => initialSelection(round.guard, options, round.options?.leader ?? null));
   const [base, setBase] = useState<OptionLabel | null>(start.base);
   const [draft, setDraft] = useState(() => draftFrom(ids, start.groups));
+  /** The user picked a base or moved a component: options that arrive later no longer replace the quanta. */
+  const [touched, setTouched] = useState(false);
+  const countAt = round.count?.at ?? null;
+  const [seenCount, setSeenCount] = useState(countAt);
+  if (countAt !== seenCount) {
+    setSeenCount(countAt);
+    if (!touched) {
+      const next = initialSelection(round.guard, options, round.options?.leader ?? null);
+      setBase(next.base);
+      setDraft(draftFrom(ids, next.groups));
+    }
+  }
   const [actor, setActor] = useState(initialActor);
   const [rationale, setRationale] = useState('');
   const groups = toGroups(draft, ids);
   const guard = round.guard && sameGroups(round.guard.groups, groups) ? round.guard : null;
   const canConfirm = guardPasses(guard, groups) && actor.trim() !== '' && rationale.trim() !== '' && !q.locked;
 
+  const edit = (next: typeof draft) => {
+    setTouched(true);
+    setDraft(next);
+  };
   const pick = (label: OptionLabel | 'leader') => {
     const chosen = label === 'leader' ? round.options?.leader?.groups : options.find((o) => o.option === label)?.groups;
+    setTouched(true);
     setBase(label === 'leader' ? null : label);
     if (chosen) setDraft(draftFrom(ids, chosen));
   };
@@ -42,7 +59,7 @@ export function SelectionEditor({ round, components, actor: initialActor, q }: P
             options={[...options.map((o) => ({ id: o.option as OptionLabel | 'leader', text: `${o.option} · k=${o.k}` })), { id: 'leader', text: 'Leader' }]} />
         </div>
         {options.length === 0 && <p className="m-0 text-muted">Ask the LLM for quantum counts to get options A/B/C, or edit the leader’s partition.</p>}
-        <QuantaAssign components={components} draft={draft} onChange={setDraft} idPrefix={`sel-${round.round}`} />
+        <QuantaAssign components={components} draft={draft} onChange={edit} idPrefix={`sel-${round.round}`} />
         <div className="flex flex-wrap items-center gap-2">
           <Button size="sm" variant="outline" disabled={q.locked || groups.length === 0} onClick={() => void q.guard(groups, base)}>Check with the guard</Button>
           {round.guard && !guard && <span className="text-wait">The quanta changed since the last check; check again before confirming.</span>}
