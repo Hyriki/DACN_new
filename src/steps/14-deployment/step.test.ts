@@ -34,6 +34,13 @@ describe('the facts call', () => {
     expect(item.properties.kind.enum).not.toContain('unknown');
   });
 
+  it('defines data residency as a restriction on location only, not ownership or access', () => {
+    const [system] = buildFactsMessages(clinicInput());
+    expect(system!.content).toContain('Only a restriction on location is residency.');
+    expect(system!.content).toMatch(/Who owns data, who may see or change it, confidentiality, retention and deletion are not `data_residency`/);
+    expect(system!.content).not.toContain('must stay with an owner');
+  });
+
   it('shows NFRs, constraints, later questions as assumptions, quanta and stores, and asks for the requirement language', () => {
     const text = buildFactsMessages(clinicInput()).map((m) => m.content).join('\n');
     expect(text).toContain('[R5] Triển khai local');
