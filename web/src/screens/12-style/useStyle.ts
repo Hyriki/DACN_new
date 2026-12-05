@@ -4,14 +4,15 @@ import type { Finding, ReviewAnswer, StyleDecisionRequest, StyleStatus } from '.
 import { useRun } from '../../run/context';
 
 // Stage 4.6 data: GET .../style when the screen opens and whenever the run's revision or reviews change,
-// and the three actions. Each action answers with the new status; no polling, the server computes at once.
+// and the three actions. Each action answers with the new status (and calls `onChanged`: 4.7 and 4.8 read the
+// 4.6 decision, so the track fetches them again); no polling, the server computes at once.
 
 export type StyleAction = 'compute' | 'answers' | 'decision';
 
 /** A refused or failed action: which one, the server's message, and its HTTP status (409: refused). */
 export interface ActionError { action: StyleAction; message: string; status: number | null }
 
-export function useStyle() {
+export function useStyle(onChanged: () => void = () => undefined) {
   const { caseName, run, detail } = useRun();
   const [status, setStatus] = useState<StyleStatus | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -36,6 +37,7 @@ export function useStyle() {
     setError(null);
     try {
       done(await call());
+      onChanged();
       return true;
     } catch (cause) {
       setError({ action, message: cause instanceof Error ? cause.message : String(cause), status: cause instanceof ApiError ? cause.status : null });
@@ -43,7 +45,7 @@ export function useStyle() {
     } finally {
       setBusy(null);
     }
-  }, []);
+  }, [onChanged]);
 
   const compute = (groups?: string[][]) => act('compute', () => api.computeStyle(caseName, run, groups), (next) => {
     setStatus(next);

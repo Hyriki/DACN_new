@@ -1,0 +1,78 @@
+import { describe, expect, it } from 'vitest';
+import type { DeploymentStatus, IntegrationStatus } from '../api/types';
+import { buildTrack, type StageStatuses } from './track';
+import { built, detail } from './track.fixtures';
+
+// Stations 4.7 and 4.8 from GET .../integration and .../deployment, and the bracket over a folded stage on screen.
+
+const accepted = detail({ ...built, reviews: [{ id: 'REV-1', revision: 1, decision: 'accept', comment: null, reviewedAt: 'x', stopped: 'no_issues', openIssueIds: [] }] });
+
+type Decision = { decision: 'HUMAN_APPROVED' | 'HUMAN_REJECTED'; provisional?: boolean; current?: boolean };
+const decisions = (list: Decision[]) => list.map((d) => ({ provisional: false, current: true, ...d }));
+
+/** GET .../integration of revision 1: computed or not, STALE, with decisions. */
+const integration = (over: { computed?: boolean; selection?: boolean; stale?: boolean; decisions?: Decision[]; revision?: number } = {}): IntegrationStatus => ({
+  revision: over.revision ?? 1, accepted: true, reason: null,
+  readiness: { selectionId: over.selection === false ? null : 'SEL-1', groups: [], style: null },
+  output: over.computed ? ({ computedAt: 't' } as IntegrationStatus['output']) : null,
+  findings: [], stale: over.stale ?? false, staleFinding: null, resolutions: [], decisions: decisions(over.decisions ?? []) as IntegrationStatus['decisions'],
+});
+
+/** GET .../deployment of revision 1. */
+const deployment = (over: { computed?: boolean; integrated?: boolean; stale?: boolean; decisions?: Decision[] } = {}): DeploymentStatus => ({
+  revision: 1, accepted: true, reason: null,
+  integration: { computed: over.integrated ?? true, decision: null, approved: false, provisional: false, stale: false, note: null },
+  computedAt: over.computed ? 't' : null, stale: over.stale ?? false,
+  decisions: decisions(over.decisions ?? []), model: null,
+} as unknown as DeploymentStatus);
+
+const station = (id: string, statuses: StageStatuses, view = 'result') =>
+  buildTrack(accepted, view as never, 5, statuses).stations.find((s) => s.id === id)!;
+const line = (id: string, statuses: StageStatuses) => { const s = station(id, statuses); return [s.status, s.sub]; };
+
+describe('stage 4.7 station', () => {
+  it('says not computed, computed, STALE, approved or rejected', () => {
+    expect(line('stage-4.7', { integration: integration() })).toEqual(['available', 'not computed']);
+    expect(line('stage-4.7', { integration: integration({ selection: false }) })).toEqual(['idle', 'confirm quanta in 4.5 first']);
+    expect(line('stage-4.7', { integration: integration({ computed: true }) })).toEqual(['waiting', 'computed · decide']);
+    expect(line('stage-4.7', { integration: integration({ computed: true, stale: true, decisions: [{ decision: 'HUMAN_APPROVED', current: false }] }) }))
+      .toEqual(['waiting', 'STALE · compute again']);
+    expect(line('stage-4.7', { integration: integration({ computed: true, decisions: [{ decision: 'HUMAN_APPROVED' }] }) })).toEqual(['done', 'approved']);
+    expect(line('stage-4.7', { integration: integration({ computed: true, decisions: [{ decision: 'HUMAN_APPROVED', provisional: true }] }) }))
+      .toEqual(['done', 'approved (provisional)']);
+    expect(line('stage-4.7', { integration: integration({ computed: true, decisions: [{ decision: 'HUMAN_APPROVED' }, { decision: 'HUMAN_REJECTED' }] }) }))
+      .toEqual(['failed', 'rejected']);
+    // A decision on an earlier result does not count for the current one.
+    expect(line('stage-4.7', { integration: integration({ computed: true, decisions: [{ decision: 'HUMAN_APPROVED', current: false }] }) }))
+      .toEqual(['waiting', 'computed · decide']);
+  });
+
+  it('ignores a status of another revision, and keeps the review gate first', () => {
+    expect(line('stage-4.7', { integration: integration({ computed: true, revision: 0 }) })).toEqual(['idle', 'confirm quanta in 4.5 first']);
+    const unreviewed = buildTrack(built, 'result', 5, { integration: integration({ computed: true }) }).stations.find((s) => s.id === 'stage-4.7');
+    expect(unreviewed).toMatchObject({ status: 'idle', sub: 'waiting for DACN review' });
+  });
+});
+
+describe('stage 4.8 station', () => {
+  it('says whether 4.7 is computed, then not computed, computed, STALE, approved or rejected', () => {
+    expect(line('stage-4.8', { deployment: deployment({ integrated: false }) })).toEqual(['idle', 'compute 4.7 first']);
+    expect(line('stage-4.8', { deployment: deployment() })).toEqual(['available', 'not computed']);
+    expect(line('stage-4.8', { deployment: deployment({ computed: true }) })).toEqual(['waiting', 'computed · decide']);
+    expect(line('stage-4.8', { deployment: deployment({ computed: true, stale: true, decisions: [{ decision: 'HUMAN_APPROVED' }] }) })).toEqual(['waiting', 'STALE · compute again']);
+    expect(line('stage-4.8', { deployment: deployment({ computed: true, decisions: [{ decision: 'HUMAN_APPROVED', provisional: true }] }) })).toEqual(['done', 'approved (provisional)']);
+    expect(line('stage-4.8', { deployment: deployment({ computed: true, decisions: [{ decision: 'HUMAN_REJECTED' }] }) })).toEqual(['failed', 'rejected']);
+  });
+});
+
+describe('bracket over a folded stage on screen', () => {
+  it('names 4.6, 4.7 and 4.8 over their own station, not stage 4.3', () => {
+    for (const [view, label] of [['stage-4.6', 'STAGE 4.6 · STYLE'], ['stage-4.7', 'STAGE 4.7 · INTEGRATION'], ['stage-4.8', 'STAGE 4.8 · DEPLOYMENT']] as const) {
+      const t = buildTrack(accepted, view, 5);
+      const at = t.stations.findIndex((s) => s.id === view);
+      expect(t.bracket).toEqual({ from: at, to: at, label, preview: true });
+    }
+    expect(buildTrack(accepted, 'stage-4.5-review', 5).bracket?.label).toBe('STAGE 4.5 · QUANTUM');
+    expect(buildTrack(accepted, 'result', 5).bracket?.label).toBe('STAGE 4.3 · INITIAL COMPONENT MODEL');
+  });
+});

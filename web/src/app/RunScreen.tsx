@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useCallback, useMemo } from 'react';
 import { RunBanner } from '../layout/RunBanner';
 import { Track } from '../layout/Track';
 import { buildTrack } from '../pipeline/track';
@@ -18,6 +18,7 @@ import { StageScreen } from '../screens/stage/StageScreen';
 import { QuantumStageScreen } from '../screens/11-quantum/QuantumStageScreen';
 import { QUANTUM_SUBSTEPS, REFINEMENT_SUBSTEPS } from '../pipeline/stages';
 import { useQuantumStatus } from '../run/quantum';
+import { useDeploymentStatus, useIntegrationStatus } from '../run/stage-status';
 import { RefinementStageScreen } from '../screens/stage/RefinementStageScreen';
 import { StyleStageScreen } from '../screens/12-style/StyleStageScreen';
 import { IntegrationStageScreen } from '../screens/13-integration/IntegrationStageScreen';
@@ -43,7 +44,15 @@ export function RunScreen({ view: asked, rev }: RunScreenProps) {
   const total = input ? countRequirements(input) : null;
   // Stage 4.5 is not in the run detail; the track and the 4.5 and 4.6 screens share one GET .../quantum.
   const quantum = useQuantumStatus();
-  const track = useMemo(() => buildTrack(detail, view, total, quantum.status), [detail, view, total, quantum.status]);
+  // Neither are 4.7 and 4.8: the track and their screens share GET .../integration and .../deployment, fetched again when 4.5 changes.
+  const integration = useIntegrationStatus(quantum.status);
+  const deployment = useDeploymentStatus(quantum.status);
+  const track = useMemo(() => buildTrack(detail, view, total, { quantum: quantum.status, integration: integration.status, deployment: deployment.status }),
+    [detail, view, total, quantum.status, integration.status, deployment.status]);
+  const { refresh: refreshIntegration } = integration;
+  const { refresh: refreshDeployment } = deployment;
+  const afterStyle = useCallback(() => { void refreshIntegration(); void refreshDeployment(); }, [refreshIntegration, refreshDeployment]);
+  const afterIntegration = useCallback(() => void refreshDeployment(), [refreshDeployment]);
   const quantumStep = QUANTUM_SUBSTEPS.find((step) => step.view === view)?.key;
   return (
     <>
@@ -61,9 +70,9 @@ export function RunScreen({ view: asked, rev }: RunScreenProps) {
       {(view === 'stage-4.5' || quantumStep) && <QuantumStageScreen step={quantumStep} quantum={quantum} />}
       {REFINEMENT_SUBSTEPS.some((step) => step.view === view)
         && <RefinementStageScreen step={REFINEMENT_SUBSTEPS.find((step) => step.view === view)!.key} />}
-      {view === 'stage-4.6' && <StyleStageScreen quantum={quantum.status} />}
-      {view === 'stage-4.7' && <IntegrationStageScreen />}
-      {view === 'stage-4.8' && <DeploymentStageScreen />}
+      {view === 'stage-4.6' && <StyleStageScreen quantum={quantum.status} onChanged={afterStyle} />}
+      {view === 'stage-4.7' && <IntegrationStageScreen data={integration} onChanged={afterIntegration} />}
+      {view === 'stage-4.8' && <DeploymentStageScreen data={deployment} />}
       {view.startsWith('stage-') && !OWN_SCREENS.has(view) && !QUANTUM_SUBSTEPS.some((step) => step.view === view) && !REFINEMENT_SUBSTEPS.some((step) => step.view === view)
         && <StageScreen sec={view.slice('stage-'.length)} />}
     </>
