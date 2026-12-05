@@ -13,7 +13,7 @@ Fact kinds:
 - \`database_product\`: a database product that must be used for stored data.
 - \`isolation\`: something must run separated from the rest, for example in its own virtual machine, container or machine.
 - \`location\`: where the system or a part of it runs or who operates it (for example on premises, locally, by one operator).
-- \`data_residency\`: data that must not leave a place, or must stay with an owner.
+- \`data_residency\`: where data may be stored or processed, or a place or party data must not be sent to (for example: data stays on the local machine; personal data is stored only in one country). Only a restriction on location is residency.
 - \`client\`: a client device or client program people use to work with the system (for example a browser or a desktop plug-in).
 - \`scaling\`: growth or scaling the system must support.
 - \`availability\`: uptime, recovery or redundancy the system must meet.
@@ -21,6 +21,7 @@ Fact kinds:
 - \`none\`: the requirement states nothing about where or how the system runs.
 
 Rules:
+- Who owns data, who may see or change it, confidentiality, retention and deletion are not \`data_residency\` and not \`location\`: give \`none\` for them unless the same text also restricts where the data is stored, processed or sent.
 - Give every listed non-functional requirement and constraint at least one fact; use \`none\` when it states nothing about deployment. A requirement may give several facts of different kinds.
 - \`requirementId\`: the requirement the fact comes from, chosen from the given ids. A fact taken from an answer cites the requirement the question was about.
 - \`appliesTo\`: \`system\` unless the text limits the fact to the components of one quantum or to one data store; then that quantum's or store's id.

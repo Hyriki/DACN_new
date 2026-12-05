@@ -1,5 +1,5 @@
 {
-  "note": "KHÔNG phải gold viết tay. Đây là output của bước 5-interactions ghi lại từ lần chạy LLM thật ngày 17/11/2026 (Kimi K3, reasoning low, 3 call, không có finding) trên cases/mama-crm/input.json với analysis của cases/mama-crm/gold/2-workflows.json, components của cases/mama-crm/gold/3-components.json và mapping của cases/mama-crm/gold/4-mapping.json, chưa ai duyệt nội dung. Chỉ dùng làm input cố định cho test của bước 6-characteristics trên case mama-crm, vì case này chưa có gold về nội dung. Không dùng để chấm bước 5. mode (thêm 03/12/2026, mở rộng Table 4.3): sync cho REL1 (điều phối cần cấu hình để quyết định activity kế tiếp), REL2 và REL4 (dữ liệu phải được đọc theo định dạng trước khi import) và REL6 (FR-017: lưu trữ trước khi xử lý thay đổi nội dung); async cho REL8 và REL9 (gửi dữ liệu hoặc yêu cầu làm rõ rồi nhận kết quả về sau, FR-003, FR-004, FR-007); unknown cho REL3, REL5 và REL7 vì input không cho biết bên gọi có chờ hay không.",
+  "note": "KHÔNG phải gold viết tay. Đây là output của bước 5-interactions ghi lại từ lần chạy LLM thật ngày 17/11/2026 (Kimi K3, reasoning low, 3 call, không có finding) trên cases/mama-crm/input.json với analysis của cases/mama-crm/gold/2-workflows.json, components của cases/mama-crm/gold/3-components.json và mapping của cases/mama-crm/gold/4-mapping.json, chưa ai duyệt nội dung. Chỉ dùng làm input cố định cho test của bước 6-characteristics trên case mama-crm, vì case này chưa có gold về nội dung. Không dùng để chấm bước 5. mode (thêm 03/12/2026, mở rộng Table 4.3; REL2–REL7 chấm lại 05/12/2026 theo quy tắc: sync chỉ khi input cho thấy bên gọi chờ, async chỉ khi input cho thấy bên gọi đi tiếp, còn lại unknown). REL1 sync: FR-005 đánh giá rule đã cấu hình (FR-013) để quyết định activity kế tiếp, nên điều phối cần cấu hình trước khi đi tiếp (giữ từ 03/12, không chấm lại). REL2 unknown: FR-014 chỉ nói hệ thống import/export theo định dạng cấu hình, không nói Mandator Data Exchange có chờ kết quả chuyển đổi hay không. REL3 unknown: FR-015 chỉ nêu giao thức truyền (FTP, SFTP, HTTP, HTTPS, client hoặc server), không nói bên gọi chờ hay đi tiếp. REL4 unknown: như REL2, FR-014 không nói Partner Data Exchange chờ việc chuyển đổi định dạng. REL5 unknown: như REL3, FR-015 không nói bên gọi chờ hay đi tiếp. REL6 sync: FR-017 bắt buộc lưu trữ file trước khi xử lý thay đổi nội dung, nên bên xử lý phải chờ việc lưu trữ xong. REL7 unknown: FR-008 và FR-004 nói báo cáo dựa trên kết quả đã đánh giá, không nói Campaign Reporting chờ Partner Data Exchange hay không. REL8 và REL9 async (giữ từ 03/12, không chấm lại): gửi dữ liệu hoặc yêu cầu làm rõ rồi nhận kết quả về sau (FR-003, FR-004, FR-007).",
   "output": {
     "relationships": [
       {
@@ -40,7 +40,7 @@
           "FR-006"
         ],
         "basis": "explicit",
-        "mode": "sync",
+        "mode": "unknown",
         "rationale": "Mandator data exchange needs format handling to import supplied master data and export final campaign results in the configured format.",
         "operationIds": [
           "OP2",
@@ -84,7 +84,7 @@
           "FR-004"
         ],
         "basis": "explicit",
-        "mode": "sync",
+        "mode": "unknown",
         "rationale": "Partner data exchange needs format handling to send partner-specific client data and import partner results in the configured format.",
         "operationIds": [
           "OP3",
