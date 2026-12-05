@@ -45,8 +45,8 @@ export const STAGES: StageMeta[] = [
     input: 'Quantum profiles and relevant architectural knowledge', output: 'Proposed style per quantum, with rationale and trade-offs' },
   { sec: '4.7', name: 'System-wide architecture integration', short: 'Integration', released: false, integrated: true, steps: [], diagram: 'System architecture',
     input: 'Relations between quanta, proposed styles, system-wide requirements', output: 'Architectural proposal, verification results, unresolved issues' },
-  { sec: '4.8', name: 'Deployment model & diagram', short: 'Deployment', released: false, steps: [], diagram: 'Deployment diagram',
-    input: 'Architectural proposal, component model, deployment constraints', output: 'Deployment model and diagram, linked to the logical design' },
+  { sec: '4.8', name: 'Deployment model & diagram', short: 'Deployment', released: false, integrated: true, steps: [], diagram: 'Deployment diagram',
+    input: 'Stage 4.7 quanta and connectors, the accepted model, deployment constraints and parked questions', output: 'Sourced deployment facts, deployment model and diagram, checks and the human decision' },
 ];
 
 export const stageOf = (sec: string) => STAGES.find((s) => s.sec === sec);

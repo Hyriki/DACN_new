@@ -26,9 +26,10 @@ fact, and nothing is decided without the reviewer.
 > **Status.** Stages 4.2 (requirement analysis and clarification) and 4.3 (initial component model) of the design
 > are implemented end to end. The style-selection engine of stage 4.6 runs from the command line on a quantum
 > profile (`pnpm style`). Stages 4.4 (advisory LLM review), 4.5 (quantum identification: reviewed rounds,
-> candidates and a confirmed selection), 4.6 (style recommendation on the accepted revision) and 4.7 (system-wide
-> integration: connectors between quanta and checks in code, [ADR 0007](docs/adr/0007-integration-and-deployment-stages.md))
-> run as unreleased previews; stages 4.4–4.8 are shown as locked in the UI.
+> candidates and a confirmed selection), 4.6 (style recommendation on the accepted revision), 4.7 (system-wide
+> integration: connectors between quanta and checks in code) and 4.8 (deployment model from one facts call and code;
+> it needs a computed 4.7 output), [ADR 0007](docs/adr/0007-integration-and-deployment-stages.md), run as unreleased
+> previews; stages 4.4–4.8 are shown as locked in the UI.
 
 ## Contents
 
@@ -99,6 +100,7 @@ flowchart LR
 | `11-quantum` | Groups the accepted revision's components into quanta: reviewed rounds, five-axis solver, LLM partitions and quantum count, guard, confirmed selection ([ADR 0006](docs/adr/0006-quantum-stage-in-repo.md)) | ✓ | 4.5 |
 | `12-style` | From a quantum profile: top 3 system styles (L1), one style per quantum (L2) each, ranked bundles, review cards, decision | – | 4.6 |
 | `13-integration` | From the confirmed quanta: connectors with the saga cell, obligations, scenario checks, reflexion / mismatch / quality findings in ATAM vocabulary, resolutions and decision | – | 4.7 |
+| `14-deployment` | One call for sourced deployment facts; code derives environment, nodes, artifacts (UML manifest → deploy), paths from 4.7 connectors; three check tiers; nested-node PlantUML ([ADR 0007](docs/adr/0007-integration-and-deployment-stages.md)) | ✓ | 4.8 |
 
 Every LLM step follows the same contract: **prompt → strict JSON Schema call → normalize → validate per record →
 code assigns IDs**. Checks come in three layers with three consequences:
@@ -306,6 +308,9 @@ style and characteristic) and `rank.ts` (S1 gate, S2 book filter, L1 with struct
 scenario checks), one file per check family (`reflexion.ts`, `mismatch.ts`, `quality.ts`), `review.ts` (resolutions, decision) and
 `diagram.ts` (the system architecture PlantUML, one package per quantum).
 
+`14-deployment` keeps its rule IDs in `rules.ts` and adds `derive.ts` (facts + 4.7 → model), `check.ts` (the three
+check tiers), `generate.ts` (model → nested-node PlantUML and the SVG check) and `fixtures.ts` (test inputs).
+
 </details>
 
 <details>
@@ -371,6 +376,9 @@ the directory it is given; the pipeline stores them after every step under the s
 | Stage 4.6 screen wrong or refusing | `/api/cases/<case>/runs/<run>/style`, the run's `12-style/rev-<n>/` artefacts | wrong response: `pipeline/style-run.ts`, `pipeline/style-profile.ts`; right response: `web/src/screens/12-style/` |
 | Stage 4.7 connector, obligation or finding wrong | `13-integration/rev-<n>/input.json`, then `output.json`, `findings.json` | input from the run: `pipeline/integration-run.ts` `assembleInput`; quanta, connectors, scenario checks: `steps/13-integration/connectors.ts`; findings by family: `reflexion.ts`, `mismatch.ts`, `quality.ts` (by `STEP13-` rule ID); `system.puml`: `diagram.ts` |
 | Stage 4.7 screen wrong, refusing or STALE | `/api/cases/<case>/runs/<run>/integration`, `resolutions.json`, `decisions.json` | wrong response: `pipeline/integration-run.ts`, `steps/13-integration/review.ts`; right response: `web/src/screens/13-integration/` |
+| Stage 4.8 facts wrong (missing, wrong kind or target, an invented product) | `14-deployment/rev-<n>/facts/<stamp>/raw.json`, then `normalized.json` | prompt: `steps/14-deployment/prompt.ts`; normalize: `steps/14-deployment/normalize.ts`; input gathered from the run: `pipeline/deployment-input.ts` |
+| Stage 4.8 nodes, placement, paths or a `STEP14-` finding wrong | `14-deployment/rev-<n>/model.json`, `findings.json` | derivation: `steps/14-deployment/derive.ts`; checks: `steps/14-deployment/check.ts`; drawing and SVG check: `steps/14-deployment/generate.ts` |
+| Stage 4.8 refused, STALE, or its screen wrong | `/api/cases/<case>/runs/<run>/deployment` | wrong response: `pipeline/deployment-run.ts`; right response: `web/src/screens/14-deployment/` |
 | A step ran but its artefacts are not in the database | table `artefacts` | `store/scratch.ts`, then `store/pg-run-store.ts` |
 | Run history missing or wrong columns | `/api/cases/<case>/history` | `server/run-view.ts`, then `web/src/screens/history/` |
 | Sign-in, sign-up or session answers 401 / 403 / 429 unexpectedly | the `/api/auth/...` response | `server/auth-routes.ts`, `server/guard.ts` (session, CSRF), `server/session.ts`, `server/rate-limit.ts` |
@@ -431,9 +439,10 @@ replay is how a run is made repeatable.
 - Implemented: report stages 4.2–4.3, from requirements to a reviewed initial component diagram, and the style
   selection engine of 4.6, on a hand-written quantum profile or on one built from a run (`pnpm style --run`).
   4.4 (advisory LLM review), 4.5 (quantum identification: round review, candidates, guarded selection) and
-  4.6 (style recommendation, review cards and decision, on a run's accepted revision) and 4.7 (integration in code:
-  connectors, obligations, three check families, per-finding resolution and decision) run as unreleased previews;
-  the deployment diagram (4.8) is not implemented. 4.6 also runs from the command line. Its profile
+  4.6 (style recommendation, review cards and decision, on a run's accepted revision), 4.7 (integration in code:
+  connectors, obligations, three check families, per-finding resolution and decision) and 4.8 (deployment facts,
+  derived deployment model, placement edits and decision) run as unreleased previews. 4.8 never lets the LLM choose
+  placement; with no fact separating them, every artifact shares one node of unstated kind. 4.6 also runs from the command line. Its profile
   takes the quanta of the confirmed 4.5 selection (only while it is CURRENT), step 6's needs per quantum, and the
   edge modes and confirmed stores of that round's reviewed problem (ADR 0005, ADR 0006). Step 6 qualities such as security or data_integrity are not in the style
   vocabulary; 4.6 reports them as `STEP12-UNKNOWN-CHARACTERISTIC`.

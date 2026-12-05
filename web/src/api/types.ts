@@ -1,6 +1,6 @@
 // What src/server/app.ts returns about cases and runs. The server hands out what the pipeline
 // stored, so screens read every field defensively. The records of the steps are in records.ts;
-// runs, the 4.4 review, 4.5 quantum, 4.6 style and 4.7 integration are in types/, all re-exported from here.
+// runs, the 4.4 review, 4.5 quantum, 4.6 style, 4.7 integration and 4.8 deployment are in types/, all re-exported from here.
 
 import type { Answer, Issue } from './records';
 import type { LlmReviewArtifact } from './types/review';
@@ -8,6 +8,7 @@ import type { Finding, Job, Model, RunBrief, RunSummary, Review } from './types/
 
 export * from './records';
 export * from './types/integration';
+export * from './types/deployment';
 export * from './types/quantum';
 export * from './types/review';
 export * from './types/run';

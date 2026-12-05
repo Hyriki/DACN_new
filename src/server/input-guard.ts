@@ -1,6 +1,7 @@
 import type { Context, MiddlewareHandler } from 'hono';
 import { z } from 'zod';
 import { MAX_REVIEW_ITERATIONS } from '../pipeline/llm-review.js';
+import { FactReviewRequest, PlacementRequest } from '../pipeline/deployment-run.js';
 import { MAX_FEEDBACK_CHARS, RoundReview } from '../pipeline/quantum-run.js';
 import { IntegrationDecisionBody, IntegrationResolutionBody } from '../pipeline/integration-run.js';
 
@@ -46,6 +47,15 @@ export const StyleDecisionLimits = z.object({
 export const IntegrationComputeRequest = z.strictObject({});
 export const IntegrationResolutionRequest = IntegrationResolutionBody.extend({ comment: z.string().max(MAX_COMMENT_CHARS).default('') });
 export const IntegrationDecisionRequest = IntegrationDecisionBody.extend({ comment: z.string().max(MAX_COMMENT_CHARS).default('') });
+
+/** Stage 4.8: the facts call takes nothing from the body; placement edits and fact reviews have their contract shapes. */
+export const DeploymentComputeRequest = z.strictObject({});
+export const DeploymentPlacementRequest = PlacementRequest;
+export const DeploymentFactRequest = FactReviewRequest;
+export const DeploymentDecisionRequest = z.strictObject({
+  decision: z.enum(['HUMAN_APPROVED', 'HUMAN_REJECTED']),
+  comment: z.string().max(MAX_COMMENT_CHARS).default(''),
+});
 
 /** Only the size limits; the shape of a review is checked by step 9, which records refused submissions. */
 export const ReviewLimits = z.object({

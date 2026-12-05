@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Component } from '../../api/types';
-import { cx, Spinner } from '../../ui';
+import { cx, Spinner, usePanZoom } from '../../ui';
 import { mountDiagram, type Box, type MountedDiagram } from './diagram-svg';
-import { usePanZoom } from './usePanZoom';
 
 // The drawing of the model: the run's SVG with a hit area over each component. A component an
 // open question touches carries the number of such questions; clicking one focuses it.

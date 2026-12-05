@@ -25,7 +25,7 @@ describe('buildTrack, unreleased stages', () => {
     expect(t.stations.find((s) => s.id === 'stage-4.5-review')).toMatchObject({ status: 'available', view: 'stage-4.5-review', selected: true });
     expect(t.stations.find((s) => s.id === 'stage-4.6')).toMatchObject({ status: 'available', sub: 'group quanta by hand', preview: true });
     expect(t.stations.find((s) => s.id === 'stage-4.7')).toMatchObject({ status: 'idle', sub: 'confirm quanta in 4.5 first', preview: true });
-    expect(t.stations.find((s) => s.id === 'stage-4.8')?.status).toBe('locked');
+    expect(t.stations.find((s) => s.id === 'stage-4.8')).toMatchObject({ status: 'available', sub: 'after 4.7 · facts + placement', preview: true });
     expect(buildTrack(detail(built), 'stage-4.5', 5).stations.filter((s) => s.id.startsWith('stage-4.5-')).map((s) => [s.status, s.sub]))
       .toEqual([['locked', 'accept in 4.4 first'], ['locked', 'accept in 4.4 first']]);
   });
@@ -106,11 +106,19 @@ describe('buildTrack, unreleased stages', () => {
     expect(resolveView('stage-4.7', built)).toBe('stage-4.7');
   });
 
-  it('draws 4.4 to 4.7 as previews of unreleased stages: reachable, with the lock', () => {
+  it('opens 4.8 once the revision is accepted; it still needs a computed 4.7, which its screen reports', () => {
+    const deployment = (d: RunDetail | null) => buildTrack(d, 'stage-4.8', 5).stations.find((s) => s.id === 'stage-4.8');
+    expect(deployment(built)).toMatchObject({ status: 'idle', sub: 'waiting for DACN review', selected: true });
+    const review = { id: 'REV-1', revision: 1, comment: null, reviewedAt: 'x', stopped: 'no_issues', openIssueIds: [] };
+    expect(deployment(detail({ ...built, reviews: [{ ...review, decision: 'reject' as const }] }))).toMatchObject({ status: 'failed', sub: 'revise DACN first' });
+    expect(deployment(detail({ ...built, reviews: [{ ...review, decision: 'accept' as const }] }))).toMatchObject({ status: 'available', sub: 'after 4.7 · facts + placement' });
+  });
+
+  it('draws 4.4 to 4.8 as previews of unreleased stages: reachable, with the lock', () => {
     const folded = buildTrack(built, 'result', 5);
-    expect(folded.stations.filter((s) => s.preview).map((s) => s.id)).toEqual(['stage-4.4', 'stage-4.5', 'stage-4.6', 'stage-4.7']);
+    expect(folded.stations.filter((s) => s.preview).map((s) => s.id)).toEqual(['stage-4.4', 'stage-4.5', 'stage-4.6', 'stage-4.7', 'stage-4.8']);
     expect(folded.stations.filter((s) => s.status === 'locked').every((s) => !s.preview)).toBe(true);
-    expect(folded.released).toBe(folded.stations.findIndex((s) => s.id === 'stage-4.7'));
+    expect(folded.released).toBe(folded.stations.findIndex((s) => s.id === 'stage-4.8'));
     expect(buildTrack(built, 'stage-4.4-llm', 5).bracket).toMatchObject({ label: 'STAGE 4.4 · COMPONENT REFINEMENT & HUMAN REVIEW', preview: true });
     expect(buildTrack(built, 'stage-4.5', 5).bracket).toMatchObject({ preview: true });
     expect(buildTrack(built, 'result', 5).bracket?.preview).toBeUndefined();

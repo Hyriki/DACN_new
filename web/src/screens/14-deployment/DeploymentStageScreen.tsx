@@ -1,0 +1,89 @@
+import { useMemo, useState } from 'react';
+import { Loading, Scroll } from '../../layout/Page';
+import { useRun } from '../../run/context';
+import { Button, Empty, NotReleased, PageHead, Spinner } from '../../ui';
+import { DeploymentDecisionPanel } from './DeploymentDecisionPanel';
+import { DeploymentDiagram } from './DeploymentDiagram';
+import { DeploymentFindings } from './DeploymentFindings';
+import { DeploymentReadiness } from './DeploymentReadiness';
+import { FactsTable } from './FactsTable';
+import { LaterQuestions } from './LaterQuestions';
+import { NodesTable } from './NodesTable';
+import { PathsTable } from './PathsTable';
+import { PlacementEditor } from './PlacementEditor';
+import { TraceDrill } from './TraceDrill';
+import { useDeployment } from './useDeployment';
+
+// Stage 4.8, a preview: the deployment model of the accepted revision (ADR 0007). (1) compute it — one LLM call
+// for facts, the rest is code on the server (src/pipeline/deployment-run.ts), (2) review the facts, (3) read the
+// diagram and the tables, move artifacts, drill down to the requirements, (4) decide.
+
+export function DeploymentStageScreen() {
+  const { detail, go } = useRun();
+  const deployment = useDeployment();
+  const { status } = deployment;
+  const [selected, setSelected] = useState<string | null>(null);
+  const model = status?.model ?? null;
+  const ids = useMemo(() => new Set([...(model?.nodes ?? []).map((n) => n.id), ...(model?.artifacts ?? []).map((a) => a.id)]), [model]);
+  const names = useMemo(() => new Map((status?.components ?? []).map((c) => [c.id, c.name])), [status?.components]);
+  const focus = selected && ids.has(selected) ? selected : null;
+
+  const head = (
+    <PageHead tag={`Stage 4.8 · Deployment${status?.revision != null ? ` · rev ${status.revision}` : ''}`} title="Derive the deployment model"
+      right={<><NotReleased preview /><Button onClick={() => go('stage-4.7')}>← 4.7 Integration</Button></>}
+      lead="One LLM call reads deployment facts from the requirements, each with its source; environment, nodes, placement and paths are derived by code (UML manifest → deploy) and checked against the component model and stage 4.7. You review the facts, edit the placement and decide." />
+  );
+
+  if (!detail.model) {
+    return <Scroll>{head}<Empty>{detail.state === 'running' ? <><Spinner /> Waiting for the component model…</> : 'Run DACN through the component diagram (stage 4.3) first.'}</Empty></Scroll>;
+  }
+  if (deployment.loadError) return <Scroll>{head}<p role="alert" className="m-0 text-bad">Could not load stage 4.8: {deployment.loadError}</p></Scroll>;
+  if (!status) return <Scroll>{head}<Loading /></Scroll>;
+
+  const computeError = deployment.error?.action === 'compute' ? deployment.error : null;
+  const canCompute = status.accepted && status.integration.computed && !deployment.running;
+  return (
+    <Scroll>
+      {head}
+      <DeploymentReadiness status={status} />
+      {!status.accepted ? (
+        <Empty>
+          <span className="grid justify-items-center gap-2.5">
+            <span>Accept revision {status.revision ?? detail.model.revision} in stage 4.4 first; 4.8 works only on an accepted revision.</span>
+            <Button variant="accent" onClick={() => go('stage-4.4-decision')}>Go to 4.4 Human review →</Button>
+          </span>
+        </Empty>
+      ) : (
+        <>
+          <div className="flex flex-wrap items-center gap-3">
+            <Button variant="accent" disabled={!canCompute || deployment.busy !== null} onClick={() => void deployment.compute()}>
+              {deployment.busy === 'compute' ? <><Spinner />Reading deployment facts…</> : model ? 'Compute again (new facts call)' : 'Compute the deployment model'}
+            </Button>
+            {status.reason && <span className="text-meta text-wait">{status.reason}</span>}
+            {status.integration.note && <span className="text-meta text-ink-2">{status.integration.note}</span>}
+            {status.stale && <span className="text-meta text-wait">The input changed since the last computation: the model is STALE.</span>}
+            {computeError && <span role="alert" className="text-meta text-bad">{computeError.message}</span>}
+          </div>
+          {!model ? <Empty>No deployment model yet.{status.integration.computed ? ' Compute it: one LLM call, then code.' : ' Stage 4.7 must be computed first.'}</Empty> : (
+            <div className="grid gap-3.5 lg:grid-cols-[minmax(0,1fr)_400px]">
+              <div className="flex min-w-0 flex-col gap-3.5">
+                {status.hasSvg ? <DeploymentDiagram src={deployment.svgUrl(model.digest)} ids={ids} selected={focus} onSelect={setSelected} />
+                  : <Empty>No diagram: see the findings.</Empty>}
+                <NodesTable model={model} names={names} selected={focus} onSelect={setSelected} />
+                <PathsTable model={model} />
+                <FactsTable status={status} deployment={deployment} />
+              </div>
+              <aside className="flex min-w-0 flex-col gap-3.5">
+                {focus ? <TraceDrill status={status} selected={focus} /> : <Empty>Click a node or an artifact to trace it to components and requirements.</Empty>}
+                <PlacementEditor key={model.digest} model={model} edits={status.placements.length} deployment={deployment} />
+                <DeploymentFindings findings={[...status.callFindings, ...status.findings]} />
+                <DeploymentDecisionPanel status={status} deployment={deployment} />
+                <LaterQuestions questions={status.laterQuestions} />
+              </aside>
+            </div>
+          )}
+        </>
+      )}
+    </Scroll>
+  );
+}
