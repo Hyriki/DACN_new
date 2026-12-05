@@ -19,9 +19,9 @@ const integration = (over: { computed?: boolean; selection?: boolean; stale?: bo
 });
 
 /** GET .../deployment of revision 1. */
-const deployment = (over: { computed?: boolean; integrated?: boolean; stale?: boolean; decisions?: Decision[] } = {}): DeploymentStatus => ({
+const deployment = (over: { computed?: boolean; integrated?: boolean; integrationStale?: boolean; stale?: boolean; decisions?: Decision[] } = {}): DeploymentStatus => ({
   revision: 1, accepted: true, reason: null,
-  integration: { computed: over.integrated ?? true, decision: null, approved: false, provisional: false, stale: false, note: null },
+  integration: { computed: over.integrated ?? true, decision: null, approved: false, provisional: false, stale: over.integrationStale ?? false, note: null },
   computedAt: over.computed ? 't' : null, stale: over.stale ?? false,
   decisions: decisions(over.decisions ?? []), model: null,
 } as unknown as DeploymentStatus);
@@ -62,6 +62,9 @@ describe('stage 4.8 station', () => {
     expect(line('stage-4.8', { deployment: deployment({ computed: true, stale: true, decisions: [{ decision: 'HUMAN_APPROVED' }] }) })).toEqual(['waiting', 'STALE · compute again']);
     expect(line('stage-4.8', { deployment: deployment({ computed: true, decisions: [{ decision: 'HUMAN_APPROVED', provisional: true }] }) })).toEqual(['done', 'approved (provisional)']);
     expect(line('stage-4.8', { deployment: deployment({ computed: true, decisions: [{ decision: 'HUMAN_REJECTED' }] }) })).toEqual(['failed', 'rejected']);
+    // 4.7 changed after the model was derived from it: STALE too, whatever was decided on 4.8.
+    expect(line('stage-4.8', { deployment: deployment({ computed: true, integrationStale: true, decisions: [{ decision: 'HUMAN_APPROVED' }] }) }))
+      .toEqual(['waiting', 'STALE · 4.7 changed']);
   });
 });
 

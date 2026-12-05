@@ -41,5 +41,7 @@ export function deploymentLine(status: DeploymentStatus | null): StageLine {
   if (!status?.accepted) return ['available', 'after 4.7 · facts + placement', 'accent'];
   if (status.computedAt === null) return status.integration.computed ? ['available', 'not computed', 'accent'] : ['idle', 'compute 4.7 first', 'wait'];
   if (status.stale) return STALE;
+  // The model was derived from a 4.7 result whose own input changed since: its decision rests on an old 4.7.
+  if (status.integration.stale) return ['waiting', 'STALE · 4.7 changed', 'wait'];
   return decisionLine(status.decisions) ?? DECIDE;
 }
