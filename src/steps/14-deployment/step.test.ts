@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { StructuredResult } from '../../llm/structured.js';
 import { checkModel } from './check.js';
-import { buildFactsSchema, type DeploymentFact, type DeploymentInput, deployedElements, type PlacementEdit } from './contract.js';
+import { buildFactsSchema, type DeploymentFact, type DeploymentInput, deployedElements, type PlacementEdit, type PlacementRequest } from './contract.js';
 import { derive, kindFromText } from './derive.js';
 import { clinicFacts, clinicInput, mamaFacts, mamaInput } from './fixtures.js';
 import { checkRendered, generateDeployment } from './generate.js';
@@ -15,7 +15,7 @@ import { buildDeployment, extractFacts, reviewedFacts } from './step.js';
 import { toProviderSchema } from '../../llm/schema.js';
 
 const rules = (findings: { ruleId: string }[]) => findings.map((f) => f.ruleId);
-const edit = (e: Omit<PlacementEdit, 'at' | 'factsDigest'>): PlacementEdit => ({ at: '2026-12-05T00:00:00Z', factsDigest: 'd', ...e } as PlacementEdit);
+const edit = (e: PlacementRequest & { id: string }): PlacementEdit => ({ at: '2026-12-05T00:00:00Z', factsDigest: 'd', ...e } as PlacementEdit);
 const fact = (over: Partial<DeploymentFact>): DeploymentFact =>
   ({ id: 'F9', requirementId: 'R5', kind: 'location', appliesTo: 'system', statement: 's', basis: 'explicit', review: 'proposed', ...over });
 
