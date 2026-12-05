@@ -43,7 +43,7 @@ export const STAGES: StageMeta[] = [
     input: 'The accepted revision: components, dependencies with their modes, data policies and characteristics', output: 'Reviewed rounds, quantum candidates with trade-offs, and the confirmed quantum selection' },
   { sec: '4.6', name: 'Architectural style recommendation', short: 'Style', released: false, integrated: true, steps: [], diagram: null,
     input: 'Quantum profiles and relevant architectural knowledge', output: 'Proposed style per quantum, with rationale and trade-offs' },
-  { sec: '4.7', name: 'System-wide architecture integration', short: 'Integration', released: false, steps: [], diagram: 'System architecture',
+  { sec: '4.7', name: 'System-wide architecture integration', short: 'Integration', released: false, integrated: true, steps: [], diagram: 'System architecture',
     input: 'Relations between quanta, proposed styles, system-wide requirements', output: 'Architectural proposal, verification results, unresolved issues' },
   { sec: '4.8', name: 'Deployment model & diagram', short: 'Deployment', released: false, steps: [], diagram: 'Deployment diagram',
     input: 'Architectural proposal, component model, deployment constraints', output: 'Deployment model and diagram, linked to the logical design' },

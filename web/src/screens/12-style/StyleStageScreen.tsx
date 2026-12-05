@@ -28,7 +28,7 @@ export function StyleStageScreen({ quantum }: { quantum: QuantumStatus | null })
 
   const head = (
     <PageHead tag={`Stage 4.6 · Style${status?.revision != null ? ` · rev ${status.revision}` : ''}`} title="Recommend an architectural style"
-      right={<><NotReleased preview /><Button onClick={() => go('stage-4.5')}>← 4.5 Quantum</Button></>}
+      right={<><NotReleased preview /><Button onClick={() => go('stage-4.5')}>← 4.5 Quantum</Button><Button variant="accent" onClick={() => go('stage-4.7')}>4.7 Integration →</Button></>}
       lead="Computed from the quanta, their characteristics and the style knowledge base; no LLM. The proposal is advisory: you answer the review cards and record the decision." />
   );
 

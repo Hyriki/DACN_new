@@ -4,7 +4,7 @@ import { buildTrack } from './track';
 import { built, detail } from './track.fixtures';
 import { resolveView } from './views';
 
-// The stages that are not released: 4.4, 4.5 and 4.6 as previews, folded or spread into their steps.
+// The stages that are not released: 4.4, 4.5, 4.6 and 4.7 as previews, folded or spread into their steps.
 
 /** GET .../quantum of revision 1, accepted, with `rounds` (recorded or not) and an optional selection state. */
 const quantumStatus = (rounds: { recorded: boolean; feedback?: string }[], selection: 'CURRENT' | 'STALE' | null = null): QuantumStatus => ({
@@ -24,7 +24,8 @@ describe('buildTrack, unreleased stages', () => {
     expect(t.stations.find((s) => s.id === 'stage-4.4')).toMatchObject({ status: 'available', sub: 'accepted · no LLM review', view: 'stage-4.4' });
     expect(t.stations.find((s) => s.id === 'stage-4.5-review')).toMatchObject({ status: 'available', view: 'stage-4.5-review', selected: true });
     expect(t.stations.find((s) => s.id === 'stage-4.6')).toMatchObject({ status: 'available', sub: 'group quanta by hand', preview: true });
-    expect(t.stations.find((s) => s.id === 'stage-4.7')?.status).toBe('locked');
+    expect(t.stations.find((s) => s.id === 'stage-4.7')).toMatchObject({ status: 'idle', sub: 'confirm quanta in 4.5 first', preview: true });
+    expect(t.stations.find((s) => s.id === 'stage-4.8')?.status).toBe('locked');
     expect(buildTrack(detail(built), 'stage-4.5', 5).stations.filter((s) => s.id.startsWith('stage-4.5-')).map((s) => [s.status, s.sub]))
       .toEqual([['locked', 'accept in 4.4 first'], ['locked', 'accept in 4.4 first']]);
   });
@@ -96,11 +97,20 @@ describe('buildTrack, unreleased stages', () => {
     expect(stale.stations.find((s) => s.id === 'stage-4.6')).toMatchObject({ sub: 'group quanta by hand' });
   });
 
-  it('draws 4.4, 4.5 and 4.6 as previews of unreleased stages: reachable, with the lock', () => {
+  it('opens 4.7 once the accepted revision has a CURRENT 4.5 selection', () => {
+    const accepted = [{ id: 'REV-1', revision: 1, decision: 'accept' as const, comment: null, reviewedAt: 'x', stopped: 'no_issues', openIssueIds: [] }];
+    const integration = (status: QuantumStatus | null) => buildTrack(detail({ ...built, reviews: accepted }), 'stage-4.7', 5, status).stations.find((s) => s.id === 'stage-4.7');
+    expect(integration(null)).toMatchObject({ status: 'idle', sub: 'confirm quanta in 4.5 first', selected: true });
+    expect(integration(quantumStatus([{ recorded: true }], 'CURRENT'))).toMatchObject({ status: 'available', sub: 'quanta confirmed · integrate' });
+    expect(integration(quantumStatus([{ recorded: true }], 'STALE'))).toMatchObject({ status: 'idle' });
+    expect(resolveView('stage-4.7', built)).toBe('stage-4.7');
+  });
+
+  it('draws 4.4 to 4.7 as previews of unreleased stages: reachable, with the lock', () => {
     const folded = buildTrack(built, 'result', 5);
-    expect(folded.stations.filter((s) => s.preview).map((s) => s.id)).toEqual(['stage-4.4', 'stage-4.5', 'stage-4.6']);
+    expect(folded.stations.filter((s) => s.preview).map((s) => s.id)).toEqual(['stage-4.4', 'stage-4.5', 'stage-4.6', 'stage-4.7']);
     expect(folded.stations.filter((s) => s.status === 'locked').every((s) => !s.preview)).toBe(true);
-    expect(folded.released).toBe(folded.stations.findIndex((s) => s.id === 'stage-4.6'));
+    expect(folded.released).toBe(folded.stations.findIndex((s) => s.id === 'stage-4.7'));
     expect(buildTrack(built, 'stage-4.4-llm', 5).bracket).toMatchObject({ label: 'STAGE 4.4 · COMPONENT REFINEMENT & HUMAN REVIEW', preview: true });
     expect(buildTrack(built, 'stage-4.5', 5).bracket).toMatchObject({ preview: true });
     expect(buildTrack(built, 'result', 5).bracket?.preview).toBeUndefined();
