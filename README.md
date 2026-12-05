@@ -303,7 +303,8 @@ Steps without an LLM (0, 8, 9, 12, 13) have no `prompt.ts`, and only 13 has a `n
 `12-style` adds `knowledge.ts` (reads `knowledge/style-selection/`), `evidence.ts` (Beta pooling of the evidence per
 style and characteristic) and `rank.ts` (S1 gate, S2 book filter, L1 with structural fit, L2, bundles).
 `13-integration` (no LLM) adds `knowledge.ts` (style features and pair checks), `connectors.ts` (quanta, connectors,
-scenario checks), one file per check family (`reflexion.ts`, `mismatch.ts`, `quality.ts`) and `review.ts` (resolutions, decision).
+scenario checks), one file per check family (`reflexion.ts`, `mismatch.ts`, `quality.ts`), `review.ts` (resolutions, decision) and
+`diagram.ts` (the system architecture PlantUML, one package per quantum).
 
 </details>
 
@@ -368,7 +369,7 @@ the directory it is given; the pipeline stores them after every step under the s
 | Stage 4.5 screen wrong or refusing | `/api/cases/<case>/runs/<run>/quantum` | wrong response: `pipeline/quantum-run.ts`, `pipeline/quantum-proposal.ts`; right response: `web/src/screens/11-quantum/` (the track's 4.5 stations: `web/src/pipeline/quantum.ts`) |
 | Stage 4.6 refuses a run's 4.5 selection, or takes the wrong quanta, modes or stores | `11-quantum/rev-<n>/selection.json`, the selection round's `problem.json` | `pipeline/style-profile.ts`; STALE: `pipeline/quantum-run.ts` `confirmedQuantum` |
 | Stage 4.6 screen wrong or refusing | `/api/cases/<case>/runs/<run>/style`, the run's `12-style/rev-<n>/` artefacts | wrong response: `pipeline/style-run.ts`, `pipeline/style-profile.ts`; right response: `web/src/screens/12-style/` |
-| Stage 4.7 connector, obligation or finding wrong | `13-integration/rev-<n>/input.json`, then `output.json`, `findings.json` | input from the run: `pipeline/integration-run.ts` `assembleInput`; quanta, connectors, scenario checks: `steps/13-integration/connectors.ts`; findings by family: `reflexion.ts`, `mismatch.ts`, `quality.ts` (by `STEP13-` rule ID) |
+| Stage 4.7 connector, obligation or finding wrong | `13-integration/rev-<n>/input.json`, then `output.json`, `findings.json` | input from the run: `pipeline/integration-run.ts` `assembleInput`; quanta, connectors, scenario checks: `steps/13-integration/connectors.ts`; findings by family: `reflexion.ts`, `mismatch.ts`, `quality.ts` (by `STEP13-` rule ID); `system.puml`: `diagram.ts` |
 | Stage 4.7 screen wrong, refusing or STALE | `/api/cases/<case>/runs/<run>/integration`, `resolutions.json`, `decisions.json` | wrong response: `pipeline/integration-run.ts`, `steps/13-integration/review.ts`; right response: `web/src/screens/13-integration/` |
 | A step ran but its artefacts are not in the database | table `artefacts` | `store/scratch.ts`, then `store/pg-run-store.ts` |
 | Run history missing or wrong columns | `/api/cases/<case>/history` | `server/run-view.ts`, then `web/src/screens/history/` |
