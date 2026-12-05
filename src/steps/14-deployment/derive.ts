@@ -181,6 +181,9 @@ export function derive(input: DeploymentInput, allFacts: readonly DeploymentFact
   return { model, findings };
 }
 
+/** A reviewer's comment as the end of a sentence. */
+const note = (comment?: string) => (comment ? `: ${comment.trim().replace(/[.\s]+$/, '')}` : '');
+
 function applyEdits(edits: readonly PlacementEdit[], nodes: DeploymentNode[], deployments: Deployment[], findings: Finding[]) {
   const nodeIds = () => new Set(nodes.map((n) => n.id));
   for (const e of edits) {
@@ -190,7 +193,7 @@ function applyEdits(edits: readonly PlacementEdit[], nodes: DeploymentNode[], de
       if (!node) { findings.push(finding(RULES.DANGLING_REF, 'warning', path, `Placement edit ${e.id} sets the kind of node ${e.nodeId}, which does not exist; ignored.`, e.id)); continue; }
       node.kind = e.kind;
       node.basis = 'explicit';
-      node.reason = `${node.reason} Kind set to ${e.kind} by the reviewer (${e.id})${e.comment ? `: ${e.comment}` : ''}.`;
+      node.reason = `${node.reason} Kind set to ${e.kind} by the reviewer (${e.id})${note(e.comment)}.`;
       continue;
     }
     const deployment = deployments.find((d) => d.artifactId === e.artifactId);
@@ -200,7 +203,7 @@ function applyEdits(edits: readonly PlacementEdit[], nodes: DeploymentNode[], de
       const parentId = e.newNode.parentId ?? null;
       if (parentId !== null && !nodeIds().has(parentId)) { findings.push(finding(RULES.DANGLING_REF, 'warning', path, `Placement edit ${e.id} nests a new node in ${parentId}, which does not exist; ignored.`, e.id)); continue; }
       target = `N${Math.max(0, ...nodes.map((n) => Number(n.id.slice(1)) || 0)) + 1}`;
-      nodes.push({ id: target, name: e.newNode.name, kind: e.newNode.kind, parentId, factIds: [], basis: 'explicit', origin: 'reviewer', reason: `Added by the reviewer (${e.id})${e.comment ? `: ${e.comment}` : ''}.` });
+      nodes.push({ id: target, name: e.newNode.name, kind: e.newNode.kind, parentId, factIds: [], basis: 'explicit', origin: 'reviewer', reason: `Added by the reviewer (${e.id})${note(e.comment)}.` });
     } else {
       if (!nodeIds().has(e.nodeId)) { findings.push(finding(RULES.DANGLING_REF, 'warning', path, `Placement edit ${e.id} moves ${e.artifactId} to node ${e.nodeId}, which does not exist; ignored.`, e.id)); continue; }
       target = e.nodeId;
@@ -208,7 +211,7 @@ function applyEdits(edits: readonly PlacementEdit[], nodes: DeploymentNode[], de
     deployment.nodeId = target;
     deployment.basis = 'explicit';
     deployment.factIds = [];
-    deployment.reason = `Placed by the reviewer (${e.id})${e.comment ? `: ${e.comment}` : ''}.`;
+    deployment.reason = `Placed by the reviewer (${e.id})${note(e.comment)}.`;
   }
 }
 

@@ -96,11 +96,19 @@ describe('buildTrack, unreleased stages', () => {
     expect(stale.stations.find((s) => s.id === 'stage-4.6')).toMatchObject({ sub: 'group quanta by hand' });
   });
 
-  it('draws 4.4, 4.5 and 4.6 as previews of unreleased stages: reachable, with the lock', () => {
+  it('opens 4.8 once the revision is accepted; it still needs a computed 4.7, which its screen reports', () => {
+    const deployment = (d: RunDetail | null) => buildTrack(d, 'stage-4.8', 5).stations.find((s) => s.id === 'stage-4.8');
+    expect(deployment(built)).toMatchObject({ status: 'idle', sub: 'waiting for DACN review', selected: true });
+    const review = { id: 'REV-1', revision: 1, comment: null, reviewedAt: 'x', stopped: 'no_issues', openIssueIds: [] };
+    expect(deployment(detail({ ...built, reviews: [{ ...review, decision: 'reject' as const }] }))).toMatchObject({ status: 'failed', sub: 'revise DACN first' });
+    expect(deployment(detail({ ...built, reviews: [{ ...review, decision: 'accept' as const }] }))).toMatchObject({ status: 'available', sub: 'after 4.7 · facts + placement' });
+  });
+
+  it('draws 4.4, 4.5, 4.6 and 4.8 as previews of unreleased stages: reachable, with the lock', () => {
     const folded = buildTrack(built, 'result', 5);
-    expect(folded.stations.filter((s) => s.preview).map((s) => s.id)).toEqual(['stage-4.4', 'stage-4.5', 'stage-4.6']);
+    expect(folded.stations.filter((s) => s.preview).map((s) => s.id)).toEqual(['stage-4.4', 'stage-4.5', 'stage-4.6', 'stage-4.8']);
     expect(folded.stations.filter((s) => s.status === 'locked').every((s) => !s.preview)).toBe(true);
-    expect(folded.released).toBe(folded.stations.findIndex((s) => s.id === 'stage-4.6'));
+    expect(folded.released).toBe(folded.stations.findIndex((s) => s.id === 'stage-4.8'));
     expect(buildTrack(built, 'stage-4.4-llm', 5).bracket).toMatchObject({ label: 'STAGE 4.4 · COMPONENT REFINEMENT & HUMAN REVIEW', preview: true });
     expect(buildTrack(built, 'stage-4.5', 5).bracket).toMatchObject({ preview: true });
     expect(buildTrack(built, 'result', 5).bracket?.preview).toBeUndefined();

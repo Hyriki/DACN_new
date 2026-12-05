@@ -1,4 +1,5 @@
 import type { Component } from '../../api/types';
+import { cleanSvg as clean } from '../../ui';
 
 // The run's diagram.svg, put into the page as real SVG so the components in it can be measured.
 // The SVG comes from PlantUML through our own renderer, but it is still cleaned before it is
@@ -56,13 +57,6 @@ export function mountDiagram(host: HTMLElement, text: string, components: Compon
     }];
   });
   return { size: { w: frame.w, h: frame.h }, boxes };
-}
-
-function clean(svg: Element): void {
-  svg.querySelectorAll('script, foreignObject').forEach((node) => node.remove());
-  for (const node of svg.querySelectorAll('*')) {
-    for (const attribute of [...node.attributes]) if (/^on/i.test(attribute.name)) node.removeAttribute(attribute.name);
-  }
 }
 
 /** src/steps/8-render/generate.ts names the i-th component of the model `n<i+1>`. */

@@ -1,0 +1,72 @@
+import { useState } from 'react';
+import { type DeploymentModel, NODE_KINDS, type NodeKind } from '../../api/types';
+import { label } from '../../pipeline/format';
+import { Button, cx, INPUT, Sheet, Spinner, TAG } from '../../ui';
+import type { DeploymentApi } from './useDeployment';
+
+const NEW = '__new__';
+
+/** The reviewer's placement: move an artifact to another node or a new one, or set a node's kind. Append-only edits. */
+export function PlacementEditor({ model, edits, deployment }: { model: DeploymentModel; edits: number; deployment: DeploymentApi }) {
+  const [artifactId, setArtifactId] = useState(model.artifacts[0]?.id ?? '');
+  const [target, setTarget] = useState(model.nodes[0]?.id ?? NEW);
+  const [newName, setNewName] = useState('');
+  const [newKind, setNewKind] = useState<NodeKind>('unknown');
+  const [nodeId, setNodeId] = useState(model.nodes[0]?.id ?? '');
+  const [kind, setKind] = useState<NodeKind>(model.nodes[0]?.kind ?? 'unknown');
+  const [comment, setComment] = useState('');
+  const busy = deployment.busy !== null || deployment.running;
+  const current = model.deployments.find((d) => d.artifactId === artifactId)?.nodeId;
+  const note = comment.trim() ? { comment: comment.trim() } : {};
+
+  const move = async () => {
+    const ok = await deployment.place(target === NEW ? { artifactId, newNode: { name: newName.trim(), kind: newKind }, ...note } : { artifactId, nodeId: target, ...note });
+    if (ok) { setNewName(''); setComment(''); }
+  };
+  const setNodeKind = async () => {
+    if (await deployment.place({ nodeId, kind, ...note })) setComment('');
+  };
+
+  return (
+    <Sheet strip={['Placement editor', `${edits} edit(s)`]}>
+      <div className="grid gap-2.5 px-3.5 py-3">
+        <label className="grid gap-0.5"><span className={TAG}>MOVE ARTIFACT</span>
+          <select aria-label="Artifact to move" className={cx(INPUT, 'py-1')} value={artifactId} onChange={(e) => setArtifactId(e.target.value)}>
+            {model.artifacts.map((a) => <option key={a.id} value={a.id}>{a.id} {a.name}</option>)}
+          </select>
+        </label>
+        <label className="grid gap-0.5"><span className={TAG}>TO NODE{current ? ` (now on ${current})` : ''}</span>
+          <select aria-label="Target node" className={cx(INPUT, 'py-1')} value={target} onChange={(e) => setTarget(e.target.value)}>
+            {model.nodes.map((n) => <option key={n.id} value={n.id}>{n.id} {n.name}</option>)}
+            <option value={NEW}>+ a new node…</option>
+          </select>
+        </label>
+        {target === NEW && (
+          <div className="grid grid-cols-[minmax(0,1fr)_150px] gap-2">
+            <input aria-label="New node name" className={INPUT} placeholder="Name of the new node" maxLength={120} value={newName} onChange={(e) => setNewName(e.target.value)} />
+            <select aria-label="New node kind" className={cx(INPUT, 'py-1')} value={newKind} onChange={(e) => setNewKind(e.target.value as NodeKind)}>
+              {NODE_KINDS.map((k) => <option key={k} value={k}>{label(k)}</option>)}
+            </select>
+          </div>
+        )}
+        <Button variant="accent" size="sm" disabled={busy || !artifactId || target === current || (target === NEW && !newName.trim())} onClick={() => void move()}>
+          {deployment.busy === 'placement' ? <Spinner /> : null}Move artifact
+        </Button>
+        <div className="grid grid-cols-[minmax(0,1fr)_150px_auto] items-end gap-2 border-t border-line-2 pt-2.5">
+          <label className="grid gap-0.5"><span className={TAG}>SET NODE KIND</span>
+            <select aria-label="Node to change" className={cx(INPUT, 'py-1')} value={nodeId}
+              onChange={(e) => { setNodeId(e.target.value); setKind(model.nodes.find((n) => n.id === e.target.value)?.kind ?? 'unknown'); }}>
+              {model.nodes.map((n) => <option key={n.id} value={n.id}>{n.id} {n.name}</option>)}
+            </select>
+          </label>
+          <select aria-label="Node kind" className={cx(INPUT, 'py-1')} value={kind} onChange={(e) => setKind(e.target.value as NodeKind)}>
+            {NODE_KINDS.map((k) => <option key={k} value={k}>{label(k)}</option>)}
+          </select>
+          <Button size="sm" disabled={busy || !nodeId || model.nodes.find((n) => n.id === nodeId)?.kind === kind} onClick={() => void setNodeKind()}>Set</Button>
+        </div>
+        <input aria-label="Placement comment" className={INPUT} placeholder="Why (optional, kept with the edit)" maxLength={1000} value={comment} onChange={(e) => setComment(e.target.value)} />
+        {deployment.error?.action === 'placement' && <p role="alert" className="m-0 text-meta text-bad">{deployment.error.message}</p>}
+      </div>
+    </Sheet>
+  );
+}

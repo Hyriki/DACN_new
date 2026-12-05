@@ -1,5 +1,5 @@
 import type {
-  CaseBrief, Finding, GuardResponse, Job, LlmReviewArtifact, OptionLabel, Providers, QuantumStatus, ReviewAnswer, RoundReviewBody, RunBrief,
+  CaseBrief, DeploymentStatus, FactReviewBody, PlacementBody, Finding, GuardResponse, Job, LlmReviewArtifact, OptionLabel, Providers, QuantumStatus, ReviewAnswer, RoundReviewBody, RunBrief,
   RunDetail, RunHistory, StyleDecisionRequest, StyleDecisionResult, StyleStatus, User,
 } from './types';
 
@@ -101,6 +101,15 @@ export const api = {
   /** A refused decision (422) comes back with ok false and its findings, not as an error. */
   decideStyle: (caseName: string, run: string, body: StyleDecisionRequest) =>
     request<StyleDecisionResult>(`${runBase(caseName, run)}/style/decision`, { body }),
+  /** Stage 4.8 on the run's accepted revision: facts, model, findings, decisions and the trace. */
+  deployment: (caseName: string, run: string) => request<DeploymentStatus>(`${runBase(caseName, run)}/deployment`),
+  /** The facts call (slow, 5-30 s) and a new model; reviews and placement edits start empty. */
+  computeDeployment: (caseName: string, run: string) => request<DeploymentStatus>(`${runBase(caseName, run)}/deployment`, { body: {} }),
+  placeDeployment: (caseName: string, run: string, body: PlacementBody) => request<DeploymentStatus>(`${runBase(caseName, run)}/deployment/placement`, { body }),
+  reviewDeploymentFact: (caseName: string, run: string, body: FactReviewBody) => request<DeploymentStatus>(`${runBase(caseName, run)}/deployment/facts`, { body }),
+  decideDeployment: (caseName: string, run: string, body: { decision: 'HUMAN_APPROVED' | 'HUMAN_REJECTED'; comment: string }) =>
+    request<DeploymentStatus>(`${runBase(caseName, run)}/deployment/decision`, { body }),
+  deploymentSvgUrl: (caseName: string, run: string, version: string) => `${runBase(caseName, run)}/deployment.svg?v=${enc(version)}`,
   stopJob: () => request<{ stopped: boolean }>('/api/job/stop', { body: {} }),
   svgUrl: (caseName: string, run: string, version: string) => `${runBase(caseName, run)}/diagram.svg?v=${enc(version)}`,
   pumlUrl: (caseName: string, run: string) => `${runBase(caseName, run)}/diagram.puml`,
