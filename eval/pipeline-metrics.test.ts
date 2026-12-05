@@ -42,14 +42,17 @@ describe('pipeline metrics', () => {
     expect(questionMetrics(clarify)?.gold).toBeNull();
   });
 
-  it('measures acceptance-criterion coverage against the input, ignoring whole-requirement targets', () => {
+  it('measures coverage of acceptance criteria and of whole requirements against the input', () => {
     const mapping = {
       mappings: [
         { target: { requirementId: 'R1', criterionIndex: null }, status: 'covered', componentIds: ['C1'] },
         ac('R1', 0, 'covered', ['C1']), ac('R1', 1, 'partial', ['C2']), ac('R2', 0, 'not_covered', []),
       ],
     };
-    expect(coverageMetrics(mapping, input)).toEqual({ targets: 4, covered: 1, partial: 1, mapped: 2, coveredShare: 0.25, mappedShare: 0.5 });
+    expect(coverageMetrics(mapping, input)).toEqual({
+      criteria: { targets: 4, covered: 1, partial: 1, systemWide: 0, mapped: 2, coveredShare: 0.25, mappedShare: 0.5 },
+      requirements: { targets: 4, covered: 1, partial: 0, systemWide: 0, mapped: 1, coveredShare: 0.25, mappedShare: 0.25 },
+    });
   });
 
   it('finds relationships without a source requirement and the unknown share', () => {

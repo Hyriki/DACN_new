@@ -70,6 +70,9 @@ const pct = (v: number | null | undefined) => (v === null || v === undefined ? '
 const dist = (c: Record<string, number> | null | undefined) =>
   !c || Object.keys(c).length === 0 ? '–' : Object.entries(c).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([k, n]) => `${k} ${n}`).join(' · ');
 const num = (v: number | null | undefined) => (v === null || v === undefined ? '–' : String(v));
+type Coverage = NonNullable<PipelineMetrics['coverageFinal']>['criteria'];
+const coverage = (c: Coverage | undefined, systemWide = false) =>
+  !c || c.targets === 0 ? 'none in input' : `${pct(c.coveredShare)} · ${c.partial}${systemWide ? ` · ${c.systemWide}` : ''} · ${pct(c.mappedShare)}`;
 const cost = (m: PipelineMetrics, stage: string) => {
   const c = m.cost[stage];
   if (!c || c.calls === 0) return '–';
@@ -83,8 +86,9 @@ export const ROWS: [string, (m: PipelineMetrics) => string][] = [
   ['4.2 issues / questions to the Solution Architect', (m) => (m.questions ? `${m.questions.issues} / ${m.questions.questions}` : '–')],
   ['4.2 questions by need', (m) => dist(m.questions?.neededBy)],
   ['4.2 gold: must-raise hit · questions on what the input says', (m) => (m.questions?.gold ? `${m.questions.gold.mustRaiseHit}/${m.questions.gold.mustRaise} · ${m.questions.gold.alreadyInInputAsked}` : 'no gold')],
-  ['AC covered after step 4 (covered · partial · mapped)', (m) => (m.coverageStep4 ? `${pct(m.coverageStep4.coveredShare)} · ${m.coverageStep4.partial} · ${pct(m.coverageStep4.mappedShare)}` : '–')],
-  ['AC covered, final revision (covered · partial · mapped)', (m) => (m.coverageFinal ? `${pct(m.coverageFinal.coveredShare)} · ${m.coverageFinal.partial} · ${pct(m.coverageFinal.mappedShare)}` : '–')],
+  ['Acceptance criteria after step 4: covered · partial · mapped', (m) => coverage(m.coverageStep4?.criteria)],
+  ['Acceptance criteria, final revision: covered · partial · mapped', (m) => coverage(m.coverageFinal?.criteria)],
+  ['Requirements, final revision: covered · partial · system-wide · mapped', (m) => coverage(m.coverageFinal?.requirements, true)],
   ['Components (+ external systems) · responsibilities', (m) => (m.model ? `${m.model.components} (+${m.model.externalSystems}) · ${m.model.responsibilities}` : '–')],
   ['Relationships · without source requirement', (m) => (m.model ? `${m.model.relationships} · ${m.model.unsupportedRelationships} (${pct(m.model.unsupportedShare)})` : '–')],
   ['Relationship basis', (m) => dist(m.model?.relationshipBasis)],

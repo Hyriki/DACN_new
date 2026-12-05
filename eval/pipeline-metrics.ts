@@ -84,15 +84,29 @@ export function questionMetrics(clarify: Json | null, gold: ClarifyGold | null =
   };
 }
 
-/** Acceptance-criterion coverage of a mapping: covered, partial, and mapped to at least one component. */
+/**
+ * Coverage of a mapping, for acceptance criteria and for whole requirements (the cases without criteria):
+ * covered, partial, system-wide, and mapped to at least one component, over the targets of the input.
+ */
 export function coverageMetrics(mapping: Json | null, input: Json | null) {
   if (!mapping) return null;
-  const targets = requirementMetrics(input)?.acceptanceCriteria ?? 0;
-  const ac = list(mapping.mappings).filter((m) => m.target && m.target.criterionIndex !== null && m.target.criterionIndex !== undefined);
-  const covered = ac.filter((m) => m.status === 'covered').length;
-  const partial = ac.filter((m) => m.status === 'partial').length;
-  const mapped = ac.filter((m) => strings(m.componentIds).length > 0).length;
-  return { targets, covered, partial, mapped, coveredShare: share(covered, targets), mappedShare: share(mapped, targets) };
+  const r = requirementMetrics(input);
+  const isCriterion = (m: Json) => m.target && m.target.criterionIndex !== null && m.target.criterionIndex !== undefined;
+  const of = (records: Json[], targets: number) => {
+    const covered = records.filter((m) => m.status === 'covered').length;
+    const mapped = records.filter((m) => strings(m.componentIds).length > 0).length;
+    return {
+      targets, covered, mapped,
+      partial: records.filter((m) => m.status === 'partial').length,
+      systemWide: records.filter((m) => m.status === 'system_wide').length,
+      coveredShare: share(covered, targets), mappedShare: share(mapped, targets),
+    };
+  };
+  const records = list(mapping.mappings);
+  return {
+    criteria: of(records.filter(isCriterion), r?.acceptanceCriteria ?? 0),
+    requirements: of(records.filter((m) => m.target && !isCriterion(m)), r ? r.fr + r.nfr + r.constraints : 0),
+  };
 }
 
 export function modelMetrics(model: Json | null) {
