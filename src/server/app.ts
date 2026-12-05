@@ -2,8 +2,15 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Hono, type Context } from 'hono';
 import { prepareCase, checkInput, writeCase, type AddCaseResult } from '../pipeline/add-case.js';
+import {
+  computeDeployment, decideDeployment, DeploymentBadRequest, type DeploymentDeps, DeploymentLlmFailed, DeploymentRefused, deploymentStatus, deploymentSvg,
+  editPlacement, reviewFact,
+} from '../pipeline/deployment-run.js';
 import { reviewRun } from '../pipeline/review-run.js';
 import { answerStyleCards, computeStyle, decideStyle, StyleProfileRefused, styleStatus } from '../pipeline/style-run.js';
+import {
+  computeIntegration, decideIntegration, IntegrationBadRequest, IntegrationRefused, integrationStatus, resolveFinding, systemDiagram,
+} from '../pipeline/integration-run.js';
 import { LlmReviewBlocked, LlmReviewUnavailable, runLlmReview, type LlmReviewArtifact } from '../pipeline/llm-review.js';
 import {
   checkPartition, confirmPartition, QuantumBadRequest, QuantumLlmFailed, QuantumRefused, quantumStatus, recordRound, runCount, runPartitions,
@@ -17,7 +24,9 @@ import { csrfGuard, requireUser } from './guard.js';
 import { BusyError, type JobRunner, type JobSpec, type ActiveJob } from './jobs.js';
 import { LoginLimiter } from './rate-limit.js';
 import {
-  AnswersLimits, bodySizeGuard, InFlight, LlmReviewRequest, parseBody, QuantumCallRequest, QuantumGuardRequest, QuantumNextRoundRequest,
+  AnswersLimits, bodySizeGuard, InFlight, IntegrationComputeRequest, IntegrationDecisionRequest, IntegrationResolutionRequest,
+  LlmReviewRequest, parseBody, QuantumCallRequest, QuantumGuardRequest, QuantumNextRoundRequest, DeploymentComputeRequest,
+  DeploymentDecisionRequest, DeploymentFactRequest, DeploymentPlacementRequest,
   QuantumRoundRequest, QuantumSelectionRequest, ReviewLimits, StyleAnswersLimits, StyleDecisionLimits, StyleRequest,
 } from './input-guard.js';
 import { createRunView } from './run-view.js';
@@ -77,6 +86,8 @@ export interface AppOptions extends AuthOptions {
   runLlmReview?: (input: { root: string; run: ReturnType<typeof runOf>; revision: number; maxIterations?: number }) => Promise<LlmReviewArtifact>;
   /** Test seam for the two LLM calls of stage 4.5 (default: steps/11-quantum/step.ts). */
   quantumDeps?: Partial<QuantumDeps>;
+  /** Test seam for stage 4.8: the facts call and the build (default: steps/14-deployment/step.ts). */
+  deploymentDeps?: Partial<DeploymentDeps>;
   /** Minimum gap between two model calls (4.4 review, 4.5 partitions or count) started by one user; default 5 s. */
   reviewGapMs?: number;
 }
@@ -443,6 +454,126 @@ export function createApp(root: string, jobs: JobRunner, store: RunStore, users:
     if (!limits.ok) return limits.response;
     const result = await decideStyle(run, await c.req.json().catch(() => null));
     return c.json(result, result.ok ? 201 : 422);
+  }));
+
+  // Stage 4.7: integration of the accepted revision (code only, no LLM). A refusal (no accepted revision, no
+  // CURRENT 4.5 selection, nothing computed yet, a STALE result, blocking findings or open warnings at approval)
+  // is 409 with the reason; a body that does not fit, or names a finding that does not exist, is 400.
+  const integrationRoute = (handler: (run: ReturnType<typeof runOf>, c: Context<AppEnv>) => Promise<Response>) =>
+    async (c: Context<AppEnv>) => {
+      const run = runOf(c);
+      if (!(await view.exists(run))) return c.json({ error: 'run not found' }, 404);
+      if ((await view.state(run)) === 'running') return c.json({ error: 'run is still running' }, 409);
+      try {
+        return await handler(run, c);
+      } catch (error) {
+        if (error instanceof IntegrationRefused) return c.json({ error: error.message }, 409);
+        if (error instanceof IntegrationBadRequest) return c.json({ error: error.message }, 400);
+        throw error;
+      }
+    };
+
+  app.get('/api/cases/:case/runs/:run/integration', async (c) => {
+    const run = runOf(c);
+    if (!(await view.exists(run))) return c.json({ error: 'run not found' }, 404);
+    return c.json(await integrationStatus(run));
+  });
+
+  app.get('/api/cases/:case/runs/:run/integration/system.svg', async (c) => {
+    const svg = await systemDiagram(runOf(c), 'svg');
+    if (svg === null) return c.text('no system diagram', 404);
+    return c.body(svg, 200, { 'Content-Type': 'image/svg+xml; charset=utf-8', 'Cache-Control': 'no-store' });
+  });
+
+  app.get('/api/cases/:case/runs/:run/integration/system.puml', async (c) => {
+    const puml = await systemDiagram(runOf(c), 'puml');
+    return puml === null ? c.text('no system diagram', 404) : c.text(puml);
+  });
+
+  app.post('/api/cases/:case/runs/:run/integration', integrationRoute(async (run, c) => {
+    const body = await parseBody(c, IntegrationComputeRequest);
+    if (!body.ok) return body.response;
+    return c.json(await computeIntegration(run), 201);
+  }));
+
+  app.post('/api/cases/:case/runs/:run/integration/resolutions', integrationRoute(async (run, c) => {
+    const body = await parseBody(c, IntegrationResolutionRequest);
+    if (!body.ok) return body.response;
+    return c.json(await resolveFinding(run, body.data), 201);
+  }));
+
+  app.post('/api/cases/:case/runs/:run/integration/decision', integrationRoute(async (run, c) => {
+    const body = await parseBody(c, IntegrationDecisionRequest);
+    if (!body.ok) return body.response;
+    return c.json(await decideIntegration(run, body.data), 201);
+  }));
+
+  // Stage 4.8: the deployment model on the accepted revision (pipeline/deployment-run.ts). A refusal (no accepted
+  // revision, no 4.7 output, nothing computed, STALE model) is 409 with the reason; a body naming things that do not
+  // exist is 400; a provider that gives no usable answer is 502 and nothing is recorded.
+  const deploymentRoute = (handler: (run: ReturnType<typeof runOf>, c: Context<AppEnv>) => Promise<Response>) =>
+    async (c: Context<AppEnv>) => {
+      const run = runOf(c);
+      if (!(await view.exists(run))) return c.json({ error: 'run not found' }, 404);
+      if ((await view.state(run)) === 'running') return c.json({ error: 'run is still running' }, 409);
+      try {
+        return await handler(run, c);
+      } catch (error) {
+        if (error instanceof DeploymentRefused) return c.json({ error: error.message }, 409);
+        if (error instanceof DeploymentBadRequest) return c.json({ error: error.message }, 400);
+        if (error instanceof DeploymentLlmFailed) return c.json({ error: error.message, findings: error.findings }, 502);
+        throw error;
+      }
+    };
+
+  app.get('/api/cases/:case/runs/:run/deployment', async (c) => {
+    const run = runOf(c);
+    if (!(await view.exists(run))) return c.json({ error: 'run not found' }, 404);
+    return c.json(await deploymentStatus(run));
+  });
+
+  app.get('/api/cases/:case/runs/:run/deployment.svg', async (c) => {
+    const svg = await deploymentSvg(runOf(c));
+    if (svg === null) return c.text('no deployment diagram', 404);
+    return c.body(svg, 200, { 'Content-Type': 'image/svg+xml; charset=utf-8', 'Cache-Control': 'no-store' });
+  });
+
+  // The facts call runs in-process like the 4.4 review and the 4.5 calls: one model call at a time over the server.
+  app.post('/api/cases/:case/runs/:run/deployment', deploymentRoute(async (run, c) => {
+    const body = await parseBody(c, DeploymentComputeRequest);
+    if (!body.ok) return body.response;
+    const key = `${run.caseName}/${run.runId}/deployment`;
+    const refused = reviews.begin(key, c.get('user').id, 'deployment model call');
+    if (refused) return c.json({ error: refused.error }, refused.status);
+    try {
+      const useCache = (await run.summary())?.useCache !== false;
+      return c.json(await computeDeployment(run, { useCache, deps: auth.deploymentDeps }), 201);
+    } catch (error) {
+      if (error instanceof DeploymentRefused || error instanceof DeploymentBadRequest || error instanceof DeploymentLlmFailed) throw error;
+      console.error(error);
+      const message = error instanceof Error && error.message ? error.message : 'unknown error';
+      return c.json({ error: `The model call could not be completed: ${message}`, status: 'UNAVAILABLE' }, 503);
+    } finally {
+      reviews.end(key);
+    }
+  }));
+
+  app.post('/api/cases/:case/runs/:run/deployment/placement', deploymentRoute(async (run, c) => {
+    const body = await parseBody(c, DeploymentPlacementRequest);
+    if (!body.ok) return body.response;
+    return c.json(await editPlacement(run, body.data, { deps: auth.deploymentDeps }), 201);
+  }));
+
+  app.post('/api/cases/:case/runs/:run/deployment/facts', deploymentRoute(async (run, c) => {
+    const body = await parseBody(c, DeploymentFactRequest);
+    if (!body.ok) return body.response;
+    return c.json(await reviewFact(run, body.data, { deps: auth.deploymentDeps }), 201);
+  }));
+
+  app.post('/api/cases/:case/runs/:run/deployment/decision', deploymentRoute(async (run, c) => {
+    const body = await parseBody(c, DeploymentDecisionRequest);
+    if (!body.ok) return body.response;
+    return c.json(await decideDeployment(run, body.data), 201);
   }));
 
   app.onError((error, c) => {

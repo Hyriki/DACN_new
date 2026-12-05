@@ -1,11 +1,13 @@
 import { readFileSync, rmSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { LlmReviewArtifact } from '../pipeline/llm-review.js';
+import type { DeploymentDeps } from '../pipeline/deployment-run.js';
 import type { QuantumDeps } from '../pipeline/quantum-run.js';
+import { buildDeployment } from '../steps/14-deployment/step.js';
 import { runOf } from '../store/run-store.js';
 import { testServer } from './test-kit.js';
 
-// Stage 4.4/4.5/4.6 routes: the guarded model review, the quantum rounds and the style stage.
+// Stage 4.4/4.5/4.6/4.7/4.8 routes: the guarded model review, the quantum rounds, the style stage, the integration and the deployment stage.
 
 const gold = (name: string) => JSON.parse(readFileSync(new URL(`../../cases/clinic/gold/${name}.json`, import.meta.url), 'utf8'));
 const input = JSON.parse(readFileSync(new URL('../../cases/clinic/input.json', import.meta.url), 'utf8'));
@@ -320,5 +322,133 @@ describe('style routes (stage 4.6)', () => {
     const approved = await call(`${RUN}/style/decision`, { body: { decision: 'HUMAN_APPROVED', l1: status.recommendation.bundles[0].l1, comment: 'ok' } });
     expect(approved.status).toBe(201);
     expect((await approved.json() as any).status.decisions).toHaveLength(1);
+  });
+});
+
+describe('integration routes (stage 4.7)', () => {
+  const WHO = { actor: 'reviewer', rationale: 'Checked.' };
+  const groups = [['C1'], ['C2', 'C3']];
+
+  it('computes on a confirmed 4.5 selection, takes resolutions and refuses bad bodies and early decisions', async () => {
+    await start();
+    expect(await (await call(`${RUN}/integration`)).json()).toMatchObject({ revision: 0, accepted: false, output: null });
+    expect((await call(`${RUN}/integration/system.svg`)).status).toBe(404);
+    expect((await call(`${RUN}/integration`, { body: {} })).status).toBe(409);
+    await call(`${RUN}/reviews`, { body: { revision: 0, decision: 'accept', comment: 'ok' } });
+    const noSelection = await call(`${RUN}/integration`, { body: {} });
+    expect(noSelection.status).toBe(409);
+    expect(await noSelection.json()).toMatchObject({ error: expect.stringContaining('no confirmed quantum selection') });
+    expect((await call(`${RUN}/integration/resolutions`, { body: { findingId: 'F1', resolution: 'resolved_by_change' } })).status).toBe(409);
+
+    await call(`${RUN}/quantum/rounds`, { body: { ...WHO, keepShared: { D1: true, D2: true } } });
+    await call(`${RUN}/quantum/guard`, { body: { groups } });
+    expect((await call(`${RUN}/quantum/selection`, { body: { groups, ...WHO } })).status).toBe(201);
+
+    expect((await call(`${RUN}/integration`, { body: { extra: 1 } })).status).toBe(400);
+    const computed = await call(`${RUN}/integration`, { body: {} });
+    expect(computed.status).toBe(201);
+    const status = await computed.json() as any;
+    expect(status).toMatchObject({ stale: false, output: { quanta: [{ id: 'Q1' }, { id: 'Q2' }], connectors: [{ id: 'X1', kind: 'call' }, { id: 'X2' }] } });
+    expect((await (await call(`${RUN}/integration`)).json() as any).output.connectors).toHaveLength(2);
+    const puml = await call(`${RUN}/integration/system.puml`);
+    expect(puml.status).toBe(200);
+    expect(await puml.text()).toContain('Q1 --> Q2 : X1 call');
+
+    for (const body of [{}, { findingId: 'F1' }, { findingId: 'F1', resolution: 'maybe' }, { findingId: 'F1', resolution: 'resolved_by_change', x: 1 },
+      { findingId: 'F1', resolution: 'accepted_outstanding', comment: 'x'.repeat(4001) }]) {
+      expect((await call(`${RUN}/integration/resolutions`, { body })).status, JSON.stringify(body)).toBe(400);
+    }
+    expect((await call(`${RUN}/integration/resolutions`, { body: { findingId: 'F99', resolution: 'resolved_by_change' } })).status).toBe(400);
+    expect((await call(`${RUN}/integration/resolutions`, { body: { findingId: 'F1', resolution: 'accepted_outstanding' } })).status).toBe(400);
+
+    for (const body of [{}, { decision: 'MAYBE' }, { decision: 'HUMAN_APPROVED', l1: 'layered' }]) {
+      expect((await call(`${RUN}/integration/decision`, { body })).status, JSON.stringify(body)).toBe(400);
+    }
+    const early = await call(`${RUN}/integration/decision`, { body: { decision: 'HUMAN_APPROVED', comment: 'ok' } });
+    expect(early.status).toBe(409);
+    expect(await early.json()).toMatchObject({ error: expect.stringContaining('Resolve or keep as outstanding') });
+
+    for (const f of status.findings.filter((x: { severity: string }) => x.severity === 'warning')) {
+      expect((await call(`${RUN}/integration/resolutions`, { body: { findingId: f.id, resolution: 'accepted_outstanding', comment: 'Known.' } })).status).toBe(201);
+    }
+    const approved = await call(`${RUN}/integration/decision`, { body: { decision: 'HUMAN_APPROVED', comment: 'Provisional.' } });
+    expect(approved.status).toBe(201);
+    expect((await approved.json() as any).decisions).toMatchObject([{ id: 'D1', provisional: true, current: true }]);
+  });
+});
+
+describe('deployment routes (stage 4.8)', () => {
+  const INTEGRATION = {
+    quanta: [
+      { id: 'Q1', componentIds: ['C1'], name: 'Quản lý lịch hẹn', style: 'unknown', distribution: 'unknown' },
+      { id: 'Q2', componentIds: ['C2', 'C3'], name: 'Truy cập', style: 'unknown', distribution: 'unknown' },
+    ],
+    connectors: [{ id: 'X1', fromQuantum: 'Q2', toQuantum: 'Q1', communication: 'unknown', kind: 'call', relationshipIds: ['REL3'], storeIds: [], sourceRequirementIds: [] }],
+  };
+  const FACT = { id: 'F1', requirementId: 'R5', kind: 'location', appliesTo: 'system', statement: 'Chạy local.', basis: 'explicit', review: 'proposed' } as const;
+
+  /** A fake facts call (`mode` switches to a provider failure or a crash) and a build that does not run PlantUML. */
+  function fakeDeps() {
+    const state = { mode: 'ok' as 'ok' | 'fail' | 'throw', useCache: [] as (boolean | undefined)[] };
+    const deps: Partial<DeploymentDeps> = {
+      extractFacts: async (_input, options) => {
+        state.useCache.push(options.useCache);
+        if (state.mode === 'throw') throw new Error('LLM_API_KEY is not set');
+        if (state.mode === 'fail') return { facts: [], usage: null, findings: [{ ruleId: 'LLM-HTTP-ERROR', severity: 'blocking', path: '', message: 'HTTP 429' }] };
+        return { facts: [{ ...FACT }], findings: [], usage: null };
+      },
+      buildDeployment: async (input, facts, edits, options) => ({ ...(await buildDeployment(input, facts, edits, { ...options, draw: false })), svg: '<svg id="deployment"/>' }),
+    };
+    return { deps, state };
+  }
+
+  it('refuses before the revision is accepted and before 4.7 exists; then computes, edits, reviews and decides', async () => {
+    const { deps, state } = fakeDeps();
+    const run = await start({ deploymentDeps: deps });
+    expect(await (await call(`${RUN}/deployment`)).json()).toMatchObject({ revision: 0, accepted: false, model: null });
+    expect((await call(`${RUN}/deployment`, { body: {} })).status).toBe(409);
+    expect((await call(`${RUN}/reviews`, { body: { revision: 0, decision: 'accept', comment: 'ok' } })).status).toBe(201);
+    const noIntegration = await call(`${RUN}/deployment`, { body: {} });
+    expect(noIntegration.status).toBe(409);
+    expect(await noIntegration.json()).toMatchObject({ error: expect.stringContaining('Stage 4.7 has not been computed') });
+    await run.writeJson('13-integration/rev-0/output.json', INTEGRATION);
+
+    expect((await call(`${RUN}/deployment`, { body: { x: 1 } })).status).toBe(400);
+    expect((await call(`${RUN}/deployment/placement`, { body: { artifactId: 'A1', nodeId: 'N1' } })).status).toBe(409);
+    state.mode = 'fail';
+    const failed = await call(`${RUN}/deployment`, { body: {} });
+    expect(failed.status).toBe(502);
+    expect(await failed.json()).toMatchObject({ error: expect.stringContaining('HTTP 429'), findings: [expect.objectContaining({ ruleId: 'LLM-HTTP-ERROR' })] });
+    state.mode = 'throw';
+    const crashed = await call(`${RUN}/deployment`, { body: {} });
+    expect(crashed.status).toBe(503);
+    expect(await crashed.json()).toMatchObject({ status: 'UNAVAILABLE', error: expect.stringContaining('LLM_API_KEY') });
+    state.mode = 'ok';
+    const computed = await call(`${RUN}/deployment`, { body: {} });
+    expect(computed.status).toBe(201);
+    expect(state.useCache.at(-1)).toBe(false);
+    expect(await computed.json()).toMatchObject({ model: { environment: { kind: 'local' }, nodes: [{ id: 'N1' }] }, hasSvg: true });
+    const svg = await call(`${RUN}/deployment.svg`);
+    expect(svg.headers.get('content-type')).toContain('image/svg+xml');
+    expect(await svg.text()).toBe('<svg id="deployment"/>');
+
+    for (const body of [{}, { artifactId: 'A1' }, { artifactId: 'A1', nodeId: 'N1', extra: 1 }, { nodeId: 'N1', kind: 'mainframe' }]) {
+      expect((await call(`${RUN}/deployment/placement`, { body })).status, JSON.stringify(body)).toBe(400);
+    }
+    expect((await call(`${RUN}/deployment/placement`, { body: { artifactId: 'A9', nodeId: 'N1' } })).status).toBe(400);
+    const moved = await call(`${RUN}/deployment/placement`, { body: { artifactId: 'A1', newNode: { name: 'Booking host', kind: 'physical_host' } } });
+    expect(moved.status).toBe(201);
+    expect((await moved.json() as any).model.paths[0].connectorIds).toEqual(['X1']);
+
+    expect((await call(`${RUN}/deployment/facts`, { body: { factId: 'F1', action: 'maybe' } })).status).toBe(400);
+    expect((await call(`${RUN}/deployment/facts`, { body: { factId: 'F7', action: 'accept' } })).status).toBe(400);
+    const accepted = await call(`${RUN}/deployment/facts`, { body: { factId: 'F1', action: 'accept' } });
+    expect((await accepted.json() as any).facts[0].review).toBe('accepted');
+
+    expect((await call(`${RUN}/deployment/decision`, { body: { decision: 'HUMAN_REJECTED' } })).status).toBe(400);
+    expect((await call(`${RUN}/deployment/decision`, { body: { decision: 'HUMAN_APPROVED', comment: 'x'.repeat(4001) } })).status).toBe(400);
+    const approved = await call(`${RUN}/deployment/decision`, { body: { decision: 'HUMAN_APPROVED', comment: 'ok' } });
+    expect(approved.status).toBe(201);
+    expect((await approved.json() as any).decisions).toEqual([expect.objectContaining({ id: 'D1', decision: 'HUMAN_APPROVED', current: true })]);
   });
 });

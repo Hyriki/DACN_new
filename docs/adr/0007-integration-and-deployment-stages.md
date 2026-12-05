@@ -1,0 +1,19 @@
+# ADR 0007: Stages 4.7 (integration) and 4.8 (deployment)
+
+Status: Accepted · Date: 2026-12-05
+
+## Context
+
+The report has no text for 4.6–4.9; only Table 4.1, §3.3, PFR-07/08/10 and PQR-01/02 bind 4.7 and 4.8. The project author decided (2026-12-05) to build both before the deadline, on the design of `reports/Đề xuất integration và deployment.md` (research notes in `research_notes/`), and to demo them on clinic with C4 in a quantum of its own. Empirical work on LLMs for architecture shows plausible output that misses constraints (Sahu et al. 2026; Zhou et al., TOSEM 2025) and IaC that is syntactically valid but off-intent (Nekrasov et al. 2025), while every check these stages need is decidable on the run's structured data.
+
+## Decision
+
+1. **4.7 is code only** (`src/steps/13-integration/`, `pipeline/integration-run.ts`). From the confirmed 4.5 selection, its reviewed problem, the 4.6 decision if any, the accepted model, step 4–6 records and the input it builds `IntegratedQuantum` (style `unknown` unless a 4.6 bundle was approved), `Connector` per quantum pair and kind (communication from the edge mode; consistency `atomic` only when a KEEP_SHARED store is touched; coordination `orchestrated` only when a scenario fans out from one quantum; otherwise `unknown`), `SystemObligation`, `ScenarioCheck` and findings with an ATAM-vocabulary label. Three check families, each from a named source: reflexion (Murphy et al. 1995) between the 4.3 relationships and the reviewed 4.5 edges, and between scenario walkthroughs and connectors; style-feature mismatch (Garlan et al. 1995; Abd-Allah 1996, `knowledge/style-selection/04_compatibility/`) with a suggested bridge as text; quality scenarios (sync chains under a response-time NFR as sensitivity points, connectors under two qualities as trade-off points, unassigned obligations). Only a stale 4.5 selection blocks.
+2. **4.8 follows UML 2.5.1 manifest → deploy** (`src/steps/14-deployment/`, `pipeline/deployment-run.ts`). Stored relations are only manifestation (artifact → components) and deployment (artifact → node); `deployedElement` is always derived. One artifact per quantum, per store group and per external system. **One LLM call** (`deployment-facts`) turns constraints, NFRs, operating conditions, deployment-related step 6 characteristics and the step 1 questions needed `later` into sourced facts (5 fields, no product or protocol the text does not name). Code derives environment, nodes, default placement (one `unknown` node unless a fact or the L2 style asks to separate), communication paths from 4.7 connectors; the reviewer edits placement. Checks: UML well-formedness, PQR-02 consistency (every component deployed exactly once — an invariant, not a result), reflexion between 4.7 connectors and 4.8 paths, data residency, unresolved `must` constraints, provisional marks. Diagram in PlantUML with nested nodes, vocabulary from the Architecture KB deployment profile, rendered by `core/plantuml.ts`.
+3. **Human review as in 4.5/4.6**: per finding resolve or keep outstanding with a comment; approve or reject the revision; decisions append-only and locked to an input digest, so any upstream change makes them STALE. Approving with outstanding items marks the result provisional (PFR-07/08).
+
+## Consequences
+
+- Chapter 4 needs new sections 4.7 and 4.8; until then this ADR records the design. The thesis says "artefacts in ATAM vocabulary for a light review", not "performs ATAM".
+- Metrics: connector traceability, obligation coverage, reflexion counts, findings per rule, fact precision/recall against hand labels, stability over 3 runs, agreement (not accuracy) with the KB reference `deployment.puml`, and a zero-shot baseline scored by the same rules if time allows.
+- 4.7 needs a run whose quanta have connectors: clinic with C4 alone gives Q2 → Q3 sync.

@@ -16,5 +16,7 @@ export { Segments } from './Segments';
 export { Cells, Empty, Sheet, type Cell } from './Sheet';
 export { StackBar, type BarPart } from './StackBar';
 export { Tabs, type Tab } from './Tabs';
+export { cleanSvg } from './svg';
 export { useMore } from './useMore';
+export { usePanZoom } from './usePanZoom';
 export { usePolling } from './usePolling';
