@@ -1,6 +1,6 @@
 import { digestOf } from '../core/digest.js';
-import type {
-  IntegrationDecision, IntegrationFinding, IntegrationInputRaw, IntegrationOutput, Resolution,
+import {
+  DecisionRequest, type IntegrationDecision, type IntegrationFinding, type IntegrationInputRaw, type IntegrationOutput, type Resolution, ResolutionRequest,
 } from '../steps/13-integration/contract.js';
 import { type IntegrationKnowledge, loadIntegrationKnowledge } from '../steps/13-integration/knowledge.js';
 import { currentResolutions, decide, type Refusal, resolve } from '../steps/13-integration/review.js';
@@ -18,6 +18,9 @@ import { currentRevision, isAccepted, list, object, revisionCharacteristics, rev
 // 13-integration/rev-<n>/: input.json, output.json (with inputDigest and computedAt), findings.json,
 // resolutions.json and decisions.json (append-only), proposals/<hash>.json (what each decision was made on).
 // Resolutions and decisions are locked to the input digest: any change upstream makes them STALE.
+
+/** Shapes of the two review requests, for the server's body check. */
+export { DecisionRequest as IntegrationDecisionBody, ResolutionRequest as IntegrationResolutionBody };
 
 /** The request cannot be carried out in the run's present state (HTTP 409). */
 export class IntegrationRefused extends Error {}

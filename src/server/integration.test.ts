@@ -5,7 +5,7 @@ import type { QuantumDeps } from '../pipeline/quantum-run.js';
 import { runOf } from '../store/run-store.js';
 import { testServer } from './test-kit.js';
 
-// Stage 4.4/4.5/4.6 routes: the guarded model review, the quantum rounds and the style stage.
+// Stage 4.4/4.5/4.6/4.7 routes: the guarded model review, the quantum rounds, the style stage and the integration.
 
 const gold = (name: string) => JSON.parse(readFileSync(new URL(`../../cases/clinic/gold/${name}.json`, import.meta.url), 'utf8'));
 const input = JSON.parse(readFileSync(new URL('../../cases/clinic/input.json', import.meta.url), 'utf8'));
@@ -320,5 +320,53 @@ describe('style routes (stage 4.6)', () => {
     const approved = await call(`${RUN}/style/decision`, { body: { decision: 'HUMAN_APPROVED', l1: status.recommendation.bundles[0].l1, comment: 'ok' } });
     expect(approved.status).toBe(201);
     expect((await approved.json() as any).status.decisions).toHaveLength(1);
+  });
+});
+
+describe('integration routes (stage 4.7)', () => {
+  const WHO = { actor: 'reviewer', rationale: 'Checked.' };
+  const groups = [['C1'], ['C2', 'C3']];
+
+  it('computes on a confirmed 4.5 selection, takes resolutions and refuses bad bodies and early decisions', async () => {
+    await start();
+    expect(await (await call(`${RUN}/integration`)).json()).toMatchObject({ revision: 0, accepted: false, output: null });
+    expect((await call(`${RUN}/integration`, { body: {} })).status).toBe(409);
+    await call(`${RUN}/reviews`, { body: { revision: 0, decision: 'accept', comment: 'ok' } });
+    const noSelection = await call(`${RUN}/integration`, { body: {} });
+    expect(noSelection.status).toBe(409);
+    expect(await noSelection.json()).toMatchObject({ error: expect.stringContaining('no confirmed quantum selection') });
+    expect((await call(`${RUN}/integration/resolutions`, { body: { findingId: 'F1', resolution: 'resolved_by_change' } })).status).toBe(409);
+
+    await call(`${RUN}/quantum/rounds`, { body: { ...WHO, keepShared: { D1: true, D2: true } } });
+    await call(`${RUN}/quantum/guard`, { body: { groups } });
+    expect((await call(`${RUN}/quantum/selection`, { body: { groups, ...WHO } })).status).toBe(201);
+
+    expect((await call(`${RUN}/integration`, { body: { extra: 1 } })).status).toBe(400);
+    const computed = await call(`${RUN}/integration`, { body: {} });
+    expect(computed.status).toBe(201);
+    const status = await computed.json() as any;
+    expect(status).toMatchObject({ stale: false, output: { quanta: [{ id: 'Q1' }, { id: 'Q2' }], connectors: [{ id: 'X1', kind: 'call' }, { id: 'X2' }] } });
+    expect((await (await call(`${RUN}/integration`)).json() as any).output.connectors).toHaveLength(2);
+
+    for (const body of [{}, { findingId: 'F1' }, { findingId: 'F1', resolution: 'maybe' }, { findingId: 'F1', resolution: 'resolved_by_change', x: 1 },
+      { findingId: 'F1', resolution: 'accepted_outstanding', comment: 'x'.repeat(4001) }]) {
+      expect((await call(`${RUN}/integration/resolutions`, { body })).status, JSON.stringify(body)).toBe(400);
+    }
+    expect((await call(`${RUN}/integration/resolutions`, { body: { findingId: 'F99', resolution: 'resolved_by_change' } })).status).toBe(400);
+    expect((await call(`${RUN}/integration/resolutions`, { body: { findingId: 'F1', resolution: 'accepted_outstanding' } })).status).toBe(400);
+
+    for (const body of [{}, { decision: 'MAYBE' }, { decision: 'HUMAN_APPROVED', l1: 'layered' }]) {
+      expect((await call(`${RUN}/integration/decision`, { body })).status, JSON.stringify(body)).toBe(400);
+    }
+    const early = await call(`${RUN}/integration/decision`, { body: { decision: 'HUMAN_APPROVED', comment: 'ok' } });
+    expect(early.status).toBe(409);
+    expect(await early.json()).toMatchObject({ error: expect.stringContaining('Resolve or keep as outstanding') });
+
+    for (const f of status.findings.filter((x: { severity: string }) => x.severity === 'warning')) {
+      expect((await call(`${RUN}/integration/resolutions`, { body: { findingId: f.id, resolution: 'accepted_outstanding', comment: 'Known.' } })).status).toBe(201);
+    }
+    const approved = await call(`${RUN}/integration/decision`, { body: { decision: 'HUMAN_APPROVED', comment: 'Provisional.' } });
+    expect(approved.status).toBe(201);
+    expect((await approved.json() as any).decisions).toMatchObject([{ id: 'D1', provisional: true, current: true }]);
   });
 });

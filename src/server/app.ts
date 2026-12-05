@@ -4,6 +4,9 @@ import { Hono, type Context } from 'hono';
 import { prepareCase, checkInput, writeCase, type AddCaseResult } from '../pipeline/add-case.js';
 import { reviewRun } from '../pipeline/review-run.js';
 import { answerStyleCards, computeStyle, decideStyle, StyleProfileRefused, styleStatus } from '../pipeline/style-run.js';
+import {
+  computeIntegration, decideIntegration, IntegrationBadRequest, IntegrationRefused, integrationStatus, resolveFinding,
+} from '../pipeline/integration-run.js';
 import { LlmReviewBlocked, LlmReviewUnavailable, runLlmReview, type LlmReviewArtifact } from '../pipeline/llm-review.js';
 import {
   checkPartition, confirmPartition, QuantumBadRequest, QuantumLlmFailed, QuantumRefused, quantumStatus, recordRound, runCount, runPartitions,
@@ -17,7 +20,8 @@ import { csrfGuard, requireUser } from './guard.js';
 import { BusyError, type JobRunner, type JobSpec, type ActiveJob } from './jobs.js';
 import { LoginLimiter } from './rate-limit.js';
 import {
-  AnswersLimits, bodySizeGuard, InFlight, LlmReviewRequest, parseBody, QuantumCallRequest, QuantumGuardRequest, QuantumNextRoundRequest,
+  AnswersLimits, bodySizeGuard, InFlight, IntegrationComputeRequest, IntegrationDecisionRequest, IntegrationResolutionRequest, LlmReviewRequest,
+  parseBody, QuantumCallRequest, QuantumGuardRequest, QuantumNextRoundRequest,
   QuantumRoundRequest, QuantumSelectionRequest, ReviewLimits, StyleAnswersLimits, StyleDecisionLimits, StyleRequest,
 } from './input-guard.js';
 import { createRunView } from './run-view.js';
@@ -443,6 +447,47 @@ export function createApp(root: string, jobs: JobRunner, store: RunStore, users:
     if (!limits.ok) return limits.response;
     const result = await decideStyle(run, await c.req.json().catch(() => null));
     return c.json(result, result.ok ? 201 : 422);
+  }));
+
+  // Stage 4.7: integration of the accepted revision (code only, no LLM). A refusal (no accepted revision, no
+  // CURRENT 4.5 selection, nothing computed yet, a STALE result, blocking findings or open warnings at approval)
+  // is 409 with the reason; a body that does not fit, or names a finding that does not exist, is 400.
+  const integrationRoute = (handler: (run: ReturnType<typeof runOf>, c: Context<AppEnv>) => Promise<Response>) =>
+    async (c: Context<AppEnv>) => {
+      const run = runOf(c);
+      if (!(await view.exists(run))) return c.json({ error: 'run not found' }, 404);
+      if ((await view.state(run)) === 'running') return c.json({ error: 'run is still running' }, 409);
+      try {
+        return await handler(run, c);
+      } catch (error) {
+        if (error instanceof IntegrationRefused) return c.json({ error: error.message }, 409);
+        if (error instanceof IntegrationBadRequest) return c.json({ error: error.message }, 400);
+        throw error;
+      }
+    };
+
+  app.get('/api/cases/:case/runs/:run/integration', async (c) => {
+    const run = runOf(c);
+    if (!(await view.exists(run))) return c.json({ error: 'run not found' }, 404);
+    return c.json(await integrationStatus(run));
+  });
+
+  app.post('/api/cases/:case/runs/:run/integration', integrationRoute(async (run, c) => {
+    const body = await parseBody(c, IntegrationComputeRequest);
+    if (!body.ok) return body.response;
+    return c.json(await computeIntegration(run), 201);
+  }));
+
+  app.post('/api/cases/:case/runs/:run/integration/resolutions', integrationRoute(async (run, c) => {
+    const body = await parseBody(c, IntegrationResolutionRequest);
+    if (!body.ok) return body.response;
+    return c.json(await resolveFinding(run, body.data), 201);
+  }));
+
+  app.post('/api/cases/:case/runs/:run/integration/decision', integrationRoute(async (run, c) => {
+    const body = await parseBody(c, IntegrationDecisionRequest);
+    if (!body.ok) return body.response;
+    return c.json(await decideIntegration(run, body.data), 201);
   }));
 
   app.onError((error, c) => {

@@ -2,6 +2,7 @@ import type { Context, MiddlewareHandler } from 'hono';
 import { z } from 'zod';
 import { MAX_REVIEW_ITERATIONS } from '../pipeline/llm-review.js';
 import { MAX_FEEDBACK_CHARS, RoundReview } from '../pipeline/quantum-run.js';
+import { IntegrationDecisionBody, IntegrationResolutionBody } from '../pipeline/integration-run.js';
 
 // Shapes and limits of the request bodies the API accepts. A body that does not fit is answered
 // with 400 (or 413 when too large) and the field it fails on, before a route reads or writes anything.
@@ -40,6 +41,11 @@ export const StyleAnswersLimits = z.object({ answers: z.array(z.unknown()).max(M
 export const StyleDecisionLimits = z.object({
   comment: z.unknown().optional().refine((v) => typeof v !== 'string' || v.length <= MAX_COMMENT_CHARS, `comment is longer than ${MAX_COMMENT_CHARS} characters`),
 });
+
+/** Stage 4.7: computing takes nothing from the body; a resolution and a decision are checked whole (ids against the result by the pipeline). */
+export const IntegrationComputeRequest = z.strictObject({});
+export const IntegrationResolutionRequest = IntegrationResolutionBody.extend({ comment: z.string().max(MAX_COMMENT_CHARS).default('') });
+export const IntegrationDecisionRequest = IntegrationDecisionBody.extend({ comment: z.string().max(MAX_COMMENT_CHARS).default('') });
 
 /** Only the size limits; the shape of a review is checked by step 9, which records refused submissions. */
 export const ReviewLimits = z.object({
