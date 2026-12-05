@@ -81,7 +81,7 @@ describe.skipIf(!reachable)('openPool on PostgreSQL', () => {
       PgUserStore.open(url, schema), PgUserStore.open(url, schema),
     ]);
     try {
-      const [first, second] = stores as [PgRunStore, PgRunStore];
+      const [first, second] = stores;
       await first.ensureRun('clinic', 'r1');
       expect(await second.hasRun('clinic', 'r1')).toBe(true);
     } finally {
