@@ -1,4 +1,4 @@
-import type { QuantumStatus, RunDetail } from '../api/types';
+import type { DeploymentStatus, IntegrationStatus, QuantumStatus, RunDetail } from '../api/types';
 import { quantumProgress } from './quantum';
 import { QUANTUM_SUBSTEPS, REFINEMENT_SUBSTEPS, STAGES } from './stages';
 import { revisionsOf, type StepStatus } from './status';
@@ -42,8 +42,15 @@ export interface TrackModel {
   released: number;
 }
 
-/** `quantum`: GET .../quantum of the run (stage 4.5 rounds and selection), which the run detail does not carry. */
-export function buildTrack(detail: RunDetail | null, view: ViewId, totalReq: number | null, quantum: QuantumStatus | null = null): TrackModel {
+/** What the run detail does not carry: GET .../quantum (4.5 rounds and selection), .../integration (4.7) and .../deployment (4.8). */
+export interface StageStatuses {
+  quantum?: QuantumStatus | null;
+  integration?: IntegrationStatus | null;
+  deployment?: DeploymentStatus | null;
+}
+
+export function buildTrack(detail: RunDetail | null, view: ViewId, totalReq: number | null, statuses: StageStatuses = {}): TrackModel {
+  const quantum = statuses.quantum ?? null;
   const quantumFocus = view === 'stage-4.5' || QUANTUM_SUBSTEPS.some((step) => step.view === view);
   const refinementFocus = view === 'stage-4.4' || REFINEMENT_SUBSTEPS.some((step) => step.view === view);
   const inFocus = quantumFocus ? '4.5' : refinementFocus ? '4.4' : STAGES.find((s) => s.steps.some((k) => viewOfStep(k) === view))?.sec ?? (view === 'new' ? '4.2' : runStage(detail));
@@ -62,7 +69,7 @@ export function buildTrack(detail: RunDetail | null, view: ViewId, totalReq: num
       // Two stations right of the middle: the full name would run into the legend on the right.
       bracket = { from, to: stations.length - 1, label: `STAGE 4.5 · ${stage.short.toUpperCase()}`, preview: !stage.released };
     }
-    else if (stage.integrated) stations.push(integratedStation(stage, detail, view, quantum));
+    else if (stage.integrated) stations.push(integratedStation(stage, detail, view, statuses));
     else if (!stage.released) stations.push(lockedStation(stage, view));
     else if (stage.sec !== inFocus) stations.push(foldedStation(stage, detail));
     else {
@@ -71,6 +78,11 @@ export function buildTrack(detail: RunDetail | null, view: ViewId, totalReq: num
       bracket = { from, to: stations.length - 1, label: `STAGE ${stage.sec} · ${stage.name.toUpperCase()}` };
     }
   }
+
+  // A folded stage that is not released and is on screen (4.6, 4.7, 4.8): the bracket names it, over its one station.
+  const shown = STAGES.find((stage) => !stage.released && `stage-${stage.sec}` === view);
+  const at = shown ? stations.findIndex((s) => s.id === view) : -1;
+  if (shown && at >= 0) bracket = { from: at, to: at, label: `STAGE ${shown.sec} · ${shown.short.toUpperCase()}`, preview: true };
 
   const reachedStatuses: StationStatus[] = ['done', 'running', 'waiting', 'failed'];
   return {

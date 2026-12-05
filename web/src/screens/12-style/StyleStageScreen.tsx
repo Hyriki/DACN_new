@@ -16,9 +16,9 @@ import { useStyle } from './useStyle';
 // Code only on the server (src/pipeline/style-run.ts); nothing here calls an LLM.
 
 /** `quantum`: GET .../quantum, held by app/RunScreen.tsx for the track and the 4.5 screen. */
-export function StyleStageScreen({ quantum }: { quantum: QuantumStatus | null }) {
+export function StyleStageScreen({ quantum, onChanged }: { quantum: QuantumStatus | null; onChanged?: () => void }) {
   const { detail, go } = useRun();
-  const style = useStyle();
+  const style = useStyle(onChanged);
   const { status } = style;
   const names = useMemo(() => new Map((detail.model?.components ?? []).map((c) => [c.id, c.name])), [detail.model]);
   const rec = status?.recommendation ?? null;

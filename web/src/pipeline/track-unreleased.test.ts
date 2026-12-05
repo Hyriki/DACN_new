@@ -4,7 +4,7 @@ import { buildTrack } from './track';
 import { built, detail } from './track.fixtures';
 import { resolveView } from './views';
 
-// The stages that are not released: 4.4, 4.5, 4.6 and 4.7 as previews, folded or spread into their steps.
+// The stages that are not released: 4.4 to 4.8 as previews, folded or spread into their steps (4.7, 4.8 with their status: later-stages.test.ts).
 
 /** GET .../quantum of revision 1, accepted, with `rounds` (recorded or not) and an optional selection state. */
 const quantumStatus = (rounds: { recorded: boolean; feedback?: string }[], selection: 'CURRENT' | 'STALE' | null = null): QuantumStatus => ({
@@ -45,7 +45,7 @@ describe('buildTrack, unreleased stages', () => {
   it('spreads 4.5 into review and candidates per round, from GET .../quantum', () => {
     const accepted = [{ id: 'REV-1', revision: 1, decision: 'accept' as const, comment: null, reviewedAt: '2026-12-01T00:00:00Z', stopped: 'no_issues', openIssueIds: [] }];
     const reviewed = detail({ ...built, reviews: accepted });
-    const quantum = (status: QuantumStatus | null, view = 'stage-4.5') => buildTrack(reviewed, view as any, 5, status).stations.filter((s) => s.id.startsWith('stage-4.5-'));
+    const quantum = (status: QuantumStatus | null, view = 'stage-4.5') => buildTrack(reviewed, view as any, 5, { quantum: status }).stations.filter((s) => s.id.startsWith('stage-4.5-'));
     expect(quantum(null).map((s) => s.name)).toEqual(['Review', 'Candidates']);
     expect(quantum(null).map((s) => [s.status, s.sub])).toEqual([['available', 'round 1 · review'], ['idle', 'after the review']]);
     expect(resolveView('stage-4.5-candidates', reviewed)).toBe('stage-4.5-candidates');
@@ -57,12 +57,12 @@ describe('buildTrack, unreleased stages', () => {
     // Feedback opens round 2: its review is open again and the candidates wait for it.
     const round2 = quantumStatus([{ recorded: true }, { recorded: false, feedback: 'REL3 is ASYNC' }]);
     expect(quantum(round2).map((s) => [s.status, s.sub])).toEqual([['available', 'round 2 · review'], ['idle', 'after the review']]);
-    const looped = buildTrack(reviewed, 'stage-4.5', 5, round2);
+    const looped = buildTrack(reviewed, 'stage-4.5', 5, { quantum: round2 });
     expect(looped.loop).toEqual({ from: looped.stations.findIndex((s) => s.id === 'stage-4.5-review'), to: looped.stations.findIndex((s) => s.id === 'stage-4.5-candidates'), label: '↻ feedback · round 2' });
     expect(quantum(quantumStatus([{ recorded: true }, { recorded: true }], 'STALE')).map((s) => [s.status, s.sub])).toEqual([['done', 'round 2 recorded'], ['waiting', 'selection stale']]);
 
     // Folded, the stage says where the round is.
-    const folded = (status: QuantumStatus | null) => buildTrack(reviewed, 'result', 5, status).stations.find((s) => s.id === 'stage-4.5');
+    const folded = (status: QuantumStatus | null) => buildTrack(reviewed, 'result', 5, { quantum: status }).stations.find((s) => s.id === 'stage-4.5');
     expect(folded(null)).toMatchObject({ status: 'available', sub: 'review round 1' });
     expect(folded(quantumStatus([{ recorded: true }]))).toMatchObject({ status: 'available', sub: 'round 1 · candidates' });
     expect(folded(round2)).toMatchObject({ sub: 'round 2 · review' });
@@ -91,22 +91,22 @@ describe('buildTrack, unreleased stages', () => {
     const accepted = [{ id: 'REV-1', revision: 1, decision: 'accept' as const, comment: null, reviewedAt: 'x', stopped: 'no_issues', openIssueIds: [] }];
     expect(style(detail({ ...built, reviews: [{ ...accepted[0]!, decision: 'reject' }] }))).toMatchObject({ status: 'failed', sub: 'revise DACN first' });
     expect(style(detail({ ...built, reviews: accepted }))).toMatchObject({ status: 'available', sub: 'group quanta by hand' });
-    const confirmed = buildTrack(detail({ ...built, reviews: accepted }), 'stage-4.6', 5, quantumStatus([{ recorded: true }], 'CURRENT'));
+    const confirmed = buildTrack(detail({ ...built, reviews: accepted }), 'stage-4.6', 5, { quantum: quantumStatus([{ recorded: true }], 'CURRENT') });
     expect(confirmed.stations.find((s) => s.id === 'stage-4.6')).toMatchObject({ sub: 'quanta confirmed · compute' });
-    const stale = buildTrack(detail({ ...built, reviews: accepted }), 'stage-4.6', 5, quantumStatus([{ recorded: true }], 'STALE'));
+    const stale = buildTrack(detail({ ...built, reviews: accepted }), 'stage-4.6', 5, { quantum: quantumStatus([{ recorded: true }], 'STALE') });
     expect(stale.stations.find((s) => s.id === 'stage-4.6')).toMatchObject({ sub: 'group quanta by hand' });
   });
 
-  it('opens 4.7 once the accepted revision has a CURRENT 4.5 selection', () => {
+  it('opens 4.7 once the accepted revision has a CURRENT 4.5 selection, before GET .../integration answers', () => {
     const accepted = [{ id: 'REV-1', revision: 1, decision: 'accept' as const, comment: null, reviewedAt: 'x', stopped: 'no_issues', openIssueIds: [] }];
-    const integration = (status: QuantumStatus | null) => buildTrack(detail({ ...built, reviews: accepted }), 'stage-4.7', 5, status).stations.find((s) => s.id === 'stage-4.7');
+    const integration = (status: QuantumStatus | null) => buildTrack(detail({ ...built, reviews: accepted }), 'stage-4.7', 5, { quantum: status }).stations.find((s) => s.id === 'stage-4.7');
     expect(integration(null)).toMatchObject({ status: 'idle', sub: 'confirm quanta in 4.5 first', selected: true });
     expect(integration(quantumStatus([{ recorded: true }], 'CURRENT'))).toMatchObject({ status: 'available', sub: 'quanta confirmed · integrate' });
     expect(integration(quantumStatus([{ recorded: true }], 'STALE'))).toMatchObject({ status: 'idle' });
     expect(resolveView('stage-4.7', built)).toBe('stage-4.7');
   });
 
-  it('opens 4.8 once the revision is accepted; it still needs a computed 4.7, which its screen reports', () => {
+  it('opens 4.8 once the revision is accepted; before GET .../deployment answers', () => {
     const deployment = (d: RunDetail | null) => buildTrack(d, 'stage-4.8', 5).stations.find((s) => s.id === 'stage-4.8');
     expect(deployment(built)).toMatchObject({ status: 'idle', sub: 'waiting for DACN review', selected: true });
     const review = { id: 'REV-1', revision: 1, comment: null, reviewedAt: 'x', stopped: 'no_issues', openIssueIds: [] };

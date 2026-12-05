@@ -213,6 +213,78 @@ pnpm eval:stability biking2 --runs <run-a>,<run-b>,<run-c>
 It writes a Markdown report and `out/eval/stability/<timestamp>-<case>/summary.json`, and counts only runs that
 called the LLM fresh, so replayed runs cannot inflate stability.
 
+**Whole pipeline, 4.2 → 4.8 (2026-12-05).** Each shipped case ran once with Claude Opus 5.5 (`claude-opus-5-5`, OpenAI-compatible
+endpoint, reasoning `low`): `clinic` with its `answers.json` (one Solution Architect answer), `mama-crm` and `biking2`
+with none, so their models rest on the recommended options as assumptions. Every LLM call was fresh except step 1 of
+`clinic`, replayed from the cache. **The reviewer decisions of 4.4–4.8 were made by a script**
+(`eval/pipeline-carry.ts`), recorded as "evaluation script", not by a Solution Architect: accept the final revision,
+take the 4.5 prefill unchanged and confirm option A, answer every required 4.6 card `fits_naturally` (none was
+required) and approve the top bundle, keep 4.7 warnings outstanding and approve, approve 4.8 without reviewing its
+facts (so every 4.8 approval is provisional). No stage refused. Every relationship has a source requirement. In all
+three cases the 4.5 solver and guard settled on **one quantum** (the LLM proposed up to 2–4; the guard caps a count that
+would cut a SYNC or `unknown`-mode edge), so 4.7 has no connectors and its reflexion check is trivially convergent; 4.6
+still ranks a distributed L1 style first for that single quantum, a result to examine rather than a validated
+recommendation. The three runs took 92 calls, 1.15 M tokens and 29 minutes of LLM time; steps 2–7 are 87 % of the
+tokens.
+
+| | `clinic` | `mama-crm` | `biking2` |
+|---|:---:|:---:|:---:|
+| Run id | `eval-clinic-2026-12-05` | `eval-mama-crm-2026-12-05` | `eval-biking2-2026-12-05` |
+| Requirements FR / NFR / constraints | 2 / 2 / 1 | 19 / 19 / 13 | 9 / 9 / 16 |
+| Acceptance criteria | 10 | 0 | 0 |
+| 4.2 issues / questions to the Solution Architect | 8 / 7 | 11 / 9 | 11 / 9 |
+| 4.2 questions by need | component_modelling 6 · later 1 | component_modelling 8 · later 1 | component_modelling 6 · later 3 |
+| 4.2 gold: must-raise hit · questions on what the input says | 1/1 · 0 | no gold | no gold |
+| Acceptance criteria after step 4: covered · partial · mapped | 60 % · 0 · 60 % | none in input | none in input |
+| Acceptance criteria, final revision: covered · partial · mapped | 60 % · 0 · 60 % | none in input | none in input |
+| Requirements, final revision: covered · partial · system-wide · mapped | 60 % · 0 · 2 · 60 % | 51 % · 0 · 25 · 76 % | 35 % · 0 · 22 · 41 % |
+| Components (+ external systems) · responsibilities | 4 (+0) · 14 | 11 (+2) · 53 | 4 (+2) · 27 |
+| Relationships · without source requirement | 3 · 0 (0 %) | 42 · 0 (0 %) | 2 · 0 (0 %) |
+| Relationship basis | inferred 2 · unknown 1 | inferred 23 · unknown 10 · explicit 9 | explicit 2 |
+| `unknown` share (responsibilities + relationships) | 24 % | 18 % | 24 % |
+| Final revision · loop stop · open issues · open questions | 2 · no_issues · 0 · 7 | 2 · limit · 5 · 9 | 2 · limit · 1 · 10 |
+| Relationship modes | sync 3 | unknown 31 · sync 11 | unknown 2 |
+| Data policies (step 2) | splittable 3 · keep_shared 2 | splittable 18 · keep_shared 9 | splittable 9 · keep_shared 2 |
+| 4.4 Human Review (scripted) | accept rev 2 | accept rev 2 | accept rev 2 |
+| 4.5 components · edges · stores | 4 · 3 · 5 | 11 · 36 · 27 | 4 · 0 · 11 |
+| 4.5 search · feasible · frontier | OPTIMAL · 15 · 1 | OPTIMAL · 678570 · 2 | OPTIMAL · 15 · 1 |
+| 4.5 LLM partitions proposed · valid · agreeing (leader?) | 3 · 3 · 3 (yes) | 3 · 3 · 3 (yes) | 3 · 3 · 3 (yes) |
+| 4.5 LLM count proposals · capped by guard | 1, 2 · 1 | 1, 2, 3 · 2 | 2, 1, 4 · 0 |
+| 4.5 confirmed quanta (option, guard) | 1 (A, PASSED_WITH_WARNINGS) | 1 (A, PASSED_WITH_WARNINGS) | 1 (A, PASSED_WITH_WARNINGS) |
+| 4.6 state · top L1 · required cards | RECOMMENDED · microservices · 0 | RECOMMENDED · event_driven · 0 | RECOMMENDED · microservices · 0 |
+| 4.6 decision (scripted) | HUMAN_APPROVED microservices | HUMAN_APPROVED event_driven | HUMAN_APPROVED microservices |
+| 4.7 connectors | 0 (–) | 0 (–) | 0 (–) |
+| 4.7 findings by family | quality 2 | quality 1 | quality 5 |
+| 4.7 findings by severity | info 2 | info 1 | info 5 |
+| 4.7 reflexion convergent · divergent · absent | 3 · 0 · 0 | 36 · 0 · 0 | 0 · 0 · 0 |
+| 4.7 obligations · placed (assigned or deployment) | 3 · 100 % (assigned 2 · deployment 1) | 32 · 100 % (assigned 28 · deployment 4) | 25 · 100 % (assigned 23 · deployment 2) |
+| 4.7 decision (scripted) | HUMAN_APPROVED | HUMAN_APPROVED | HUMAN_APPROVED |
+| 4.8 facts by kind | 6: load 2 · none 2 · data_residency 1 · location 1 | 33: none 21 · isolation 2 · load 2 · availability 1 · client 1 · data_residency 1 · database_product 1 · location 1 · operating_system 1 · runtime 1 · scaling 1 | 28: none 19 · availability 2 · client 2 · location 2 · load 1 · operating_system 1 · runtime 1 |
+| 4.8 fact basis | explicit 5 · unknown 1 | explicit 31 · inferred 1 · unknown 1 | explicit 24 · unknown 3 · inferred 1 |
+| 4.8 nodes · artifacts · paths | 1 · 2 · 0 | 4 · 5 · 3 | 5 · 6 · 4 |
+| 4.8 node kinds | unknown 1 | external_node 2 · client_device 1 · virtual_machine 1 | client_device 2 · external_node 2 · unknown 1 |
+| 4.8 findings by rule | warning:STEP14-PROVISIONAL 1 | info:STEP14-PATH-WITHOUT-CONNECTOR 3 · warning:STEP14-DATA-LEAVES-ENVIRONMENT 2 · warning:STEP14-CONSTRAINT-UNRESOLVED 1 · warning:STEP14-PROVISIONAL 1 | info:STEP14-PATH-WITHOUT-CONNECTOR 4 · warning:STEP14-PROVISIONAL 2 |
+| 4.8 explicit nodes · explicit deployments | 0 % · 0 % | 100 % · 100 % | 80 % · 67 % |
+| 4.8 decision (scripted) | HUMAN_APPROVED (provisional) | HUMAN_APPROVED (provisional) | HUMAN_APPROVED (provisional) |
+| Stages refused | none | none | none |
+| LLM 4.2: calls · tokens · seconds | 1 (1 replayed) · 6k · 0 s | 1 · 12k · 48 s | 1 · 9k · 37 s |
+| LLM 4.3 (steps 2–7) | 23 · 199k · 321 s | 26 · 536k · 787 s | 25 · 267k · 390 s |
+| LLM 4.5 (partitions, count) | 4 · 19k · 45 s | 4 · 56k · 52 s | 4 · 23k · 38 s |
+| LLM 4.8 (facts) | 1 · 4k · 5 s | 1 · 9k · 15 s | 1 · 7k · 13 s |
+| LLM total | 29 (1 replayed) · 228k · 370 s | 32 · 612k · 902 s | 31 · 305k · 478 s |
+
+Not measured here: seeded-gap recall (not run); question precision (the `clinic` gold only checks that the
+who-may-cancel gap is raised and that the given peak load is not asked again; no case has a per-question label of
+"needs the Solution Architect"); stability (not rerun: one run per case, see the `biking2` numbers above); agreement of
+the 4.8 model with the Architecture KB reference; the advisory LLM review of 4.4 (not run). `mama-crm` and `biking2`
+have no acceptance criteria, so their coverage is given per requirement.
+
+```bash
+pnpm run-case <case> --run <id>                         # 4.2–4.3
+pnpm tsx eval/pipeline-carry.ts <case> <id>              # 4.4–4.8 with scripted decisions (eval/carry.json in the run)
+pnpm tsx eval/pipeline-report.ts [<case>/<id> ...]       # the table above, also out/eval/pipeline/<timestamp>/
+```
+
 The style stage (4.6) is checked against the reference engine of its design (the Python engine behind the style
 report, v0.13) on 60 seeded random quantum profiles of 2–6 quanta, stored with the engine's results in
 `knowledge/style-selection/parity/cases.json`:

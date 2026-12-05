@@ -33,7 +33,7 @@ export function StoresList({ stores, keepShared, names, readOnly, onChange }: Pr
               {s.policyReason && <span className="text-tag text-muted">{s.policyReason}</span>}
               {canKeep && (
                 <label className="flex items-center gap-2 text-meta">
-                  <input type="checkbox" checked={kept} disabled={readOnly} onChange={(e) => onChange(s.id, e.target.checked)} />
+                  <input type="checkbox" aria-label={`Keep shared (hard rule): ${s.id}`} checked={kept} disabled={readOnly} onChange={(e) => onChange(s.id, e.target.checked)} />
                   Keep shared (hard rule)
                 </label>
               )}
