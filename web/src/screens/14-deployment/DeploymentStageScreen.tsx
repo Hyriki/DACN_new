@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react';
 import { Loading, Scroll } from '../../layout/Page';
+import type { DeploymentStatus } from '../../api/types';
 import { useRun } from '../../run/context';
+import type { StageData } from '../../run/stage-status';
 import { Button, Empty, NotReleased, PageHead, Spinner } from '../../ui';
 import { DeploymentDecisionPanel } from './DeploymentDecisionPanel';
 import { DeploymentDiagram } from './DeploymentDiagram';
@@ -18,9 +20,9 @@ import { useDeployment } from './useDeployment';
 // for facts, the rest is code on the server (src/pipeline/deployment-run.ts), (2) review the facts, (3) read the
 // diagram and the tables, move artifacts, drill down to the requirements, (4) decide.
 
-export function DeploymentStageScreen() {
+export function DeploymentStageScreen({ data }: { data: StageData<DeploymentStatus> }) {
   const { detail, go } = useRun();
-  const deployment = useDeployment();
+  const deployment = useDeployment(data);
   const { status } = deployment;
   const [selected, setSelected] = useState<string | null>(null);
   const model = status?.model ?? null;

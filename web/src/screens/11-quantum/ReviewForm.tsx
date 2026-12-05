@@ -1,12 +1,16 @@
-import { useMemo, useState } from 'react';
+import { useId, useMemo } from 'react';
 import type { QuantumProposal } from '../../api/types';
+import { useRun } from '../../run/context';
 import { Button, cx, INPUT, Sheet, TAG } from '../../ui';
 import { ActionNote } from './ActionNote';
 import { changedEdges, changedLabels, draftFrom, reviewIssues, toRoundRequest } from './review-form';
+import { useReviewDraft } from './review-drafts';
 import { ReviewSections } from './ReviewSections';
 import type { QuantumActions } from './useQuantum';
 
 interface Props {
+  /** The revision the round belongs to, with the round: where an unsaved draft is kept (review-drafts.ts). */
+  revision: number | null;
   round: number;
   proposal: QuantumProposal;
   names: Map<string, string>;
@@ -17,12 +21,16 @@ interface Props {
 }
 
 /** The current round's review, editable: steps 2–5 on the prefill, then who records it and why. */
-export function ReviewForm({ round, proposal, names, actor, q, onRecorded }: Props) {
-  const [draft, setDraft] = useState(() => draftFrom(proposal, round === 1, actor));
+export function ReviewForm({ revision, round, proposal, names, actor, q, onRecorded }: Props) {
+  const { caseName, run } = useRun();
+  const field = useId();
+  const [draft, setDraft, forget] = useReviewDraft(`${caseName}/${run}`, `${revision}/${round}`, () => draftFrom(proposal, round === 1, actor));
   const changed = useMemo(() => ({ edges: changedEdges(draft, proposal), labels: changedLabels(draft, proposal) }), [draft, proposal]);
   const issues = reviewIssues(draft, proposal);
   const record = async () => {
-    if (await q.record(toRoundRequest(draft, proposal))) onRecorded();
+    if (!(await q.record(toRoundRequest(draft, proposal)))) return;
+    forget();
+    onRecorded();
   };
 
   return (
@@ -31,13 +39,13 @@ export function ReviewForm({ round, proposal, names, actor, q, onRecorded }: Pro
       <Sheet strip={[`Record round ${round}`, `${changed.edges.size} modes · ${changed.labels.size} labels changed`]}>
         <div className="grid gap-2.5 px-3.5 py-3">
           <div className="grid gap-2.5 sm:grid-cols-[220px_minmax(0,1fr)]">
-            <label className="grid gap-1">
+            <label htmlFor={`${field}-actor`} className="grid gap-1">
               <span className={TAG}>ACTOR</span>
-              <input className={INPUT} value={draft.actor} maxLength={100} onChange={(e) => setDraft((d) => ({ ...d, actor: e.target.value }))} placeholder="Your name or role" />
+              <input id={`${field}-actor`} aria-label={`Actor who records round ${round}`} className={INPUT} value={draft.actor} maxLength={100} onChange={(e) => setDraft((d) => ({ ...d, actor: e.target.value }))} placeholder="Your name or role" />
             </label>
-            <label className="grid gap-1">
+            <label htmlFor={`${field}-rationale`} className="grid gap-1">
               <span className={TAG}>RATIONALE</span>
-              <textarea className={cx(INPUT, 'min-h-[64px]')} value={draft.rationale} maxLength={1500}
+              <textarea id={`${field}-rationale`} aria-label={`Rationale for round ${round}`} className={cx(INPUT, 'min-h-[64px]')} value={draft.rationale} maxLength={1500}
                 onChange={(e) => setDraft((d) => ({ ...d, rationale: e.target.value }))} placeholder="Why these modes, labels and rules" />
             </label>
           </div>

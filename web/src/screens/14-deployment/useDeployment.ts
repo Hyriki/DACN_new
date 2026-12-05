@@ -2,38 +2,30 @@ import { useCallback, useEffect, useState } from 'react';
 import { ApiError, api } from '../../api/client';
 import type { DeploymentStatus, FactReviewBody, PlacementBody } from '../../api/types';
 import { useRun } from '../../run/context';
+import type { StageData } from '../../run/stage-status';
 
-// Stage 4.8 data: GET .../deployment when the screen opens and whenever the run's revision or reviews change,
-// and the four actions. Each action answers with the new status; no polling (the facts call is in the request).
+// Stage 4.8 actions on GET .../deployment, which app/RunScreen.tsx holds (run/stage-status.ts) so the track follows.
+// Opening the screen fetches it again; each action answers with the new status, which replaces the held one.
+// No polling (the facts call is in the request).
 
 export type DeploymentAction = 'compute' | 'placement' | 'fact' | 'decision';
 
 /** A refused or failed action: which one, the server's message, and its HTTP status (409: refused, 502: provider). */
 export interface ActionError { action: DeploymentAction; message: string; status: number | null }
 
-export function useDeployment() {
+export function useDeployment(data: StageData<DeploymentStatus>) {
   const { caseName, run, detail } = useRun();
-  const [status, setStatus] = useState<DeploymentStatus | null>(null);
-  const [loadError, setLoadError] = useState<string | null>(null);
   const [busy, setBusy] = useState<DeploymentAction | null>(null);
   const [error, setError] = useState<ActionError | null>(null);
-  const revision = detail.model?.revision ?? null;
-  const reviews = detail.reviews.length;
+  const { status, loadError, set, refresh } = data;
 
-  useEffect(() => {
-    let live = true;
-    setLoadError(null);
-    api.deployment(caseName, run)
-      .then((next) => { if (live) setStatus(next); })
-      .catch((cause: unknown) => { if (live) setLoadError(cause instanceof Error ? cause.message : String(cause)); });
-    return () => { live = false; };
-  }, [caseName, run, revision, reviews]);
+  useEffect(() => { void refresh(); }, [refresh]);
 
   const act = useCallback(async (action: DeploymentAction, call: () => Promise<DeploymentStatus>): Promise<boolean> => {
     setBusy(action);
     setError(null);
     try {
-      setStatus(await call());
+      set(await call());
       return true;
     } catch (cause) {
       setError({ action, message: cause instanceof Error ? cause.message : String(cause), status: cause instanceof ApiError ? cause.status : null });
@@ -41,7 +33,7 @@ export function useDeployment() {
     } finally {
       setBusy(null);
     }
-  }, []);
+  }, [set]);
 
   return {
     status, loadError, busy, error, running: detail.state === 'running',

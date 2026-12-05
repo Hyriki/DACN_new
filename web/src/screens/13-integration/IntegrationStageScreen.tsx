@@ -1,6 +1,8 @@
 import { useMemo } from 'react';
 import { Loading, Scroll } from '../../layout/Page';
+import type { IntegrationStatus } from '../../api/types';
 import { useRun } from '../../run/context';
+import type { StageData } from '../../run/stage-status';
 import { Button, Empty, NotReleased, PageHead, Spinner } from '../../ui';
 import { ComputePanel } from './ComputePanel';
 import { ConnectorTable } from './ConnectorTable';
@@ -17,9 +19,9 @@ import { useIntegration } from './useIntegration';
 // 4.5 quanta and the 4.6 decision, (2) read quanta, connectors, obligations and scenario checks, (3) resolve each
 // finding or keep it outstanding, (4) approve or reject. Code only on the server (src/pipeline/integration-run.ts).
 
-export function IntegrationStageScreen() {
+export function IntegrationStageScreen({ data, onChanged }: { data: StageData<IntegrationStatus>; onChanged: () => void }) {
   const { detail, go } = useRun();
-  const integration = useIntegration();
+  const integration = useIntegration(data, onChanged);
   const { status } = integration;
   const names = useMemo(() => new Map((detail.model?.components ?? []).map((c) => [c.id, c.name])), [detail.model]);
   const out = status?.output ?? null;

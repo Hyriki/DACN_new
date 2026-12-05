@@ -43,7 +43,7 @@ export function CandidatesView({ status, round, names, q, onReview, onStyle }: P
       <aside className="flex min-w-0 flex-col gap-3.5">
         <SelectionStatus status={status} names={names} onStyle={onStyle} />
         {selectable && (
-          <SelectionEditor key={`${round.round}-${round.count?.at ?? ''}`} round={round} components={round.review.state.components}
+          <SelectionEditor key={`${status.revision}-${round.round}`} round={round} components={round.review.state.components}
             actor={round.review.review.actor} q={q} />
         )}
         {!current && <p className="m-0 text-meta text-muted">Round {round.round} is closed: round {status.currentRound} is the current one.</p>}
