@@ -22,7 +22,7 @@ export function ReviewView({ status, round, names, q, onRecorded }: Props) {
   if (recorded) return <RecordedReview round={round} names={names} />;
   if (round.round !== status.currentRound) return <Empty>Round {round.round} was never recorded.</Empty>;
   if (!status.proposal) return <Empty>{status.reason ?? 'This round has no prefill.'}</Empty>;
-  return <ReviewForm key={round.round} round={round.round} proposal={status.proposal} names={names} actor={lastActor} q={q} onRecorded={onRecorded} />;
+  return <ReviewForm key={`${status.revision}-${round.round}`} revision={status.revision} round={round.round} proposal={status.proposal} names={names} actor={lastActor} q={q} onRecorded={onRecorded} />;
 }
 
 /** A recorded round, read-only: the reviewed state, marked where the reviewer changed the prefill. */

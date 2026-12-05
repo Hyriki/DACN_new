@@ -1,12 +1,16 @@
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import type { QuantumProposal } from '../../api/types';
+import { useRun } from '../../run/context';
 import { Button, cx, INPUT, Sheet, TAG } from '../../ui';
 import { ActionNote } from './ActionNote';
 import { changedEdges, changedLabels, draftFrom, reviewIssues, toRoundRequest } from './review-form';
+import { useReviewDraft } from './review-drafts';
 import { ReviewSections } from './ReviewSections';
 import type { QuantumActions } from './useQuantum';
 
 interface Props {
+  /** The revision the round belongs to, with the round: where an unsaved draft is kept (review-drafts.ts). */
+  revision: number | null;
   round: number;
   proposal: QuantumProposal;
   names: Map<string, string>;
@@ -17,12 +21,15 @@ interface Props {
 }
 
 /** The current round's review, editable: steps 2–5 on the prefill, then who records it and why. */
-export function ReviewForm({ round, proposal, names, actor, q, onRecorded }: Props) {
-  const [draft, setDraft] = useState(() => draftFrom(proposal, round === 1, actor));
+export function ReviewForm({ revision, round, proposal, names, actor, q, onRecorded }: Props) {
+  const { caseName, run } = useRun();
+  const [draft, setDraft, forget] = useReviewDraft(`${caseName}/${run}`, `${revision}/${round}`, () => draftFrom(proposal, round === 1, actor));
   const changed = useMemo(() => ({ edges: changedEdges(draft, proposal), labels: changedLabels(draft, proposal) }), [draft, proposal]);
   const issues = reviewIssues(draft, proposal);
   const record = async () => {
-    if (await q.record(toRoundRequest(draft, proposal))) onRecorded();
+    if (!(await q.record(toRoundRequest(draft, proposal)))) return;
+    forget();
+    onRecorded();
   };
 
   return (
