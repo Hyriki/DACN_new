@@ -23,7 +23,7 @@ Implement đoạn đầu pipeline: từ **structured Solution Architect requirem
 - Case `clinic`: nhỏ (5 requirement, tiếng Việt). Dùng cho test code, gold fixture đầy đủ và smoke test.
 - Case `mama-crm`: 51 requirement, tiếng Anh, lấy từ dev case-000003 của Architecture KB. Dùng để chạy LLM thật ngay từ bước LLM đầu tiên: đo kích thước output, tỉ lệ record giữ được, chi phí. Nguồn gốc và quy tắc chuyển đổi nằm trong `cases/mama-crm/source.json`.
 - Không sửa tay `input.json` của case. Architecture KB (`~/Documents/Architecture-KB-Results`) chỉ đọc; reference architecture trong KB là để so sánh, không phải đáp án.
-- **Ngoài phạm vi lúc này:** knowledge retrieval (4.4), integration (4.7), deployment diagram (4.8); thiết kế 4.7/4.8 làm sau. Quantum (4.5) nằm trong repo từ 03/12/2026: lõi Quantum Studio port sang TypeScript ở `src/steps/11-quantum/`, các vòng review ở `pipeline/quantum-run.ts`, UI ở `web/src/screens/11-quantum/` (ADR 0006); pipeline và UI đi liền mạch từ requirement tới 4.6. Style (4.6) có engine từ 02/12/2026 (`src/steps/12-style/`) và màn hình UI.
+- **Ngoài phạm vi lúc này:** knowledge retrieval (4.4). Integration (4.7, code, `src/steps/13-integration/`) và deployment (4.8, một call LLM đọc fact, `src/steps/14-deployment/`) làm từ 05/12/2026 theo ADR 0007. Quantum (4.5) nằm trong repo từ 03/12/2026: lõi Quantum Studio port sang TypeScript ở `src/steps/11-quantum/`, các vòng review ở `pipeline/quantum-run.ts`, UI ở `web/src/screens/11-quantum/` (ADR 0006); pipeline và UI đi liền mạch từ requirement tới 4.6. Style (4.6) có engine từ 02/12/2026 (`src/steps/12-style/`) và màn hình UI.
 
 Xong khi:
 
