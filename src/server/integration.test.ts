@@ -330,6 +330,7 @@ describe('integration routes (stage 4.7)', () => {
   it('computes on a confirmed 4.5 selection, takes resolutions and refuses bad bodies and early decisions', async () => {
     await start();
     expect(await (await call(`${RUN}/integration`)).json()).toMatchObject({ revision: 0, accepted: false, output: null });
+    expect((await call(`${RUN}/integration/system.svg`)).status).toBe(404);
     expect((await call(`${RUN}/integration`, { body: {} })).status).toBe(409);
     await call(`${RUN}/reviews`, { body: { revision: 0, decision: 'accept', comment: 'ok' } });
     const noSelection = await call(`${RUN}/integration`, { body: {} });
@@ -347,6 +348,9 @@ describe('integration routes (stage 4.7)', () => {
     const status = await computed.json() as any;
     expect(status).toMatchObject({ stale: false, output: { quanta: [{ id: 'Q1' }, { id: 'Q2' }], connectors: [{ id: 'X1', kind: 'call' }, { id: 'X2' }] } });
     expect((await (await call(`${RUN}/integration`)).json() as any).output.connectors).toHaveLength(2);
+    const puml = await call(`${RUN}/integration/system.puml`);
+    expect(puml.status).toBe(200);
+    expect(await puml.text()).toContain('Q1 --> Q2 : X1 call');
 
     for (const body of [{}, { findingId: 'F1' }, { findingId: 'F1', resolution: 'maybe' }, { findingId: 'F1', resolution: 'resolved_by_change', x: 1 },
       { findingId: 'F1', resolution: 'accepted_outstanding', comment: 'x'.repeat(4001) }]) {

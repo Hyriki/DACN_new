@@ -10,6 +10,7 @@ import { IntegrationReadiness } from './IntegrationReadiness';
 import { ObligationsTable } from './ObligationsTable';
 import { QuantaTable } from './QuantaTable';
 import { ScenarioChecksTable } from './ScenarioChecksTable';
+import { SystemDiagram } from './SystemDiagram';
 import { useIntegration } from './useIntegration';
 
 // Stage 4.7, a preview: the system-wide integration of the accepted revision. (1) compute it from the confirmed
@@ -56,6 +57,7 @@ export function IntegrationStageScreen() {
           <div className="flex min-w-0 flex-col gap-3.5">
             {out ? (
               <>
+                <SystemDiagram version={out.computedAt} />
                 <QuantaTable quanta={out.quanta} names={names} />
                 <ConnectorTable connectors={out.connectors} />
                 <ObligationsTable obligations={out.obligations} />

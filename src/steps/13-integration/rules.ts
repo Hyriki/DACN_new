@@ -60,6 +60,9 @@ export const RULES = {
   /** The 4.5 selection no longer fits the run (STALE recheck, or groups that do not match the model). Blocking. */
   STALE_QUANTA: 'STEP13-STALE-QUANTA',
 
+  /** PlantUML could not draw system.puml (the pipeline renders it); the result stands without the drawing. */
+  RENDER_FAILED: 'STEP13-RENDER-FAILED',
+
   // The architect's review.
   /** A resolution names a finding that does not exist, or keeps one outstanding without a comment. */
   RESOLUTION_INVALID: 'STEP13-RESOLUTION-INVALID',

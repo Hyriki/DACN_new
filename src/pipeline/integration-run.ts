@@ -1,10 +1,12 @@
 import { digestOf } from '../core/digest.js';
+import { graphvizAvailable, runPlantUml } from '../core/plantuml.js';
 import {
   DecisionRequest, type IntegrationDecision, type IntegrationFinding, type IntegrationInputRaw, type IntegrationOutput, type Resolution, ResolutionRequest,
 } from '../steps/13-integration/contract.js';
 import { type IntegrationKnowledge, loadIntegrationKnowledge } from '../steps/13-integration/knowledge.js';
 import { currentResolutions, decide, type Refusal, resolve } from '../steps/13-integration/review.js';
 import { RULES } from '../steps/13-integration/rules.js';
+import { systemPuml } from '../steps/13-integration/diagram.js';
 import { integrate } from '../steps/13-integration/step.js';
 import { recommendationHash } from '../steps/12-style/step.js';
 import type { StyleRecommendation } from '../steps/12-style/contract.js';
@@ -16,7 +18,8 @@ import { currentRevision, isAccepted, list, object, revisionCharacteristics, rev
 // selection and the 4.6 decision if any; compute the integration (steps/13-integration, code only); take the
 // architect's resolution of each finding and the decision on the whole result. Artefacts under
 // 13-integration/rev-<n>/: input.json, output.json (with inputDigest and computedAt), findings.json,
-// resolutions.json and decisions.json (append-only), proposals/<hash>.json (what each decision was made on).
+// resolutions.json and decisions.json (append-only), proposals/<hash>.json (what each decision was made on),
+// system.puml and system.svg (the system architecture drawing).
 // Resolutions and decisions are locked to the input digest: any change upstream makes them STALE.
 
 /** Shapes of the two review requests, for the server's body check. */
@@ -185,20 +188,38 @@ export async function integrationStatus(run: RunHandle): Promise<IntegrationStat
 
 // ------------------------------------------------------------------ actions
 
+export interface ComputeOptions { k?: IntegrationKnowledge; render?: typeof runPlantUml }
+
 /** Computes the integration of the accepted revision; resolutions and decisions of earlier inputs are kept and become STALE. */
-export async function computeIntegration(run: RunHandle, now = new Date(), k: IntegrationKnowledge = loadIntegrationKnowledge()): Promise<IntegrationStatus> {
+export async function computeIntegration(run: RunHandle, now = new Date(), options: ComputeOptions = {}): Promise<IntegrationStatus> {
   const revision = await acceptedRevision(run);
   const input = await assembleInput(run, revision);
-  const result = integrate(input, k);
+  const result = integrate(input, options.k ?? loadIntegrationKnowledge());
   if (!result.output) throw new IntegrationRefused(`The integration input does not parse: ${result.findings[0]?.message ?? ''}`);
   const dir = dirOf(revision);
   const output: StoredOutput = { ...result.output, inputDigest: digestOf(input), computedAt: now.toISOString() };
+  const names = new Map((input.components ?? []).map((c) => [c.id, c.name ?? c.id]));
+  const title = String(object(await run.json('0-input/output.json')).title ?? run.caseName);
+  const puml = systemPuml(result.output, names, title, graphvizAvailable() ? 'dot' : 'smetana');
+  const drawn = await (options.render ?? runPlantUml)(puml);
+  const findings = drawn.svg ? result.findings : [...result.findings, {
+    id: `F${result.findings.length + 1}`, ruleId: RULES.RENDER_FAILED, severity: 'info' as const, path: '', family: 'readiness' as const,
+    atamKind: 'risk' as const, bridge: null, relatedIds: [], message: `The system architecture drawing could not be rendered: ${drawn.error}`,
+  }];
   await run.write([
     { path: `${dir}/input.json`, kind: 'json', value: input },
     { path: `${dir}/output.json`, kind: 'json', value: output },
-    { path: `${dir}/findings.json`, kind: 'json', value: result.findings },
+    { path: `${dir}/findings.json`, kind: 'json', value: findings },
+    { path: `${dir}/system.puml`, kind: 'text', value: puml },
+    ...(drawn.svg ? [{ path: `${dir}/system.svg`, kind: 'text' as const, value: drawn.svg }] : []),
   ]);
   return integrationStatus(run);
+}
+
+/** The system architecture drawing of the current revision's last computation; null when there is none. */
+export async function systemDiagram(run: RunHandle, kind: 'svg' | 'puml'): Promise<string | null> {
+  const revision = await currentRevision(run);
+  return revision === null ? null : run.text(`${dirOf(revision)}/system.${kind}`);
 }
 
 function thrown(refusal: Refusal): Error {

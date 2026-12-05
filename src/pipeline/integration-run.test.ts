@@ -13,6 +13,8 @@ const input = JSON.parse(readFileSync(new URL('../../cases/clinic/input.json', i
 const NOW = new Date('2026-12-05T00:00:00.000Z');
 const WHO = { actor: 'reviewer', rationale: 'Checked.' };
 const GROUPS = [['C1'], ['C2', 'C3']];
+/** PlantUML is not run in these tests. */
+const DRAW = { render: async () => ({ svg: '<svg>system</svg>' }) };
 
 /** A clinic run at revision 0 from the gold fixtures; `performance` counts as architectural so 4.6 can recommend. */
 async function clinicRun(accepted = true): Promise<RunHandle> {
@@ -40,17 +42,17 @@ async function confirmQuanta(run: RunHandle, groups = GROUPS) {
 describe('stage 4.7 on a run', () => {
   it('refuses without an accepted revision or a confirmed 4.5 selection', async () => {
     const unaccepted = await clinicRun(false);
-    await expect(computeIntegration(unaccepted, NOW)).rejects.toThrow(/no Human Review "accept"/);
+    await expect(computeIntegration(unaccepted, NOW, DRAW)).rejects.toThrow(/no Human Review "accept"/);
     expect(await integrationStatus(unaccepted)).toMatchObject({ revision: 0, accepted: false, output: null });
     const run = await clinicRun();
-    await expect(computeIntegration(run, NOW)).rejects.toThrow(IntegrationRefused);
+    await expect(computeIntegration(run, NOW, DRAW)).rejects.toThrow(IntegrationRefused);
     expect((await integrationStatus(run)).reason).toMatch(/no confirmed quantum selection/);
   });
 
   it('computes on the confirmed quanta and writes input, output and findings under 13-integration/rev-0', async () => {
     const run = await clinicRun();
     await confirmQuanta(run);
-    const status = await computeIntegration(run, NOW);
+    const status = await computeIntegration(run, NOW, DRAW);
     expect(status).toMatchObject({ revision: 0, accepted: true, reason: null, stale: false, readiness: { groups: GROUPS, style: { status: 'none' } } });
     expect(status.output!.connectors.map((c) => [c.id, c.fromQuantum, c.toQuantum, c.kind])).toEqual([['X1', 'Q1', 'Q2', 'call'], ['X2', 'Q2', 'Q1', 'unknown']]);
     expect(status.output!.computedAt).toBe(NOW.toISOString());
@@ -58,12 +60,23 @@ describe('stage 4.7 on a run', () => {
     expect(stored).toMatchObject({ quanta: [{ id: 'Q1' }, { id: 'Q2' }], connectors: [{ id: 'X1' }, { id: 'X2' }], inputDigest: expect.any(String) });
     expect(await run.json('13-integration/rev-0/input.json')).toMatchObject({ selection: { groups: GROUPS }, scenarios: expect.any(Array) });
     expect((await run.json<unknown[]>('13-integration/rev-0/findings.json'))!.length).toBe(status.findings.length);
+    expect(await run.text('13-integration/rev-0/system.puml')).toMatch(/package "Q1 Quản lý lịch hẹn" <<style unknown>> as Q1[\s\S]*Q1 --> Q2 : X1 call · sync\/unknown\/unknown/);
+    expect(await run.text('13-integration/rev-0/system.svg')).toBe('<svg>system</svg>');
+  });
+
+  it('keeps the result without a drawing when PlantUML fails, with an info finding', async () => {
+    const run = await clinicRun();
+    await confirmQuanta(run);
+    const status = await computeIntegration(run, NOW, { render: async () => ({ error: 'PlantUML jar not found.' }) });
+    expect(status.findings.at(-1)).toMatchObject({ ruleId: 'STEP13-RENDER-FAILED', severity: 'info', message: expect.stringContaining('jar not found') });
+    expect(await run.text('13-integration/rev-0/system.svg')).toBeNull();
+    expect(await run.text('13-integration/rev-0/system.puml')).toContain('@startuml');
   });
 
   it('takes resolutions, refuses approval while warnings are open, and records a provisional approval with what it was made on', async () => {
     const run = await clinicRun();
     await confirmQuanta(run);
-    const { findings } = await computeIntegration(run, NOW);
+    const { findings } = await computeIntegration(run, NOW, DRAW);
     await expect(decideIntegration(run, { decision: 'HUMAN_APPROVED', comment: 'ok' }, NOW)).rejects.toThrow(/Resolve or keep as outstanding/);
     await expect(resolveFinding(run, { findingId: 'F99', resolution: 'resolved_by_change' })).rejects.toThrow(IntegrationBadRequest);
     await expect(resolveFinding(run, { findingId: 'F1', resolution: 'accepted_outstanding' })).rejects.toThrow(/needs a comment/);
@@ -80,7 +93,7 @@ describe('stage 4.7 on a run', () => {
   it('turns STALE when 4.6 records a decision after the computation, and refuses actions until computed again', async () => {
     const run = await clinicRun();
     await confirmQuanta(run);
-    await computeIntegration(run, NOW);
+    await computeIntegration(run, NOW, DRAW);
     await computeStyle(run, undefined, NOW);
     const style = (await run.json('12-style/rev-0/output.json')) as { bundles: { l1: string }[] };
     expect((await decideStyle(run, { decision: 'HUMAN_APPROVED', l1: style.bundles[0]!.l1, comment: 'ok' }, NOW)).ok).toBe(true);
@@ -90,7 +103,7 @@ describe('stage 4.7 on a run', () => {
     await expect(resolveFinding(run, { findingId: 'F1', resolution: 'resolved_by_change' })).rejects.toThrow(/STALE/);
     await expect(decideIntegration(run, { decision: 'HUMAN_REJECTED', comment: 'x' })).rejects.toThrow(/STALE/);
 
-    const again = await computeIntegration(run, NOW);
+    const again = await computeIntegration(run, NOW, DRAW);
     expect(again.stale).toBe(false);
     expect(again.output!.style).toMatchObject({ status: 'approved', l1: style.bundles[0]!.l1 });
     expect(again.output!.quanta.every((q) => q.styleSource === 'approved_bundle')).toBe(true);
@@ -99,12 +112,12 @@ describe('stage 4.7 on a run', () => {
   it('turns STALE when stage 4.5 changes the problem after the selection was confirmed', async () => {
     const run = await clinicRun();
     await confirmQuanta(run);
-    await computeIntegration(run, NOW);
+    await computeIntegration(run, NOW, DRAW);
     await startNextRound(run, 'REL3 is asynchronous.', NOW);
     await recordRound(run, { ...WHO, modes: { REL3: 'ASYNC' } }, NOW);
     const status = await integrationStatus(run);
     expect(status.stale).toBe(true);
     expect(status.staleFinding!.message).toMatch(/STALE/);
-    await expect(computeIntegration(run, NOW)).rejects.toThrow(/STALE/);
+    await expect(computeIntegration(run, NOW, DRAW)).rejects.toThrow(/STALE/);
   });
 });

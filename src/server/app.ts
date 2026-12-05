@@ -5,7 +5,7 @@ import { prepareCase, checkInput, writeCase, type AddCaseResult } from '../pipel
 import { reviewRun } from '../pipeline/review-run.js';
 import { answerStyleCards, computeStyle, decideStyle, StyleProfileRefused, styleStatus } from '../pipeline/style-run.js';
 import {
-  computeIntegration, decideIntegration, IntegrationBadRequest, IntegrationRefused, integrationStatus, resolveFinding,
+  computeIntegration, decideIntegration, IntegrationBadRequest, IntegrationRefused, integrationStatus, resolveFinding, systemDiagram,
 } from '../pipeline/integration-run.js';
 import { LlmReviewBlocked, LlmReviewUnavailable, runLlmReview, type LlmReviewArtifact } from '../pipeline/llm-review.js';
 import {
@@ -470,6 +470,17 @@ export function createApp(root: string, jobs: JobRunner, store: RunStore, users:
     const run = runOf(c);
     if (!(await view.exists(run))) return c.json({ error: 'run not found' }, 404);
     return c.json(await integrationStatus(run));
+  });
+
+  app.get('/api/cases/:case/runs/:run/integration/system.svg', async (c) => {
+    const svg = await systemDiagram(runOf(c), 'svg');
+    if (svg === null) return c.text('no system diagram', 404);
+    return c.body(svg, 200, { 'Content-Type': 'image/svg+xml; charset=utf-8', 'Cache-Control': 'no-store' });
+  });
+
+  app.get('/api/cases/:case/runs/:run/integration/system.puml', async (c) => {
+    const puml = await systemDiagram(runOf(c), 'puml');
+    return puml === null ? c.text('no system diagram', 404) : c.text(puml);
   });
 
   app.post('/api/cases/:case/runs/:run/integration', integrationRoute(async (run, c) => {

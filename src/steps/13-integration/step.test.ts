@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { IntegrationFinding, IntegrationInputRaw } from './contract.js';
+import { systemPuml } from './diagram.js';
 import { loadIntegrationKnowledge } from './knowledge.js';
 import { currentResolutions, decide, resolve } from './review.js';
 import { RULES } from './rules.js';
@@ -336,5 +337,23 @@ describe('the architect review', () => {
     expect(decide({ ...base, findings: blocking }, { decision: 'HUMAN_APPROVED', comment: 'x' }, NOW)).toMatchObject({ ok: false, reason: expect.stringContaining('Blocking') });
     expect(decide(base, { decision: 'HUMAN_REJECTED' }, NOW)).toMatchObject({ ok: false, kind: 'bad_request' });
     expect(decide(base, { decision: 'HUMAN_REJECTED', comment: 'Split C4 differently.' }, NOW)).toMatchObject({ ok: true, record: { provisional: false } });
+  });
+});
+
+describe('system architecture drawing', () => {
+  it('draws one package per quantum with its style, external systems outside, and one labelled arrow per connector', () => {
+    const input = demoInput();
+    input.components = [...input.components!, { id: 'C9', name: 'SMS gateway', kind: 'external_system' }];
+    input.relationships = [...input.relationships!, rel('REL9', 'C1', 'C9', 'async')];
+    input.style = { status: 'approved', l1: 'service_based', quanta: [{ componentIds: ['C4'], style: 'event_driven' }] };
+    const { output } = integrate(input, K);
+    const puml = systemPuml(output!, new Map([['C2', 'Hồ sơ bệnh nhân']]), 'Clinic');
+    expect(puml).toContain('package "Q1 Quản lý lịch hẹn" <<style unknown>> as Q1 {');
+    expect(puml).toContain('package "Q3 Kiểm soát phạm vi truy cập" <<event_driven>> as Q3 {');
+    expect(puml).toContain('  [Hồ sơ bệnh nhân] as C2');
+    expect(puml).toContain('[SMS gateway] <<external>> as C9');
+    expect(puml).toContain('Q1 -- C9 : REL9');
+    expect(puml).toContain('Q2 --> Q3 : X1 call · sync/unknown/unknown');
+    expect(puml).toContain('!pragma layout smetana');
   });
 });

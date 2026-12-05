@@ -109,6 +109,8 @@ export const api = {
     request<IntegrationStatus>(`${runBase(caseName, run)}/integration/resolutions`, { body }),
   decideIntegration: (caseName: string, run: string, body: { decision: 'HUMAN_APPROVED' | 'HUMAN_REJECTED'; comment: string }) =>
     request<IntegrationStatus>(`${runBase(caseName, run)}/integration/decision`, { body }),
+  systemSvgUrl: (caseName: string, run: string, version: string) => `${runBase(caseName, run)}/integration/system.svg?v=${enc(version)}`,
+  systemPumlUrl: (caseName: string, run: string) => `${runBase(caseName, run)}/integration/system.puml`,
   stopJob: () => request<{ stopped: boolean }>('/api/job/stop', { body: {} }),
   svgUrl: (caseName: string, run: string, version: string) => `${runBase(caseName, run)}/diagram.svg?v=${enc(version)}`,
   pumlUrl: (caseName: string, run: string) => `${runBase(caseName, run)}/diagram.puml`,
