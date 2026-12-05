@@ -22,26 +22,60 @@ export interface ResolvedAnswers {
   assumed: Map<string, string>;
 }
 
+type AskedIssue = ClarificationRecord & { question: string };
+
+/**
+ * The Solution Architect's answers whose question is none of step 1's (a file of answers written
+ * against an earlier step 1 whose questions were worded differently), each with the asked step 1
+ * questions no answer matches by text that share a requirement with it. Nothing is closed on this:
+ * telling whether an answer also answers a question worded differently is a judgement left to people.
+ */
+function unmatched(issues: readonly ClarificationRecord[], fromBa: readonly AnsweredClarification[]) {
+  const asked = issues.filter((i): i is AskedIssue => i.question !== null);
+  const askedKeys = new Set(asked.map((i) => questionKey(i.question)));
+  const answeredKeys = new Set(fromBa.map((a) => questionKey(a.question)));
+  const open = asked.filter((i) => !answeredKeys.has(questionKey(i.question)));
+  return fromBa
+    .filter((a) => !askedKeys.has(questionKey(a.question)))
+    .map((answer) => ({ answer, near: open.filter((i) => i.requirementIds.some((id) => answer.requirementIds.includes(id))) }));
+}
+
+/**
+ * Issue id → the texts of the Solution Architect's answers that may already answer it: answers that
+ * match no step 1 question by text but share a requirement with this open question. The question
+ * stays open (OpenQuestion.possiblyAnswered).
+ */
+export function possiblyAnswered(issues: readonly ClarificationRecord[], fromBa: readonly AnsweredClarification[]): Map<string, string[]> {
+  const out = new Map<string, string[]>();
+  for (const { answer, near } of unmatched(issues, fromBa)) {
+    for (const issue of near) out.set(issue.id, [...(out.get(issue.id) ?? []), answer.answer]);
+  }
+  return out;
+}
+
 /**
  * `issues` are step 1's; `fromBa` is what the Solution Architect answered (the UI's answers of the run, or a
  * file of earlier answers). Nothing is assumed for a question
- * - the Solution Architect answered,
+ * - the Solution Architect answered (same text up to case and spacing),
  * - without a recommended option,
- * - or about a requirement the Solution Architect has already spoken on in an answer worded differently from
- *   any question: that answer may well be the answer to this one.
+ * - or that an answer worded differently from every question most likely answers: the question's
+ *   requirements all lie within that answer's, and it is the only open question on the answer's
+ *   requirements. When several open questions share the answer's requirements, which one it answers
+ *   is unclear, so each is still assumed (and stays open, marked possibly answered).
  */
 export function resolveAnswers(issues: readonly ClarificationRecord[], fromBa: readonly AnsweredClarification[]): ResolvedAnswers {
-  const asked = issues.filter((i): i is ClarificationRecord & { question: string } => i.question !== null);
-  const askedKeys = new Set(asked.map((i) => questionKey(i.question)));
+  const asked = issues.filter((i): i is AskedIssue => i.question !== null);
   const answeredKeys = new Set(fromBa.map((a) => questionKey(a.question)));
-  const spokenOn = new Set(fromBa.filter((a) => !askedKeys.has(questionKey(a.question))).flatMap((a) => a.requirementIds));
+  const covered = new Set(unmatched(issues, fromBa).flatMap(({ answer, near }) => {
+    const only = near.length === 1 ? near[0]! : undefined;
+    return only && only.requirementIds.every((id) => answer.requirementIds.includes(id)) ? [only.id] : [];
+  }));
 
   const assumed = new Map<string, string>();
   const assumedAnswers: AnsweredClarification[] = [];
   for (const issue of asked) {
     const option = issue.recommended === null ? undefined : issue.options[issue.recommended];
-    if (option === undefined || answeredKeys.has(questionKey(issue.question))) continue;
-    if (issue.requirementIds.some((id) => spokenOn.has(id))) continue;
+    if (option === undefined || answeredKeys.has(questionKey(issue.question)) || covered.has(issue.id)) continue;
     assumed.set(issue.id, option);
     if (issue.neededBy !== 'later') assumedAnswers.push({ question: issue.question, requirementIds: issue.requirementIds, answer: option });
   }

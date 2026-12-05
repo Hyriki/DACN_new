@@ -79,6 +79,12 @@ export const OpenQuestion = z.strictObject({
    * assumption the Solution Architect has not confirmed. null when nothing was assumed.
    */
   assumedAnswer: Text.nullable().default(null),
+  /**
+   * Answers of the Solution Architect that match no step 1 question by text (written against an
+   * earlier wording) but share a requirement with this one: they may already answer it. The
+   * question is not closed on this; the Solution Architect or the reviewer decides.
+   */
+  possiblyAnswered: z.array(Text).default([]),
   neededBy: NeededBy,
   componentIds: z.array(z.string()),
   responsibilityIds: z.array(z.string()),

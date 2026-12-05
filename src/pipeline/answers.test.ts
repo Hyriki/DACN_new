@@ -1,6 +1,7 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { ClarificationRecord } from '../contracts/clarification.js';
-import { resolveAnswers } from './answers.js';
+import { possiblyAnswered, resolveAnswers } from './answers.js';
 
 const issue = (id: string, o: Partial<ClarificationRecord> = {}): ClarificationRecord => ({
   id, kind: 'business_gap', requirementIds: ['R1'], summary: 's', affects: 'a', question: `Question ${id}?`,
@@ -45,18 +46,82 @@ describe('resolveAnswers', () => {
     expect(resolveAnswers(issues, [])).toEqual({ answered: [], assumedAnswers: [], assumed: new Map() });
   });
 
-  it('assumes nothing about a requirement the Solution Architect has spoken on in other words', () => {
-    // An answer from a file of earlier answers: its question is none of step 1's, but it is about R2.
+  it('assumes nothing for the only open question on the requirements of an answer worded differently, when its requirements lie within them', () => {
     const fromBa = [{ question: 'Ai được phép hủy lịch hẹn?', requirementIds: ['R2'], answer: 'Chỉ bệnh nhân.' }];
-    const { answered, assumedAnswers, assumed } = resolveAnswers([issue('I1', { requirementIds: ['R2'] }), issue('I2', { requirementIds: ['R1', 'R2'] }), issue('I3', { requirementIds: ['R3'] })], fromBa);
-    expect([...assumed.keys()]).toEqual(['I3']);
+    const { answered, assumed } = resolveAnswers([issue('I1', { requirementIds: ['R2'] }), issue('I2', { requirementIds: ['R3'] })], fromBa);
+    expect([...assumed.keys()]).toEqual(['I2']);
     expect(answered.map((a) => a.answer)).toEqual(['Chỉ bệnh nhân.']);
-    expect(assumedAnswers.map((a) => a.answer)).toEqual(['I3 second']);
+  });
+
+  it('still assumes for a question reaching past the requirements of an answer worded differently', () => {
+    const fromBa = [{ question: 'Ai được phép hủy lịch hẹn?', requirementIds: ['R2'], answer: 'Chỉ bệnh nhân.' }];
+    expect([...resolveAnswers([issue('I1', { requirementIds: ['R1', 'R2'] })], fromBa).assumed.keys()]).toEqual(['I1']);
+  });
+
+  it('still assumes for every question when several open questions share the requirements of an answer worded differently', () => {
+    const fromBa = [{ question: 'Ai được phép hủy lịch hẹn?', requirementIds: ['R2'], answer: 'Chỉ bệnh nhân.' }];
+    const issues = [issue('I1', { requirementIds: ['R2'] }), issue('I2', { requirementIds: ['R2'] }), issue('I3', { requirementIds: ['R3'] })];
+    expect([...resolveAnswers(issues, fromBa).assumed.keys()]).toEqual(['I1', 'I2', 'I3']);
+  });
+
+  it('counts a question answered by its own text as no longer open when judging an answer worded differently', () => {
+    const fromBa = [
+      { question: 'Question I2?', requirementIds: ['R2'], answer: 'Mine' },
+      { question: 'Ai được phép hủy lịch hẹn?', requirementIds: ['R2'], answer: 'Chỉ bệnh nhân.' },
+    ];
+    const issues = [issue('I1', { requirementIds: ['R2'] }), issue('I2', { requirementIds: ['R2'] })];
+    expect([...resolveAnswers(issues, fromBa).assumed.keys()]).toEqual([]);
   });
 
   it('does not change what it was given', () => {
     const issues = Object.freeze([Object.freeze(issue('I1'))]);
     const fromBa = Object.freeze([Object.freeze({ question: 'Other?', requirementIds: ['R9'], answer: 'x' })]);
     expect(() => resolveAnswers(issues, fromBa)).not.toThrow();
+  });
+});
+
+describe('possiblyAnswered', () => {
+  it('lists an answer worded differently from every question under each open question sharing a requirement with it', () => {
+    const fromBa = [
+      { question: 'Ai được phép hủy lịch hẹn?', requirementIds: ['R2'], answer: 'Chỉ bệnh nhân.' },
+      { question: 'question i3?', requirementIds: ['R3'], answer: 'Matched by text' },
+    ];
+    const issues = [issue('I1', { requirementIds: ['R2'] }), issue('I2', { requirementIds: ['R1', 'R2'] }), issue('I3', { requirementIds: ['R3'] }), issue('I4', { requirementIds: [] })];
+    expect([...possiblyAnswered(issues, fromBa)]).toEqual([['I1', ['Chỉ bệnh nhân.']], ['I2', ['Chỉ bệnh nhân.']]]);
+  });
+});
+
+describe('clinic: the prepared answer about R2 against a step 1 that words its questions differently', () => {
+  // cases/clinic/answers.json was written against an earlier step 1. The questions below are those of
+  // the live step 1 run of 2026-11-29 (out/live/1-clarify/2026-11-29T11-08-24-948Z/A-0): I3 asks who may
+  // cancel in other words than the prepared answer, I4 asks when, I5 is about slots on R1 and R2.
+  const fromBa = JSON.parse(readFileSync(new URL('../../cases/clinic/answers.json', import.meta.url), 'utf8')).answers;
+  const step1 = [
+    issue('I1', { requirementIds: ['R1'], question: 'Ai được phép đặt lịch và đặt cho những bệnh nhân nào?', recommended: 0 }),
+    issue('I2', { requirementIds: ['R1'], question: 'Lịch hẹn được xác nhận như thế nào sau khi đặt?', recommended: 0 }),
+    issue('I3', { requirementIds: ['R2'], question: 'Ai được phép hủy lịch và hủy những lịch nào?', recommended: 0 }),
+    issue('I4', { requirementIds: ['R2'], question: 'Có giới hạn thời điểm nào cho việc hủy lịch không?', recommended: 0 }),
+    issue('I5', { requirementIds: ['R1', 'R2'], question: 'Việc tạo và quản lý slot có thuộc phạm vi hệ thống này không?', recommended: 0 }),
+    issue('I6', { requirementIds: ['R4'], question: 'Một nhân viên phòng khám có thể thuộc bao nhiêu phòng khám?', recommended: 0 }),
+    issue('I7', { requirementIds: ['R3'], question: 'Mục tiêu p95 ≤ 2 giây áp dụng cho những thao tác nào?', recommended: 0, neededBy: 'later' }),
+    issue('I9', { requirementIds: ['R1'], kind: 'design_alternative', question: null, options: [], recommended: null }),
+  ];
+  const cancel = 'Chỉ bệnh nhân được hủy lịch hẹn của chính mình; nhân viên phòng khám không được hủy lịch.';
+
+  it('does not close any question on the answer, and marks the open questions on R2 as possibly answered by it', () => {
+    expect([...possiblyAnswered(step1, fromBa)]).toEqual([['I3', [cancel]], ['I4', [cancel]], ['I5', [cancel]]]);
+  });
+
+  it('still assumes for the slot-scope and cancellation questions: three open questions share R2, so the answer is not taken to settle any one', () => {
+    const { answered, assumed, assumedAnswers } = resolveAnswers(step1, fromBa);
+    expect([...assumed.keys()]).toEqual(['I1', 'I2', 'I3', 'I4', 'I5', 'I6', 'I7']);
+    expect(assumedAnswers.map((a) => a.question)).not.toContain(step1[6]!.question);
+    expect(answered.map((a) => a.answer)).toEqual([cancel]);
+  });
+
+  it('assumes nothing for the cancellation question when it is the only open question on R2', () => {
+    const narrower = step1.filter((i) => i.id !== 'I4' && i.id !== 'I5');
+    expect(resolveAnswers(narrower, fromBa).assumed.has('I3')).toBe(false);
+    expect(possiblyAnswered(narrower, fromBa).get('I3')).toEqual([cancel]);
   });
 });
