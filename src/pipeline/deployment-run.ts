@@ -19,7 +19,7 @@ import { currentRevision, isAccepted } from './revision-artefacts.js';
 // state.json, fact-reviews.json, placements.json, model.json, findings.json, deployment.puml, deployment.svg,
 // decisions.json. A changed input (model, 4.7, answers) makes the model STALE until it is computed again.
 
-export { DeploymentBadRequest, DeploymentRefused };
+export { DeploymentBadRequest, DeploymentRefused, FactReviewRequest, PlacementRequest };
 
 /** The provider gave no usable answer; nothing was recorded and the call may be tried again (HTTP 502). */
 export class DeploymentLlmFailed extends Error {
