@@ -1,4 +1,4 @@
-# ADR 0008: Style combinations per level in stage 4.6
+# ADR 0009: Style combinations per level in stage 4.6
 
 Status: Proposed · Date: 2026-12-06
 

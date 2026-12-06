@@ -2,7 +2,7 @@ import { L2_STYLES, STYLES, type CombinationPlan, type LevelNode, type LevelScop
 import { cellScore, type Pool } from './evidence.js';
 import { lambda, pairKey, type Knowledge } from './knowledge.js';
 
-// Style combinations per level (ADR 0008). Each level picks a combination of 1..K_max styles that are
+// Style combinations per level (ADR 0009). Each level picks a combination of 1..K_max styles that are
 // used together (e.g. microservices + event_driven), not one style. The search starts at the system
 // (level 1), goes down to each quantum (level 2) and, while the chosen combination is distributed,
 // into the deployment units below it, until a level is atomic (single-node styles only) or the
