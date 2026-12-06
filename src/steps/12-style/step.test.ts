@@ -13,13 +13,17 @@ import { decide, recommendStyles } from './step.js';
 // (engine/worked_example_beta.py, Beta scale, v0.13), stored in knowledge/style-selection/worked-example/.
 
 const k = loadKnowledge();
+// The worked example and the parity fixture were computed by the Python engine on the v3 compatibility table.
+// They check the math, so they keep that table (parity/style_compatibility_v3.csv); the live table is v4.
+const kV3 = { ...k, compat: new Map(parseCsv(readFileSync(join(KNOWLEDGE_DIR, 'parity', 'style_compatibility_v3.csv'), 'utf8'))
+  .map((r) => [`${r.system_style_L1}|${r.quantum_style_L2}`, Number(r.value)])) };
 const WE = join(KNOWLEDGE_DIR, 'worked-example');
 const workedExample = JSON.parse(readFileSync(join(WE, 'quanta.json'), 'utf8'));
 const gold = (name: string) => parseCsv(readFileSync(join(WE, name), 'utf8'));
 const QUANTUM_ID: Record<string, string> = { 'Q1 Catalog/Search': 'Q1', 'Q2 Order/Payment': 'Q2', 'Q3 Notification': 'Q3', 'Q4 Reporting/ETL': 'Q4' };
 
-const run = (input: unknown = workedExample, review?: unknown) => {
-  const result = recommendStyles(input, k, review);
+const run = (input: unknown = workedExample, review?: unknown, knowledge = k) => {
+  const result = recommendStyles(input, knowledge, review);
   expect(result.ok).toBe(true);
   return { ...result, rec: result.recommendation as StyleRecommendation };
 };
@@ -32,7 +36,7 @@ describe('knowledge', () => {
     expect(k.params.piRaw).toBe(0.25);
     expect(k.params.answerValues).toEqual({ fits_naturally: 1, extra_effort: 0.7, risky: 0.45, should_not: 0.1 });
     expect([...k.params.inherited]).toContain('fault_tolerance');
-    expect(k.compat.get('microservices|orchestration_soa')).toBe(0.15);
+    expect(k.compat.get('microservices|orchestration_soa')).toBe(0.1); // v4: D1 + G1, two risky families
   });
 
   it('reads every parameter from parameters.csv, one value per row, including the sweep', () => {
@@ -90,7 +94,7 @@ describe('knowledge', () => {
 });
 
 describe('worked example (report §5) against the Python engine', () => {
-  const { rec } = run();
+  const { rec } = run(workedExample, undefined, kV3);
 
   it('ranks L1 with U_char, N, SF and U_L1', () => {
     const rows = gold('worked_example_beta_L1.csv');
