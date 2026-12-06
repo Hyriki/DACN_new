@@ -415,7 +415,7 @@ describe('architect decision', () => {
   });
 });
 
-describe('style combinations per level (ADR 0009)', () => {
+describe('style combinations per level (ADR 0010)', () => {
   const plansOf = (rec: StyleRecommendation) => rec.combinations;
   const withParams = (patch: Partial<Knowledge['params']>): Knowledge => ({ ...k, params: { ...k.params, ...patch } });
 
