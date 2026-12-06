@@ -376,7 +376,7 @@ Steps without an LLM (0, 8, 9, 12, 13) have no `prompt.ts`, and only 13 has a `n
 `generate.ts` (model → PlantUML, pure) and `render.ts` (the only file that shells out to `plantuml.jar`).
 `12-style` adds `knowledge.ts` (reads `knowledge/style-selection/`), `evidence.ts` (Beta pooling of the evidence per
 style and characteristic), `rank.ts` (S1 gate, S2 book filter, L1 with structural fit, L2, bundles) and `combine.ts`
-(style combinations per level, from distributed down to atomic; ADR 0009).
+(style combinations per level, from distributed down to atomic; ADR 0010).
 `13-integration` (no LLM) adds `knowledge.ts` (style features and pair checks), `connectors.ts` (quanta, connectors,
 scenario checks), one file per check family (`reflexion.ts`, `mismatch.ts`, `quality.ts`), `review.ts` (resolutions, decision) and
 `diagram.ts` (the system architecture PlantUML, one package per quantum).
