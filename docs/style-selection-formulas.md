@@ -515,3 +515,20 @@ higher, as in L2. `A(s, t)` comes from `04_compatibility/style_pair_affinity.csv
 
 **Plans.** The 3 best level-1 combinations each start a plan; below them the best combination is taken per scope.
 A plan scores `B = μ·Final(level 1) + (1 − μ)·mean over quanta of the mean Final along the quantum's path`.
+
+**What the literature says about this formula** (search of 06/12/2026; "read" = the passage itself was read,
+"relayed" = read by another session of this project and not re-checked here, "not opened" = known only from a search).
+
+| Part | Status | Sources |
+|---|---|---|
+| Σ_c w_c · … (additive over characteristics) | Same additive model as L1 and L2; no new claim | — |
+| max over members per characteristic | **Design choice. The sources read argue against treating it as established.** | Farshidi et al. 2020 (JSS, arXiv 2005.08393) §3.8.1, read: pattern combinations "are more than aggregates of their elements", and a paired pattern can have entirely different characteristics. Harrison & Avgeriou 2007 (ECSA, LNCS 4758) §3.1 and §6, read: how patterns jointly affect quality attributes "has not been explored in detail". Crnkovic & Larsson §2, read: how a system attribute follows from its parts depends on the attribute (directly composable, architecture-related, derived, usage-dependent, environment). Canfora et al. 2005 (GECCO) Table 1, read, after Cardoso 2002: composite QoS uses a different function per attribute (sum, product, max) |
+| min over pairs (Cohesion, Cross) | Partly supported: weakest-link reading of mismatch; no numbers | Abd-Allah 1996 §7.3–7.4.1, relayed: any mismatch is a potential failure of the composition. Schiex 1992, read: a labelling's degree in a possibilistic CSP is the inf over its constraints. Dubois, Fargier & Prade 1996: not opened |
+| max, min, mean as one family | Framing only | Yager 1988 (IEEE SMC 18(1)) OWA: max, min and mean are special cases with orness 1, 0 and 0.5; known here from a summary only |
+| grade values 1 / 0.7 / 0.45 / 0.1 | Design choice (E19); the source supports an ordinal scale only | Yakimovich, Bieman & Basili 1999 (ICSE), relayed |
+| π_β(1 − x) penalties, ρ per extra style | Design choice; no source found | — |
+
+Consequence: the thesis presents the combination score as a design choice with a sensitivity analysis, not as a
+validated formula. Two checks would make it defensible: (1) rerun the plans with the aggregate set to the mean and to
+OWA weights between max and mean, and report whether the top plans change; (2) compare the plans with the
+combinations of publicly documented systems that the compatibility validation is coding.
