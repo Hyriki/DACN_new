@@ -31,8 +31,8 @@ was also edited as data, with no way to rebuild it.
   internals; a distributed partner belongs at the same level (A), which the combination search uses.
 - The worked example and the parity fixture were computed on v3 and keep it (`parity/style_compatibility_v3.csv`)
   until the Python engine is rerun; they check the math, not the table.
-- Open, from an in-project AI review (not an outside review): event-driven and pipeline follow Richards & Ford on
-  distribution, not Table 6 (`deviation_from_table6`); A has no check on top-level partitioning, so
+- Event-driven and pipeline follow Richards & Ford on distribution, not Table 6 (`deviation_from_table6`), as the
+  project author decided on 2026-12-06. Open, from an in-project AI review (not an outside review): A has no check on top-level partitioning, so
   A(layered, modular_monolith) = 1; A(microservices, orchestration_soa) = 0.45 may deserve `should_not`.
 - Grades and the escalation rule are design choices, not validated by an outside expert. Gacek (1998) extends
   Abd-Allah's features and mismatches; it was not read and is the next source to check the table against.
