@@ -28,7 +28,8 @@ structural fit are being removed (items 1 and 2).
    level 1 is distributed; microservices only appear at level 1; S1.2 exclusions and S2 vetoes hold at every level.
 2. Every admissible subset is scored (129 at most per scope); the top 3 at level 1 start plans, the best is taken per
    scope below. Final = Fit − π_β(1 − Cohesion) − π_β(1 − Cross) − ρ(|S| − 1), with Fit = Σ w·max over members,
-   Cohesion = min pair A, Cross = min C(upper, lower) (`docs/style-selection-formulas.md` §12).
+   Cohesion = min pair A, Cross = min C(upper, lower) (`docs/style-selection-formulas.md` §12). This formula is a
+   design choice with no validating study yet; the thesis must say so until item 7 supplies one.
 3. The formula pieces sit behind `CombinationScorer`; A reads `04_compatibility/style_pair_affinity.csv` (columns
    `style_a, style_b, value, sources, status`, symmetric), agreed with the compatibility thread. Until it exists, A is
    min(C(a,b), C(b,a)) of the v3 nesting table, with `STEP12-AFFINITY-PLACEHOLDER`.

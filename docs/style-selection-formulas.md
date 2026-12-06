@@ -497,7 +497,9 @@ is chosen there. With more than one quantum, level 1 must be distributed.
 atomic, it stops (`[atomic]`). The deepest level (E22 `combo_max_depth`, 3) takes atomic styles only, so the loop
 always ends.
 
-**Score of a combination S at one level** (defaults, replaceable through `CombinationScorer` in `combine.ts`):
+**Score of a combination S at one level** (defaults, replaceable through `CombinationScorer` in `combine.ts`).
+**Status: design choice, not validated.** No paper yet supports this formula as a whole: the max over members, the
+min over pairs, the penalty terms and ρ are choices to be checked against literature and real systems (item 7).
 
 ```text
 Fit(S)      = Σ_c w_c · max_{s∈S} score(s, c)        each characteristic is carried by the member best at it
