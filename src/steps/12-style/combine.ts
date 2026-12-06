@@ -28,7 +28,7 @@ export interface CombinationScorer {
 }
 
 /**
- * Defaults until the sourced formula exists. Aggregate = max: each characteristic is carried by the
+ * Defaults until the sourced formula exists: design choices, not validated by any study yet. Aggregate = max: each characteristic is carried by the
  * member that is best at it, which is why styles are mixed. Cohesion and cross = min: one mismatched
  * pair is enough to cause the trouble (Garlan, Allen & Ockerbloom 1995). Pair affinity reads
  * style_pair_affinity.csv; without it, min(C(a,b), C(b,a)) of the nesting table stands in.
