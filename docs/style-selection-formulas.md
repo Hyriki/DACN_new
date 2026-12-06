@@ -480,7 +480,7 @@ not.
 
 ---
 
-## 12. Style combinations per level (ADR 0010)
+## 12. Style combinations per level (ADR 0008)
 
 Real systems rarely use one style per level: "microservices + event-driven" or "microkernel + layered" are common.
 `pnpm style` therefore also prints **combination plans** (`combinations` in `output.json`), next to the bundles.

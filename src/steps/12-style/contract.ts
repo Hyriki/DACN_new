@@ -209,7 +209,7 @@ export interface ReviewCard {
   answered: boolean;
 }
 
-// Style combinations per level (ADR 0010) ---------------------------------------------------------
+// Style combinations per level (ADR 0008) ---------------------------------------------------------
 
 /** 1 = the system, 2 = one quantum, 3+ = inside one deployment unit of the level above. */
 export type LevelScope = 'system' | 'quantum' | 'unit';
@@ -263,7 +263,7 @@ export interface StyleRecommendation {
   l1: L1Row[];
   top3: Style[];
   bundles: Bundle[];
-  /** Plans of style combinations per level, from distributed down to atomic (ADR 0010). */
+  /** Plans of style combinations per level, from distributed down to atomic (ADR 0008). */
   combinations: CombinationPlan[];
   cards: ReviewCard[];
   /** Shared-scope review answers queued for the expert panel. */
