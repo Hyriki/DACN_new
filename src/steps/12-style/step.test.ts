@@ -8,6 +8,8 @@ import { rocWeights } from './evidence.js';
 import { BOOK_SOURCE_ID, KNOWLEDGE_DIR, knownCharacteristic, lambda, loadKnowledge, loadParams, PARAM_KEYS } from './knowledge.js';
 import { RULES } from './rules.js';
 import { decide, recommendStyles } from './step.js';
+import { defaultScorer, nodesOf, oneTier, searchCombinations, subsets, type CombinationInput } from './combine.js';
+import type { Knowledge } from './knowledge.js';
 
 // Gold: the report §5 worked example, as computed by the stage's Python engine
 // (engine/worked_example_beta.py, Beta scale, v0.13), stored in knowledge/style-selection/worked-example/.
@@ -410,5 +412,113 @@ describe('architect decision', () => {
     const result = decide(rec, [], { decision: 'HUMAN_APPROVED', l1: 'service_based' }, now);
     expect(result).toMatchObject({ ok: false, record: null, decisions: [] });
     expect(result.findings[0]!.ruleId).toBe(RULES.DECISION_INVALID);
+  });
+});
+
+describe('style combinations per level (ADR 0008)', () => {
+  const plansOf = (rec: StyleRecommendation) => rec.combinations;
+  const withParams = (patch: Partial<Knowledge['params']>): Knowledge => ({ ...k, params: { ...k.params, ...patch } });
+
+  it('enumerates every combination of 1 to K_max styles once, sorted', () => {
+    const all = subsets(STYLES, 3);
+    expect(all).toHaveLength(9 + 36 + 84);
+    expect(new Set(all.map((c) => c.join())).size).toBe(all.length);
+    expect(all.every((c) => c.join() === [...c].sort().join())).toBe(true);
+  });
+
+  it('never mixes a distributed and an atomic style in one combination', () => {
+    expect(oneTier(k, ['microservices', 'event_driven'])).toBe(true);
+    expect(oneTier(k, ['layered', 'microkernel'])).toBe(true);
+    expect(oneTier(k, ['microservices', 'layered'])).toBe(false);
+    for (const plan of plansOf(run().rec)) for (const n of nodesOf(plan.root)) expect(oneTier(k, n.chosen!.styles)).toBe(true);
+  });
+
+  it('builds 3 plans from distributed down to atomic on the worked example, ranked by B', () => {
+    const { rec, findings } = run();
+    const plans = plansOf(rec);
+    expect(plans.map((p) => p.id)).toEqual(['P1', 'P2', 'P3']);
+    expect(plans.map((p) => p.b)).toEqual([...plans.map((p) => p.b)].sort((a, b) => b - a));
+    for (const plan of plans) {
+      // With 4 quanta, level 1 is distributed and has one child per quantum.
+      expect(plan.root.chosen!.styles.every((s) => k.distributedStyles.has(s))).toBe(true);
+      expect(plan.root.children.map((c) => c.scopeId)).toEqual(['Q1', 'Q2', 'Q3', 'Q4']);
+      for (const n of nodesOf(plan.root)) {
+        const c = n.chosen!;
+        expect(c.styles.length).toBeLessThanOrEqual(k.params.comboMaxSize);
+        expect(n.level).toBeLessThanOrEqual(k.params.comboMaxDepth);
+        if (n.level > 1) expect(c.styles).not.toContain('microservices');
+        expect(c.cross).toBeGreaterThanOrEqual(k.params.cMin);
+        // The descent goes on exactly while the combination is distributed.
+        const distributed = k.distributedStyles.has(c.styles[0]!);
+        expect(n.children.length > 0).toBe(distributed && n.level < k.params.comboMaxDepth);
+        if (!distributed) expect(n.stop).toBe('atomic');
+      }
+    }
+    // P1 under the v3 data: event-driven system; Q4 Reporting/ETL is a pipeline and stops there.
+    expect(plans[0]!.root.chosen!.styles).toEqual(['event_driven']);
+    expect(plans[0]!.root.children[3]!.chosen!.styles).toEqual(['pipeline']);
+    expect(findings.some((f) => f.ruleId === RULES.AFFINITY_PLACEHOLDER)).toBe(true);
+    expect(findings.some((f) => f.ruleId === RULES.NO_COMBINATION)).toBe(false);
+  });
+
+  it('scores a combination by the best member per characteristic, minus the cohesion, cross and size penalties', () => {
+    const plan = plansOf(run().rec).find((p) => p.root.chosen!.styles.length > 1)!;
+    const c = plan.root.chosen!;
+    const piBeta = lambda(k.params) * k.params.piRaw;
+    expect(c.fit).toBeCloseTo(c.servedBy.reduce((s, x) => s + x.w * x.score, 0), 12);
+    expect(c.final).toBeCloseTo(c.fit - piBeta * (1 - c.cohesion) - piBeta * (1 - c.cross) - k.params.comboSizePenalty * (c.styles.length - 1), 12);
+    for (const x of c.servedBy) expect(c.styles).toContain(x.style);
+  });
+
+  it('takes atomic styles only at the deepest level', () => {
+    const plans = recommendStyles(workedExample, withParams({ comboMaxDepth: 2 })).recommendation!.combinations;
+    for (const plan of plans) {
+      for (const q of plan.root.children) {
+        expect(q.chosen!.styles.some((s) => k.distributedStyles.has(s))).toBe(false);
+        expect(q.children).toEqual([]);
+      }
+    }
+  });
+
+  it('uses style_pair_affinity.csv when it exists, in both directions', () => {
+    const affinity = new Map([['event_driven|microservices', 1], ['microservices|event_driven', 1]]);
+    const scorer = defaultScorer({ ...k, pairAffinity: affinity });
+    expect(scorer.pairAffinity('microservices', 'event_driven')).toBe(1);
+    expect(scorer.pairAffinity('layered', 'pipeline')).toBeUndefined();
+    // Without the file, the v3 nesting table stands in: min(C(a,b), C(b,a)).
+    expect(defaultScorer(k).pairAffinity('microservices', 'event_driven')).toBe(0.5);
+  });
+
+  it('takes another scorer without changing the search: no pair data leaves single styles only', () => {
+    const pool = new Map();
+    const scope = (id: string) => ({ id, weights: { scalability: 1 }, pooled: pool, excluded: new Set<never>() });
+    const input: CombinationInput = { system: scope('system'), quanta: [scope('A'), scope('B')], vetoed: new Set() };
+    const scorer = { ...defaultScorer(k), pairAffinity: () => undefined };
+    const plans = searchCombinations(k, input, scorer);
+    for (const plan of plans) for (const n of nodesOf(plan.root)) expect(n.chosen!.styles).toHaveLength(1);
+  });
+
+  it('with one quantum lets level 1 be atomic and stops there', () => {
+    const input = clone(workedExample);
+    input.quanta = [input.quanta[3]];
+    input.edges = [];
+    input.stores = [];
+    input.mustLinks = [];
+    const plans = run(input).rec.combinations;
+    expect(plans.length).toBeGreaterThan(0);
+    for (const plan of plans) {
+      const atomic = !k.distributedStyles.has(plan.root.chosen!.styles[0]!);
+      expect(plan.root.stop === 'atomic').toBe(atomic);
+      if (!atomic) expect(plan.root.children[0]!.scope).toBe('unit');
+    }
+  });
+
+  it('keeps an approved single-deployable quantum to single-unit styles at every level', () => {
+    const input = clone(workedExample);
+    input.quanta[1].deploymentUnits = { value: 'single', status: 'APPROVED' };
+    for (const plan of run(input).rec.combinations) {
+      const q2 = plan.root.children.find((c) => c.scopeId === 'Q2')!;
+      for (const n of nodesOf(q2)) for (const s of n.chosen!.styles) expect(['service_based', 'event_driven', 'space_based', 'orchestration_soa']).not.toContain(s);
+    }
   });
 });

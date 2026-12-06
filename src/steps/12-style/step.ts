@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { Finding } from '../../contracts/finding.js';
 import {
-  DecisionRequest, MULTI_UNIT_L2, REVIEW_ANSWERS, ReviewAnswers, StyleInput, L2_STYLES,
+  DecisionRequest, MULTI_UNIT_L2, REVIEW_ANSWERS, ReviewAnswers, StyleInput, L2_STYLES, STYLES,
   type CharacteristicInput, type DecisionRecord, type ReviewAnswer, type ReviewAnswerValue, type ReviewCard,
   type ScopeWeights, type Style, type StyleRecommendation,
 } from './contract.js';
@@ -9,6 +9,7 @@ import { buildPool, kendallTau, rankByCharacteristics, rocWeights, type ScopeCon
 import { knownCharacteristic, lambda, normName, pairKey, type Knowledge } from './knowledge.js';
 import { bookFilter, buildBundles, bundleOrderStability, l1Range, overrideFor, scoreL2, type Overrides, type Prepared, type PreparedQuantum, type Signal } from './rank.js';
 import { finding, flagFinding, RULES } from './rules.js';
+import { nodesOf, searchCombinations } from './combine.js';
 
 export interface StyleResult {
   /**
@@ -90,7 +91,7 @@ export function recommendStyles(rawInput: unknown, k: Knowledge, rawReview: unkn
     weights, insufficientQuanta: insufficient, signals,
     s1: { l1Candidates: [], l2Excluded: {} },
     s2: { coverage: 0, advisory: false, rows: [] },
-    l1: [], top3: [], bundles: [], cards: [], proposals: [],
+    l1: [], top3: [], bundles: [], combinations: [], cards: [], proposals: [],
     diagnostics: { sourceAgreement: {}, weightSensitivity: null, bundleOrderStability: null, guidelinesNotEvaluated: 0 },
     params: { lambda: lambda(P), piBeta: lambda(P) * P.piRaw, eta: P.eta, mu: P.mu, alpha: P.alpha, cMin: P.cMin },
   };
@@ -230,6 +231,20 @@ export function recommendStyles(rawInput: unknown, k: Knowledge, rawReview: unkn
   const usesPlaceholder = top3.includes('modular_monolith') || bundles.some((b) => b.quanta.some((c) => c.best?.style === 'modular_monolith'));
   if (usesPlaceholder) findings.push(finding(RULES.PLACEHOLDER_DATA, 'info', '/', k.notes[0] ?? 'placeholder data used.'));
 
+  // Style combinations per level (ADR 0008), next to the single-style bundles.
+  const vetoed = new Set(bookFilter(k, system.characteristics, [...STYLES]).rows.filter((r) => r.vetoedBy).map((r) => r.style));
+  const combinations = searchCombinations(k, {
+    system: { id: 'system', weights: systemPool.weights, pooled: systemPool.pooled, excluded: new Set() },
+    quanta: prepared.map((q) => ({ id: q.id, weights: q.pool.weights, pooled: q.pool.pooled, excluded: q.gateExcluded })),
+    vetoed,
+  });
+  if (!k.pairAffinity) findings.push(finding(RULES.AFFINITY_PLACEHOLDER, 'info', '/combinations', 'style_pair_affinity.csv is missing, so the affinity of two styles at one level is min(C(a,b), C(b,a)) of the nesting table.'));
+  combinations.forEach((plan, pi) => {
+    for (const node of nodesOf(plan.root)) {
+      if (!node.chosen) findings.push(finding(RULES.NO_COMBINATION, 'warning', `/combinations/${pi}`, `plan ${plan.id}: no admissible style combination for ${node.scopeId} at level ${node.level}.`, `${plan.id}:${node.scopeId}`));
+    }
+  });
+
   const cards = p.single ? [] : reviewCards(p, bundles, settings.piRaw, overrides, answered);
   const open = cards.filter((c) => c.required && !c.answered);
   if (open.length > 0) findings.push(finding(RULES.REQUIRED_CARDS_OPEN, 'info', '/cards', `${open.length} of ${cards.length} review cards are required and still unanswered.`));
@@ -237,7 +252,7 @@ export function recommendStyles(rawInput: unknown, k: Knowledge, rawReview: unkn
   const recommendation: StyleRecommendation = {
     state: 'RECOMMENDED',
     ...base,
-    l1, top3, bundles, cards,
+    l1, top3, bundles, combinations, cards,
     diagnostics: {
       sourceAgreement: sourceAgreement(k, systemW, systemCtx, l1Candidates),
       weightSensitivity: weightSensitivity(k, systemW, systemCtx, l1Candidates, charRows.slice(0, 3).map((r) => r.style)),

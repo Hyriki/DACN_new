@@ -107,6 +107,17 @@ async function main(): Promise<number> {
     }
     const required = rec.cards.filter((c) => c.required && !c.answered).length;
     console.log(`  review cards: ${rec.cards.length}, required and open: ${required}`);
+    // Style combinations per level (ADR 0008).
+    const show = (n: (typeof rec.combinations)[number]['root'], indent: string): void => {
+      const c = n.chosen;
+      const text = c ? `${c.styles.join(' + ').padEnd(34)} Final ${c.final.toFixed(3)}  fit ${c.fit.toFixed(3)}  cohesion ${c.cohesion.toFixed(2)}  cross ${c.cross.toFixed(2)}` : 'no combination';
+      console.log(`${indent}L${n.level} ${n.scopeId.padEnd(10)} ${text}${n.stop ? `  [${n.stop}]` : ''}`);
+      for (const child of n.children) show(child, indent + '  ');
+    };
+    for (const plan of rec.combinations) {
+      console.log(`  ${plan.id} combination plan  B ${plan.b.toFixed(3)}`);
+      show(plan.root, '      ');
+    }
   }
   console.log(`${findings.length} findings → ${outDir}`);
   for (const f of findings.filter((x) => x.severity !== 'info')) console.log(`  [${f.severity}] ${f.ruleId} ${f.path}: ${f.message}`);
