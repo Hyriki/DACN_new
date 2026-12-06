@@ -480,13 +480,13 @@ not.
 
 ---
 
-## 12. Why the source strength of the book is m = 2
+## 13. Why the source strength of the book is m = 2
 
 This section answers "why m = 2?" for the Beta pooling of §4. Claims are tagged: **[proved]** is algebra on the
 formula of §4, **[run]** is copied from `pnpm tsx eval/style-m-sweep.ts` on this commit, **[cited]** comes from a
-source listed in §14 (with how far it was read), **[choice]** is a design choice that no source fixes.
+source listed in §15 (with how far it was read), **[choice]** is a design choice that no source fixes.
 
-### 12.1 What m means
+### 13.1 What m means
 
 The pooled score of one (style, characteristic) cell is
 
@@ -510,7 +510,7 @@ score = (Σ m·x + α) / (Σ m + 2α)        α = 1 today (E2), so "+1 / +2"
   is borrowed evidence of the same kind: it summarises many systems the authors saw, but publishes no count n, so
   a0·n cannot be computed and m has to be **elicited** as an equivalent sample size [choice].
 
-### 12.2 What m does not do
+### 13.2 What m does not do
 
 - **Only ratios matter [proved].** Multiplying every m and α by the same k > 0 leaves every score unchanged, so
   "m = 2" has no meaning on its own. What it fixes is m_book relative to the prior (α) and to the other sources.
@@ -526,7 +526,7 @@ score = (Σ m·x + α) / (Σ m + 2α)        α = 1 today (E2), so "+1 / +2"
   one EXTRACTED Model A row (2), less than a MEASURED one (3), and as much as 4 practice cases that match the scope
   perfectly with high confidence (4 × 0.5) or 4 high-confidence guidelines.
 
-### 12.3 Why 2 is a reasonable value
+### 13.3 Why 2 is a reasonable value
 
 1. **The book is as strong as the prior [choice].** With m_book = 2α the book-only uncertainty
    u = 2α/(2α + m_book) is 0.5 and λ = 0.5: the book removes half of what we do not know, and no single source can
@@ -554,14 +554,14 @@ score = (Σ m·x + α) / (Σ m + 2α)        α = 1 today (E2), so "+1 / +2"
    worked example. **Not claimed:** this is one profile, chosen by the report, not a sample of real systems; it
    shows stability of this example, not that 2 is the best value.
 
-### 12.4 How to replace the choice with a calibration
+### 13.4 How to replace the choice with a calibration
 
 - **Elicit it as an equivalent sample size**: ask the expert panel "how many independent, well-documented projects
   would you need to see to be as convinced as by one star rating of the book?" Morita et al. use ESS exactly as "a
   readily interpretable index of a prior's informativeness".
 - **Fit it on labelled cases** when a test set exists (E1 "how to calibrate": Hit@3): sweep m_book and the non-book
   scale, keep the value with the best leave-one-out Hit@3, and report the plateau, not a single point.
-- **Estimate source reliability from agreement** once several sources rate the same cells (§13.4).
+- **Estimate source reliability from agreement** once several sources rate the same cells (§14.4).
 
 For the report: "m_book = 2 is an elicited equivalent sample size equal to the strength of the uniform prior
 (W = 2); scores and rankings depend only on its ratio to the other sources; on the worked example the L1 and
@@ -569,13 +569,13 @@ bundle orders are unchanged for m_book ∈ [0.5, 8] and α ∈ [0.5, 2]."
 
 ---
 
-## 13. How reliable is each source of the S2/S3 dataset
+## 14. How reliable is each source of the S2/S3 dataset
 
 Today every non-book m is scaled by a three-level label: `CONF = { high: 1, medium: 0.6, low: 0.3 }`
 (`evidence.ts`), filled in by hand per row. The literature below gives each label a defined meaning. Nothing in this
-section is implemented; §13.5 is a proposal for the architect of the project to accept or reject.
+section is implemented; §14.5 is a proposal for the architect of the project to accept or reject.
 
-### 13.1 Two separate questions: who said it, and is it true
+### 14.1 Two separate questions: who said it, and is it true
 
 Intelligence analysis rates every report on two independent scales: **reliability of the source** (A completely
 reliable … E unreliable, F cannot be judged) and **credibility of the information** (1 confirmed by other sources …
@@ -584,7 +584,7 @@ The dataset already has the same two axes: `source_confidence` (the source) and 
 row's label follows from what the source says). Both scales have an explicit "cannot be judged" level; the
 dataset should too, instead of leaving the cell empty (11 Model A rows have no `confidence`).
 
-### 13.2 Academic sources (book, Model A)
+### 14.2 Academic sources (book, Model A)
 
 - **Evidence-based software engineering** asks to rate studies by their design before using them
   [Kitchenham, Dybå & Jørgensen 2004, cited]. **GRADE** starts randomised evidence at high and observational
@@ -597,7 +597,7 @@ dataset should too, instead of leaving the cell empty (11 Model A rows have no `
   *secondary reproduction* of Wang & Yang 2012. In Admiralty terms that is second-hand information; under GRADE
   it is indirect. It is the main reason to keep Model A EXTRACTED at m = 2 and not higher until the original is read.
 
-### 13.3 Practitioner sources (practice cases, guidelines)
+### 14.3 Practitioner sources (practice cases, guidelines)
 
 - **Multivocal literature reviews** grade grey literature with a checklist of 20 yes/no questions in 8 groups:
   authority of the producer, methodology, objectivity, date, position w.r.t. related sources, novelty, impact and
@@ -615,7 +615,7 @@ dataset should too, instead of leaving the cell empty (11 Model A rows have no `
   company sell the technology it praises) separate them better. Two cases are already marked secondary
   (PC01 via DevClass / The New Stack; one via an InfoQ report of a talk).
 
-### 13.4 Estimating reliability from the data itself
+### 14.4 Estimating reliability from the data itself
 
 When several sources rate the same cells, their reliability can be estimated instead of declared: Dawid & Skene
 estimate each rater's error rates without knowing the truth, with EM [Dawid & Skene 1979, cited]; truth-discovery
@@ -625,7 +625,7 @@ its giver (§2.5) [Jøsang & Ismail 2002, cited]. The stage's `sourceAgreement` 
 first, coarse signal of this kind. The dataset is too small for EM today (21 non-book paper rows, 19 cases, 18
 guidelines); this is the route once the S2 data grows.
 
-### 13.5 Proposal (not implemented)
+### 14.5 Proposal (not implemented)
 
 Replace the hand-set high / medium / low by scores derived from recorded answers, keeping the formula of §4:
 
@@ -642,7 +642,7 @@ architect's call.
 
 ---
 
-## 14. Sources for §12 and §13
+## 15. Sources for §13 and §14
 
 How far each was read is given in brackets. Nothing here was read as a peer review of this design.
 
