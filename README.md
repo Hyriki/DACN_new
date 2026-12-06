@@ -98,7 +98,7 @@ flowchart LR
 | `8-render` | Model → PlantUML → SVG; checks the drawing against the model | – | 4.3.6 |
 | `9-review` | Accept / reject a revision with a comment, appended per revision | – | 4.3.6 |
 | `11-quantum` | Groups the accepted revision's components into quanta: reviewed rounds, five-axis solver, LLM partitions and quantum count, guard, confirmed selection ([ADR 0006](docs/adr/0006-quantum-stage-in-repo.md)) | ✓ | 4.5 |
-| `12-style` | From the 4.5 hand-off (quanta with weights w_q,c): top 3 system styles (L1), one style per quantum (L2) each, ranked bundles, review cards, decision ([ADR 0008](docs/adr/0008-style-weights-from-quantum-handoff.md)) | – | 4.6 |
+| `12-style` | From the 4.5 hand-off (quanta with weights w_q,c): top 3 system styles (L1), one style per quantum (L2) each, ranked bundles, review cards, decision ([ADR 0009](docs/adr/0009-style-weights-from-quantum-handoff.md)) | – | 4.6 |
 | `13-integration` | From the confirmed quanta: connectors with the saga cell, obligations, scenario checks, reflexion / mismatch / quality findings in ATAM vocabulary, resolutions and decision | – | 4.7 |
 | `14-deployment` | One call for sourced deployment facts; code derives environment, nodes, artifacts (UML manifest → deploy), paths from 4.7 connectors; three check tiers; nested-node PlantUML ([ADR 0007](docs/adr/0007-integration-and-deployment-stages.md)) | ✓ | 4.8 |
 
@@ -513,7 +513,7 @@ replay is how a run is made repeatable.
   derived deployment model, placement edits and decision) run as unreleased previews. 4.8 never lets the LLM choose
   placement; with no fact separating them, every artifact shares one node of unstated kind. 4.6 also runs from the command line. Its profile
   takes the quanta of the confirmed 4.5 selection (only while it is CURRENT), step 6's needs per quantum with equal
-  weights (stage 4.5 has no reviewed weights w_q,c yet, ADR 0008), and the edge modes and confirmed stores of that
+  weights (stage 4.5 has no reviewed weights w_q,c yet, ADR 0009), and the edge modes and confirmed stores of that
   round's reviewed problem (ADR 0005, ADR 0006). Step 6 qualities such as security or data_integrity are not in the style
   vocabulary; 4.6 reports them as `STEP12-UNKNOWN-CHARACTERISTIC`.
 - Clarification blocks downstream work by batch of questions rather than by scope; resume works per step, not per

@@ -1,4 +1,4 @@
-# ADR 0008: Style selection takes its weights from the 4.5 hand-off and has no structural fit
+# ADR 0009: Style selection takes its weights from the 4.5 hand-off and has no structural fit
 
 Status: Accepted · Date: 2026-12-06
 
