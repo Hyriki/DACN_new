@@ -311,7 +311,7 @@ Fit = 0.45 × 0.625 + 0.30 × 0.625 + 0.25 × 0.75 = **0.656**
 
 Two tables, built by `pnpm compat:build` (`eval/compat-build.ts`) from the inputs in
 `knowledge/style-selection/04_compatibility/`. `pnpm compat:build --check` and `eval/compat-build.test.ts` fail when a
-committed table differs from what its inputs give, so the tables are never edited by hand. ADR 0008 records why.
+committed table differs from what its inputs give, so the tables are never edited by hand. ADR 0010 records why.
 
 Garlan & Shaw (1994, s.3.8) name two ways to combine styles, and each table models one:
 
