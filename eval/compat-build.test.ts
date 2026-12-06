@@ -53,6 +53,32 @@ describe('compatibility tables v4', () => {
     expect(a('event_driven', 'space_based')).toMatchObject({ grade: 'extra_effort' }); // two event systems
   });
 
+  it('at one level, the units of a non-triggering style take events at their port (#9/#12 is a note, not a cost)', () => {
+    expect(a('event_driven', 'service_based')).toMatchObject({ grade: 'fits_naturally', value: 1 });
+    expect(a('event_driven', 'service_based').checks.filter((k) => k.family === '#9/#12').map((k) => k.status)).toContain('note');
+  });
+
+  it('#12 reads data transfers, not triggering: a target with implicit or explicit data connectors passes', () => {
+    const check = (cell: ReturnType<typeof crossCell>) => cell.checks.find((k) => k.family === '#9/#12')!;
+    expect(check(crossCell(inp, 'event_driven', 'service_based')).via).toContain('data_transfers');
+    const m = clone(inp);
+    m.features.get('layered')!.triggering = 'yes'; // #9 off; layered still has no data connectors, so #12 alone must fire
+    expect(check(crossCell(m, 'event_driven', 'layered')).status).toBe('note');
+    m.features.get('layered')!.dataTransfers = ['explicit_data_connectors'];
+    expect(check(crossCell(m, 'event_driven', 'layered')).status).toBe('pass');
+  });
+
+  it('escalation counts distinct families: one risky family seen in both directions stays risky', () => {
+    const m = clone(inp);
+    m.decisions = new Map(inp.decisions);
+    for (const n of ['5', '7']) m.decisions.set(n, { ...inp.decisions.get(n)!, peer: 'risky' });
+    const cell = peerCell(m, 'event_driven', 'space_based'); // #5/#7 fires in both directions
+    expect(cell.checks.filter((k) => k.status === 'fail').length).toBe(2);
+    expect(cell.grade).toBe('risky');
+    m.decisions.set('G1', { ...inp.decisions.get('G1')!, peer: 'risky' });
+    expect(peerCell(m, 'event_driven', 'orchestration_soa').grade).toBe('risky'); // G1 alone
+  });
+
   it('A is symmetric by construction and every value is an E19 answer value', () => {
     for (const x of built.peer) expect(peerCell(inp, x.b, x.a).value).toBe(x.value);
     const allowed = new Set([...Object.values(inp.values), 0, 1]);

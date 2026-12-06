@@ -86,22 +86,28 @@ const pretty = (s: Style) => s.replace(/_/g, ' ');
 
 /** Does mismatch n (a Table 8 number) fire when `from`'s connector reaches a unit of style `to`? */
 function fires(n: string, from: Features, to: Features, mode: 'cross' | 'peer'): boolean {
+  const remoteGap = (x: Features, y: Features) => (x.distribution === 'single_node' && y.distribution === 'multiple_nodes') || (x.distribution === 'multiple_nodes' && y.distribution === 'single_node');
+  // `optional` triggering (microservices): units accept triggers when a triggering style is combined, but own no event system.
+  const forbidsTriggers = (x: Features) => x.triggering === 'no' || x.triggering === 'N/A';
   switch (n) {
-    case '15': return mode === 'cross' ? from.distribution === 'multiple_nodes' && to.distribution === 'single_node' : from.distribution !== to.distribution;
+    case '15': return mode === 'cross' ? from.distribution === 'multiple_nodes' && to.distribution === 'single_node' : remoteGap(from, to);
     case '4': return to.layering === 'constrained';
-    case '9': case '12': return to.triggering === 'no' || to.triggering === 'N/A';
-    case '5': case '7': return to.triggering === 'yes' && from.triggering === 'yes' && from.style !== to.style;
+    case '9': return forbidsTriggers(to);
+    case '12': return !to.dataTransfers.includes('explicit_data_connectors') && !to.dataTransfers.includes('implicit_global_network');
+    case '5': case '7': return to.triggering === 'yes' && from.triggering === 'yes';
     case '11': return !to.dataTransfers.includes('shared_data_variables');
     case '10': return !to.dataTransfers.includes('explicit_data_connectors');
-    case '1': return to.concurrency === 'multi-threaded';
+    case '1': return from.concurrency === 'multi-threaded' || to.concurrency === 'multi-threaded';
     default: return false; // the N/A families (2, 3, 6, 8, 13, 14, 16) never fire at style level
   }
 }
 
 const SEVERITY = ['n/a', 'pass', 'note', 'fail'] as const;
 
-function worst(grades: Grade[]): Grade {
-  if (grades.filter((g) => g === 'risky').length >= 2) return 'should_not';
+/** The worst grade; two or more distinct families graded `risky` give `should_not`. */
+function worst(checks: Check[]): Grade {
+  const grades = checks.flatMap((c) => (c.grade ? [c.grade] : []));
+  if (new Set(checks.filter((c) => c.grade === 'risky').map((c) => c.family)).size >= 2) return 'should_not';
   return grades.reduce<Grade>((w, g) => (GRADES.indexOf(g) > GRADES.indexOf(w) ? g : w), 'fits_naturally');
 }
 
@@ -126,15 +132,17 @@ function table8Checks(inp: Inputs, from: Style, to: Style, mode: 'cross' | 'peer
               ? { id: d.family, family: d.family, via, question, status: 'note', answer: `Yes, handled by design: ${reason}`, grade }
               : { id: d.family, family: d.family, via, question, status: 'fail', answer: `Yes: ${reason}`, grade };
         const prev = byFamily.get(d.family);
-        if (!prev || SEVERITY.indexOf(next.status) > SEVERITY.indexOf(prev.status)) byFamily.set(d.family, { ...next, via: prev && !prev.via.includes(via) ? `${prev.via}; ${via}` : via });
-        else if (!prev.via.includes(via)) prev.via += `; ${via}`;
+        const vias = prev ? prev.via.split('; ') : [];
+        const merged = vias.includes(via) ? vias.join('; ') : [...vias, via].join('; ');
+        if (!prev || SEVERITY.indexOf(next.status) > SEVERITY.indexOf(prev.status)) byFamily.set(d.family, { ...next, via: merged });
+        else prev.via = merged;
       }
     }
   }
   return [...byFamily.values()];
 }
 
-function supplementary(inp: Inputs, id: 'D0' | 'D1' | 'G1', on: boolean, mode: 'cross' | 'peer', U: Style, L: Style): Check {
+function supplementary(inp: Inputs, id: 'D1' | 'G1', on: boolean, mode: 'cross' | 'peer', U: Style, L: Style): Check {
   const d = inp.decisions.get(id)!;
   const grade = (mode === 'cross' ? d.cross : d.peer) as Grade;
   const question = d.question.replace(/\{U\}/g, pretty(U)).replace(/\{L\}/g, pretty(L));
@@ -145,7 +153,7 @@ function supplementary(inp: Inputs, id: 'D0' | 'D1' | 'G1', on: boolean, mode: '
 }
 
 function graded(a: Style, b: Style, checks: Check[], values: Inputs['values']): Cell {
-  const grade = worst(checks.flatMap((c) => (c.grade ? [c.grade] : [])));
+  const grade = worst(checks);
   return { a, b, grade, value: values[grade], checks };
 }
 
@@ -155,8 +163,7 @@ export function crossCell(inp: Inputs, U: Style, L: Style): Cell {
   if (MONOLITHIC.includes(U)) return { a: U, b: L, grade: 'n/a', value: 0, checks: [] }; // R0: a monolithic upper is the last level
   const u = inp.features.get(U)!, l = inp.features.get(L)!;
   const checks = table8Checks(inp, U, L, 'cross', U, L);
-  if (u.distribution === 'single_node') checks.push(supplementary(inp, 'D0', l.distribution === 'multiple_nodes', 'cross', U, L));
-  else checks.push(supplementary(inp, 'D1', l.distribution === 'multiple_nodes', 'cross', U, L));
+  checks.push(supplementary(inp, 'D1', u.distribution === 'multiple_nodes' && l.distribution === 'multiple_nodes', 'cross', U, L));
   checks.push(supplementary(inp, 'G1', l.centralCoordinator, 'cross', U, L));
   return graded(U, L, checks, inp.values);
 }
@@ -176,7 +183,7 @@ const csvField = (v: string | number) => (/[",\n]/.test(String(v)) ? `"${String(
 const csvLine = (fields: (string | number)[]) => fields.map(csvField).join(',');
 const fired = (c: Cell) => c.checks.filter((k) => k.status === 'fail');
 const why = (c: Cell) => (fired(c).length ? fired(c).map((k) => `${k.id} (${k.grade}): ${k.answer.replace(/^Yes: /, '')}`).join(' | ') : c.grade === 'same_style' ? 'same style' : c.grade === 'n/a' ? 'a monolithic style is the last level: nothing is nested inside it' : 'no conflict found');
-const SOURCES = 'Abd-Allah (1996) Table 6, Table 8 and s.7.4.1; Garlan & Shaw (1994) s.3.8; connectors per style: bridging_connectors.csv; D0/D1/G1: mismatch_decisions.csv';
+const SOURCES = 'Abd-Allah (1996) Table 6, Table 8 and s.7.4.1; Garlan & Shaw (1994) s.3.8; connectors per style: bridging_connectors.csv; D1/G1: mismatch_decisions.csv';
 
 export interface Built { cross: Cell[]; peer: Cell[]; files: Record<string, string> }
 
