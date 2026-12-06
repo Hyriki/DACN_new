@@ -28,7 +28,7 @@ Picture choosing **how to organise a company** with 4 departments.
 The order of the steps:
 
 ```text
-S0  Ask the architect: what matters?              → weights
+    Weights per quantum from the 4.5 hand-off     → w_q,c; system weights = their mean
 S1  Remove styles that cannot be used             → candidate list
 S2  Coarse filter with the book's star table      → remaining candidates
 S3  Score L1, keep the top 3                      → U_L1
@@ -39,46 +39,41 @@ L2-V The architect reviews each L1 × L2 pair      → may change the result
 ```
 
 One thing to keep in mind from the start: **no step uses an LLM**. Every number comes from sourced data (the book,
-papers, case studies) and from what the architect declares.
+papers, case studies), from the stage 4.5 hand-off and from what the architect declares.
+
+Two parts of the style report v0.13 are **not** in the stage any more (decision of 2026-12-06): the S0 form that turned
+H/M/L ratings into weights, because stage 4.5 already hands over reviewed weights per quantum; and the structural fit
+SF in the L1 score, because stage 4.5 already grouped the components on the same edges, stores and must-links.
 
 ---
 
-## 1. S0: turning "what matters" into numbers
+## 1. Weights: taken from the stage 4.5 hand-off
 
-The architect does not have to set weights like "scalability 0.35". They only say **H / M / L** (high, medium, low),
-and the stage converts that into weights with **ROC (Rank-Order Centroid)**.
+Stage 4.5 (report 4.5, steps 6–7 and Gate B) ends with, for each quantum q, the set S_q of its architectural
+characteristics, a must-have flag on each, and reviewed weights w_q,c that sum to 1. Stage 4.6 uses them **as they
+are**: it does not ask for H/M/L ratings and derives no weight of its own.
 
-**Formula:** for n items ranked by importance, item i gets
+- A characteristic without a weight is a schema error: the hand-off is incomplete.
+- Weights that do not sum to 1 are rescaled to sum 1, with the warning `STEP12-WEIGHTS-NOT-NORMALISED` (Gate B should
+  have caught it).
+- A quantum with no characteristic, or with none that any source rates, is marked `INSUFFICIENT_EVIDENCE` and gets no
+  L2 suggestion. The stage does not guess for it.
+
+**The system weights** (for S2 and L1) are not in the hand-off, so the stage derives them: the mean of the quanta's
+weights, each quantum counting the same.
 
 ```text
-w_i = (1/n) · (1/i + 1/(i+1) + … + 1/n)
+w_c = (1/|Q|) · Σ_q w_q,c          (w_q,c = 0 when c is not in S_q)
 ```
 
-**Example:** 3 characteristics, ranked H > M > L.
+The sum is again 1. A must-have of any quantum is a must-have of the system, since a must-have cannot be traded away
+by a weighted score. In the worked example (4 quanta): simplicity (0.20 + 0.40)/4 = 0.15, fault_tolerance
+(0.25 + 0.35)/4 = 0.15, overall_cost (0.25 + 0.35)/4 = 0.15, performance 0.1125, reliability 0.1125, elasticity 0.10,
+scalability 0.0875, testability 0.075, evolutionary 0.0625.
 
-| Rank | Computation | Weight |
-|---|---|---|
-| 1 (H) | (1 + 1/2 + 1/3) / 3 | **0.611** |
-| 2 (M) | (1/2 + 1/3) / 3 | **0.278** |
-| 3 (L) | (1/3) / 3 | **0.111** |
-
-The sum is always 1.
-
-**Why not equal shares, or 3-2-1?** ROC is the "most reasonable guess" when only the order is known, not the gaps.
-Item 1 gets clearly more, which matches the intuition that "the most important thing really matters" (Barron &
-Barrett 1996).
-
-**Two items with the same rank** (for example two M) share the weight of their two ranks equally.
-
-**Three special cases:**
-- If the input already has a `weight` for **every** characteristic, it is used as is (normalised to sum 1). The worked
-  example does this: system = scalability 0.35, evolutionary 0.25, fault_tolerance 0.20, overall_cost 0.20.
-- If some items have neither a weight nor an importance, the weights are equal, with the warning
-  `STEP12-WEIGHTS-EQUAL`.
-- If **every item is H**, the stage warns `STEP12-ALL-HIGH`: "everything matters" means nothing can be told apart.
-
-A quantum with no characteristics left is marked `INSUFFICIENT_EVIDENCE` and gets no L2 suggestion. The stage does not
-guess for it.
+**Placeholder until stage 4.5 has step 7.** The 4.5 stage in this repo does not derive reviewed weights yet. Until it
+does, the hand-off builder (`src/pipeline/style-profile.ts`) gives each quantum's characteristics equal weights
+1/|S_q| and says so in its notes. No weight is derived from priorities.
 
 ---
 
@@ -134,6 +129,8 @@ half fault_tolerance + half reliability; maintainability is split over modularit
 
 In the worked example only 4 candidates remain after S1, and the "keep at least 5" rule means S2 removes nothing.
 
+S2 runs on the system weights of section 1.
+
 ---
 
 ## 4. S3: scoring L1 by pooling evidence (the most important part)
@@ -181,19 +178,24 @@ source, not the truth.
 U_char(style) = Σ weight × score
 ```
 
-**Real example: event_driven in the worked example**
+**Real example: event_driven in the worked example** (system weights of section 1)
 
 | Characteristic | Weight | score | Sources | Contribution |
 |---|---|---|---|---|
-| scalability | 0.35 | 0.754 | book 5★ + case PC12 | 0.264 |
-| evolutionary | 0.25 | 0.762 | book 5★ + cases PC12, PC16 | 0.190 |
-| fault_tolerance | 0.20 | 0.750 | book 5★ | 0.150 |
-| overall_cost | 0.20 | 0.500 | book 3★ | 0.100 |
-| **U_char** | | | | **0.704** |
+| fault_tolerance | 0.15 | 0.750 | book 5★ | 0.113 |
+| performance | 0.1125 | 0.750 | book 5★ | 0.084 |
+| overall_cost | 0.15 | 0.500 | book 3★ | 0.075 |
+| scalability | 0.0875 | 0.754 | book 5★ + case PC12 | 0.066 |
+| reliability | 0.1125 | 0.500 | book 3★ | 0.056 |
+| elasticity | 0.10 | 0.500 | book 3★ | 0.050 |
+| evolutionary | 0.0625 | 0.760 | book 5★ + cases PC12, PC16 | 0.047 |
+| simplicity | 0.15 | 0.244 | book 1★ + case PC16 | 0.037 |
+| testability | 0.075 | 0.375 | book 2★ | 0.028 |
+| **U_char** | | | | **0.556** |
 
-Compare **microservices**: the book rates its overall_cost 1★, and 4 case studies complain about cost (PC01: Amazon
-Prime Video moved back to a monolith and cut cost by over 90%…). Its overall_cost score drops to 0.242, which pulls
-the whole sum down to U_char = 0.614.
+Compare **microservices**: the book rates its overall_cost and simplicity 1★, and case studies complain about both
+(PC01: Amazon Prime Video moved back to a monolith and cut cost by over 90%…). Those two scores drop to about 0.25 and
+0.23, which pulls the whole sum down to U_char = 0.515.
 
 ### 4.3 N: "how much evidence we are relying on"
 
@@ -208,75 +210,24 @@ Every U score is shown with its N.
 
 ---
 
-## 5. Structural fit: does the style suit how the quanta are connected?
-
-Characteristics are not enough. Two systems may both need scalability, but if one makes only synchronous calls and the
-other only sends events, the same style cannot suit both. So the stage measures **3 signals** from the structure,
-counting only relations that **cross a quantum boundary**:
-
-| Signal | What it measures | Worked example |
-|---|---|---|
-| async_share | Share of edges between quanta that are asynchronous (UNKNOWN edges ignored) | 4/5 = 0.8 (n = 5) |
-| shared_store_share | Share of stores used by several quanta | 1/3 (n = 3) |
-| crossing_atomic_share | Share of "must be one transaction" links whose two ends are in different quanta | 0/2 = 0 (n = 2) |
-
-Each style has a **direction** for each signal (`structural_fit_directions.csv`):
-- **+1:** a high value is good. For example event_driven likes async.
-- **−1:** a high value hurts. For example microservices dislikes a shared database.
-- **0:** does not care.
+## 5. The L1 score
 
 ```text
-f  = v (if +1),  1 − v (if −1),  0.5 (if 0)
-f' = (n·f + 1) / (n + 2)        ← again "2 virtual votes", each edge/store/link is one vote
-SF = mean of the f'
+U_L1 = U_char
 ```
 
-**Example: event_driven** (all 3 signals have data)
+The style report v0.13 mixed in a structural fit, U_L1 = 0.8 × U_char + 0.2 × SF, where SF measured how well a style
+suits the edges, stores and must-links between quanta. That term is removed: stage 4.5 already chose the quantum
+boundaries from exactly that structure (SYNC edges cut, shared stores split, local transactions kept together), so
+scoring it again in 4.6 would count the same evidence twice. The edges, stores and must-links still raise the
+structure flags (`SYNC_UNDER_EDA`, `L2_STYLE_UNSUPPORTED_BY_STRUCTURE`, `EVENTUAL_ON_ATOMIC`); they no longer change a
+score.
 
-| Signal | Direction | f | f' |
-|---|---|---|---|
-| async 0.8, n = 5 | +1 | 0.8 | (4 + 1)/7 = **0.714** |
-| shared 1/3, n = 3 | 0 | 0.5 | (1.5 + 1)/5 = **0.5** |
-| atomic 0, n = 2 | −1 | 1 | (2 + 1)/4 = **0.75** |
-| **SF** | | | (0.714 + 0.5 + 0.75)/3 = **0.655** |
+- Worked example: event_driven 0.556 > service_based 0.548 > microservices 0.515 > space_based 0.514.
+  Top 3 = event_driven, service_based, microservices.
 
-With nothing known about the structure, every style gets SF = 0.5 and the ranking does not change. With few edges a
-signal is also pulled towards 0.5, so it cannot skew the result.
-
-**Convention when a signal has no data.** The report does not cover this case, so the stage uses this convention. SF
-**always averages all 3 signals**. A signal with no observations (no edge with a known mode, no store, or no
-must-link) is recorded as n = 0, value = 0.5, and contributes f' = (0·f + 1)/(0 + 2) = 0.5 for every style. It stays
-in the mean as a neutral part; **it is never dropped**.
-
-Why not drop it? Take a system with 10 edges, all async, and no stores or must-links:
-
-| | SF event_driven | SF service_based | Gap in U_L1 (× 0.2) |
-|---|---|---|---|
-| Drop the two empty signals | 11/12 = 0.917 | 1/12 = 0.083 | 0.167 |
-| **Keep them, each empty signal at 0.5 (the convention)** | **0.639** | **0.361** | **0.056** |
-
-Dropping them lets a single signal take all of SF's 20% and creates a gap larger than the usual U_char gap between
-styles. Keeping them follows the same idea as the virtual votes: no data means neutral.
-
-The code is in `structureSignals` (`step.ts`) and `structuralFit` (`rank.ts`), with a dedicated test for this case.
-
-### The final L1 score
-
-```text
-U_L1 = 0.8 × U_char + 0.2 × SF
-```
-
-Characteristics count for 80%, structure for 20% (E7, η = 0.2).
-
-- **event_driven:** 0.8 × 0.704 + 0.2 × 0.655 = **0.694**, rank 1.
-- Full order: event_driven 0.694 > microservices 0.614 > space_based 0.581 > service_based 0.526.
-  Top 3 = event_driven, microservices, space_based.
-
-**The structure signals make a real difference.** Scenario B in the report changes the system to mostly synchronous
-calls, shared stores and transactions spanning quanta. Then service_based (0.554) overtakes space_based (0.536) and
-enters the top 3. That matches intuition: a synchronous system with a shared database suits service-based better.
-
-`TOSS_UP`: if ranks 3 and 4 are less than 0.01 apart, it is a coin toss. The architect should look at both.
+`TOSS_UP`: if ranks 3 and 4 are less than 0.01 apart, it is a coin toss. The architect should look at both. In the
+worked example microservices and space_based are 0.001 apart, so both are flagged.
 
 ---
 
@@ -286,7 +237,7 @@ For **each** L1 in the top 3, and for **each** quantum, every valid L2 style is 
 
 ### 6.1 Fit: does this style serve the quantum well?
 
-Fit is like U_char but uses the **quantum's weights**, plus an **inheritance** rule:
+Fit is like U_char but uses the **quantum's weights** from the hand-off, plus an **inheritance** rule:
 
 > If the system style (L1) is distributed, it *already* gives each quantum separate deployment, separate scaling and
 > fault isolation. So for the 5 characteristics scalability, elasticity, deployability, fault_tolerance and
@@ -374,13 +325,15 @@ Half the score for "the whole system suits this style", half for "each departmen
 
 **Example: the event_driven bundle.**
 - Final per quantum: Q1 0.650, Q2 0.625, Q3 0.637, Q4 0.669, so Q = **0.645**.
-- B = 0.5 × 0.694 + 0.5 × 0.645 = **0.670**.
+- B = 0.5 × 0.556 + 0.5 × 0.645 = **0.601**.
 
 | Rank | L1 | U_L1 | Q | **B** | Coherence | Distinct L2 styles |
 |---|---|---|---|---|---|---|
-| 1 | event_driven | 0.694 | 0.645 | **0.670** | 0.838 | 4 |
-| 2 | microservices | 0.614 | 0.647 | **0.631** | 0.875 | 4 |
-| 3 | space_based | 0.581 | 0.633 | **0.607** | 0.738 | 4 |
+| 1 | event_driven | 0.556 | 0.645 | **0.601** | 0.838 | 4 |
+| 2 | microservices | 0.515 | 0.648 | **0.581** | 0.875 | 4 |
+| 3 | service_based | 0.548 | 0.596 | **0.572** | 0.700 | 4 |
+
+service_based is second by U_L1 but third by B: under it two quanta take a style with C = 0.5, so its Q is lowest.
 
 - **Coherence:** the mean C of the chosen styles, i.e. how well the whole bundle fits together.
 - **Distinct L2 styles:** the more there are, the more kinds of style the operations team must know, i.e. higher
@@ -389,7 +342,7 @@ Half the score for "the whole system suits this style", half for "each departmen
 
 ### Reading the numbers correctly
 
-- **B = 0.67 does not mean "67% fit".** Beta scores are always pulled towards 0.5 when evidence is thin. What matters
+- **B = 0.60 does not mean "60% fit".** Beta scores are always pulled towards 0.5 when evidence is thin. What matters
   is the **ranking and the gaps** between bundles.
 - Always read U together with N. A high score with a low N deserves caution.
 
@@ -429,8 +382,8 @@ decision is appended; earlier decisions are never overwritten.
 
 | Indicator | What it measures | Worked example |
 |---|---|---|
-| `weightSensitivity` | Raise or lower each weight by 10%: share of trials that keep the same top 3 | 1.0 (always kept) |
-| `bundleOrderStability` | Try 27 settings π ∈ {0.15, 0.25, 0.4}, η ∈ {0, 0.2, 0.35}, μ ∈ {0.3, 0.5, 0.7}: share that keep the bundle order | 1.0 (always kept) |
+| `weightSensitivity` | Raise or lower each system weight by 10%: share of trials that keep the same top 3 | 0.722 |
+| `bundleOrderStability` | Try 9 settings π ∈ {0.15, 0.25, 0.4}, μ ∈ {0.3, 0.5, 0.7}: share that keep the bundle order | 0.667 (μ = 0.7 swaps ranks 2 and 3) |
 | `sourceAgreement` | Kendall τ: when each source (book / Model A / practice) is used alone, do the rankings agree? 1 is full agreement, −1 opposite, null not enough data to compare | book ~ practice = 1 |
 
 If a small change to a parameter flips the ranking, the architect should weigh the choice themselves instead of
@@ -442,12 +395,11 @@ trusting the stage.
 
 | Code | Who | Value | Used in |
 |---|---|---|---|
-| A1, A2 | architect | H/M/L, must-have | S0, S2 |
+| A1, A2 | architect, in stage 4.5 | weights w_q,c and must-have flags (the hand-off) | S2, S3, L2 |
 | A7 | architect | answers on review cards | L2-V |
 | E1 | expert | source weight: book 2, Model A 2/1/3, case ≤ 0.5, guideline 0.5·conf | S3 |
-| E2 | expert | virtual votes α = 1 | S3, SF |
+| E2 | expert | virtual votes α = 1 | S3 |
 | E3–E5 | expert | keep band 0.15, keep ≥ 5, advisory mode < 0.5 | S2 |
-| E7 | expert | η = 0.2 (share of structure in U_L1) | S3 |
 | E11 | expert | 5 inherited characteristics | L2 |
 | E12 | expert | π = 0.25, so π_β = 0.125 | L2 |
 | E14 | expert | μ = 0.5 | Bundle |
@@ -463,7 +415,8 @@ Most E# values are **design choices**, not yet calibrated on real data. Report �
 
 ## 11. Can the TS port be trusted?
 
-The TypeScript port is compared with the report's original Python engine:
+The TypeScript port is compared with the report's original Python engine, run with η = 0 and the mean of the
+quanta's weights as system weights (the engine still has S0 and SF; with η = 0, U_L1 is U_char exactly):
 
 ```bash
 pnpm eval:style
@@ -471,9 +424,10 @@ pnpm eval:style
 
 Results on 60 randomly generated profiles (2–6 quanta):
 - **60/60** profiles agree on every number to 1e-9.
-- **696/696** L2 choices are the same.
-- The §5 worked example and §3.4.2 scenario B give the numbers in the report.
+- **654/654** L2 choices are the same.
+- The §5 worked example gives the numbers above (gold CSVs in `knowledge/style-selection/worked-example/`, written
+  by `parity_oracle.py <engine dir> --worked-example`).
 
-The only difference is deliberate. With the book alone N should be exactly 2, but Python's float sum gives
-1.9999999999999998 and wrongly raises `LOW_EVIDENCE`. The TS port compares thresholds with a 1e-9 margin, so it does
-not.
+The only difference is deliberate. A value that is exactly on a threshold in theory (N = 2 with the book alone, Fit =
+0.5) can come out of Python's float sum as 1.9999999999999998 or 0.49999999999999994 and wrongly raise `LOW_EVIDENCE`
+or `LOW_FIT`. The TS port compares thresholds with a 1e-9 margin, so it does not.

@@ -4,13 +4,13 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { parseCsv } from '../../core/csv.js';
 import { DISTRIBUTED_L1, L2_STYLES, STYLES, type StyleRecommendation } from './contract.js';
-import { rocWeights } from './evidence.js';
 import { BOOK_SOURCE_ID, KNOWLEDGE_DIR, knownCharacteristic, lambda, loadKnowledge, loadParams, PARAM_KEYS } from './knowledge.js';
 import { RULES } from './rules.js';
 import { decide, recommendStyles } from './step.js';
 
-// Gold: the report §5 worked example, as computed by the stage's Python engine
-// (engine/worked_example_beta.py, Beta scale, v0.13), stored in knowledge/style-selection/worked-example/.
+// Gold: the report §5 worked example, as computed by the stage's Python engine (Beta scale, v0.13) with η = 0 and the
+// system weights as the mean of the quanta's (no S0, no structural fit), stored in knowledge/style-selection/worked-example/
+// by `parity_oracle.py <engine dir> --worked-example`.
 
 const k = loadKnowledge();
 const WE = join(KNOWLEDGE_DIR, 'worked-example');
@@ -38,7 +38,7 @@ describe('knowledge', () => {
   it('reads every parameter from parameters.csv, one value per row, including the sweep', () => {
     const rows = parseCsv(readFileSync(join(KNOWLEDGE_DIR, 'parameters.csv'), 'utf8'));
     expect(new Set(rows.map((r) => r.key))).toEqual(new Set(PARAM_KEYS));
-    expect(k.params.sweep).toEqual({ piRaw: [0.15, 0.25, 0.4], eta: [0, 0.2, 0.35], mu: [0.3, 0.5, 0.7] });
+    expect(k.params.sweep).toEqual({ piRaw: [0.15, 0.25, 0.4], mu: [0.3, 0.5, 0.7] });
     expect(k.params.mModelA).toEqual({ EXTRACTED: 2, DERIVED: 1, MEASURED: 3 });
   });
 
@@ -92,15 +92,14 @@ describe('knowledge', () => {
 describe('worked example (report §5) against the Python engine', () => {
   const { rec } = run();
 
-  it('ranks L1 with U_char, N, SF and U_L1', () => {
+  it('ranks L1 by U_L1 = U_char on the mean of the quanta\'s weights, with N and the flags', () => {
     const rows = gold('worked_example_beta_L1.csv');
     expect(rec.l1.map((r) => r.style)).toEqual(rows.map((r) => r.L1));
     rec.l1.forEach((r, i) => {
       const g = rows[i]!;
-      expect(r.uChar).toBeCloseTo(Number(g.U_char), 2);
       expect(r.n).toBeCloseTo(Number(g.N), 2);
-      expect(r.sf).toBeCloseTo(Number(g.SF), 3);
       expect(r.uL1).toBeCloseTo(Number(g.U_L1), 3);
+      expect(r.flags.join(';')).toBe(g.flags);
     });
   });
 
@@ -130,8 +129,9 @@ describe('worked example (report §5) against the Python engine', () => {
     });
   });
 
-  it('keeps the bundle order over the whole (π, η, μ) sweep, as the engine test does', () => {
-    expect(rec.diagnostics.bundleOrderStability).toBe(1);
+  it('measures the bundle order over the (π, μ) sweep: μ = 0.7 swaps ranks 2 and 3, as in the engine', () => {
+    // The engine's sweep (l2_bundle.run with pi, mu) keeps event_driven > microservices > service_based in 6 of 9 settings.
+    expect(rec.diagnostics.bundleOrderStability).toBe(0.667);
   });
 
   it('never proposes microservices at L2 and excludes C < 0.4', () => {
@@ -150,7 +150,7 @@ describe('worked example (report §5) against the Python engine', () => {
     expect(layered.whatIf.find((w) => w.answer === 'should_not')!.chosen).not.toBe('layered');
   });
 
-  it('reproduces scenario B (report 3.4.2): sync-heavy with shared data moves service_based into the top 3', () => {
+  it('ranks L1 the same whatever the edges, stores and must-links: stage 4.5 already used them', () => {
     const input = clone(workedExample);
     input.edges = [
       { from: 'Q1', to: 'Q2', mode: 'SYNC' }, { from: 'Q1', to: 'Q3', mode: 'SYNC' }, { from: 'Q2', to: 'Q4', mode: 'SYNC' },
@@ -161,13 +161,9 @@ describe('worked example (report §5) against the Python engine', () => {
       { id: 'S3', policy: 'SPLITTABLE', quanta: ['Q3'] },
     ];
     input.mustLinks = [{ id: 'M1', quanta: ['Q1', 'Q2'] }, { id: 'M2', quanta: ['Q2', 'Q2'] }];
-    const { rec } = run(input);
-    expect(rec.signals).toEqual({
-      async_share: { value: 0.2, n: 5 }, shared_store_share: { value: 2 / 3, n: 3 }, crossing_atomic_share: { value: 0.5, n: 2 },
-    });
-    expect(rec.l1.map((r) => [r.style, Number(r.uL1.toFixed(3))])).toEqual([
-      ['event_driven', 0.649], ['microservices', 0.584], ['service_based', 0.554], ['space_based', 0.536],
-    ]);
+    const other = run(input).rec;
+    expect(other.l1.map((r) => [r.style, r.uL1])).toEqual(rec.l1.map((r) => [r.style, r.uL1]));
+    expect(other).not.toHaveProperty('signals');
   });
 
   it('adds the interface and structure flags the engine leaves out', () => {
@@ -177,25 +173,41 @@ describe('worked example (report §5) against the Python engine', () => {
   });
 });
 
-describe('S0 weights', () => {
-  it('turns H/M/L into ROC weights, ties sharing the mean', () => {
-    expect(rocWeights([['a'], ['b']])).toEqual({ a: 0.75, b: 0.25 });
-    const input = clone(workedExample);
-    input.characteristics = [{ name: 'Scalability', importance: 'H' }, { name: 'fault tolerance', importance: 'M' }, { name: 'overall-cost', importance: 'M' }];
-    const { rec } = run(input);
-    const w = rec.weights.find((s) => s.scope === 'system')!;
-    expect(w.provenance).toBe('roc');
-    expect(w.characteristics.map((c) => c.name)).toEqual(['scalability', 'fault_tolerance', 'overall_cost']);
-    expect(w.characteristics[1]!.weight).toBeCloseTo(w.characteristics[2]!.weight, 12);
+describe('weights from the stage 4.5 hand-off', () => {
+  it('uses each quantum\'s w_q,c and derives the system weights as their mean', () => {
+    const { rec } = run();
+    const q1 = rec.weights.find((s) => s.scope === 'Q1')!;
+    expect(q1.provenance).toBe('handoff');
+    expect(q1.characteristics.map((c) => [c.name, c.weight])).toEqual([['performance', 0.45], ['scalability', 0.35], ['simplicity', 0.2]]);
+    const system = rec.weights.find((s) => s.scope === 'system')!;
+    expect(system.provenance).toBe('quanta_mean');
+    const w = Object.fromEntries(system.characteristics.map((c) => [c.name, c.weight]));
+    expect(w.fault_tolerance).toBeCloseTo((0.25 + 0.35) / 4, 12);
+    expect(w.simplicity).toBeCloseTo((0.2 + 0.4) / 4, 12);
+    expect(Object.values(w).reduce((a, b) => a + b, 0)).toBeCloseTo(1, 12);
   });
 
-  it('falls back to equal weights with a finding, and warns when every rating is H', () => {
+  it('refuses a characteristic without a weight: stage 4.6 derives none (no S0)', () => {
     const input = clone(workedExample);
-    input.characteristics = [{ name: 'scalability', importance: 'H' }, { name: 'elasticity' }];
-    input.quanta[0].characteristics = [{ name: 'performance', importance: 'H' }, { name: 'simplicity', importance: 'H' }];
+    input.quanta[0].characteristics = [{ name: 'performance', importance: 'H' }];
+    const result = recommendStyles(input, k);
+    expect(result.ok).toBe(false);
+    expect(result.findings[0]).toMatchObject({ ruleId: RULES.SCHEMA, path: '/quanta/0/characteristics/0/weight' });
+  });
+
+  it('rescales weights that do not sum to 1, with a finding', () => {
+    const input = clone(workedExample);
+    input.quanta[0].characteristics = [{ name: 'performance', weight: 3 }, { name: 'Scalability', weight: 1 }];
     const { rec, findings } = run(input);
-    expect(rec.weights[0]!.provenance).toBe('equal');
-    expect(findings.map((f) => f.ruleId)).toEqual(expect.arrayContaining([RULES.WEIGHTS_EQUAL, RULES.ALL_HIGH]));
+    expect(rec.weights.find((s) => s.scope === 'Q1')!.characteristics.map((c) => [c.name, c.weight])).toEqual([['performance', 0.75], ['scalability', 0.25]]);
+    expect(findings.filter((f) => f.ruleId === RULES.WEIGHTS_NOT_NORMALISED).map((f) => f.recordId)).toEqual(['Q1']);
+  });
+
+  it('makes a must-have of any quantum a must-have of the system', () => {
+    const input = clone(workedExample);
+    input.quanta[3].characteristics[0].mandatory = true;
+    const { rec } = run(input);
+    expect(rec.weights.find((s) => s.scope === 'system')!.characteristics.find((c) => c.name === 'simplicity')!.mandatory).toBe(true);
   });
 
   it('gives a quantum without characteristics no L2 recommendation', () => {
@@ -207,33 +219,37 @@ describe('S0 weights', () => {
     expect(findings.some((f) => f.ruleId === RULES.INSUFFICIENT_EVIDENCE && f.recordId === 'Q4')).toBe(true);
   });
 
-  it('warns about a characteristic no source rates and keeps its weight', () => {
+  it('warns about a characteristic no source rates for the system styles and keeps its weight', () => {
     const input = clone(workedExample);
-    input.characteristics = [...input.characteristics.map((c: { name: string }) => ({ name: c.name, importance: 'M' })), { name: 'security', importance: 'H' }];
+    // Model A rates security for some L2 styles only, so it is unknown for L1 but known for the quantum.
+    input.quanta[0].characteristics = [{ name: 'performance', weight: 0.5 }, { name: 'security', weight: 0.5 }];
     const { rec, findings } = run(input);
     expect(rec.state).toBe('RECOMMENDED');
-    expect(rec.weights[0]!.characteristics.find((c) => c.name === 'security')!.weight).toBeGreaterThan(0);
+    expect(rec.weights[0]!.characteristics.find((c) => c.name === 'security')!.weight).toBeCloseTo(0.125, 12);
     expect(findings.filter((f) => f.ruleId === RULES.UNKNOWN_CHARACTERISTIC)).toEqual([
-      expect.objectContaining({ severity: 'warning', path: '/characteristics/security', recordId: 'system' }),
+      expect.objectContaining({ severity: 'warning', path: '/system/characteristics/security', recordId: 'system' }),
     ]);
   });
 
   it('gives a quantum whose characteristics no source rates no L2 recommendation', () => {
     const input = clone(workedExample);
-    input.quanta[3].characteristics = [{ name: 'data integrity', importance: 'H' }, { name: 'privacy', importance: 'M' }];
+    input.quanta[3].characteristics = [{ name: 'data integrity', weight: 0.6 }, { name: 'privacy', weight: 0.4 }];
     const { rec, findings } = run(input);
     expect(rec.insufficientQuanta).toEqual(['Q4']);
-    expect(findings.filter((f) => f.ruleId === RULES.UNKNOWN_CHARACTERISTIC).map((f) => f.path)).toEqual(['/quanta/Q4/characteristics/data_integrity', '/quanta/Q4/characteristics/privacy']);
+    expect(findings.filter((f) => f.ruleId === RULES.UNKNOWN_CHARACTERISTIC).map((f) => f.path)).toEqual([
+      '/quanta/Q4/characteristics/data_integrity', '/quanta/Q4/characteristics/privacy',
+      '/system/characteristics/data_integrity', '/system/characteristics/privacy',
+    ]);
     expect(findings.some((f) => f.ruleId === RULES.INSUFFICIENT_EVIDENCE && f.recordId === 'Q4' && f.severity === 'warning')).toBe(true);
   });
 
-  it('is INCOMPATIBLE when no source rates any system characteristic, instead of ranking ties', () => {
+  it('is INCOMPATIBLE when no source rates any characteristic for the system styles, instead of ranking ties', () => {
     const input = clone(workedExample);
-    input.characteristics = [{ name: 'security', importance: 'H' }, { name: 'data_integrity', importance: 'M' }];
+    for (const q of input.quanta) q.characteristics = [{ name: 'security', weight: 0.5 }, { name: 'data_integrity', weight: 0.5 }];
     const { rec, findings } = run(input);
     expect(rec.state).toBe('INCOMPATIBLE');
     expect(rec.l1).toEqual([]);
-    expect(findings.find((f) => f.ruleId === RULES.INSUFFICIENT_EVIDENCE && f.severity === 'blocking')).toMatchObject({ path: '/characteristics' });
+    expect(findings.find((f) => f.ruleId === RULES.INSUFFICIENT_EVIDENCE && f.severity === 'blocking')).toMatchObject({ path: '/system/characteristics' });
   });
 });
 
@@ -257,7 +273,7 @@ describe('S1 and S2', () => {
 
   it('returns ok with an INCOMPATIBLE record when no system style is left, like a blocking gap', () => {
     const input = clone(workedExample);
-    input.characteristics = [{ name: 'simplicity', importance: 'H', mandatory: true }];
+    for (const q of input.quanta) q.characteristics = [{ name: 'simplicity', weight: 1, mandatory: true }];
     // Only service_based has more than 1★ on simplicity among the distributed styles; take that away.
     const noSimpleStyle = { ...k, book: { ...k.book, service_based: { ...k.book.service_based, simplicity: 1 } } };
     const result = recommendStyles(input, noSimpleStyle);
@@ -290,7 +306,7 @@ describe('S1 and S2', () => {
 
   it('vetoes a style with 1★ on a must-have characteristic', () => {
     const input = clone(workedExample);
-    input.characteristics = [{ name: 'simplicity', weight: 0.6, mandatory: true }, { name: 'scalability', weight: 0.4 }];
+    for (const q of input.quanta) q.characteristics = [{ name: 'simplicity', weight: 0.6, mandatory: true }, { name: 'scalability', weight: 0.4 }];
     const { rec, findings } = run(input);
     const vetoed = rec.s2.rows.filter((r) => r.vetoedBy === 'simplicity').map((r) => r.style);
     expect(vetoed.length).toBeGreaterThan(0);
@@ -302,40 +318,16 @@ describe('S1 and S2', () => {
     const input = clone(workedExample);
     input.edges.push({ from: 'Q1', to: 'Q9', mode: 'ASYNC' });
     const { rec, findings } = run(input);
-    expect(rec.signals.async_share).toEqual({ value: 0.8, n: 5 });
+    expect(rec.state).toBe('RECOMMENDED');
     expect(findings.some((f) => f.ruleId === RULES.UNKNOWN_QUANTUM && f.path === '/edges/5')).toBe(true);
   });
 
   it('blocks on a schema error', () => {
-    const result = recommendStyles({ system: { id: 'x' }, characteristics: [], quanta: [] }, k);
+    const result = recommendStyles({ system: { id: 'x' }, quanta: [] }, k);
     expect(result.ok).toBe(false);
     expect(result.findings.every((f) => f.ruleId === RULES.SCHEMA && f.severity === 'blocking')).toBe(true);
   });
 
-  it('has neutral structural fit without structure data', () => {
-    const input = clone(workedExample);
-    input.edges = [];
-    input.stores = [];
-    input.mustLinks = [];
-    const { rec } = run(input);
-    const neutral = { value: 0.5, n: 0 };
-    expect(rec.signals).toEqual({ async_share: neutral, shared_store_share: neutral, crossing_atomic_share: neutral });
-    for (const r of rec.l1) expect(r.sf).toBe(0.5);
-  });
-
-  it('keeps a signal with no observations in SF as a neutral 0.5 instead of dropping it', () => {
-    const input = clone(workedExample);
-    input.edges = Array.from({ length: 10 }, (_, i) => ({ from: `Q${(i % 4) + 1}`, to: `Q${((i + 1) % 4) + 1}`, mode: 'ASYNC' }));
-    input.stores = [];
-    input.mustLinks = [];
-    const { rec } = run(input);
-    expect(rec.signals.shared_store_share).toEqual({ value: 0.5, n: 0 });
-    const sf = Object.fromEntries(rec.l1.map((r) => [r.style, r.sf]));
-    // async 10/10: event_driven f' = 11/12, service_based f' = 1/12; the two empty signals add 0.5 each.
-    expect(sf.event_driven).toBeCloseTo((11 / 12 + 0.5 + 0.5) / 3, 12);
-    expect(sf.service_based).toBeCloseTo((1 / 12 + 0.5 + 0.5) / 3, 12);
-    expect(rec.l1.find((r) => r.style === 'event_driven')!.sfParts).toEqual({ async_share: 11 / 12, shared_store_share: 0.5, crossing_atomic_share: 0.5 });
-  });
 });
 
 describe('L2-V review answers', () => {
@@ -372,7 +364,7 @@ describe('L2-V review answers', () => {
   });
 
   it('ignores an answer for a card that does not exist', () => {
-    const { findings } = run(workedExample, { answers: [answer({ l1: 'service_based' })] });
+    const { findings } = run(workedExample, { answers: [answer({ l1: 'space_based' })] });
     expect(findings.some((f) => f.ruleId === RULES.REVIEW_UNKNOWN_CARD)).toBe(true);
   });
 
@@ -407,7 +399,7 @@ describe('architect decision', () => {
   });
 
   it('refuses an approval that names no bundle', () => {
-    const result = decide(rec, [], { decision: 'HUMAN_APPROVED', l1: 'service_based' }, now);
+    const result = decide(rec, [], { decision: 'HUMAN_APPROVED', l1: 'space_based' }, now);
     expect(result).toMatchObject({ ok: false, record: null, decisions: [] });
     expect(result.findings[0]!.ruleId).toBe(RULES.DECISION_INVALID);
   });
