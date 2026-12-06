@@ -8,7 +8,7 @@ import { signals, threeOptions } from '../steps/11-quantum/count.js';
 import { confirmSelection, guardFindings, problemDigest, recheck, verifyPartition } from '../steps/11-quantum/guard.js';
 import { normalizeProblem } from '../steps/11-quantum/normalize.js';
 import { RULES } from '../steps/11-quantum/rules.js';
-import { analyze, combine, describeConflict, tiedWithLeader, topOptions } from '../steps/11-quantum/solver.js';
+import { analyze, combine, describeConflict, optimalOptions, tiedWithLeader } from '../steps/11-quantum/solver.js';
 import { proposeCounts, proposePartitions, proposeSurfaces, type QuantumContext, type SurfacesRecord } from '../steps/11-quantum/step.js';
 import type { RunHandle } from '../store/run-store.js';
 import { Scratch } from '../store/scratch.js';
@@ -53,6 +53,9 @@ interface OptionsFile {
   top: TopOption[];
   leader: Leader | null;
   tiedWithLeader: number;
+  /** Revised Pareto: unacceptable partitions Studio or the LLM offered, and how many candidates are acceptable (absent in older rounds). */
+  rejected?: TopOption[];
+  acceptance?: { acceptable: number; candidates: number };
   origins: Record<string, Origin>;
   partitions: { summary: ReturnType<typeof combine>['summary']; findings: Finding[]; usage: unknown[]; at: string } | null;
   count: { record: CountRecord; options: CountOption[]; leaderCount: number; findings: Finding[]; usage: unknown[]; at: string } | null;
@@ -127,6 +130,12 @@ function leaderOf(top: TopOption[]): Leader | null {
   return lead ? { id: lead.id, k: lead.groups.length, groups: lead.groups, groupNames: lead.groupNames, score: lead.score, origin: lead.origin } : null;
 }
 
+/** Revised Pareto options (acceptable first, taxed), the leader and the rejected partitions. */
+function ranked(problem: QuantumProblem, analysis: Analysis, origins: Record<string, Origin>) {
+  const o = optimalOptions(problem, analysis, PREFS, RANKING, namesOf(problem), origins);
+  return { top: o.top, leader: leaderOf(o.top), rejected: o.rejected, acceptance: { acceptable: o.acceptableCount, candidates: o.candidateCount } };
+}
+
 /** Feasible candidates keep their drivers only on the frontier: the full list can hold thousands of partitions. */
 function stripped(analysis: Analysis): Analysis {
   const frontier = new Set(analysis.frontier.map((c) => c.id));
@@ -172,8 +181,7 @@ export async function recordRound(run: RunHandle, review: RoundReview, now = new
   const state = applyReview(prefill, review);
   const { problem, findings } = normalizeProblem(problemOf(state));
   const analysis = analyze(problem, PREFS, RANKING);
-  const top = topOptions(analysis, PREFS, RANKING, namesOf(problem));
-  const options: OptionsFile = { top, leader: leaderOf(top), tiedWithLeader: tiedWithLeader(analysis), origins: {}, partitions: null, count: null };
+  const options: OptionsFile = { ...ranked(problem, analysis, {}), tiedWithLeader: tiedWithLeader(analysis), origins: {}, partitions: null, count: null };
   const dir = roundDir(c.revision, c.round);
   await run.write([
     ...(c.round === 1 ? [{ path: `${dirOf(c.revision)}/proposal.json`, kind: 'json' as const, value: prefill }] : []),
@@ -200,9 +208,8 @@ export async function runPartitions(run: RunHandle, options: LlmRunOptions = {},
   const failed = providerFailure(result.findings, result.proposals.length === 0);
   if (failed) throw failed;
   const combined = combine(c.problem, PREFS, RANKING, c.analysis, result.proposals);
-  const top = topOptions(combined.analysis, PREFS, RANKING, namesOf(c.problem), combined.origins);
   const next: OptionsFile = {
-    ...c.options, top, leader: leaderOf(top), tiedWithLeader: tiedWithLeader(combined.analysis), origins: combined.origins,
+    ...c.options, ...ranked(c.problem, combined.analysis, combined.origins), tiedWithLeader: tiedWithLeader(combined.analysis), origins: combined.origins,
     partitions: {
       summary: combined.summary, usage: result.usage, at: now.toISOString(),
       findings: [...result.findings, ...combined.analysis.findings.filter((f) => f.ruleId === RULES.PARTITION_DROPPED)],
@@ -347,7 +354,10 @@ export interface RoundView {
    * Top options (solver, LLM or both), the leader, how many ranked candidates share its cost vector, and every
    * kept LLM partition by candidate id with its title and text (also those outside the top options).
    */
-  options: { top: TopOption[]; leader: Leader | null; tiedWithLeader: number; llm: (Origin & { id: string })[] } | null;
+  options: {
+    top: TopOption[]; leader: Leader | null; tiedWithLeader: number; llm: (Origin & { id: string })[];
+    rejected: TopOption[]; acceptance: { acceptable: number; candidates: number } | null;
+  } | null;
   partitions: OptionsFile['partitions'];
   /** The count record and options A/B/C. */
   count: OptionsFile['count'];
@@ -386,6 +396,7 @@ function roundView(entry: RoundEntry, files: RoundFiles): RoundView {
     } : null,
     options: files.options ? {
       top: files.options.top, leader: files.options.leader, tiedWithLeader: files.options.tiedWithLeader,
+      rejected: files.options.rejected ?? [], acceptance: files.options.acceptance ?? null,
       llm: Object.entries(files.options.origins).filter(([, o]) => o.origin !== 'SOLVER').map(([id, o]) => ({ id, ...o })),
     } : null,
     partitions: files.options?.partitions ?? null,

@@ -8,14 +8,14 @@ import { toProviderSchema } from '../../llm/schema.js';
 import type { StructuredCall, StructuredResult } from '../../llm/structured.js';
 import type { Analysis, Preferences, QuantumContext, QuantumProblem, Ranking } from './contract.js';
 import { buildCountSchema, buildPartitionSchema, buildSurfacesSchema, DEFAULT_PREFERENCES, evidenceIds, quantumLabels, SLIDE_RULES } from './contract.js';
-import { candidateId, canonicalGroups, costDrivers, Fnv64, hardConstraints, isFeasible, rankPrefix, scoreBounds, vectorOf } from './costs.js';
+import { acceptability, candidateId, canonicalGroups, costDrivers, Fnv64, hardConstraints, isFeasible, rankPrefix, scoreBounds, vectorOf } from './costs.js';
 import { Engine } from './engine.js';
 import { signals } from './count.js';
 import { normalizeCountAnswer, normalizePartitionCandidate, normalizeProblem, quantumNumber } from './normalize.js';
 import { type Json, fixture, studioProfiles, toPrefs, toProblem, toSignals } from './parity-fixtures.js';
 import { buildCountMessages, buildPartitionMessages, FOCI } from './prompt.js';
 import { RULES } from './rules.js';
-import { analyze, bestByCount, closure, combine, conflictWitnesses, partitionIssues, tiedWithLeader, topOptions } from './solver.js';
+import { acceptableAnchors, analyze, bestByCount, closure, combine, conflictWitnesses, optimalOptions, partitionIssues, tiedWithLeader, topOptions } from './solver.js';
 import { proposeCounts, proposePartitions, proposeSurfaces } from './step.js';
 
 // Parity with Quantum Studio (knowledge/quantum/parity/*.json, produced by Studio's own code at
@@ -547,6 +547,13 @@ describe('prompts', () => {
     expect(user).toContain('## Previous round (1)\nReviewer feedback: Tách Reports.\nLeading partition of that round: Q1 = Orders (A), Billing (B), Reports (C), Audit (D)');
     expect(user).toContain('## Partitions to avoid\n(none)');
   });
+
+  it('gives the partition call the SYNC clusters, their characteristic sets and an acceptable baseline', () => {
+    const [system, user] = buildPartitionMessages(llmContext(), FOCI[0], []).map((m) => m.content);
+    expect(user).toContain('  S1 = Orders (A), Billing (B): {Security}\n  S2 = Reports (C): {Performance efficiency}\n  S3 = Audit (D): no characteristic');
+    expect(user).toContain('- Acceptable baseline computed by code (one quantum per characteristic set): Q1 = Orders (A), Billing (B); Q2 = Reports (C), Audit (D)');
+    expect(system).toContain('The application REJECTS two kinds of partition');
+  });
 });
 
 describe('proposePartitions', () => {
@@ -570,7 +577,13 @@ describe('proposePartitions', () => {
     const fake = fakeLlm([{ candidates: [candidate([['A', 'B'], ['C', 'D']])] }, 'fail', { candidates: [candidate([['A', 'B', 'C', 'D']])] }]);
     const { proposals, findings } = await proposePartitions(llmContext(), { artefactDir: llmDir }, fake.deps);
     expect(proposals.map((p) => [p.id, p.groups])).toEqual([['LLM-01', [['A', 'B'], ['C', 'D']]], ['LLM-02', [['A', 'B', 'C', 'D']]]]);
-    expect(findings).toEqual([{ ruleId: 'LLM-TIMEOUT', severity: 'blocking', path: '', message: 'Timed out.' }]);
+    expect(findings).toEqual([
+      { ruleId: 'LLM-TIMEOUT', severity: 'blocking', path: '', message: 'Timed out.' },
+      {
+        ruleId: RULES.PARTITION_UNACCEPTABLE, severity: 'warning', path: '/partitions/focus-3/candidates/0', recordId: 'LLM-02',
+        message: 'LLM partition LLM-02 is kept but unacceptable: AVOIDABLE_MIX {Security} + {Performance efficiency}.',
+      },
+    ]);
     expect(readLlm('partitions/focus-2/output.json')).toEqual({ focus: FOCI[1], proposals: [] });
   });
 
@@ -608,7 +621,9 @@ describe('proposePartitions', () => {
     const fake = fakeLlm([{ other: 1 }, { candidates: [candidate([['A', 'B', 'C', 'D']])] }]);
     const { proposals, findings } = await proposePartitions(llmContext(), { artefactDir: llmDir }, fake.deps);
     expect(proposals.map((p) => p.id)).toEqual(['LLM-01']);
-    expect(findings.map((f) => [f.ruleId, f.path])).toEqual([[RULES.PARTITION_DROPPED, '/partitions/focus-1/candidates']]);
+    expect(findings.map((f) => [f.ruleId, f.path])).toEqual([
+      [RULES.PARTITION_DROPPED, '/partitions/focus-1/candidates'], [RULES.PARTITION_UNACCEPTABLE, '/partitions/focus-2/candidates/0'],
+    ]);
   });
 
   it('makes no call for one component or an infeasible problem, and stops when every partition of 2 components is proposed', async () => {
@@ -770,5 +785,64 @@ describe('proposeSurfaces', () => {
     expect(item.kind.enum).not.toContain('unknown');
     expect(item.calls.items.properties.componentId.enum).toEqual(['A', 'B']);
     expect(schema.properties.stores.items.properties.storeId.enum).toEqual(['S1']);
+  });
+});
+
+describe('acceptability, tax and the revised Pareto', () => {
+  // A–B SYNC (Security); C (Performance) ASYNC from B; D (Performance) ASYNC from C; F (none) UNKNOWN to C.
+  const edge = (id: string, source: string, target: string, mode: 'SYNC' | 'ASYNC' | 'UNKNOWN') => ({ id, source, target, mode, weight: 1, localTransaction: false, basis: '' });
+  const problem: QuantumProblem = {
+    components: ['A', 'B', 'C', 'D', 'F'].map((id) => ({ id, name: id })),
+    edges: [edge('E1', 'A', 'B', 'SYNC'), edge('E2', 'B', 'C', 'ASYNC'), edge('E3', 'C', 'D', 'ASYNC'), edge('E4', 'F', 'C', 'UNKNOWN')],
+    stores: [], keepApart: [],
+    labels: { A: ['Security · CH1'], B: ['Security · CH1'], C: ['Performance efficiency · CH2'], D: ['Performance efficiency · CH2'] },
+  };
+  const prefs = DEFAULT_PREFERENCES;
+  const kinds = (groups: string[][]) => acceptability(problem, groups, prefs).violations.map((v) => `${v.kind}${v.unacceptable ? '!' : ''}:${v.subject}`);
+
+  it('one quantum for differing sets of separate SYNC clusters is unacceptable (AVOIDABLE_MIX)', () => {
+    const a = acceptability(problem, [['A', 'B', 'C', 'D', 'F']], prefs);
+    expect(a.acceptable).toBe(false);
+    expect(kinds([['A', 'B', 'C', 'D', 'F']])).toEqual(['ASYNC_KEPT:E2', 'ASYNC_KEPT:E3', 'AVOIDABLE_MIX!:{Security} + {Performance efficiency}']);
+    expect(a.tax).toBe(1000);
+  });
+
+  it('a cut SYNC dependency is unacceptable; a cut UNKNOWN one is taxed as SYNC', () => {
+    expect(kinds([['A'], ['B'], ['C', 'D', 'F']])).toEqual(['SYNC_CUT!:E1', 'ASYNC_KEPT:E3']);
+    const unknownCut = acceptability(problem, [['A', 'B'], ['C', 'D'], ['F']], prefs);
+    expect(unknownCut).toMatchObject({ acceptable: true, tax: prefs.sync });
+    expect(unknownCut.taxedScore).toBe(unknownCut.tax + 1 * prefs.asyncSeam);
+  });
+
+  it('a mix SYNC forces is a note, not a rejection', () => {
+    const forced = { ...problem, edges: [...problem.edges, edge('E5', 'A', 'C', 'SYNC')] };
+    const a = acceptability(forced, [['A', 'B', 'C'], ['D'], ['F']], prefs);
+    expect(a.acceptable).toBe(true);
+    expect(a.violations.map((v) => v.kind)).toEqual(['UNKNOWN_CUT', 'FORCED_MIX']);
+  });
+
+  it('anchors: every SYNC cluster alone, and one quantum per characteristic set', () => {
+    expect(acceptableAnchors(problem)).toEqual([[['A', 'B'], ['C'], ['D'], ['F']], [['A', 'B'], ['C', 'D', 'F']]]);
+  });
+
+  it('offers only acceptable partitions and lists the unacceptable ones the LLM or Studio offered', () => {
+    const proposal = { id: 'LLM-01', groups: [['A', 'B', 'C', 'D', 'F']], title: 'All in one', rationale: 'r', tradeoff: 't' };
+    const combined = combine(problem, prefs, 'SYNC_FIRST', analyze(problem, prefs, 'SYNC_FIRST'), [proposal]);
+    const result = optimalOptions(problem, combined.analysis, prefs, 'SYNC_FIRST', {}, combined.origins);
+    expect(result.top.length).toBeGreaterThan(0);
+    expect(result.top.every((o) => o.acceptability!.acceptable)).toBe(true);
+    expect(result.top[0]!.pareto).toBe(true);
+    expect(result.rejected).toHaveLength(1);
+    expect(result.rejected[0]).toMatchObject({ origin: 'BOTH', acceptability: { acceptable: false } });
+    expect(result.acceptableCount).toBeLessThan(result.candidateCount);
+    expect(canonicalGroups(result.top[0]!.groups)).toEqual([['A', 'B'], ['C', 'F'], ['D']]);
+  });
+
+  it('when nothing is acceptable it still ranks every candidate, flagged', () => {
+    const apart = { ...problem, keepApart: [{ left: 'A', right: 'B', basis: 'audit' }] };
+    const result = optimalOptions(apart, analyze(apart, prefs, 'SYNC_FIRST'), prefs, 'SYNC_FIRST');
+    expect(result.acceptableCount).toBe(0);
+    expect(result.top[0]!.acceptability!.acceptable).toBe(false);
+    expect(result.rejected).toEqual([]);
   });
 });

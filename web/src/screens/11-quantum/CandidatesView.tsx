@@ -8,6 +8,7 @@ import { SearchSummary } from './SearchSummary';
 import { SelectionEditor } from './SelectionEditor';
 import { SelectionStatus } from './SelectionStatus';
 import { SurfacesPanel } from './SurfacesPanel';
+import { RejectedOptions } from './Acceptability';
 import { TopOptions } from './TopOptions';
 import type { QuantumActions } from './useQuantum';
 
@@ -42,6 +43,7 @@ export function CandidatesView({ step, status, round, names, q, onReview, onStyl
       <>
         <SearchSummary round={round} />
         <TopOptions round={round} names={names} />
+        <RejectedOptions round={round} names={names} />
         <PartitionsPanel round={round} current={current} names={names} q={q} />
       </>
     );

@@ -1,7 +1,8 @@
 import type { ChatMessage } from '../../llm/structured.js';
 import { type QuantumContext, type Ranking, SLIDE_RULES, type SurfacesContext } from './contract.js';
-import { hardConstraints } from './costs.js';
-import { characteristicFacts, characteristicsOf, signals } from './count.js';
+import { characteristicsOf, clusterSets, hardConstraints, syncClusters } from './costs.js';
+import { characteristicFacts, signals } from './count.js';
+import { acceptableAnchors } from './solver.js';
 
 // Text only: no checks, no decisions. The LLM calls of stage 4.5 (ADR 0006 point 5), ported from Quantum
 // Studio: partition proposals (`studio_quantum_llm.py`, STUDIO-QUANTUM-PARTITION@3) and quantum counts
@@ -31,7 +32,8 @@ Rules:
 - Propose at most ONE partition, as one candidate.
 - \`assignments\`: assign every listed component to exactly one quantum label (Q1, Q2, …). Components with the same label form one quantum. Every component occurs exactly once.
 - Keep every hard constraint: KEEP_APART puts its two components in different quanta; LOCAL_TRANSACTION and KEEP_SHARED put all their components in one quantum.
-- A SYNC dependency that crosses a boundary is a soft cost, not a hard rule. An ASYNC dependency allows a boundary but does not force one. A store that is not KEEP_SHARED may span quanta at a data-split cost. Keeping a characteristic in one quantum is a preference, not a hard rule.
+- The application REJECTS two kinds of partition as unacceptable (see \`Acceptability\` in the user message), so never propose them: (1) a SYNC dependency that crosses a boundary (S69-DEFINITION); (2) one quantum that joins SYNC clusters with different characteristic sets (S69-DIFFERING). Keep each SYNC cluster whole and give each characteristic set its own quantum. A mix that SYNC itself forces inside one cluster is allowed.
+- A dependency of UNKNOWN mode across a boundary is taxed as if it were SYNC. An ASYNC dependency allows a boundary but does not force one. A store that is not KEEP_SHARED may span quanta at a data-split cost.
 - Follow the exploration focus as a soft preference.
 - Do not return any partition listed under \`Partitions to avoid\`, not even with the groups reordered or relabelled.
 - If you cannot propose a distinct partition that keeps every hard constraint, return an empty \`candidates\` list.
@@ -108,6 +110,26 @@ const RANKING_TEXT: Record<Ranking, string> = {
   WEIGHTED: 'WEIGHTED: the weighted cost alone.',
 };
 
+/** The SYNC clusters with their characteristic sets and the code's acceptable baseline, so the LLM splits on the same rules the code checks. */
+function acceptabilitySections(ctx: QuantumContext): string[] {
+  const name = nameOf(ctx);
+  const traits = characteristicsOf(ctx.problem);
+  const clusters = syncClusters(ctx.problem);
+  const anchor = acceptableAnchors(ctx.problem).at(-1);
+  return [
+    section('Acceptability', [
+      '- UNACCEPTABLE: a SYNC dependency across quanta; one quantum holding two SYNC clusters below whose characteristic sets differ.',
+      '- Taxed: a dependency of UNKNOWN mode across quanta (counted as SYNC).',
+      '- SYNC clusters (never split one; a cluster without characteristics may join any quantum):',
+      ...clusters.map((cl, i) => {
+        const sets = clusterSets(cl, traits);
+        return `  S${i + 1} = ${cl.map(name).join(', ')}: ${sets.map((s) => `{${s}}`).join(' + ') || 'no characteristic'}${sets.length > 1 ? ' (SYNC forces these sets together)' : ''}`;
+      }),
+      `- Acceptable baseline computed by code (one quantum per characteristic set): ${anchor ? anchor.map((g, i) => `Q${i + 1} = ${g.map(name).join(', ')}`).join('; ') : NONE}`,
+    ]),
+  ];
+}
+
 /** Messages of one partition call: one exploration focus and the partitions already proposed (canonical groups). */
 export function buildPartitionMessages(ctx: QuantumContext, focus: string, avoid: readonly (readonly (readonly string[])[])[]): ChatMessage[] {
   const p = ctx.preferences;
@@ -120,6 +142,7 @@ export function buildPartitionMessages(ctx: QuantumContext, focus: string, avoid
       `- Ranking: ${RANKING_TEXT[ctx.ranking]}`,
     ]),
     ...previousRoundSection(ctx, name),
+    ...acceptabilitySections(ctx),
     section('Exploration focus', [focus]),
     section('Partitions to avoid', avoid.map((groups, i) => `${i + 1}. ${groups.map((g) => `{${g.join(', ')}}`).join(' ')}`)),
     ...languageSection(ctx, 'title, rationale and tradeoff'),

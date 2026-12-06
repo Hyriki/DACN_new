@@ -14,6 +14,8 @@ export const RULES = {
   FRONTIER_TIES_CAPPED: 'STEP11-FRONTIER-TIES-CAPPED',
   /** An LLM partition is incomplete, repeats or invents a component, breaks a hard constraint or repeats an earlier proposal: it is not scored. */
   PARTITION_DROPPED: 'STEP11-PARTITION-DROPPED',
+  /** A kept LLM partition cuts a SYNC dependency or mixes the characteristic sets of separate SYNC clusters: scored, ranked after every acceptable one. */
+  PARTITION_UNACCEPTABLE: 'STEP11-PARTITION-UNACCEPTABLE',
   /** An LLM partition cites an id that is not in the input: that id is dropped, the partition is kept. */
   PARTITION_EVIDENCE_DROPPED: 'STEP11-PARTITION-EVIDENCE-DROPPED',
   /** An LLM call of the stage is not made: one component, no feasible partition, or every partition already proposed. */

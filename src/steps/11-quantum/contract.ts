@@ -356,6 +356,38 @@ export const Origin = z.object({
 });
 export type Origin = z.infer<typeof Origin>;
 
+/**
+ * What makes a partition unacceptable or taxed (costs.ts `acceptability`). UNACCEPTABLE: SYNC_CUT (a SYNC dependency
+ * crosses quanta, against S69-DEFINITION) and AVOIDABLE_MIX (one quantum joins SYNC clusters whose characteristic
+ * sets differ, against S69-DIFFERING, although keeping those clusters apart cuts no SYNC). Taxed but acceptable:
+ * UNKNOWN_CUT (a dependency of unknown mode crosses quanta, taxed as if SYNC). Notes, already in the score:
+ * FORCED_MIX (SYNC itself joins different sets: the conflict raised by the count) and ASYNC_KEPT (an ASYNC seam
+ * between two SYNC clusters kept inside one quantum).
+ */
+export const VIOLATION_KINDS = ['SYNC_CUT', 'AVOIDABLE_MIX', 'UNKNOWN_CUT', 'FORCED_MIX', 'ASYNC_KEPT'] as const;
+export const Violation = z.object({
+  kind: z.enum(VIOLATION_KINDS),
+  unacceptable: z.boolean(),
+  /** Edge id or characteristic sets concerned, readable. */
+  subject: z.string(),
+  components: z.array(z.string()),
+  /** 1-based quantum numbers in the candidate's group order. */
+  quanta: z.array(z.number().int()),
+  units: z.number().int(),
+  /** Added to the weighted score; 0 for notes already counted in the score. */
+  tax: z.number().int(),
+});
+export type Violation = z.infer<typeof Violation>;
+
+export const Acceptability = z.object({
+  acceptable: z.boolean(),
+  tax: z.number().int(),
+  /** Weighted score + tax: the cost the revised ranking uses. */
+  taxedScore: z.number().int(),
+  violations: z.array(Violation),
+});
+export type Acceptability = z.infer<typeof Acceptability>;
+
 /** One row of the top-N candidate list (Studio `options`, returned to DACN as `QuantumOption`). */
 export const TopOption = z.object({
   rank: z.number().int(),
@@ -368,6 +400,8 @@ export const TopOption = z.object({
   vector: AxisVector,
   rationale: z.string().nullable(),
   tradeoff: z.string().nullable(),
+  /** Revised ranking only (`optimalOptions`); Studio's `topOptions` leaves it out. */
+  acceptability: Acceptability.optional(),
 });
 export type TopOption = z.infer<typeof TopOption>;
 

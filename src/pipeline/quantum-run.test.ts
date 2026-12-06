@@ -160,7 +160,10 @@ describe('stage 4.5 rounds on a run', () => {
     expect(seen.partitions[0]!.problem.components).toHaveLength(3);
     expect(await run.json('11-quantum/rev-0/round-1/partitions/raw.json')).toEqual({ call: 'partitions' });
     expect(status.rounds[0]!.partitions?.summary).toMatchObject({ llmProposed: 1, llmValid: 1 });
-    expect(status.rounds[0]!.options?.top.some((o) => o.origin !== 'SOLVER')).toBe(true);
+    const options = status.rounds[0]!.options!;
+    const llm = [...options.top, ...options.rejected].find((o) => o.origin !== 'SOLVER')!;
+    expect(llm.acceptability).toBeDefined();
+    expect(options.top.every((o) => o.acceptability!.acceptable) || options.acceptance!.acceptable === 0).toBe(true);
     await expect(runPartitions(run, { deps })).rejects.toThrow(/already proposed/);
   });
 

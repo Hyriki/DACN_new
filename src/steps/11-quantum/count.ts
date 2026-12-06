@@ -4,7 +4,7 @@ import {
   type CountSignals, DEFAULT_PREFERENCES, type OptionLabel, type Preferences, type QuantumProblem, type Ranking,
   SLIDE_RULES, type SlideRuleId,
 } from './contract.js';
-import { axisVector, canonicalGroups, cmp, hardConstraints, rankingOrder } from './costs.js';
+import { axisVector, canonicalGroups, characteristicsOf, cmp, hardConstraints, rankingOrder } from './costs.js';
 import { finding, RULES } from './rules.js';
 import { bestByCount, type SolverOptions } from './solver.js';
 
@@ -42,10 +42,7 @@ function clusters(ids: readonly string[], links: readonly (readonly string[])[])
   return [...groups.values()];
 }
 
-/** Component → characteristic names: distinct labels with the `" · <id>"` suffix dropped, sorted (Studio `characteristics_of`). */
-export function characteristicsOf(problem: QuantumProblem): Map<string, string[]> {
-  return new Map(problem.components.map((c) => [c.id, [...new Set((problem.labels[c.id] ?? []).map((l) => l.split(' · ')[0]!))].sort(cmp)]));
-}
+export { characteristicsOf };
 
 /** Studio `signals`: deterministic facts the count must be consistent with. */
 export function signals(problem: QuantumProblem): CountSignals {

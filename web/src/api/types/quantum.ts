@@ -83,10 +83,17 @@ export interface AxisVector { syncCross: number; dataSplit: number; asyncShared:
 
 export type Origin = 'SOLVER' | 'LLM' | 'BOTH';
 
+/** Why a partition is unacceptable or taxed (src/steps/11-quantum/contract.ts `Violation`). */
+export type ViolationKind = 'SYNC_CUT' | 'AVOIDABLE_MIX' | 'UNKNOWN_CUT' | 'FORCED_MIX' | 'ASYNC_KEPT';
+export interface Violation { kind: ViolationKind; unacceptable: boolean; subject: string; components: string[]; quanta: number[]; units: number; tax: number }
+export interface Acceptability { acceptable: boolean; tax: number; taxedScore: number; violations: Violation[] }
+
 export interface TopOption {
   rank: number; id: string; origin: Origin; pareto: boolean;
   groups: string[][]; groupNames: string[][]; score: number; vector: AxisVector;
   rationale: string | null; tradeoff: string | null;
+  /** Absent in rounds recorded before the revised Pareto. */
+  acceptability?: Acceptability;
 }
 
 export interface LlmOrigin { id: string; origin: Origin; llmIds: string[]; title?: string | null; rationale?: string | null; tradeoff?: string | null }
@@ -163,7 +170,11 @@ export interface RoundView {
     findings: Finding[];
   } | null;
   /** `llm`: every kept LLM partition by candidate id (P### when the solver found it too, else LLM-nn), with its text. */
-  options: { top: TopOption[]; leader: Leader | null; tiedWithLeader: number; llm: LlmOrigin[] } | null;
+  options: {
+    top: TopOption[]; leader: Leader | null; tiedWithLeader: number; llm: LlmOrigin[];
+    /** Unacceptable partitions Studio or the LLM offered (empty in older rounds). */
+    rejected: TopOption[]; acceptance: { acceptable: number; candidates: number } | null;
+  } | null;
   partitions: { summary: { solverCandidates: number; llmProposed: number; llmValid: number; agreements: string[]; llmOnly: string[]; llmAgreesWithLeader: boolean }; findings: Finding[]; at: string } | null;
   count: { record: CountRecord; options: CountOption[]; leaderCount: number; findings: Finding[]; at: string } | null;
   /** User interfaces and store duties (third LLM call); null until asked. */

@@ -1,12 +1,13 @@
 import type { Finding } from '../../contracts/finding.js';
 import {
   type Analysis, type BestWithCount, type Candidate, type Combined, type ConflictWitness, DEFAULT_PREFERENCES,
-  type HardConstraint, type LlmPartition, type Origin, type Preferences, type QuantumProblem, type Ranking,
+  type Acceptability, type HardConstraint, type LlmPartition, type Origin, type Preferences, type QuantumProblem, type Ranking,
   type SearchStatus, type TopOption,
 } from './contract.js';
 import {
-  axisVector, canonicalGroups, candidateId, compareNumbers, dominates, groupIndex, groupKey, hardConstraints, inputOrderGroups,
-  makeCandidate, paretoFilter, rankingOrder, ruleText, shapeIssues, violatedBy,
+  acceptability, axisVector, canonicalGroups, candidateId, characteristicsOf, clusterSets, cmp, compareNumbers, dominates, dominatesTaxed,
+  groupIndex, groupKey, hardConstraints, inputOrderGroups, isFeasible, makeCandidate, paretoFilter, rankingOrder, ruleText, shapeIssues,
+  syncClusters, taxedKey, violatedBy,
 } from './costs.js';
 import { Engine } from './engine.js';
 import { enumerateBlocks, enumerateComponents } from './enumerate.js';
@@ -324,14 +325,95 @@ export function topOptions(
   const ordered = [...analysis.ranked, ...analysis.feasible.filter((c) => !frontierIds.has(c.id) && (origins[c.id]?.origin ?? 'SOLVER') !== 'SOLVER')];
   const seen = new Set(ordered.map((c) => c.id));
   ordered.push(...sortRanked(analysis.feasible.filter((c) => !seen.has(c.id)), prefs, ranking));
-  return ordered.slice(0, limit).map((c, i) => {
-    const origin = origins[c.id] ?? { origin: 'SOLVER' as const, llmIds: [] };
-    return {
-      rank: i + 1, id: c.id, origin: origin.origin, pareto: frontierIds.has(c.id), groups: c.groups.map((g) => [...g]),
-      groupNames: c.groups.map((g) => g.map((id) => names[id] ?? id)), score: c.score, vector: axisVector(c.vector),
-      rationale: origin.rationale?.slice(0, 400) || null, tradeoff: origin.tradeoff?.slice(0, 400) || null,
-    };
-  });
+  return ordered.slice(0, limit).map((c, i) => optionRow(c, i + 1, frontierIds.has(c.id), names, origins));
+}
+
+function optionRow(c: Candidate, rank: number, pareto: boolean, names: Record<string, string>, origins: Record<string, Origin>, verdict?: Acceptability): TopOption {
+  const origin = origins[c.id] ?? { origin: 'SOLVER' as const, llmIds: [] };
+  return {
+    rank, id: c.id, origin: origin.origin, pareto, groups: c.groups.map((g) => [...g]),
+    groupNames: c.groups.map((g) => g.map((id) => names[id] ?? id)), score: c.score, vector: axisVector(c.vector),
+    rationale: origin.rationale?.slice(0, 400) || null, tradeoff: origin.tradeoff?.slice(0, 400) || null,
+    ...(verdict ? { acceptability: verdict } : {}),
+  };
+}
+
+/**
+ * Two partitions that are acceptable whenever any partition is: every SYNC cluster as its own quantum, and the
+ * characteristic partition (clusters with the same characteristic set merged, a cluster without characteristics
+ * joined to the group it shares most dependency weight with). A merge that would break KEEP_APART is skipped.
+ */
+export function acceptableAnchors(problem: QuantumProblem): string[][][] {
+  const rules = hardConstraints(problem);
+  const apart = apartPairsOf(rules);
+  const traits = characteristicsOf(problem);
+  const clusters = syncClusters(problem);
+  const canJoin = (a: readonly string[], b: readonly string[]) =>
+    !apart.some(([x, y]) => (a.includes(x) && b.includes(y)) || (a.includes(y) && b.includes(x)));
+  const merged: { key: string; members: string[] }[] = [];
+  const loose: string[][] = [];
+  for (const cl of clusters) {
+    const key = clusterSets(cl, traits).join(' | ');
+    if (!key) { loose.push(cl); continue; }
+    const into = merged.find((m) => m.key === key && canJoin(m.members, cl));
+    if (into) into.members.push(...cl);
+    else merged.push({ key, members: [...cl] });
+  }
+  const groups = merged.map((m) => m.members);
+  for (const cl of loose) {
+    const inside = new Set(cl);
+    const weightTo = (g: readonly string[]) => problem.edges
+      .filter((e) => (inside.has(e.source) && g.includes(e.target)) || (inside.has(e.target) && g.includes(e.source)))
+      .reduce((sum, e) => sum + Math.max(e.weight, 1), 0);
+    const best = groups.map((g, i) => ({ i, w: canJoin(g, cl) ? weightTo(g) : 0 })).sort((a, b) => b.w - a.w)[0];
+    if (best && best.w > 0) groups[best.i]!.push(...cl);
+    else groups.push([...cl]);
+  }
+  return [clusters, groups].filter((g) => isFeasible(rules, g)).map((g) => inputOrderGroups(problem, g));
+}
+
+export interface OptimalOptions {
+  /** Acceptable partitions, the revised frontier first, ranked by the taxed key; unacceptable ones only when none is acceptable. */
+  top: TopOption[];
+  /** Unacceptable partitions Studio's ranking would have offered (its frontier and LLM proposals), with their violations. */
+  rejected: TopOption[];
+  acceptableCount: number;
+  candidateCount: number;
+}
+
+/**
+ * Revised Pareto (characteristics and SYNC first): every candidate gets its acceptability; the frontier is taken
+ * over the acceptable ones only, on the five axes plus the tax; the ranking puts acceptable first and uses the
+ * taxed score. The acceptable anchors join the pool so a bounded search cannot miss the acceptable region.
+ */
+export function optimalOptions(
+  problem: QuantumProblem, analysis: Pick<Analysis, 'feasible' | 'ranked'>, prefs: Preferences, ranking: Ranking,
+  names: Record<string, string> = {}, origins: Record<string, Origin> = {}, limit = 5,
+): OptimalOptions {
+  if (!analysis.feasible.length) return { top: [], rejected: [], acceptableCount: 0, candidateCount: 0 };
+  const pool = new Map<string, Candidate>();
+  for (const c of analysis.feasible) if (!pool.has(groupKey(c.groups))) pool.set(groupKey(c.groups), c);
+  for (const groups of acceptableAnchors(problem)) {
+    const key = groupKey(groups);
+    if (!pool.has(key)) pool.set(key, makeCandidate(problem, candidateId(groups), groups, prefs));
+  }
+  const rows = [...pool.values()].map((c) => ({ c, a: acceptability(problem, c.groups, prefs, c.score) }));
+  const order = (x: typeof rows[number], y: typeof rows[number]) =>
+    compareNumbers(taxedKey(x.c.vector, x.c.k, x.a, ranking), taxedKey(y.c.vector, y.c.k, y.a, ranking)) || cmp(x.c.id, y.c.id);
+  const acceptable = rows.filter((r) => r.a.acceptable);
+  const scope = acceptable.length ? acceptable : rows;
+  const points = [...new Map(scope.map((r) => [`${r.c.vector.join()}|${r.a.tax}`, { vector: r.c.vector, tax: r.a.tax }])).values()];
+  const kept = new Set(points.filter((p) => !points.some((o) => dominatesTaxed(o, p))).map((p) => `${p.vector.join()}|${p.tax}`));
+  const onFrontier = (r: typeof rows[number]) => kept.has(`${r.c.vector.join()}|${r.a.tax}`);
+  const ordered = [...scope.filter(onFrontier).sort(order), ...scope.filter((r) => !onFrontier(r)).sort(order)];
+  const top = ordered.slice(0, limit).map((r, i) => optionRow(r.c, i + 1, onFrontier(r), names, origins, r.a));
+  const byId = new Map(rows.map((r) => [r.c.id, r]));
+  const offered = [...analysis.ranked.map((c) => c.id), ...Object.keys(origins).filter((id) => origins[id]!.origin !== 'SOLVER')];
+  const rejected = acceptable.length
+    ? [...new Set(offered)].map((id) => byId.get(id)).filter((r): r is typeof rows[number] => Boolean(r && !r.a.acceptable)).slice(0, 3)
+      .map((r, i) => optionRow(r.c, i + 1, false, names, origins, r.a))
+    : [];
+  return { top, rejected, acceptableCount: acceptable.length, candidateCount: rows.length };
 }
 
 export { canonicalGroups, candidateId };

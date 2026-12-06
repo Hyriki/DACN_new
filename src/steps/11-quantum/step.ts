@@ -7,7 +7,7 @@ import {
   buildCountSchema, buildPartitionSchema, buildSurfacesSchema, type CountRecord, evidenceIds, type LlmPartition, type QuantumContext,
   quantumLabels, type SurfacesContext, type SurfacesRecord,
 } from './contract.js';
-import { canonicalGroups, groupKey, inputOrderGroups } from './costs.js';
+import { acceptability, canonicalGroups, groupKey, inputOrderGroups } from './costs.js';
 import { signals, validateCountProposals } from './count.js';
 import { normalizeCountAnswer, normalizePartitionCandidate, type NormalizedPartition, normalizeSurfaces } from './normalize.js';
 import { buildCountMessages, buildPartitionMessages, buildSurfacesMessages, FOCI } from './prompt.js';
@@ -162,6 +162,11 @@ export async function proposePartitions(
         }
         seen.add(key);
         avoid.push(canonicalGroups(p.groups));
+        const verdict = acceptability(problem, p.groups, ctx.preferences);
+        if (!verdict.acceptable) {
+          const why = verdict.violations.filter((v) => v.unacceptable).map((v) => `${v.kind} ${v.subject}`).join('; ');
+          own.push(finding(RULES.PARTITION_UNACCEPTABLE, 'warning', path, `LLM partition ${id} is kept but unacceptable: ${why}.`, id));
+        }
         kept.push({ id, groups: inputOrderGroups(problem, p.groups), title: p.title, rationale: p.rationale, tradeoff: p.tradeoff, evidenceIds: p.evidenceIds });
       });
     }
