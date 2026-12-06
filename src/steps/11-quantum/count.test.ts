@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { CountOption, CountProposal, GuardResult, Preferences, QuantumProblem } from './contract.js';
 import { DEFAULT_PREFERENCES } from './contract.js';
-import { countChecks, reconcile, signals, threeOptions, validateCountProposals } from './count.js';
+import { characteristicFacts, countChecks, reconcile, signals, threeOptions, validateCountProposals } from './count.js';
+import { normalizeCountAnswer } from './normalize.js';
 import { confirmSelection, guardFindings, problemDigest, recheck, recheckFindings, verifyPartition } from './guard.js';
 import { type Json, fixture, toCriteria, toPrefs, toProblem, toSignals, toVector, translate, translateAll } from './parity-fixtures.js';
 import { RULES } from './rules.js';
@@ -27,6 +28,14 @@ const studioGuard = (g: Json) => ({
   ...(g.vector ? { score: g.score, vector: toVector(g.vector), baseOption: g.base_option, modified: g.modified, deltaVsBase: translateAll(g.delta_vs_base) } : {}),
 });
 const stable = ({ inputDigest: _i, checkedAt: _c, digest: _d, ...rest }: GuardResult) => rest;
+/**
+ * The parity fixtures come from Studio's QUANTUM-COUNT-CH4@2, before the characteristics-first additions (@3): compare
+ * proposals without `raised` and options without the "characteristic sets" source line. The @3 behaviour has its own tests.
+ */
+const v2 = ({ raised: _r, ...rest }: CountProposal) => rest;
+const v2Option = (o: CountOption) => ({ ...o, sources: o.sources.filter((x) => !x.includes('characteristic set')) });
+const v2All = (ps: CountProposal[]) => ps.map(v2);
+const v2Options = (os: CountOption[]) => os.map(v2Option);
 /** Raw LLM answer (camelCase) rebuilt from the proposals Studio validated. */
 const rawFrom = (proposals: Json[]) => ({ proposals: proposals.map((p) => ({ quantumCount: p.llm_count, criteria: toCriteria(p.criteria), rationale: p.rationale })) });
 
@@ -43,12 +52,12 @@ describe.each(['count_chain4_all_sync_collapse', 'count_chain4_async1_guard', 'c
 
   it('validates and guards the counts as Studio does', () => {
     expect(record.signals).toEqual(toSignals(f.expected.signals));
-    expect(record.proposals).toEqual(f.expected.validated.proposals.map(studioProposal));
-    expect(findings.filter((x) => x.ruleId.startsWith('STEP11-COUNT-') && x.ruleId !== RULES.COUNT_GUARDED && x.ruleId !== RULES.COUNT_CHECK)).toEqual([]);
+    expect(v2All(record.proposals)).toEqual(f.expected.validated.proposals.map(studioProposal));
+    expect(findings.filter((x) => x.ruleId.startsWith('STEP11-COUNT-') && x.ruleId !== RULES.COUNT_GUARDED && x.ruleId !== RULES.COUNT_CHECK && x.ruleId !== RULES.COUNT_RAISED)).toEqual([]);
   });
 
   it('builds the same options A/B/C', () => {
-    expect(options).toEqual(f.expected.options.map(studioOption));
+    expect(v2Options(options)).toEqual(f.expected.options.map(studioOption));
   });
 
   it('guards every option the same way', () => {
@@ -117,13 +126,13 @@ describe('count with the ADR 0006 guard fix: count_chain5_unknown1_async3 (inten
 
   it('caps k=4 at the SYNC bound and then at the cautious bound, and warns about both cuts', () => {
     expect(record.signals).toEqual(toSignals(f.expected.signals));
-    expect(record.proposals[0]).toEqual({ ...studioK4, guardedCount: 2, guardReason: `${UPPER(4, 3)} ${CAUTIOUS(3, 2)}`, checks: [...studioK4!.checks, unknownCheck] });
-    expect(record.proposals[1]).toEqual(studioK2);
+    expect(v2(record.proposals[0]!)).toEqual({ ...studioK4, guardedCount: 2, guardReason: `${UPPER(4, 3)} ${CAUTIOUS(3, 2)}`, checks: [...studioK4!.checks, unknownCheck] });
+    expect(v2(record.proposals[1]!)).toEqual(studioK2);
   });
 
   it('keeps the same three partitions; B (k=3, cuts E2) no longer passes the count guard', () => {
     const [a, b, c] = f.expected.options.map(studioOption);
-    expect(options).toEqual([
+    expect(v2Options(options)).toEqual([
       { ...a, sources: ['LLM k=4 → guard k=2', 'LLM k=2', 'Code: number of clusters if UNKNOWN edges are SYNC'], llmRationale: 'x', criteria: record.proposals[0]!.criteria, checks: record.proposals[0]!.checks },
       { ...b, sources: ['Code: number of SYNC clusters'], guardOk: false, llmRationale: null, criteria: [], checks: [], tradeoff: `${b.tradeoff}${NOT_GUARDED}` },
       c,
@@ -161,7 +170,7 @@ describe('clinic_round_flow: count, selection and recheck (with the ADR 0006 gua
   });
 
   it('caps k=3 at 2 SYNC clusters and then at 1 cautious cluster (Studio stops at 2: E2 and E3 are UNKNOWN)', () => {
-    expect(record.proposals).toEqual([
+    expect(v2All(record.proposals)).toEqual([
       { ...k3, guardedCount: 1, guardReason: `${UPPER(3, 2)} ${CAUTIOUS(2, 1)}`,
         checks: [...k3!.checks, 'k=3 cuts an edge of UNKNOWN mode (2 edges of unknown mode); if they are SYNC there are only 1 clusters. Confirm the mode in step 3 before splitting further.'] },
       k1,
@@ -170,7 +179,7 @@ describe('clinic_round_flow: count, selection and recheck (with the ADR 0006 gua
 
   it('offers the same three partitions; only k=1 passes the count guard', () => {
     const [a, b, c] = gold.options.map(studioOption);
-    expect(options).toEqual([
+    expect(v2Options(options)).toEqual([
       // A: both LLM counts now land on k=1; the first proposal with guarded k=1 (the k=3 one) supplies the text.
       { ...a, sources: ['LLM k=3 → guard k=1', 'LLM k=1', 'Code: number of clusters if UNKNOWN edges are SYNC', 'Solver: step 6 leading partition'],
         llmRationale: record.proposals[0]!.rationale, criteria: record.proposals[0]!.criteria, checks: record.proposals[0]!.checks },
@@ -244,11 +253,12 @@ describe('reconcile and countChecks', () => {
       { quantumCount: 7, criteria: [] }, { quantumCount: true, criteria: [] }, { quantumCount: 2, criteria: [{ ruleId: 'MADE-UP', assessment: 'x' }] },
     ] });
     expect(record.proposals).toEqual([]);
-    expect(findings.map((x) => x.ruleId)).toEqual([RULES.COUNT_PROPOSAL_DROPPED, RULES.COUNT_PROPOSAL_DROPPED, RULES.COUNT_CRITERION_DROPPED, RULES.COUNT_PROPOSAL_DROPPED, RULES.COUNT_NO_PROPOSAL]);
+    expect(findings.map((x) => x.ruleId)).toEqual([RULES.COUNT_PROPOSAL_DROPPED, RULES.COUNT_PROPOSAL_DROPPED, RULES.COUNT_CRITERION_DROPPED, RULES.COUNT_PROPOSAL_DROPPED, RULES.COUNT_NO_PROPOSAL, RULES.COUNT_RAISED]);
     const options = threeOptions(problem, record, DEFAULT_PREFERENCES);
     expect(options.map((o) => [o.option, o.k, o.sources])).toEqual([
-      ['A', 2, ['Code: number of SYNC clusters', 'Code: number of clusters if UNKNOWN edges are SYNC']],
-      ['B', 1, ['Code: k=1 for comparison (did not pass the guard)']],
+      // Equal cost (no edge, no label): the characteristic count (one set, S69-SCOPE) comes first in the pool, as in Studio @3.
+      ['A', 1, ['Code: 1 characteristic set to satisfy']],
+      ['B', 2, ['Code: number of SYNC clusters', 'Code: number of clusters if UNKNOWN edges are SYNC']],
     ]);
   });
 
@@ -263,5 +273,74 @@ describe('reconcile and countChecks', () => {
     const options = threeOptions(problem, record, DEFAULT_PREFERENCES, {}, 'SYNC_FIRST', 2);
     expect(options.map((o) => [o.k, o.vector.syncCross, o.vector.asyncShared, o.status])).toEqual([[2, 0, 0, 'EXHAUSTIVE_OPTIMAL'], [1, 0, 1, 'EXHAUSTIVE_OPTIMAL'], [3, 1, 0, 'EXHAUSTIVE_OPTIMAL']]);
     expect(options[0]!.groups).toEqual([['C1', 'C2', 'C3', 'C4', 'C5'], ['C10', 'C6', 'C7', 'C8', 'C9']]);
+  });
+});
+
+describe('characteristics first (QUANTUM-COUNT-CH4@3)', () => {
+  // A ↔ B SYNC with different sets (the conflict); C is ASYNC from B with its own set; D has none and chains to A by SYNC.
+  const problem: QuantumProblem = {
+    components: [{ id: 'A', name: 'Orders' }, { id: 'B', name: 'Billing' }, { id: 'C', name: 'Reports' }, { id: 'D', name: 'Audit' }],
+    edges: [
+      { id: 'E1', source: 'A', target: 'B', mode: 'SYNC', weight: 1, localTransaction: false, basis: '' },
+      { id: 'E2', source: 'B', target: 'C', mode: 'ASYNC', weight: 1, localTransaction: false, basis: '' },
+      { id: 'E3', source: 'D', target: 'A', mode: 'SYNC', weight: 1, localTransaction: false, basis: '' },
+    ],
+    stores: [], keepApart: [],
+    labels: { A: ['Security · CH1'], B: ['Performance efficiency · CH2'], C: ['Reliability · CH3'] },
+  };
+  const answer = (analysis?: Record<string, unknown>) => ({
+    ...(analysis ? { characteristicAnalysis: analysis } : {}),
+    proposals: [
+      { quantumCount: 4, rationale: 'r', criteria: [{ ruleId: 'S69-DIFFERING', assessment: 'four sets', evidenceIds: ['A', 'B'] }] },
+      { quantumCount: 2, rationale: 'r', criteria: [{ ruleId: 'S69-DEFINITION', assessment: 'E1 is SYNC', evidenceIds: ['E1'] }] },
+    ],
+  });
+
+  it('counts the sets first, then how many SYNC lets be kept apart, and names the joining links', () => {
+    expect(characteristicFacts(problem)).toEqual({
+      quantaNeeded: 4, quantaReachable: 2,
+      conflicts: [{
+        components: ['A', 'B', 'D'],
+        sets: [{ characteristics: ['Security'], components: ['A'] }, { characteristics: ['Performance efficiency'], components: ['B'] }, { characteristics: [], components: ['D'] }],
+        links: ['E1', 'E3'], directLinks: 2,
+      }],
+    });
+  });
+
+  it('raises per count and per conflict, and compares the LLM analysis with the code', () => {
+    const { record, findings } = validateCountProposals(problem, answer({ characteristicSetsNeeded: 3, syncBlocksSplit: false, explanation: 'x', evidenceIds: ['E1', 'Z'] }));
+    const [k4, k2] = record.proposals;
+    expect(k4!.raised).toEqual([
+      'The guard lowers k=4 to 2 because of SYNC, below the 4 characteristic sets: SYNC blocks the split by characteristics.',
+    ]);
+    expect(k2!.raised).toEqual(['k=2 is below the 4 characteristic sets to satisfy (S69-DIFFERING): at least one quantum must carry two sets.']);
+    expect(record.analysis).toEqual({ characteristicSetsNeeded: 3, syncBlocksSplit: false, explanation: 'x', evidenceIds: ['E1'] });
+    expect(record.raised).toHaveLength(3);
+    expect(record.raised![0]).toMatch(/^Characteristics vs SYNC: A \(Security\); B \(Performance efficiency\); D \(no characteristic\) need separate quanta .* through E1, E3/);
+    expect(record.raised!.slice(1)).toEqual([
+      'The LLM counts 3 characteristic sets to satisfy; the code counts 4 (components by characteristic set).',
+      'The LLM misses a conflict: SYNC joins components with different characteristic sets.',
+    ]);
+    expect(findings.filter((f) => f.ruleId === RULES.COUNT_RAISED)).toHaveLength(5);
+  });
+
+  it('an analysis that agrees with the code raises only the conflict; none at all is raised', () => {
+    const agrees = validateCountProposals(problem, answer({ characteristicSetsNeeded: 4, syncBlocksSplit: true, explanation: 'E1 joins them', evidenceIds: ['E1'] }));
+    expect(agrees.record.raised).toHaveLength(1);
+    expect(validateCountProposals(problem, answer()).record.raised!.at(-1)).toMatch(/gave no characteristic analysis/);
+  });
+
+  it('options keep the characteristic count even when SYNC blocks it, marked as not passing the guard', () => {
+    const { record } = validateCountProposals(problem, answer({ characteristicSetsNeeded: 4, syncBlocksSplit: true, explanation: 'x', evidenceIds: [] }));
+    const options = threeOptions(problem, record, DEFAULT_PREFERENCES);
+    const char = options.find((o) => o.sources.some((s) => s.includes('characteristic sets to satisfy')))!;
+    expect(char).toMatchObject({ k: 4, guardOk: false });
+    expect(char.sources).toContain('Code: 4 characteristic sets to satisfy (cuts SYNC/UNKNOWN, did not pass the guard)');
+    expect(options.some((o) => o.llmRationale !== null)).toBe(true);
+  });
+
+  it('reads a yes/no syncBlocksSplit and a string count from the provider', () => {
+    const normalized = normalizeCountAnswer({ characteristicAnalysis: { characteristicSetsNeeded: '4', syncBlocksSplit: 'yes', explanation: ' x ', evidenceIds: 'e1' }, proposals: [] }, { evidenceIds: ['E1'] });
+    expect(normalized.characteristicAnalysis).toEqual({ characteristicSetsNeeded: 4, syncBlocksSplit: true, explanation: 'x', evidenceIds: ['E1'] });
   });
 });

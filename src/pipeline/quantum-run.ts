@@ -9,13 +9,15 @@ import { confirmSelection, guardFindings, problemDigest, recheck, verifyPartitio
 import { normalizeProblem } from '../steps/11-quantum/normalize.js';
 import { RULES } from '../steps/11-quantum/rules.js';
 import { analyze, combine, describeConflict, tiedWithLeader, topOptions } from '../steps/11-quantum/solver.js';
-import { proposeCounts, proposePartitions, type QuantumContext } from '../steps/11-quantum/step.js';
+import { proposeCounts, proposePartitions, proposeSurfaces, type QuantumContext, type SurfacesRecord } from '../steps/11-quantum/step.js';
 import type { RunHandle } from '../store/run-store.js';
 import { Scratch } from '../store/scratch.js';
 import {
   applyReview, buildProposal, problemOf, QuantumBadRequest, QuantumRefused, type QuantumProposal, RoundReview,
 } from './quantum-proposal.js';
-import { currentRevision, isAccepted } from './revision-artefacts.js';
+import { rankCharacteristics, type RankedCharacteristic, rankingRecords } from './characteristic-ranking.js';
+import { SystemInput } from '../contracts/input.js';
+import { currentRevision, isAccepted, list, revisionCharacteristics, revisionComponents } from './revision-artefacts.js';
 
 // Stage 4.5 on a run (ADR 0006): rounds of review → problem → solver, the two optional LLM calls
 // (partitions, quantum count), the guard on the reviewer's partition, the confirmed selection and its
@@ -38,8 +40,8 @@ export class QuantumLlmFailed extends Error {
   }
 }
 
-export interface QuantumDeps { proposePartitions: typeof proposePartitions; proposeCounts: typeof proposeCounts }
-const DEFAULT_DEPS: QuantumDeps = { proposePartitions, proposeCounts };
+export interface QuantumDeps { proposePartitions: typeof proposePartitions; proposeCounts: typeof proposeCounts; proposeSurfaces: typeof proposeSurfaces }
+const DEFAULT_DEPS: QuantumDeps = { proposePartitions, proposeCounts, proposeSurfaces };
 
 export interface LlmRunOptions { useCache?: boolean; deps?: Partial<QuantumDeps> }
 
@@ -54,6 +56,8 @@ interface OptionsFile {
   origins: Record<string, Origin>;
   partitions: { summary: ReturnType<typeof combine>['summary']; findings: Finding[]; usage: unknown[]; at: string } | null;
   count: { record: CountRecord; options: CountOption[]; leaderCount: number; findings: Finding[]; usage: unknown[]; at: string } | null;
+  /** The user interfaces and what each store manages (third LLM call); absent in rounds recorded before it existed. */
+  surfaces?: { record: SurfacesRecord; findings: Finding[]; usage: unknown[]; at: string } | null;
 }
 export type StoredSelection = Selection & { round: number };
 
@@ -229,6 +233,27 @@ export async function runCount(run: RunHandle, options: LlmRunOptions = {}, now 
   return quantumStatus(run, now);
 }
 
+/**
+ * One LLM call listing the user interfaces (web, mobile, admin, public API…) with what each manages and calls, and
+ * what each data store manages (once per round). Information for the reviewer: it changes no cost and no candidate.
+ */
+export async function runSurfaces(run: RunHandle, options: LlmRunOptions = {}, now = new Date()): Promise<QuantumStatus> {
+  const c = await computed(run);
+  if (c.options.surfaces) throw new QuantumRefused(`The interfaces and stores of round ${c.round} were already described.`);
+  const deps = { ...DEFAULT_DEPS, ...options.deps };
+  const input = SystemInput.safeParse(await run.json('0-input/output.json'));
+  const purposes = Object.fromEntries(list(await revisionComponents(run, c.revision)).map((x) => [String(x.id), typeof x.purpose === 'string' ? x.purpose : '']));
+  const ctx = { ...await contextOf(run, c), actors: input.success ? input.data.actors : [], purposes };
+  const result = await withScratch(run, `${roundDir(c.revision, c.round)}/surfaces`, (artefactDir) =>
+    deps.proposeSurfaces(ctx, { artefactDir, useCache: options.useCache ?? true }));
+  const failed = providerFailure(result.findings, result.record === null);
+  if (failed) throw failed;
+  if (!result.record) throw new QuantumLlmFailed('The model gave no usable answer.', result.findings);
+  const next: OptionsFile = { ...c.options, surfaces: { record: result.record, findings: result.findings, usage: result.usage, at: now.toISOString() } };
+  await run.writeJson(`${roundDir(c.revision, c.round)}/options.json`, next);
+  return quantumStatus(run, now);
+}
+
 /** The guard on the reviewer's partition (possibly an edited option A/B/C); the latest one of the round is kept. */
 export async function checkPartition(
   run: RunHandle, request: { groups: string[][]; baseOption?: OptionLabel | null }, now = new Date(),
@@ -326,6 +351,8 @@ export interface RoundView {
   partitions: OptionsFile['partitions'];
   /** The count record and options A/B/C. */
   count: OptionsFile['count'];
+  /** User interfaces and store duties described by the LLM; null until asked. */
+  surfaces: NonNullable<OptionsFile['surfaces']> | null;
   guard: GuardResult | null;
 }
 
@@ -340,6 +367,8 @@ export interface QuantumStatus {
   currentRound: number;
   /** The prefill of the current round. */
   proposal: QuantumProposal | null;
+  /** Step 6 characteristics ranked from the requirements (most important first), with the evidence of each rank. */
+  characteristicRanking: RankedCharacteristic[];
   rounds: RoundView[];
   selection: StoredSelection | null;
   /** The selection against the latest recorded round: CURRENT, or STALE with the guard re-run. */
@@ -361,12 +390,13 @@ function roundView(entry: RoundEntry, files: RoundFiles): RoundView {
     } : null,
     partitions: files.options?.partitions ?? null,
     count: files.options?.count ?? null,
+    surfaces: files.options?.surfaces ?? null,
     guard: files.guard,
   };
 }
 
 const empty = (revision: number | null, accepted: boolean, reason: string): QuantumStatus =>
-  ({ revision, accepted, reason, maxRounds: MAX_ROUNDS, currentRound: 1, proposal: null, rounds: [], selection: null, recheck: null });
+  ({ revision, accepted, reason, maxRounds: MAX_ROUNDS, currentRound: 1, proposal: null, characteristicRanking: [], rounds: [], selection: null, recheck: null });
 
 export async function quantumStatus(run: RunHandle, now = new Date()): Promise<QuantumStatus> {
   const revision = await currentRevision(run);
@@ -384,8 +414,10 @@ export async function quantumStatus(run: RunHandle, now = new Date()): Promise<Q
     if (!(error instanceof QuantumRefused)) throw error;
     reason = error.message;
   }
+  const input = SystemInput.safeParse(await run.json('0-input/output.json'));
+  const characteristicRanking = input.success ? rankCharacteristics(input.data, rankingRecords(await revisionCharacteristics(run, revision))) : [];
   const selection = await run.json<StoredSelection>(`${dirOf(revision)}/selection.json`);
   const latest = [...files].reverse().find((f) => f.problem);
   const checked = selection && latest?.problem ? recheck(latest.problem.problem, selection, PREFS, latest.options?.count?.options ?? [], now) : null;
-  return { revision, accepted: true, reason, maxRounds: MAX_ROUNDS, currentRound, proposal, rounds, selection: selection ?? null, recheck: checked };
+  return { revision, accepted: true, reason, maxRounds: MAX_ROUNDS, currentRound, proposal, characteristicRanking, rounds, selection: selection ?? null, recheck: checked };
 }

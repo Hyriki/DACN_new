@@ -84,6 +84,7 @@ export const api = {
   quantumPartitions: (caseName: string, run: string) => request<QuantumStatus>(`${runBase(caseName, run)}/quantum/partitions`, { body: {} }),
   /** One LLM call proposing quantum counts, once per round; slow (10-40 s). */
   quantumCount: (caseName: string, run: string) => request<QuantumStatus>(`${runBase(caseName, run)}/quantum/count`, { body: {} }),
+  quantumSurfaces: (caseName: string, run: string) => request<QuantumStatus>(`${runBase(caseName, run)}/quantum/surfaces`, { body: {} }),
   /** The guard on a partition; the latest one of the round is the one a confirmation must match. */
   quantumGuard: (caseName: string, run: string, body: { groups: string[][]; baseOption?: OptionLabel | null }) =>
     request<GuardResponse>(`${runBase(caseName, run)}/quantum/guard`, { body }),

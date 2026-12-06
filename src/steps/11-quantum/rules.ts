@@ -30,10 +30,20 @@ export const RULES = {
   COUNT_GUARDED: 'STEP11-COUNT-GUARDED',
   /** A count or its justification contradicts a fact of the input (Studio `count_checks`). */
   COUNT_CHECK: 'STEP11-COUNT-CHECK',
+  /** Characteristics first: the characteristic sets need more quanta than a count gives or SYNC allows, or the LLM's analysis disagrees with the code. */
+  COUNT_RAISED: 'STEP11-COUNT-RAISED',
   /** The guard blocks a partition: wrong shape or a broken hard constraint. */
   GUARD_BLOCKED: 'STEP11-GUARD-BLOCKED',
   /** The guard passes a partition with warnings the reviewer must read. */
   GUARD_WARNING: 'STEP11-GUARD-WARNING',
+  /** A user interface or store description has no name/kind, repeats one, or names an unknown store: dropped. */
+  SURFACE_DROPPED: 'STEP11-SURFACE-DROPPED',
+  /** A surface cites a component, actor or id that is not in the input: that reference is dropped, the record is kept. */
+  SURFACE_REFERENCE_DROPPED: 'STEP11-SURFACE-REFERENCE-DROPPED',
+  /** An interface marked explicit cites no requirement or actor: it is kept as inferred. */
+  SURFACE_INFERRED: 'STEP11-SURFACE-INFERRED',
+  /** A store is described with an owner, writer or reader outside its members, or not described at all. */
+  SURFACE_STORE_CHECK: 'STEP11-SURFACE-STORE-CHECK',
   /** The problem changed after the selection was confirmed. */
   SELECTION_STALE: 'STEP11-SELECTION-STALE',
 } as const;

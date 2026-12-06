@@ -8,7 +8,7 @@ import { resolveView } from './views';
 
 /** GET .../quantum of revision 1, accepted, with `rounds` (recorded or not) and an optional selection state. */
 const quantumStatus = (rounds: { recorded: boolean; feedback?: string }[], selection: 'CURRENT' | 'STALE' | null = null): QuantumStatus => ({
-  revision: 1, accepted: true, reason: null, maxRounds: 5, currentRound: rounds.length, proposal: null,
+  revision: 1, accepted: true, reason: null, maxRounds: 5, currentRound: rounds.length, proposal: null, characteristicRanking: [],
   rounds: rounds.map((r, i) => ({ round: i + 1, startedAt: null, feedback: r.feedback ?? null, review: r.recorded ? {} : null }) as RoundView),
   selection: selection ? { round: 1, groups: [['C1']] } as QuantumStatus['selection'] : null,
   recheck: selection === 'STALE' ? { status: 'STALE', guard: {} as never } : selection ? { status: 'CURRENT', guard: null } : null,

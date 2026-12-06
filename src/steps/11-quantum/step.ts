@@ -4,18 +4,19 @@ import { writeArtefact } from '../../core/artefacts.js';
 import type { ReasoningEffort } from '../../llm/config.js';
 import { callStructured, type StructuredCall, type StructuredResult, type Usage } from '../../llm/structured.js';
 import {
-  buildCountSchema, buildPartitionSchema, type CountRecord, evidenceIds, type LlmPartition, type QuantumContext, quantumLabels,
+  buildCountSchema, buildPartitionSchema, buildSurfacesSchema, type CountRecord, evidenceIds, type LlmPartition, type QuantumContext,
+  quantumLabels, type SurfacesContext, type SurfacesRecord,
 } from './contract.js';
 import { canonicalGroups, groupKey, inputOrderGroups } from './costs.js';
 import { signals, validateCountProposals } from './count.js';
-import { normalizeCountAnswer, normalizePartitionCandidate, type NormalizedPartition } from './normalize.js';
-import { buildCountMessages, buildPartitionMessages, FOCI } from './prompt.js';
+import { normalizeCountAnswer, normalizePartitionCandidate, type NormalizedPartition, normalizeSurfaces } from './normalize.js';
+import { buildCountMessages, buildPartitionMessages, buildSurfacesMessages, FOCI } from './prompt.js';
 import { finding, RULES } from './rules.js';
 import { closure, partitionIssues } from './solver.js';
 
-export type { CountRecord, LlmPartition, QuantumContext, QuantumRequirement } from './contract.js';
+export type { CountRecord, LlmPartition, QuantumContext, QuantumRequirement, SurfacesContext, SurfacesRecord } from './contract.js';
 
-// The two LLM calls of stage 4.5 (ADR 0006 point 5). Everything else in the stage is code (solver.ts,
+// The three LLM calls of stage 4.5 (ADR 0006 point 5). Everything else in the stage is code (solver.ts,
 // count.ts, guard.ts). Neither function throws on a provider failure: the failed call's findings are
 // returned (LLM-* rules, blocking) with what is left, so the pipeline goes on with the solver alone.
 //
@@ -23,6 +24,7 @@ export type { CountRecord, LlmPartition, QuantumContext, QuantumRequirement } fr
 //   partitions/input.json, partitions/output.json, partitions/findings.json
 //   partitions/focus-<n>/{request,raw,normalized,output,findings}.json + attempts.jsonl (one call per focus)
 //   count/{input,request,raw,normalized,output,findings}.json + attempts.jsonl
+//   surfaces/{input,request,raw,normalized,output,findings}.json + attempts.jsonl
 
 const STEP = '11-quantum';
 /** Studio makes up to 5 calls and stops after 3 distinct valid partitions; here one call for each of the first 3 foci. */
@@ -201,5 +203,43 @@ export async function proposeCounts(
   const normalized = normalizeCountAnswer(response.data, { evidenceIds: evidence });
   writeArtefact(dir, 'normalized.json', normalized);
   const { record, findings } = validateCountProposals(problem, normalized, ctx.requirements.map((r) => r.id));
+  return finish(record, [...response.findings, ...findings]);
+}
+
+/**
+ * Surfaces: one call listing the user interfaces (web, mobile, admin, public API, CLI, device) with what each
+ * manages and which components it calls, and what each data store manages with its owner, writers and readers.
+ * Normalize drops bad records and references with findings. Code then derives, per interface, the characteristic
+ * labels of the components it calls (what splitting it off would touch), its SYNC calls, and whether it could be
+ * its own quantum without cutting a SYNC call. Returns a null record when the call fails.
+ */
+export async function proposeSurfaces(
+  ctx: SurfacesContext, options: QuantumLlmOptions, deps: Partial<QuantumLlmDeps> = {},
+): Promise<{ record: SurfacesRecord | null; findings: Finding[]; usage: CallUsage[] }> {
+  const dir = join(options.artefactDir, 'surfaces');
+  const { problem } = ctx;
+  const usage: CallUsage[] = [];
+  writeArtefact(dir, 'input.json', ctx);
+  const finish = (record: SurfacesRecord | null, findings: Finding[]) => {
+    writeArtefact(dir, 'output.json', record);
+    writeArtefact(dir, 'findings.json', findings);
+    return { record, findings, usage };
+  };
+  const componentIds = problem.components.map((c) => c.id);
+  const storeIds = problem.stores.map((s) => s.id);
+  const evidence = evidenceIds(ctx);
+  const ask = caller(options, deps, usage);
+  const response = await ask('surfaces', buildSurfacesSchema(componentIds, storeIds, ctx.actors, evidence), buildSurfacesMessages(ctx), dir);
+  if (!response.ok) return finish(null, [...response.findings]);
+  const { record, findings } = normalizeSurfaces(
+    response.data, { componentIds, storeIds, actors: ctx.actors, evidenceIds: evidence },
+    new Map(problem.stores.map((s) => [s.id, s.members])), new Map(problem.stores.map((s) => [s.id, s.name])),
+  );
+  writeArtefact(dir, 'normalized.json', record);
+  for (const ui of record.interfaces) {
+    ui.characteristics = [...new Set(ui.calls.flatMap((c) => problem.labels[c.componentId] ?? []))].sort();
+    ui.syncCalls = ui.calls.filter((c) => c.mode === 'SYNC').length;
+    ui.separable = ui.syncCalls === 0;
+  }
   return finish(record, [...response.findings, ...findings]);
 }

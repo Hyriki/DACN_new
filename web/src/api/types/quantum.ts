@@ -95,7 +95,21 @@ export interface Leader { id: string; k: number; groups: string[][]; groupNames:
 
 export interface CountCriterion { ruleId: string; assessment: string; evidenceIds: string[] }
 
-export interface CountProposal { llmCount: number; guardedCount: number; guardReason: string; criteria: CountCriterion[]; rationale: string; checks: string[] }
+/** `raised`: characteristics-first warnings on this count (absent in counts recorded before QUANTUM-COUNT-CH4@3). */
+export interface CountProposal { llmCount: number; guardedCount: number; guardReason: string; criteria: CountCriterion[]; rationale: string; checks: string[]; raised?: string[] }
+
+/** Characteristics first: quanta the sets need, how many SYNC lets be kept apart, and the SYNC clusters that join different sets. */
+export interface CharacteristicFacts {
+  quantaNeeded: number;
+  quantaReachable: number;
+  conflicts: { components: string[]; sets: { characteristics: string[]; components: string[] }[]; links: string[]; directLinks: number }[];
+}
+
+/** The LLM's own characteristics-first reading. */
+export interface CharacteristicAnalysis { characteristicSetsNeeded: number | null; syncBlocksSplit: boolean | null; explanation: string; evidenceIds: string[] }
+
+/** The count record; the characteristics-first fields are absent in counts recorded before QUANTUM-COUNT-CH4@3. */
+export interface CountRecord { proposals: CountProposal[]; characteristics?: CharacteristicFacts; analysis?: CharacteristicAnalysis | null; raised?: string[] }
 
 export interface CountOption {
   option: OptionLabel; k: number; id: string; groups: string[][]; groupNames: string[][]; score: number; vector: AxisVector;
@@ -151,7 +165,9 @@ export interface RoundView {
   /** `llm`: every kept LLM partition by candidate id (P### when the solver found it too, else LLM-nn), with its text. */
   options: { top: TopOption[]; leader: Leader | null; tiedWithLeader: number; llm: LlmOrigin[] } | null;
   partitions: { summary: { solverCandidates: number; llmProposed: number; llmValid: number; agreements: string[]; llmOnly: string[]; llmAgreesWithLeader: boolean }; findings: Finding[]; at: string } | null;
-  count: { record: { proposals: CountProposal[] }; options: CountOption[]; leaderCount: number; findings: Finding[]; at: string } | null;
+  count: { record: CountRecord; options: CountOption[]; leaderCount: number; findings: Finding[]; at: string } | null;
+  /** User interfaces and store duties (third LLM call); null until asked. */
+  surfaces: { record: SurfacesRecord; findings: Finding[]; at: string } | null;
   guard: GuardResult | null;
 }
 
@@ -163,9 +179,35 @@ export interface QuantumStatus {
   maxRounds: number;
   currentRound: number;
   proposal: QuantumProposal | null;
+  /** Step 6 characteristics ranked from the requirements, most important first (src/pipeline/characteristic-ranking.ts). */
+  characteristicRanking: RankedCharacteristic[];
   rounds: RoundView[];
   selection: QuantumSelection | null;
   recheck: Recheck;
 }
+
+/** One quality kind of step 6, ranked by: BA priority, structural records, NFR/constraint sources, measurable sources, components. */
+export interface RankedCharacteristic {
+  rank: number; quality: string; iso: string | null; role: 'driving' | 'secondary' | 'beyond' | 'implicit';
+  priority: 'must' | 'should' | 'could' | null; architectural: number; records: number; sources: string[];
+  measurable: string[]; components: string[]; characteristicIds: string[]; names: string[]; tiedWithNext: boolean; flags: string[];
+}
+
+export type InterfaceKind = 'web' | 'mobile' | 'admin' | 'public_api' | 'cli' | 'device' | 'other' | 'unknown';
+
+/** One user interface (src/steps/11-quantum/contract.ts `UserInterface`); characteristics/syncCalls/separable are code-derived. */
+export interface UserInterface {
+  id: string; kind: InterfaceKind; name: string; basis: 'explicit' | 'inferred'; actors: string[]; purpose: string; manages: string[];
+  calls: { componentId: string; mode: 'SYNC' | 'ASYNC' | 'UNKNOWN' }[]; evidenceIds: string[];
+  characteristics: string[]; syncCalls: number; separable: boolean;
+}
+
+/** What one data store manages; `issues` are the code's checks against the model. */
+export interface StoreDuty {
+  storeId: string; name: string; manages: string; entities: string[]; ownerComponentId: string | null;
+  writerIds: string[]; readerIds: string[]; evidenceIds: string[]; issues: string[];
+}
+
+export interface SurfacesRecord { interfaces: UserInterface[]; stores: StoreDuty[]; undescribedStores: string[] }
 
 export interface GuardResponse { guard: GuardResult; findings: Finding[]; status: QuantumStatus }

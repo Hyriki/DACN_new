@@ -3,13 +3,15 @@ import { fmtTime } from '../../pipeline/format';
 import { Button, FindingList, Sheet } from '../../ui';
 import { ActionNote } from './ActionNote';
 import { CountOptions } from './CountOptions';
+import { CountRaises } from './CountRaises';
 import type { QuantumActions } from './useQuantum';
 
 interface Props { round: RoundView; current: boolean; names: Map<string, string>; q: QuantumActions }
 
 /**
  * How many quanta: one LLM call per round proposes counts citing the Chapter 4 rules, a guard caps each at the
- * SYNC-cluster bound (and again with UNKNOWN edges counted as SYNC), and code builds options A/B/C.
+ * SYNC-cluster bound (and again with UNKNOWN edges counted as SYNC), and code builds options A/B/C. Characteristics come
+ * first: the panel opens with the characteristic sets to satisfy and every conflict SYNC raises against them.
  */
 export function CountPanel({ round, current, names, q }: Props) {
   const count = round.count;
@@ -25,6 +27,7 @@ export function CountPanel({ round, current, names, q }: Props) {
         )}
         {!count && !current && <p className="m-0 text-muted">The LLM was not asked for a quantum count in this round.</p>}
         <ActionNote q={q} action="count" slow="10–40 s" />
+        {count && <CountRaises record={count.record} names={names} />}
         {count && count.record.proposals.length === 0 && <p className="m-0 text-muted">The LLM proposed no usable count; the options come from the solver alone.</p>}
         {count && count.record.proposals.length > 0 && (
           <ul className="m-0 grid list-none gap-2 p-0">
@@ -43,6 +46,7 @@ export function CountPanel({ round, current, names, q }: Props) {
                   </span>
                 ))}
                 {p.checks.map((c) => <span key={c} className="text-wait">⚠ {c}</span>)}
+                {(p.raised ?? []).map((r) => <span key={r} className="font-bold text-bad">▲ {r}</span>)}
               </li>
             ))}
           </ul>

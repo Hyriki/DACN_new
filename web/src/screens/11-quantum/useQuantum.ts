@@ -8,7 +8,7 @@ import type { QuantumData } from '../../run/quantum';
 // track follows). One action at a time; the two LLM calls take 10–40 s and the server allows one model call
 // at a time anyway.
 
-export type QuantumAction = 'record' | 'partitions' | 'count' | 'guard' | 'select' | 'next';
+export type QuantumAction = 'record' | 'partitions' | 'count' | 'surfaces' | 'guard' | 'select' | 'next';
 
 /** A refused or failed action: which one, the server's message, and its HTTP status (409 refused, 502 provider, 503 unavailable). */
 export interface QuantumActionError { action: QuantumAction; message: string; status: number | null }
@@ -44,6 +44,7 @@ export function useQuantum(data: QuantumData) {
     record: (body: RoundReviewBody) => act('record', () => api.quantumRound(caseName, run, body)),
     partitions: () => act('partitions', () => api.quantumPartitions(caseName, run)),
     count: () => act('count', () => api.quantumCount(caseName, run)),
+    surfaces: () => act('surfaces', () => api.quantumSurfaces(caseName, run)),
     guard: (groups: string[][], baseOption: OptionLabel | null) => act('guard', async () => {
       const result = await api.quantumGuard(caseName, run, { groups, baseOption });
       setGuardFindings(result.findings);

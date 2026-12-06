@@ -7,7 +7,7 @@ import type { Finding } from '../../contracts/finding.js';
 import { toProviderSchema } from '../../llm/schema.js';
 import type { StructuredCall, StructuredResult } from '../../llm/structured.js';
 import type { Analysis, Preferences, QuantumContext, QuantumProblem, Ranking } from './contract.js';
-import { buildCountSchema, buildPartitionSchema, DEFAULT_PREFERENCES, evidenceIds, quantumLabels, SLIDE_RULES } from './contract.js';
+import { buildCountSchema, buildPartitionSchema, buildSurfacesSchema, DEFAULT_PREFERENCES, evidenceIds, quantumLabels, SLIDE_RULES } from './contract.js';
 import { candidateId, canonicalGroups, costDrivers, Fnv64, hardConstraints, isFeasible, rankPrefix, scoreBounds, vectorOf } from './costs.js';
 import { Engine } from './engine.js';
 import { signals } from './count.js';
@@ -16,7 +16,7 @@ import { type Json, fixture, studioProfiles, toPrefs, toProblem, toSignals } fro
 import { buildCountMessages, buildPartitionMessages, FOCI } from './prompt.js';
 import { RULES } from './rules.js';
 import { analyze, bestByCount, closure, combine, conflictWitnesses, partitionIssues, tiedWithLeader, topOptions } from './solver.js';
-import { proposeCounts, proposePartitions } from './step.js';
+import { proposeCounts, proposePartitions, proposeSurfaces } from './step.js';
 
 // Parity with Quantum Studio (knowledge/quantum/parity/*.json, produced by Studio's own code at
 // commit 30f8f19). Up to 8 components every field must match exactly, ids included. For the 10-component
@@ -674,7 +674,8 @@ describe('proposeCounts', () => {
     ] }]);
     const { record, findings } = await proposeCounts(ctx, { artefactDir: llmDir }, fake.deps);
     expect(record!.proposals.map((p) => [p.llmCount, p.criteria.map((c) => [c.ruleId, c.evidenceIds])])).toEqual([[2, [['S73-SHARED-DB', ['S1']]]]]);
-    expect(findings.map((f) => f.ruleId)).toEqual([RULES.COUNT_PROPOSAL_DROPPED, RULES.COUNT_PROPOSAL_DROPPED, RULES.COUNT_CRITERION_DROPPED, RULES.COUNT_EVIDENCE_DROPPED]);
+    // k=2 is below the 3 characteristic sets (Security, Performance efficiency, none), and the answer has no characteristic analysis.
+    expect(findings.map((f) => f.ruleId)).toEqual([RULES.COUNT_PROPOSAL_DROPPED, RULES.COUNT_PROPOSAL_DROPPED, RULES.COUNT_CRITERION_DROPPED, RULES.COUNT_EVIDENCE_DROPPED, RULES.COUNT_RAISED, RULES.COUNT_RAISED]);
   });
 
   it('a failed call gives a null record and the call findings, without throwing', async () => {
@@ -693,5 +694,81 @@ describe('proposeCounts', () => {
     expect(fake.calls).toEqual([]);
     expect(record).toMatchObject({ proposals: [], signals: { maxQuantaWithoutCuttingSync: 1 } });
     expect(findings.map((f) => f.ruleId)).toEqual([RULES.LLM_SKIPPED]);
+  });
+});
+
+describe('proposeSurfaces', () => {
+  const ctx = { ...llmContext(), actors: ['Customer', 'Accountant'], purposes: { A: 'Takes orders.', C: 'Builds reports.' } };
+  const ui = (over: Record<string, unknown> = {}) => ({
+    kind: 'web', name: 'Shop web app', basis: 'explicit', actors: ['Customer'], purpose: 'Order online.',
+    manages: ['place orders', 'see invoices'], calls: [{ componentId: 'A', mode: 'SYNC' }], evidenceIds: ['R1'], ...over,
+  });
+  const store = (over: Record<string, unknown> = {}) => ({
+    storeId: 'S1', manages: 'Orders and their prices.', entities: ['Order', 'Price'], ownerComponentId: 'A', writerIds: ['A'], readerIds: ['B'], evidenceIds: ['R1'], ...over,
+  });
+
+  it('one call; interfaces get ids and the characteristics, SYNC calls and separability of what they call', async () => {
+    const fake = fakeLlm([{
+      interfaces: [ui(), ui({ kind: 'Mobile App', name: 'Accounting app', basis: 'inferred', actors: ['Accountant'], calls: [{ componentId: 'C', mode: 'ASYNC' }], evidenceIds: [] })],
+      stores: [store()],
+    }]);
+    const { record, findings, usage } = await proposeSurfaces(ctx, { artefactDir: llmDir }, fake.deps);
+    expect(fake.calls[0]).toMatchObject({ step: '11-quantum', name: 'surfaces', artefactDir: join(llmDir, 'surfaces') });
+    expect(record!.interfaces.map((i) => [i.id, i.kind, i.basis, i.characteristics, i.syncCalls, i.separable])).toEqual([
+      ['UI-1', 'web', 'explicit', ['Security · CH1'], 1, false],
+      ['UI-2', 'mobile', 'inferred', ['Performance efficiency · CH2'], 0, true],
+    ]);
+    expect(record!.stores).toEqual([{ ...store(), name: 'Order data', issues: [] }]);
+    expect(record!.undescribedStores).toEqual([]);
+    expect(findings).toEqual([]);
+    expect(usage.map((u) => u.name)).toEqual(['surfaces']);
+    expect(readLlm('surfaces/output.json').interfaces).toHaveLength(2);
+    const user = fake.calls[0]!.messages[1]!.content as string;
+    expect(user).toContain('## Actors\n- Customer\n- Accountant');
+    expect(user).toContain('[A] Orders: Takes orders.');
+  });
+
+  it('drops bad records and references with findings, and downgrades an unsupported explicit interface', async () => {
+    const fake = fakeLlm([{
+      interfaces: [
+        ui({ actors: ['Customer', 'Robot'], calls: [{ componentId: 'Z', mode: 'SYNC' }, { componentId: 'B', mode: 'later' }] }),
+        ui({ name: ' shop WEB app ' }),
+        ui({ name: 'Admin console', kind: 'backoffice', actors: [], evidenceIds: ['A'] }),
+        { kind: 'web' },
+      ],
+      stores: [store({ ownerComponentId: 'C', readerIds: ['D'] }), store(), store({ storeId: 'S9' })],
+    }]);
+    const { record, findings } = await proposeSurfaces(ctx, { artefactDir: llmDir }, fake.deps);
+    expect(record!.interfaces.map((i) => [i.id, i.kind, i.basis, i.actors, i.calls])).toEqual([
+      ['UI-1', 'web', 'explicit', ['Customer'], [{ componentId: 'B', mode: 'UNKNOWN' }]],
+      ['UI-2', 'admin', 'inferred', [], [{ componentId: 'A', mode: 'SYNC' }]],
+    ]);
+    expect(record!.stores[0]!.issues).toEqual(['Owner C does not use this store in the model.', 'D do not use this store in the model.']);
+    expect(findings.map((f) => [f.ruleId, f.path])).toEqual([
+      [RULES.SURFACE_REFERENCE_DROPPED, '/surfaces/interfaces/0'],
+      [RULES.SURFACE_DROPPED, '/surfaces/interfaces/1'],
+      [RULES.SURFACE_INFERRED, '/surfaces/interfaces/2'],
+      [RULES.SURFACE_DROPPED, '/surfaces/interfaces/3'],
+      [RULES.SURFACE_STORE_CHECK, '/surfaces/stores/0'],
+      [RULES.SURFACE_DROPPED, '/surfaces/stores/1'],
+      [RULES.SURFACE_DROPPED, '/surfaces/stores/2'],
+    ]);
+  });
+
+  it('names stores the answer leaves out; a failed call gives a null record', async () => {
+    const empty = await proposeSurfaces(ctx, { artefactDir: llmDir }, fakeLlm([{ interfaces: [], stores: [] }]).deps);
+    expect(empty.record!.undescribedStores).toEqual(['S1']);
+    expect(empty.findings.map((f) => [f.ruleId, f.severity])).toEqual([[RULES.SURFACE_STORE_CHECK, 'info']]);
+    const failed = await proposeSurfaces(ctx, { artefactDir: llmDir }, fakeLlm(['fail']).deps);
+    expect(failed.record).toBeNull();
+    expect(failed.findings.map((f) => f.ruleId)).toEqual(['LLM-TIMEOUT']);
+  });
+
+  it('the schema offers no unknown kind and only the input ids', () => {
+    const schema = toProviderSchema(buildSurfacesSchema(['A', 'B'], ['S1'], ['Customer'], ['A', 'R1'])) as Json;
+    const item = schema.properties.interfaces.items.properties;
+    expect(item.kind.enum).not.toContain('unknown');
+    expect(item.calls.items.properties.componentId.enum).toEqual(['A', 'B']);
+    expect(schema.properties.stores.items.properties.storeId.enum).toEqual(['S1']);
   });
 });

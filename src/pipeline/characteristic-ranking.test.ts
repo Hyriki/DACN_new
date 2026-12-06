@@ -1,0 +1,52 @@
+import { describe, expect, it } from 'vitest';
+import type { SystemInput } from '../contracts/input.js';
+import { type CharacteristicRecordLike, rankCharacteristics, rankingRecords } from './characteristic-ranking.js';
+
+const req = (id: string, text: string, priority: 'must' | 'should' | 'could' | null, criteria: string[] = []) =>
+  ({ id, text, priority, acceptance_criteria: criteria });
+
+const input = {
+  functional_requirements: [req('FR-1', 'Book an appointment', 'must')],
+  non_functional_requirements: [
+    req('NFR-1', 'Pages answer within 2 seconds', 'should'),
+    req('NFR-2', 'Only staff see patient records', 'must'),
+    req('NFR-3', 'The code is easy to change', null),
+  ],
+  constraints: [req('CON-1', 'Runs on the clinic server', 'must')],
+} as unknown as SystemInput;
+
+const record = (id: string, quality: string, sources: string[], components: string[], architectural = true): CharacteristicRecordLike =>
+  ({ id, quality, name: id, sourceRequirementIds: sources, componentIds: components, priority: null, architectural });
+
+describe('rankCharacteristics', () => {
+  it('ranks by BA priority first, then by structural records, and keeps the evidence', () => {
+    const ranked = rankCharacteristics(input, [
+      record('CH1', 'performance', ['NFR-1'], ['C1', 'C2']),
+      record('CH2', 'performance', ['NFR-1'], ['C3']),
+      record('CH3', 'security', ['NFR-2'], ['C2']),
+      record('CH4', 'modifiability', ['NFR-3'], ['C1'], false),
+    ]);
+    expect(ranked.map((r) => [r.quality, r.role])).toEqual([['security', 'driving'], ['performance', 'driving'], ['modifiability', 'implicit']]);
+    expect(ranked[0]).toMatchObject({ priority: 'must', iso: 'Security', sources: ['NFR-2'], measurable: [] });
+    expect(ranked[1]).toMatchObject({ priority: 'should', architectural: 2, measurable: ['NFR-1'], components: ['C1', 'C2', 'C3'] });
+  });
+
+  it('flags characteristics stated only by functional requirements or citing unknown requirements', () => {
+    const [row] = rankCharacteristics(input, [record('CH1', 'availability', ['FR-1', 'NFR-9'], ['C1'])]);
+    expect(row!.flags.join(' ')).toMatch(/only functional requirements/);
+    expect(row!.flags.join(' ')).toMatch(/NFR-9/);
+  });
+
+  it('marks ties and puts structural kinds after the first five beyond the short list', () => {
+    const qualities = ['performance', 'security', 'availability', 'scalability', 'modifiability', 'interoperability'];
+    const ranked = rankCharacteristics(input, qualities.map((q, i) => record(`CH${i}`, q, ['CON-1'], ['C1'])));
+    expect(ranked.map((r) => r.role)).toEqual(['driving', 'driving', 'driving', 'secondary', 'secondary', 'beyond']);
+    expect(ranked.slice(0, -1).every((r) => r.tiedWithNext)).toBe(true);
+  });
+
+  it('reads step 6 output defensively', () => {
+    expect(rankingRecords({ characteristics: [{ id: 'CH1', quality: 3, componentIds: ['C1', 4], architectural: 'yes' }] })).toEqual([
+      { id: 'CH1', quality: 'unknown', name: 'CH1', sourceRequirementIds: [], componentIds: ['C1'], priority: null, architectural: false },
+    ]);
+  });
+});

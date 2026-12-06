@@ -209,7 +209,36 @@ export type CountSignals = z.infer<typeof CountSignals>;
 export const CountCriterion = z.object({ ruleId: SlideRuleId, assessment: z.string(), evidenceIds: z.array(z.string()) });
 export type CountCriterion = z.infer<typeof CountCriterion>;
 
-/** One count the LLM proposed (llmCount, criteria, rationale) with the guard's result (guardedCount, guardReason, checks). */
+/** A SYNC cluster joining components with different characteristic sets; `links` lists first the links whose two ends differ. */
+export const CharacteristicConflict = z.object({
+  components: z.array(z.string()),
+  sets: z.array(z.object({ characteristics: z.array(z.string()), components: z.array(z.string()) })),
+  links: z.array(z.string()),
+  directLinks: z.number().int(),
+});
+export type CharacteristicConflict = z.infer<typeof CharacteristicConflict>;
+
+/** Characteristics first (S69-SCOPE, S69-DIFFERING): quanta the sets need, how many SYNC lets be kept apart, and the conflicts. */
+export const CharacteristicFacts = z.object({
+  quantaNeeded: z.number().int(),
+  quantaReachable: z.number().int(),
+  conflicts: z.array(CharacteristicConflict),
+});
+export type CharacteristicFacts = z.infer<typeof CharacteristicFacts>;
+
+/** The LLM's own characteristics-first reading (null fields: not given or not readable). */
+export const CharacteristicAnalysis = z.object({
+  characteristicSetsNeeded: z.number().int().nullable(),
+  syncBlocksSplit: z.boolean().nullable(),
+  explanation: z.string(),
+  evidenceIds: z.array(z.string()),
+});
+export type CharacteristicAnalysis = z.infer<typeof CharacteristicAnalysis>;
+
+/**
+ * One count the LLM proposed (llmCount, criteria, rationale) with the guard's result (guardedCount, guardReason, checks)
+ * and the characteristics-first raises (`raised`: the count misses the characteristic sets, or SYNC blocks them).
+ */
 export const CountProposal = z.object({
   llmCount: z.number().int(),
   guardedCount: z.number().int(),
@@ -217,10 +246,18 @@ export const CountProposal = z.object({
   criteria: z.array(CountCriterion),
   rationale: z.string(),
   checks: z.array(z.string()),
+  raised: z.array(z.string()).optional(),
 });
 export type CountProposal = z.infer<typeof CountProposal>;
 
-export const CountRecord = z.object({ proposals: z.array(CountProposal), signals: CountSignals });
+/** `raised`: the conflicts between characteristics and SYNC, and where the LLM's analysis disagrees with the code. */
+export const CountRecord = z.object({
+  proposals: z.array(CountProposal),
+  signals: CountSignals,
+  characteristics: CharacteristicFacts.optional(),
+  analysis: CharacteristicAnalysis.nullable().optional(),
+  raised: z.array(z.string()).optional(),
+});
 export type CountRecord = z.infer<typeof CountRecord>;
 
 export const AXIS_KEYS = ['syncCross', 'dataSplit', 'asyncShared', 'characteristicSpread', 'characteristicMix'] as const;
@@ -385,16 +422,111 @@ export function buildPartitionSchema(componentIds: readonly string[], labels: re
 }
 
 /**
- * Schema of the count call (Studio `QUANTUM-COUNT-CH4@2`). The count is an enum of strings "1".."n" (an
+ * Schema of the count call (Studio `QUANTUM-COUNT-CH4@3`: the characteristic analysis first, `syncBlocksSplit` as yes/no since
+ * booleans are outside the provider subset). The count is an enum of strings "1".."n" (an
  * integer with bounds is outside the provider subset; a string enum is accepted by Kimi and Claude);
  * normalize.ts turns it back into a number.
  */
 export function buildCountSchema(componentCount: number, evidence: readonly string[]) {
   return z.strictObject({
+    characteristicAnalysis: z.strictObject({
+      characteristicSetsNeeded: enumOf(Array.from({ length: componentCount }, (_, i) => String(i + 1))),
+      syncBlocksSplit: z.enum(['yes', 'no']),
+      explanation: z.string(),
+      evidenceIds: z.array(enumOf(evidence)),
+    }),
     proposals: z.array(z.strictObject({
       quantumCount: enumOf(Array.from({ length: componentCount }, (_, i) => String(i + 1))),
       criteria: z.array(z.strictObject({ ruleId: SlideRuleId, assessment: z.string(), evidenceIds: z.array(enumOf(evidence)) })),
       rationale: z.string(),
+    })),
+  });
+}
+
+// ---------------------------------------------------------------- the surfaces call (user interfaces and data stores)
+
+/** What kind of user interface a part of the system offers. `unknown` is never offered to the LLM; normalize maps an odd value to it. */
+export const InterfaceKind = z.enum(['web', 'mobile', 'admin', 'public_api', 'cli', 'device', 'other', 'unknown']);
+export type InterfaceKind = z.infer<typeof InterfaceKind>;
+const OFFERED_KINDS = InterfaceKind.options.filter((k) => k !== 'unknown');
+
+/** explicit: a requirement or actor states this interface; inferred: the LLM judged it likely from the requirements. */
+export const SurfaceBasis = z.enum(['explicit', 'inferred']);
+export type SurfaceBasis = z.infer<typeof SurfaceBasis>;
+
+/**
+ * One user interface (web app, mobile app, admin console, public API, CLI, device). The LLM gives kind…evidenceIds;
+ * code gives the id (`UI-<n>`) and the three derived fields: the characteristic labels of the components it calls
+ * (what a split of this interface would touch), its SYNC calls, and whether it could be split off without cutting one.
+ */
+export const UserInterface = z.object({
+  id: z.string(),
+  kind: InterfaceKind,
+  name: z.string(),
+  basis: SurfaceBasis,
+  actors: z.array(z.string()),
+  purpose: z.string(),
+  /** What the users manage through it, one task or object per entry. */
+  manages: z.array(z.string()),
+  calls: z.array(z.object({ componentId: z.string(), mode: EdgeMode })),
+  evidenceIds: z.array(z.string()),
+  characteristics: z.array(z.string()),
+  syncCalls: z.number().int(),
+  separable: z.boolean(),
+});
+export type UserInterface = z.infer<typeof UserInterface>;
+
+/** What one data store manages. Code adds `issues`: the owner is not a member, writers or readers outside the store's members. */
+export const StoreDuty = z.object({
+  storeId: z.string(),
+  name: z.string(),
+  manages: z.string(),
+  entities: z.array(z.string()),
+  ownerComponentId: z.string().nullable(),
+  writerIds: z.array(z.string()),
+  readerIds: z.array(z.string()),
+  evidenceIds: z.array(z.string()),
+  issues: z.array(z.string()),
+});
+export type StoreDuty = z.infer<typeof StoreDuty>;
+
+/** The surfaces answer after normalize and the checks; `undescribedStores` are stores the LLM left out. */
+export const SurfacesRecord = z.object({
+  interfaces: z.array(UserInterface),
+  stores: z.array(StoreDuty),
+  undescribedStores: z.array(z.string()),
+});
+export type SurfacesRecord = z.infer<typeof SurfacesRecord>;
+
+/** The surfaces call reads the round context plus the actors of the input and each component's purpose. */
+export interface SurfacesContext extends QuantumContext {
+  actors: string[];
+  /** Component id → its purpose (step 3); may be empty. */
+  purposes: Record<string, string>;
+}
+
+/** Schema of the surfaces call: nested lists of flat objects, enums for every id. */
+export function buildSurfacesSchema(componentIds: readonly string[], storeIds: readonly string[], actors: readonly string[], evidence: readonly string[]) {
+  const actorList = actors.length ? z.array(enumOf(actors)) : z.array(z.string());
+  return z.strictObject({
+    interfaces: z.array(z.strictObject({
+      kind: enumOf(OFFERED_KINDS),
+      name: z.string(),
+      basis: SurfaceBasis,
+      actors: actorList,
+      purpose: z.string(),
+      manages: z.array(z.string()),
+      calls: z.array(z.strictObject({ componentId: enumOf(componentIds), mode: z.enum(['SYNC', 'ASYNC']) })),
+      evidenceIds: z.array(enumOf(evidence)),
+    })),
+    stores: z.array(z.strictObject({
+      storeId: storeIds.length ? enumOf(storeIds) : z.string(),
+      manages: z.string(),
+      entities: z.array(z.string()),
+      ownerComponentId: enumOf(componentIds),
+      writerIds: z.array(enumOf(componentIds)),
+      readerIds: z.array(enumOf(componentIds)),
+      evidenceIds: z.array(enumOf(evidence)),
     })),
   });
 }

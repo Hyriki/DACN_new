@@ -1,5 +1,7 @@
 import type { Finding } from '../../contracts/finding.js';
-import { QuantumProblem, type QuantumProblemInput } from './contract.js';
+import {
+  type InterfaceKind, QuantumProblem, type QuantumProblemInput, type StoreDuty, type SurfaceBasis, type SurfacesRecord, type UserInterface,
+} from './contract.js';
 import { finding, RULES } from './rules.js';
 
 // Record-level clean-up of a QuantumProblem before the solver sees it. The pipeline builds the
@@ -212,9 +214,17 @@ const ruleId = (value: unknown): unknown => (typeof value === 'string' ? value.t
  * [{ruleId, assessment, evidenceIds}], rationale}]}`. Snake_case keys are read too; evidence ids get their known
  * spelling (unknown ones are left for the validator to drop with a finding). No `proposals` list → `[]`.
  */
-export function normalizeCountAnswer(data: unknown, known: { evidenceIds: readonly string[] }): { proposals: unknown[] } {
+export function normalizeCountAnswer(data: unknown, known: { evidenceIds: readonly string[] }): { proposals: unknown[]; characteristicAnalysis?: unknown } {
   const rows = isRecord(data) && Array.isArray(data.proposals) ? data.proposals : [];
+  const analysis = isRecord(data) ? field(data, 'characteristicAnalysis', 'characteristic_analysis') : undefined;
+  const yesNo = (v: unknown) => (typeof v === 'boolean' ? v : typeof v === 'string' && /^(yes|true)$/i.test(v.trim()) ? true : typeof v === 'string' && /^(no|false)$/i.test(v.trim()) ? false : null);
   return {
+    ...(isRecord(analysis) ? { characteristicAnalysis: {
+      characteristicSetsNeeded: countValue(field(analysis, 'characteristicSetsNeeded', 'characteristic_sets_needed')),
+      syncBlocksSplit: yesNo(field(analysis, 'syncBlocksSplit', 'sync_blocks_split')),
+      explanation: text(analysis.explanation) ?? '',
+      evidenceIds: idList(field(analysis, 'evidenceIds', 'evidence_ids'), known.evidenceIds),
+    } } : {}),
     proposals: rows.map((row) => {
       if (!isRecord(row)) return row;
       const criteria = field(row, 'criteria');
@@ -229,4 +239,128 @@ export function normalizeCountAnswer(data: unknown, known: { evidenceIds: readon
       };
     }),
   };
+}
+
+// ---------------------------------------------------------------- the surfaces answer
+
+export interface SurfacesKnown { componentIds: readonly string[]; storeIds: readonly string[]; actors: readonly string[]; evidenceIds: readonly string[] }
+
+const KIND_ALIASES: Record<string, InterfaceKind> = {
+  web: 'web', website: 'web', web_app: 'web', webapp: 'web', spa: 'web', browser: 'web',
+  mobile: 'mobile', mobile_app: 'mobile', ios: 'mobile', android: 'mobile',
+  admin: 'admin', back_office: 'admin', backoffice: 'admin', console: 'admin', admin_console: 'admin',
+  public_api: 'public_api', api: 'public_api', rest: 'public_api', rest_api: 'public_api',
+  cli: 'cli', command_line: 'cli', device: 'device', iot: 'device', other: 'other',
+};
+const kindOf = (value: unknown): InterfaceKind => {
+  const key = typeof value === 'string' ? value.trim().toLowerCase().replace(/[\s-]+/g, '_') : '';
+  return KIND_ALIASES[key] ?? 'unknown';
+};
+const texts = (value: unknown): string[] => (typeof value === 'string' ? [value] : Array.isArray(value) ? value : [])
+  .map(text).filter((t): t is string => t !== null);
+
+/** Ids in the known spelling; the unknown ones are returned apart so the caller can report them. */
+function split(value: unknown, known: readonly string[]): { kept: string[]; dropped: string[] } {
+  const ids = idList(value, known);
+  return { kept: ids.filter((id) => known.includes(id)), dropped: ids.filter((id) => !known.includes(id)) };
+}
+
+function normalizeInterfaces(rows: unknown[], known: SurfacesKnown, findings: Finding[]): UserInterface[] {
+  const interfaces: UserInterface[] = [];
+  const names = new Set<string>();
+  rows.forEach((raw, i) => {
+    const path = `/surfaces/interfaces/${i}`;
+    const name = isRecord(raw) ? text(raw.name) : null;
+    if (!isRecord(raw) || !name || names.has(name.toLowerCase())) {
+      findings.push(finding(RULES.SURFACE_DROPPED, 'warning', path, name ? `Interface "${name}" repeats an earlier one.` : 'An interface without a name is dropped.'));
+      return;
+    }
+    names.add(name.toLowerCase());
+    const id = `UI-${interfaces.length + 1}`;
+    const actors = split(raw.actors, known.actors);
+    const evidence = split(field(raw, 'evidenceIds', 'evidence_ids'), known.evidenceIds);
+    const calls: UserInterface['calls'] = [];
+    const droppedCalls: string[] = [];
+    for (const c of Array.isArray(raw.calls) ? raw.calls : []) {
+      const target = isRecord(c) ? text(field(c, 'componentId', 'component_id')) : null;
+      const componentId = target === null ? null : canonical(target, known.componentIds);
+      if (componentId === null || !known.componentIds.includes(componentId)) {
+        if (target) droppedCalls.push(target);
+        continue;
+      }
+      if (calls.some((x) => x.componentId === componentId)) continue;
+      const mode = isRecord(c) && typeof c.mode === 'string' ? c.mode.trim().toUpperCase() : '';
+      calls.push({ componentId, mode: mode === 'SYNC' || mode === 'ASYNC' ? mode : 'UNKNOWN' });
+    }
+    const dropped = [...actors.dropped, ...evidence.dropped, ...droppedCalls];
+    if (dropped.length) findings.push(finding(RULES.SURFACE_REFERENCE_DROPPED, 'warning', path, `Interface ${id} cites ids that are not in the input; dropped: ${dropped.join(', ')}.`, id));
+    let basis: SurfaceBasis = raw.basis === 'explicit' ? 'explicit' : 'inferred';
+    const citesRequirement = evidence.kept.some((e) => !known.componentIds.includes(e) && !known.storeIds.includes(e));
+    if (basis === 'explicit' && !citesRequirement && !actors.kept.length) {
+      basis = 'inferred';
+      findings.push(finding(RULES.SURFACE_INFERRED, 'info', path, `Interface ${id} "${name}" is marked explicit but cites no requirement or actor; kept as inferred.`, id));
+    }
+    interfaces.push({
+      id, kind: kindOf(raw.kind), name, basis, actors: actors.kept, purpose: text(raw.purpose) ?? '', manages: texts(raw.manages),
+      calls, evidenceIds: evidence.kept, characteristics: [], syncCalls: 0, separable: true,
+    });
+  });
+  return interfaces;
+}
+
+function normalizeStores(
+  rows: unknown[], known: SurfacesKnown, members: ReadonlyMap<string, readonly string[]>, storeNames: ReadonlyMap<string, string>, findings: Finding[],
+): StoreDuty[] {
+  const stores: StoreDuty[] = [];
+  rows.forEach((raw, i) => {
+    const path = `/surfaces/stores/${i}`;
+    const given = isRecord(raw) ? text(field(raw, 'storeId', 'store_id')) : null;
+    const storeId = given === null ? null : canonical(given, known.storeIds);
+    const isKnown = storeId !== null && known.storeIds.includes(storeId);
+    if (!isRecord(raw) || !isKnown || stores.some((s) => s.storeId === storeId)) {
+      findings.push(finding(RULES.SURFACE_DROPPED, 'warning', path, isKnown
+        ? `Store ${storeId} is described twice; the first description is kept.`
+        : `Store "${given ?? ''}" is not a store of the input; dropped.`));
+      return;
+    }
+    const member = new Set(members.get(storeId!) ?? []);
+    const owner = text(field(raw, 'ownerComponentId', 'owner_component_id'));
+    const ownerId = owner === null ? null : canonical(owner, known.componentIds);
+    const ownerKept = ownerId !== null && known.componentIds.includes(ownerId) ? ownerId : null;
+    const writers = split(field(raw, 'writerIds', 'writer_ids'), known.componentIds);
+    const readers = split(field(raw, 'readerIds', 'reader_ids'), known.componentIds);
+    const evidence = split(field(raw, 'evidenceIds', 'evidence_ids'), known.evidenceIds);
+    const dropped = [...writers.dropped, ...readers.dropped, ...evidence.dropped, ...(ownerId !== null && !ownerKept ? [ownerId] : [])];
+    if (dropped.length) findings.push(finding(RULES.SURFACE_REFERENCE_DROPPED, 'warning', path, `Store ${storeId} cites ids that are not in the input; dropped: ${dropped.join(', ')}.`, storeId!));
+    const issues: string[] = [];
+    if (ownerKept && !member.has(ownerKept)) issues.push(`Owner ${ownerKept} does not use this store in the model.`);
+    const outside = [...new Set([...writers.kept, ...readers.kept])].filter((id) => !member.has(id));
+    if (outside.length) issues.push(`${outside.join(', ')} do not use this store in the model.`);
+    if (issues.length) findings.push(finding(RULES.SURFACE_STORE_CHECK, 'warning', path, `Store ${storeId}: ${issues.join(' ')}`, storeId!));
+    stores.push({
+      storeId: storeId!, name: storeNames.get(storeId!) ?? storeId!, manages: text(raw.manages) ?? '', entities: texts(raw.entities),
+      ownerComponentId: ownerKept, writerIds: writers.kept, readerIds: readers.kept, evidenceIds: evidence.kept, issues,
+    });
+  });
+  return stores;
+}
+
+/**
+ * The surfaces answer, record by record. Interfaces need a name and keep only known components, actors and
+ * evidence; an explicit interface that cites no requirement and no actor becomes inferred. Stores need a known
+ * store id (the first description wins); an owner, writer or reader outside the store's members is kept but
+ * named in `issues`. The derived fields of an interface are left empty here; step.ts fills them.
+ */
+export function normalizeSurfaces(
+  data: unknown, known: SurfacesKnown, members: ReadonlyMap<string, readonly string[]>, storeNames: ReadonlyMap<string, string>,
+): { record: SurfacesRecord; findings: Finding[] } {
+  const findings: Finding[] = [];
+  const rows = (key: string): unknown[] => (isRecord(data) && Array.isArray(data[key]) ? data[key] as unknown[] : []);
+  const interfaces = normalizeInterfaces(rows('interfaces'), known, findings);
+  const stores = normalizeStores(rows('stores'), known, members, storeNames, findings);
+  const undescribedStores = known.storeIds.filter((id) => !stores.some((s) => s.storeId === id));
+  if (undescribedStores.length) {
+    findings.push(finding(RULES.SURFACE_STORE_CHECK, 'info', '/surfaces/stores', `The answer describes no use for: ${undescribedStores.join(', ')}.`));
+  }
+  return { record: { interfaces, stores, undescribedStores }, findings };
 }

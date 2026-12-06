@@ -6,6 +6,7 @@ import { PartitionsPanel } from './PartitionsPanel';
 import { SearchSummary } from './SearchSummary';
 import { SelectionEditor } from './SelectionEditor';
 import { SelectionStatus } from './SelectionStatus';
+import { SurfacesPanel } from './SurfacesPanel';
 import { TopOptions } from './TopOptions';
 import type { QuantumActions } from './useQuantum';
 
@@ -39,6 +40,7 @@ export function CandidatesView({ status, round, names, q, onReview, onStyle }: P
         <TopOptions round={round} names={names} />
         <PartitionsPanel round={round} current={current} names={names} q={q} />
         <CountPanel round={round} current={current} names={names} q={q} />
+        <SurfacesPanel round={round} current={current} names={names} q={q} />
       </div>
       <aside className="flex min-w-0 flex-col gap-3.5">
         <SelectionStatus status={status} names={names} onStyle={onStyle} />

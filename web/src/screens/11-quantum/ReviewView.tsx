@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import type { QuantumStatus, RoundView } from '../../api/types';
 import { fmtTime } from '../../pipeline/format';
 import { Empty, Sheet } from '../../ui';
+import { CharacteristicRanking } from './CharacteristicRanking';
 import { draftFrom } from './review-form';
 import { ReviewForm } from './ReviewForm';
 import { ReviewSections } from './ReviewSections';
@@ -19,10 +20,11 @@ interface Props {
 export function ReviewView({ status, round, names, q, onRecorded }: Props) {
   const recorded = round.review;
   const lastActor = [...status.rounds].reverse().find((r) => r.review)?.review?.review.actor ?? '';
-  if (recorded) return <RecordedReview round={round} names={names} />;
+  const ranking = <CharacteristicRanking ranking={status.characteristicRanking ?? []} names={names} />;
+  if (recorded) return <>{ranking}<RecordedReview round={round} names={names} /></>;
   if (round.round !== status.currentRound) return <Empty>Round {round.round} was never recorded.</Empty>;
   if (!status.proposal) return <Empty>{status.reason ?? 'This round has no prefill.'}</Empty>;
-  return <ReviewForm key={`${status.revision}-${round.round}`} revision={status.revision} round={round.round} proposal={status.proposal} names={names} actor={lastActor} q={q} onRecorded={onRecorded} />;
+  return <>{ranking}<ReviewForm key={`${status.revision}-${round.round}`} revision={status.revision} round={round.round} proposal={status.proposal} names={names} actor={lastActor} q={q} onRecorded={onRecorded} /></>;
 }
 
 /** A recorded round, read-only: the reviewed state, marked where the reviewer changed the prefill. */

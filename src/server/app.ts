@@ -13,7 +13,7 @@ import {
 } from '../pipeline/integration-run.js';
 import { LlmReviewBlocked, LlmReviewUnavailable, runLlmReview, type LlmReviewArtifact } from '../pipeline/llm-review.js';
 import {
-  checkPartition, confirmPartition, QuantumBadRequest, QuantumLlmFailed, QuantumRefused, quantumStatus, recordRound, runCount, runPartitions,
+  checkPartition, confirmPartition, QuantumBadRequest, QuantumLlmFailed, QuantumRefused, quantumStatus, recordRound, runCount, runPartitions, runSurfaces,
   startNextRound, type QuantumDeps,
 } from '../pipeline/quantum-run.js';
 import { runOf, type RunStore } from '../store/run-store.js';
@@ -397,6 +397,7 @@ export function createApp(root: string, jobs: JobRunner, store: RunStore, users:
 
   app.post('/api/cases/:case/runs/:run/quantum/partitions', quantumCall(runPartitions));
   app.post('/api/cases/:case/runs/:run/quantum/count', quantumCall(runCount));
+  app.post('/api/cases/:case/runs/:run/quantum/surfaces', quantumCall(runSurfaces));
 
   app.post('/api/cases/:case/runs/:run/quantum/guard', quantumRoute(async (run, c) => {
     const body = await parseBody(c, QuantumGuardRequest);

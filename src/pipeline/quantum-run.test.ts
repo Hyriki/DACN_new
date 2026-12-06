@@ -3,13 +3,13 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { CountRecord, LlmPartition } from '../steps/11-quantum/contract.js';
 import { signals } from '../steps/11-quantum/count.js';
-import type { QuantumContext } from '../steps/11-quantum/step.js';
+import type { QuantumContext, SurfacesContext } from '../steps/11-quantum/step.js';
 import { MemoryRunStore } from '../store/memory-run-store.js';
 import { runOf, type RunHandle } from '../store/run-store.js';
 import { buildProposal, ISO_OF_QUALITY, problemOf } from './quantum-proposal.js';
 import {
   checkPartition, confirmedQuantum, confirmPartition, MAX_ROUNDS, QuantumBadRequest, QuantumLlmFailed, QuantumRefused, quantumStatus,
-  recordRound, runCount, runPartitions, startNextRound, type QuantumDeps,
+  recordRound, runCount, runPartitions, runSurfaces, startNextRound, type QuantumDeps,
 } from './quantum-run.js';
 
 const gold = (name: string) => JSON.parse(readFileSync(new URL(`../../cases/clinic/gold/${name}.json`, import.meta.url), 'utf8'));
@@ -33,8 +33,8 @@ async function clinicRun(accepted = true): Promise<RunHandle> {
 
 /** Fakes of the two LLM calls that record what they were given and write one artefact each. */
 function fakes(partitions: LlmPartition[] = [], record: CountRecord | null = null) {
-  const seen: { partitions: QuantumContext[]; counts: (QuantumContext & { leaderCount: number })[]; dirs: string[]; useCache: (boolean | undefined)[] } =
-    { partitions: [], counts: [], dirs: [], useCache: [] };
+  const seen: { partitions: QuantumContext[]; counts: (QuantumContext & { leaderCount: number })[]; surfaces: SurfacesContext[]; dirs: string[]; useCache: (boolean | undefined)[] } =
+    { partitions: [], counts: [], surfaces: [], dirs: [], useCache: [] };
   const deps: QuantumDeps = {
     proposePartitions: async (ctx, options) => {
       seen.partitions.push(ctx);
@@ -48,6 +48,11 @@ function fakes(partitions: LlmPartition[] = [], record: CountRecord | null = nul
       seen.dirs.push(options.artefactDir);
       writeFileSync(join(options.artefactDir, 'raw.json'), JSON.stringify({ call: 'count' }));
       return { record, findings: [], usage: [] };
+    },
+    proposeSurfaces: async (ctx, options) => {
+      seen.surfaces.push(ctx);
+      writeFileSync(join(options.artefactDir, 'raw.json'), JSON.stringify({ call: 'surfaces' }));
+      return { record: { interfaces: [], stores: [], undescribedStores: ['D1'] }, findings: [], usage: [] };
     },
   };
   return { deps, seen };
@@ -157,6 +162,23 @@ describe('stage 4.5 rounds on a run', () => {
     expect(status.rounds[0]!.partitions?.summary).toMatchObject({ llmProposed: 1, llmValid: 1 });
     expect(status.rounds[0]!.options?.top.some((o) => o.origin !== 'SOLVER')).toBe(true);
     await expect(runPartitions(run, { deps })).rejects.toThrow(/already proposed/);
+  });
+
+  it('describes interfaces and stores once per round, with the actors and component purposes', async () => {
+    const run = await clinicRun();
+    await recordRound(run, WHO);
+    const { deps, seen } = fakes();
+    const status = await runSurfaces(run, { deps }, NOW);
+    expect(status.rounds[0]!.surfaces).toMatchObject({ record: { undescribedStores: ['D1'] }, at: NOW.toISOString() });
+    expect(seen.surfaces[0]!.actors.length).toBeGreaterThan(0);
+    expect(Object.keys(seen.surfaces[0]!.purposes)).toEqual(['C1', 'C2', 'C3']);
+    expect(await run.json('11-quantum/rev-0/round-1/surfaces/raw.json')).toEqual({ call: 'surfaces' });
+    await expect(runSurfaces(run, { deps })).rejects.toThrow(/already described/);
+    const failing: Partial<QuantumDeps> = { proposeSurfaces: async () => ({ record: null, usage: [], findings: [{ ruleId: 'LLM-HTTP-ERROR', severity: 'blocking', path: '', message: 'HTTP 503' }] }) };
+    const other = await clinicRun();
+    await recordRound(other, WHO);
+    await expect(runSurfaces(other, { deps: failing })).rejects.toThrow(QuantumLlmFailed);
+    expect((await quantumStatus(other)).rounds[0]!.surfaces).toBeNull();
   });
 
   it('keeps nothing when the provider fails, so the call can be tried again', async () => {
