@@ -10,8 +10,8 @@ describe('compatibility tables against observed systems', () => {
   });
 
   it('lists the observed pairs the table excludes (suspect cells, kept here until resolved)', () => {
-    expect(suspects(obs).map((o) => `${o.relation}:${o.a}|${o.b}`).sort()).toEqual([
-      'same_level:event_driven|pipeline', 'same_level:layered|microservices', 'same_level:layered|microservices',
-    ]);
+    // Uber/Airbnb layers of services are a layering rule and Keystone is event-driven with a pipeline per stage
+    // (author decision 2026-12-06), so no observed pair is excluded now.
+    expect(suspects(obs).map((o) => `${o.relation}:${o.a}|${o.b}`)).toEqual([]);
   });
 });
