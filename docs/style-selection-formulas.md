@@ -324,9 +324,10 @@ Garlan & Shaw (1994, s.3.8) name two ways to combine styles, and each table mode
 (`style_features.csv`) and a set of bridging connectors it uses to reach a unit (`bridging_connectors.csv`).
 Abd-Allah's Table 8 (`table8.csv`) says which mismatches a connector can cause against which feature. For C(U, L) the
 connectors of U are checked against the features of L; for A(s, t) the connectors of s against t *and* of t against s
-(Abd-Allah's group operation joins peers, so both directions count). Three supplementary checks are not in Table 8:
-D0 (a distributed style inside a single-node unit), D1 (a distributed style inside one deployable unit of another
-distributed style) and G1 (a style that brings its own central orchestrator).
+(Abd-Allah's group operation joins peers, so both directions count). Two supplementary checks are not in Table 8: D1 (a
+distributed style inside one deployable unit of another distributed style) and G1 (a style that brings its own
+central orchestrator). Where a feature departs from Table 6 (event-driven, pipeline), `style_features.csv` says why
+in its column `deviation_from_table6`.
 
 Each check that fires has a **grade** (`mismatch_decisions.csv`, columns `cross_level` and `peer`, each with its
 reason). The grades are the four answers of a review card, with the values of E19:
@@ -340,7 +341,7 @@ reason). The grades are the four answers of a review card, with the values of E1
 
 ```text
 C (or A) = value of the worst grade among the checks that fire
-           two or more independent `risky` families give `should_not`
+           two or more distinct `risky` families give `should_not`
 ```
 
 There is no numeric cost model of mismatches to borrow: Yakimovich, Bieman & Basili (1999) order integration effort
@@ -349,12 +350,13 @@ values a reviewer's answer gives. A monolithic upper style is the last level, so
 (rule R0, value 0).
 
 Examples: orchestration_soa inside microservices has C = 0.1 (D1 and G1 are both risky), so it is removed.
-Microservices and event-driven at one level have A = 1: Richards & Ford (2025, ch. 15) name "event-driven
-microservices" as a hybrid. Layered and event-driven at one level have A = 0.1 (#15: one needs one node, the other
+Microservices and event-driven at one level have A = 1; Richards & Ford (2025, ch. 15) say event-driven
+architecture can be "embedded within other architecture styles", with event-driven microservices as the example. Layered and event-driven at one level have A = 0.1 (#15: one needs one node, the other
 several), so layered goes one level down instead.
 
-`compatibility_v3_vs_v4.csv` lists every cell that changed against the v3 table, and the three corrections behind most
-changes: event-based has shared data variables in Table 6 (v3 left them out, so #11 fired wrongly); #9/#12 is a
+`compatibility_v3_vs_v4.csv` lists every cell that changed against the v3 table:
+18 judgement changes (5 more rows are new, and 10 cells moved only because the grade values replace the v3
+penalties). The three corrections behind most of them: event-based has shared data variables in Table 6 (v3 left them out, so #11 fired wrongly); #9/#12 is a
 boundary adapter like #15 (v3 charged 0.25 for one and 0 for the other); D1 now depends on distribution only (v3
 used a flag that gave service_based × service_based 0.5 but event_driven × event_driven 1). The worked example in
 section 6.3 and the parity fixture were computed on the v3 table and still use it (`parity/style_compatibility_v3.csv`).

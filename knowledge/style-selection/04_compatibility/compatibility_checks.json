@@ -32,8 +32,8 @@
     "family": "#1",
     "via": "shared data x concurrency",
     "question": "Do units share data under service based?",
-    "status": "pass",
-    "answer": "No"
+    "status": "note",
+    "answer": "Yes, handled by design: Units sharing a database need transactions; a design note."
    },
    {
     "id": "D1",
@@ -86,8 +86,8 @@
     "family": "#1",
     "via": "shared data x concurrency",
     "question": "Do units share data under service based?",
-    "status": "pass",
-    "answer": "No"
+    "status": "note",
+    "answer": "Yes, handled by design: Units sharing a database need transactions; a design note."
    },
    {
     "id": "D1",
@@ -133,7 +133,7 @@
     "via": "shared data x data_transfers",
     "question": "service based shares data. Does pipeline keep its data private (pipes only)?",
     "status": "fail",
-    "answer": "Yes: The lower style keeps its data private (pipes only); a shared database reaches past that and must be wrapped."
+    "answer": "Yes: The lower style keeps its data private; a shared database reaches inside the unit rather than ending at a port, so it must be wrapped or replicated."
    },
    {
     "id": "#1",
@@ -194,8 +194,8 @@
     "family": "#1",
     "via": "shared data x concurrency",
     "question": "Do units share data under service based?",
-    "status": "pass",
-    "answer": "No"
+    "status": "note",
+    "answer": "Yes, handled by design: Units sharing a database need transactions; a design note."
    },
    {
     "id": "D1",
@@ -403,7 +403,7 @@
     "via": "shared data x data_transfers",
     "question": "service based shares data. Does microservices keep its data private (pipes only)?",
     "status": "fail",
-    "answer": "Yes: The lower style keeps its data private (pipes only); a shared database reaches past that and must be wrapped."
+    "answer": "Yes: The lower style keeps its data private; a shared database reaches inside the unit rather than ending at a port, so it must be wrapped or replicated."
    },
    {
     "id": "#1",
@@ -579,9 +579,9 @@
     "id": "#9/#12",
     "family": "#9/#12",
     "via": "triggered call x data_transfers; triggered call x triggered; triggered data transfer x data_transfers; triggered data transfer x triggered",
-    "question": "—",
+    "question": "event driven sends events. Can pipeline be triggered by events?",
     "status": "note",
-    "answer": "Yes, handled by design: Counted once together with #9."
+    "answer": "Yes, handled by design: An event consumer at the unit's boundary turns events into calls, the same boundary adapter that resolves #15 (v3 charged 0.25 here and 0 for #15)."
    },
    {
     "id": "#5/#7",
@@ -719,9 +719,9 @@
     "id": "#9/#12",
     "family": "#9/#12",
     "via": "triggered call x data_transfers; triggered call x triggered; triggered data transfer x data_transfers; triggered data transfer x triggered",
-    "question": "—",
+    "question": "event driven sends events. Can service based be triggered by events?",
     "status": "note",
-    "answer": "Yes, handled by design: Counted once together with #9."
+    "answer": "Yes, handled by design: An event consumer at the unit's boundary turns events into calls, the same boundary adapter that resolves #15 (v3 charged 0.25 here and 0 for #15)."
    },
    {
     "id": "#5/#7",
@@ -859,9 +859,9 @@
     "id": "#9/#12",
     "family": "#9/#12",
     "via": "triggered call x data_transfers; triggered call x triggered; triggered data transfer x data_transfers; triggered data transfer x triggered",
-    "question": "—",
+    "question": "event driven sends events. Can orchestration soa be triggered by events?",
     "status": "note",
-    "answer": "Yes, handled by design: Counted once together with #9."
+    "answer": "Yes, handled by design: An event consumer at the unit's boundary turns events into calls, the same boundary adapter that resolves #15 (v3 charged 0.25 here and 0 for #15)."
    },
    {
     "id": "#5/#7",
@@ -1040,8 +1040,8 @@
     "family": "#1",
     "via": "shared data x concurrency",
     "question": "Do units share data under space based?",
-    "status": "pass",
-    "answer": "No"
+    "status": "note",
+    "answer": "Yes, handled by design: Units sharing a database need transactions; a design note."
    },
    {
     "id": "#6",
@@ -1126,8 +1126,8 @@
     "family": "#1",
     "via": "shared data x concurrency",
     "question": "Do units share data under space based?",
-    "status": "pass",
-    "answer": "No"
+    "status": "note",
+    "answer": "Yes, handled by design: Units sharing a database need transactions; a design note."
    },
    {
     "id": "#6",
@@ -1171,9 +1171,9 @@
     "id": "#9/#12",
     "family": "#9/#12",
     "via": "triggered data transfer x data_transfers; triggered data transfer x triggered",
-    "question": "—",
+    "question": "space based sends events. Can pipeline be triggered by events?",
     "status": "note",
-    "answer": "Yes, handled by design: Counted once together with #9."
+    "answer": "Yes, handled by design: An event consumer at the unit's boundary turns events into calls, the same boundary adapter that resolves #15 (v3 charged 0.25 here and 0 for #15)."
    },
    {
     "id": "#5/#7",
@@ -1205,7 +1205,7 @@
     "via": "shared data x data_transfers",
     "question": "space based shares data. Does pipeline keep its data private (pipes only)?",
     "status": "fail",
-    "answer": "Yes: The lower style keeps its data private (pipes only); a shared database reaches past that and must be wrapped."
+    "answer": "Yes: The lower style keeps its data private; a shared database reaches inside the unit rather than ending at a port, so it must be wrapped or replicated."
    },
    {
     "id": "#1",
@@ -1298,8 +1298,8 @@
     "family": "#1",
     "via": "shared data x concurrency",
     "question": "Do units share data under space based?",
-    "status": "pass",
-    "answer": "No"
+    "status": "note",
+    "answer": "Yes, handled by design: Units sharing a database need transactions; a design note."
    },
    {
     "id": "#6",
@@ -1343,9 +1343,9 @@
     "id": "#9/#12",
     "family": "#9/#12",
     "via": "triggered data transfer x data_transfers; triggered data transfer x triggered",
-    "question": "—",
+    "question": "space based sends events. Can service based be triggered by events?",
     "status": "note",
-    "answer": "Yes, handled by design: Counted once together with #9."
+    "answer": "Yes, handled by design: An event consumer at the unit's boundary turns events into calls, the same boundary adapter that resolves #15 (v3 charged 0.25 here and 0 for #15)."
    },
    {
     "id": "#5/#7",
@@ -1515,9 +1515,9 @@
     "id": "#9/#12",
     "family": "#9/#12",
     "via": "triggered data transfer x data_transfers; triggered data transfer x triggered",
-    "question": "—",
+    "question": "space based sends events. Can orchestration soa be triggered by events?",
     "status": "note",
-    "answer": "Yes, handled by design: Counted once together with #9."
+    "answer": "Yes, handled by design: An event consumer at the unit's boundary turns events into calls, the same boundary adapter that resolves #15 (v3 charged 0.25 here and 0 for #15)."
    },
    {
     "id": "#5/#7",
@@ -1635,7 +1635,7 @@
     "via": "shared data x data_transfers",
     "question": "space based shares data. Does microservices keep its data private (pipes only)?",
     "status": "fail",
-    "answer": "Yes: The lower style keeps its data private (pipes only); a shared database reaches past that and must be wrapped."
+    "answer": "Yes: The lower style keeps its data private; a shared database reaches inside the unit rather than ending at a port, so it must be wrapped or replicated."
    },
    {
     "id": "#1",
@@ -1712,8 +1712,8 @@
     "family": "#1",
     "via": "shared data x concurrency",
     "question": "Do units share data under orchestration soa?",
-    "status": "pass",
-    "answer": "No"
+    "status": "note",
+    "answer": "Yes, handled by design: Units sharing a database need transactions; a design note."
    },
    {
     "id": "D1",
@@ -1766,8 +1766,8 @@
     "family": "#1",
     "via": "shared data x concurrency",
     "question": "Do units share data under orchestration soa?",
-    "status": "pass",
-    "answer": "No"
+    "status": "note",
+    "answer": "Yes, handled by design: Units sharing a database need transactions; a design note."
    },
    {
     "id": "D1",
@@ -1813,7 +1813,7 @@
     "via": "shared data x data_transfers",
     "question": "orchestration soa shares data. Does pipeline keep its data private (pipes only)?",
     "status": "fail",
-    "answer": "Yes: The lower style keeps its data private (pipes only); a shared database reaches past that and must be wrapped."
+    "answer": "Yes: The lower style keeps its data private; a shared database reaches inside the unit rather than ending at a port, so it must be wrapped or replicated."
    },
    {
     "id": "#1",
@@ -1874,8 +1874,8 @@
     "family": "#1",
     "via": "shared data x concurrency",
     "question": "Do units share data under orchestration soa?",
-    "status": "pass",
-    "answer": "No"
+    "status": "note",
+    "answer": "Yes, handled by design: Units sharing a database need transactions; a design note."
    },
    {
     "id": "D1",
@@ -2083,7 +2083,7 @@
     "via": "shared data x data_transfers",
     "question": "orchestration soa shares data. Does microservices keep its data private (pipes only)?",
     "status": "fail",
-    "answer": "Yes: The lower style keeps its data private (pipes only); a shared database reaches past that and must be wrapped."
+    "answer": "Yes: The lower style keeps its data private; a shared database reaches inside the unit rather than ending at a port, so it must be wrapped or replicated."
    },
    {
     "id": "#1",
