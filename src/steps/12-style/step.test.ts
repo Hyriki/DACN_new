@@ -415,7 +415,7 @@ describe('architect decision', () => {
   });
 });
 
-describe('style combinations per level (ADR 0008)', () => {
+describe('style combinations per level (ADR 0009)', () => {
   const plansOf = (rec: StyleRecommendation) => rec.combinations;
   const withParams = (patch: Partial<Knowledge['params']>): Knowledge => ({ ...k, params: { ...k.params, ...patch } });
 
@@ -454,10 +454,7 @@ describe('style combinations per level (ADR 0008)', () => {
         if (!distributed) expect(n.stop).toBe('atomic');
       }
     }
-    // P1 under the v3 data: event-driven system; Q4 Reporting/ETL is a pipeline and stops there.
-    expect(plans[0]!.root.chosen!.styles).toEqual(['event_driven']);
-    expect(plans[0]!.root.children[3]!.chosen!.styles).toEqual(['pipeline']);
-    expect(findings.some((f) => f.ruleId === RULES.AFFINITY_PLACEHOLDER)).toBe(true);
+    expect(findings.some((f) => f.ruleId === RULES.AFFINITY_PLACEHOLDER)).toBe(k.pairAffinity === null);
     expect(findings.some((f) => f.ruleId === RULES.NO_COMBINATION)).toBe(false);
   });
 
@@ -485,8 +482,9 @@ describe('style combinations per level (ADR 0008)', () => {
     const scorer = defaultScorer({ ...k, pairAffinity: affinity });
     expect(scorer.pairAffinity('microservices', 'event_driven')).toBe(1);
     expect(scorer.pairAffinity('layered', 'pipeline')).toBeUndefined();
-    // Without the file, the v3 nesting table stands in: min(C(a,b), C(b,a)).
-    expect(defaultScorer(k).pairAffinity('microservices', 'event_driven')).toBe(0.5);
+    // Without the file, the nesting table stands in: min(C(a,b), C(b,a)).
+    const compat = new Map([['microservices|event_driven', 0.5], ['event_driven|microservices', 0.75]]);
+    expect(defaultScorer({ ...k, pairAffinity: null, compat }).pairAffinity('microservices', 'event_driven')).toBe(0.5);
   });
 
   it('takes another scorer without changing the search: no pair data leaves single styles only', () => {

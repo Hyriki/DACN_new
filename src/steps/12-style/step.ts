@@ -231,7 +231,7 @@ export function recommendStyles(rawInput: unknown, k: Knowledge, rawReview: unkn
   const usesPlaceholder = top3.includes('modular_monolith') || bundles.some((b) => b.quanta.some((c) => c.best?.style === 'modular_monolith'));
   if (usesPlaceholder) findings.push(finding(RULES.PLACEHOLDER_DATA, 'info', '/', k.notes[0] ?? 'placeholder data used.'));
 
-  // Style combinations per level (ADR 0008), next to the single-style bundles.
+  // Style combinations per level (ADR 0009), next to the single-style bundles.
   const vetoed = new Set(bookFilter(k, system.characteristics, [...STYLES]).rows.filter((r) => r.vetoedBy).map((r) => r.style));
   const combinations = searchCombinations(k, {
     system: { id: 'system', weights: systemPool.weights, pooled: systemPool.pooled, excluded: new Set() },
