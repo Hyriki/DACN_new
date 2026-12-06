@@ -1,4 +1,4 @@
-# ADR 0008: Style compatibility v4, across levels and at one level
+# ADR 0010: Style compatibility v4, across levels and at one level
 
 Status: Accepted · Date: 2026-12-06
 
