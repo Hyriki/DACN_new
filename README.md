@@ -375,7 +375,8 @@ only; inside `web/src`, screens never import each other (shared parts live in `r
 Steps without an LLM (0, 8, 9, 12, 13) have no `prompt.ts`, and only 13 has a `normalize.ts` (its reference checks). `8-render` uses `contracts/model.ts` and adds
 `generate.ts` (model → PlantUML, pure) and `render.ts` (the only file that shells out to `plantuml.jar`).
 `12-style` adds `knowledge.ts` (reads `knowledge/style-selection/`), `evidence.ts` (Beta pooling of the evidence per
-style and characteristic) and `rank.ts` (S1 gate, S2 book filter, L1 with structural fit, L2, bundles).
+style and characteristic), `rank.ts` (S1 gate, S2 book filter, L1 with structural fit, L2, bundles) and `combine.ts`
+(style combinations per level, from distributed down to atomic; ADR 0008).
 `13-integration` (no LLM) adds `knowledge.ts` (style features and pair checks), `connectors.ts` (quanta, connectors,
 scenario checks), one file per check family (`reflexion.ts`, `mismatch.ts`, `quality.ts`), `review.ts` (resolutions, decision) and
 `diagram.ts` (the system architecture PlantUML, one package per quantum).
@@ -439,7 +440,7 @@ the directory it is given; the pipeline stores them after every step under the s
 | Timeouts, retries, provider errors | `request.json`, `attempts.jsonl` | `llm/` |
 | Missing options, or the wrong question assumed | `1-clarify/output.json`, then `model.json` | `steps/1-clarify/`; which questions are assumed: `pipeline/answers.ts` |
 | Review blocked or recorded wrongly | `9-review/<time>/findings.json` | `steps/9-review/rules.ts` |
-| A style score differs from the report's engine | `out/style/<system>/output.json` (`l1[].contributions`) | data or parameter: `knowledge/style-selection/`; pooling: `steps/12-style/evidence.ts`; gate, L1, L2, bundle: `steps/12-style/rank.ts` |
+| A style score differs from the report's engine | `out/style/<system>/output.json` (`l1[].contributions`) | data or parameter: `knowledge/style-selection/`; pooling: `steps/12-style/evidence.ts`; gate, L1, L2, bundle: `steps/12-style/rank.ts`; combination plans: `steps/12-style/combine.ts` |
 | Weights, review cards or the decision wrong | `out/style/<system>/output.json`, `findings.json` | `steps/12-style/step.ts`, by `STEP12-` rule ID |
 | Stage 4.5 proposal wrong (an edge, store or label missing, a wrong mode or ISO characteristic) | `11-quantum/rev-<n>/proposal.json`, then `round-<r>/review.json` | `pipeline/quantum-proposal.ts` (from the run's artefacts, the ISO/IEC 25010 table, applying a review) |
 | Stage 4.5 round refused, or options, guard or selection wrong | `/api/cases/<case>/runs/<run>/quantum`, then `round-<r>/problem.json`, `analysis.json`, `options.json`, `guard.json` | rounds, LLM calls, selection: `pipeline/quantum-run.ts`; problem clean-up: `steps/11-quantum/normalize.ts`; solver: `steps/11-quantum/solver.ts`; count options: `steps/11-quantum/count.ts`; guard and recheck: `steps/11-quantum/guard.ts` |
