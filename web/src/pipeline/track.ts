@@ -96,9 +96,9 @@ export function buildTrack(detail: RunDetail | null, view: ViewId, totalReq: num
 
 /** The arc over steps 5-7, labelled with the revisions the loop went through. */
 function loopOf(stations: Station[], detail: RunDetail | null, quantum: QuantumStatus | null): TrackModel['loop'] {
-  // Stage 4.5: the candidates loop back to a new round's review with the reviewer's feedback.
-  const review = stations.findIndex((s) => s.id === 'stage-4.5-review');
-  const candidates = stations.findIndex((s) => s.id === 'stage-4.5-candidates');
+  // Stage 4.5: the selection loops back to a new round's review with the reviewer's feedback.
+  const review = stations.findIndex((s) => s.id === QUANTUM_SUBSTEPS[0].view);
+  const candidates = stations.findIndex((s) => s.id === QUANTUM_SUBSTEPS.at(-1)!.view);
   if (review >= 0 && candidates >= 0) {
     const round = quantumProgress(detail, quantum).round;
     return { from: review, to: candidates, label: round > 1 ? `↻ feedback · round ${round}` : '↻ feedback loop' };
