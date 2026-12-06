@@ -9,7 +9,7 @@ import { recommendStyles } from '../src/steps/12-style/step.js';
 // worked example (knowledge/style-selection/worked-example/quanta.json). Each setting copies the knowledge folder,
 // changes rows of parameters.csv, and reruns the stage. Prints the L1 order, the bundle order and the L2 choice per
 // quantum, and how many of the 12 L2 choices differ from the default setting. Used by
-// docs/style-selection-formulas.md §12. No LLM, no database.
+// docs/style-selection-formulas.md §13. No LLM, no database.
 
 const NON_BOOK = ['m_model_a_extracted', 'm_model_a_derived', 'm_model_a_measured', 'm_case_max', 'm_guideline'];
 
