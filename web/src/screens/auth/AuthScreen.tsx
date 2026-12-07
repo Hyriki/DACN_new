@@ -38,7 +38,7 @@ export function AuthScreen({ mode, error, notice, links, onSignedIn }: AuthScree
         <span className="text-[16px] font-semibold tracking-[-0.01em]">Component Model Studio</span>
       </a>
       <main className="w-full max-w-[420px]">
-        <section aria-labelledby="auth-title" className="rounded-[3px] border-[1.5px] border-ink bg-sheet shadow-sheet">
+        <section aria-labelledby="auth-title" className="border-[1.5px] border-ink bg-sheet shadow-[8px_8px_0_var(--color-shade)]">
           <div className="flex items-center justify-between gap-3 bg-ink px-3.5 py-1.5 font-mono text-tag uppercase tracking-[0.07em] text-white">
             <span>{t.strip}</span>
           </div>
