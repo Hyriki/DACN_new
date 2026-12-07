@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import type { StyleRecommendation } from '../src/steps/12-style/contract.js';
-import { loadKnowledge } from '../src/steps/12-style/knowledge.js';
+import { ENGINE_CASE_IDS, KNOWLEDGE_DIR, loadKnowledge } from '../src/steps/12-style/knowledge.js';
 import { recommendStyles } from '../src/steps/12-style/step.js';
 
 // pnpm eval:style
@@ -83,7 +83,7 @@ export function compareCase(rec: StyleRecommendation, exp: ParityCase['expected'
 }
 
 function main(): number {
-  const k = loadKnowledge();
+  const k = loadKnowledge(KNOWLEDGE_DIR, { caseIds: ENGINE_CASE_IDS }); // the engine saw PC01-PC19 only
   const cases = loadParityCases();
   const times: number[] = [];
   let agree = 0;
