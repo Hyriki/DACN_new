@@ -207,7 +207,13 @@ function readCsv(dir: string, file: string): Record<string, string>[] {
   return parseCsv(readFileSync(join(dir, file), 'utf8'));
 }
 
-export function loadKnowledge(dir: string = KNOWLEDGE_DIR): Knowledge {
+/**
+ * The practice cases the Python engine's fixtures (worked example, parity/cases.json) were computed on.
+ * Cases added later change the numbers, so those fixtures load only these (`loadKnowledge(dir, { caseIds })`).
+ */
+export const ENGINE_CASE_IDS: ReadonlySet<string> = new Set(Array.from({ length: 19 }, (_, i) => `PC${String(i + 1).padStart(2, '0')}`));
+
+export function loadKnowledge(dir: string = KNOWLEDGE_DIR, opts: { caseIds?: ReadonlySet<string> } = {}): Knowledge {
   const params = loadParams(dir);
   const notes: string[] = [];
 
@@ -268,7 +274,7 @@ export function loadKnowledge(dir: string = KNOWLEDGE_DIR): Knowledge {
       .map((r) => r.style as Style),
   );
 
-  const cases = readCsv(dir, '03_practices/practice_cases.csv');
+  const cases = readCsv(dir, '03_practices/practice_cases.csv').filter((c) => !opts.caseIds || opts.caseIds.has(c.case_id ?? ''));
   const guidelines = readCsv(dir, '03_practices/practice_guidelines.csv');
   const rated = new Map<Style, Set<string>>(STYLES.map((s) => [s, new Set<string>()]));
   const rate = (style: string | undefined, text: string | undefined) => {

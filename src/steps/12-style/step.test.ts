@@ -5,14 +5,15 @@ import { describe, expect, it } from 'vitest';
 import { parseCsv } from '../../core/csv.js';
 import { DISTRIBUTED_L1, L2_STYLES, STYLES, type StyleRecommendation } from './contract.js';
 import { rocWeights } from './evidence.js';
-import { BOOK_SOURCE_ID, KNOWLEDGE_DIR, knownCharacteristic, lambda, loadKnowledge, loadParams, PARAM_KEYS } from './knowledge.js';
+import { BOOK_SOURCE_ID, ENGINE_CASE_IDS, KNOWLEDGE_DIR, knownCharacteristic, lambda, loadKnowledge, loadParams, PARAM_KEYS } from './knowledge.js';
 import { RULES } from './rules.js';
 import { decide, recommendStyles } from './step.js';
 
 // Gold: the report §5 worked example, as computed by the stage's Python engine
 // (engine/worked_example_beta.py, Beta scale, v0.13), stored in knowledge/style-selection/worked-example/.
 
-const k = loadKnowledge();
+// The worked example and the numbers below come from the Python engine, which saw practice cases PC01-PC19 only.
+const k = loadKnowledge(KNOWLEDGE_DIR, { caseIds: ENGINE_CASE_IDS });
 const WE = join(KNOWLEDGE_DIR, 'worked-example');
 const workedExample = JSON.parse(readFileSync(join(WE, 'quanta.json'), 'utf8'));
 const gold = (name: string) => parseCsv(readFileSync(join(WE, name), 'utf8'));
@@ -25,6 +26,33 @@ const run = (input: unknown = workedExample, review?: unknown) => {
 };
 
 const clone = <T>(x: T): T => JSON.parse(JSON.stringify(x));
+
+describe('practice cases', () => {
+  const live = loadKnowledge();
+  const quotes = parseCsv(readFileSync(join(KNOWLEDGE_DIR, '03_practices', 'practice_case_quotes.csv'), 'utf8'));
+
+  it('loads every case live; the engine fixtures keep PC01-PC19', () => {
+    expect(live.cases.length).toBeGreaterThan(k.cases.length);
+    expect(k.cases.map((c) => c.case_id)).toEqual([...ENGINE_CASE_IDS]);
+  });
+
+  it('backs every improved / degraded rating of a quoted case with a quote', () => {
+    const quoted = new Set(quotes.map((q) => q.case_id));
+    for (const c of live.cases.filter((x) => quoted.has(x.case_id ?? ''))) {
+      for (const [col, dir] of [['improved', 'improved'], ['degraded', 'degraded']] as const) {
+        for (const ch of (c[col] ?? '').split(';').filter(Boolean)) {
+          const hit = quotes.some((q) => q.case_id === c.case_id && q.style === c.style_to_norm && q.characteristic === ch && q.direction.startsWith(dir) && q.quote !== '');
+          expect(hit, `${c.case_id} ${col} ${ch}`).toBe(true);
+        }
+      }
+    }
+  });
+
+  it('service products add ratings no earlier source had, such as observability for service_based', () => {
+    expect(knownCharacteristic(k, 'observability', ['service_based'])).toBe(false);
+    expect(knownCharacteristic(live, 'observability', ['service_based'])).toBe(true);
+  });
+});
 
 describe('knowledge', () => {
   it('reads the expert parameters on the star scale and converts π to the Beta scale', () => {
