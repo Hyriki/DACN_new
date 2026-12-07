@@ -584,7 +584,8 @@ L1 misses. It reuses the system's equally weighted drivers for the child because
 no child-specific weights. These results measure conditional retrieval on the documented cases.
 
 The gap is the third candidate's Final minus the observed candidate's Final. A positive gap measures
-how far the label misses third place. Ranks use full precision and scores below are rounded.
+how far the label misses third place. Ranks use Final rounded to nine decimals, then fewer members and
+lexicographic style order to break ties. Displayed scores below use five decimals.
 In the table, ED means event-driven, MS microservices, SVC service-based, MM modular monolith and MK microkernel.
 
 | System | Observed parent → child | L2 rank | Observed Final | Gap to third | First / second / third L2 candidates |
@@ -638,6 +639,75 @@ Reproduce the per-candidate Fit, A, C, Final and weighted driver differences wit
 `pnpm eval:combo-validate knowledge/style-selection`. Run `pnpm tsx eval/combo-case-review.ts`
 for the separate parent-scope and compatibility experiments. The [handoff source review](handoff/style-selection-4-6.md#source-review-of-three-compatibility-cells)
 records how each compatibility grade was derived and what evidence could change it.
+
+### L2 parent and driver review
+
+The seven observations above are the fixed comparison set. The unit of analysis for the second run is the
+named child application, job or service. A child driver requires a source that ties a quality goal, constraint
+or guarantee to that unit. Each mapped driver receives equal weight before the existing alias conversion.
+When the documented requirement has no rated equivalent, the row retains the baseline system drivers and
+is marked as a proxy. The original parent scope still supplies inherited characteristic scores. The reviewed
+parent style applies only to the conditional query. All four runs use the same L1 inputs, labels, held-out
+practice cases, compatibility tables and scorer. The case-level evidence and links are in the
+[scope records](../knowledge/style-selection/05_validation/observed_l2_scope.csv).
+
+| System and reviewed unit | Reviewed parent | Child drivers scored | Baseline rank | Parent only | Drivers only | Both |
+|---|---|---|---:|---:|---:|---:|
+| Uber DOMA, one service's logic extension | microservices | evolvability, reliability | 7 | 7 | 9 | 9 |
+| Monzo, one banking service's logic and libraries | microservices | maintainability | **2** | **2** | 21 | 21 |
+| NYT, Denormalizer | event-driven | system proxy | 6 | **2** | 6 | **2** |
+| LinkedIn, one profile attribute standardizer | event-driven | performance, fault tolerance, deployability | 4 | 4 | 11 | 11 |
+| Netflix Keystone, one per-sink routing job | event-driven | fault tolerance | 12 | 12 | 5 | 5 |
+| Supabase, Realtime | service-based | scalability, performance, availability | 17 | 17 | **1** | **1** |
+| Sentry Snuba, one ingestion consumer | event-driven | performance, reliability | 15 | 15 | 15 | 15 |
+| **Exact conditional L2 hit@3** | | | **1/7** | **2/7** | **1/7** | **2/7** |
+
+Correcting the parent gains NYT. Changing the drivers gains Supabase and loses Monzo. Among the six cases with
+scorable child drivers the baseline and reviewed results are both **1/6**, with different hits. In Monzo the
+shared library allows changes without editing each service. The project maps maintainability equally to
+modularity and evolutionary design. A single such driver puts layered last in this comparison. In Supabase,
+event-driven and space-based tie for first at 0.59792 even with C(service-based, event-driven) = 0.45.
+Alphabetical tie-breaking puts event-driven first. Neither change measures an improvement on unseen systems.
+
+#### Do the four event-driven systems contain a pipeline?
+
+Four of the six baseline misses carry this nested label. In all four, an L1 candidate in the baseline top three
+contains event-driven. Only NYT and Keystone have an **exact** L1 hit there. The conditional L2 evaluation supplies
+the observed parent regardless of L1 rank. A correct L1 member gives no automatic credit for the child.
+The project's catalogue treats a pipeline as directed transformations in one deployment unit. A broker, a topic
+or a diagram connecting several services documents event transport. To support nesting we also looked for a
+child boundary and identifiable processing steps *within* it. This yields two well-supported instances and two
+qualified interpretations of the surveyed versions.
+
+| Case | Structural evidence at the two levels | Strength of the nested label |
+|---|---|---|
+| NYT | The publishing log carries asset changes. One containerized Denormalizer maintains local state, resolves referenced assets and emits bundled publications. Parallel replay and indexing concern downstream readers. The child has a consistency requirement with no rated driver here. | **Supported for the Denormalizer.** This is a stateful transformation pipeline. Strictly independent filters are not established. [NYT publishing architecture, Denormalizer and search sections](https://www.confluent.io/blog/publishing-apache-kafka-new-york-times/) |
+| LinkedIn | Kafka connects publishers, processors and downstream indexes. The standardization case identifies a job per classifier with a derived output stream, isolation between teams and separate rollout of job versions. The classifier may implement a single transformation. | **Partial.** The platform has a distributed data pipeline. The cited implementation leaves the decomposition into filters inside one standardizer open. [Platform account](https://www.confluent.io/blog/event-streaming-platform-1/) · [LinkedIn engineering, data standardization](https://www.linkedin.com/blog/engineering/data-streaming-processing/moving-faster-data-streams-rise-samza-linkedin) |
+| Netflix Keystone | Fronting Kafka buffers events. A routing job filters and forwards to its sink, with isolation across routes. A later platform description explicitly allows filter and projection operators per delivery job with at-least-once semantics. | **Partial for the surveyed 2016 version.** Delivery pipelines are documented. Internal operator composition is clearer in the later version and depends on route configuration. The later version supplies no retrospective driver labels here. [2016 account](https://www.infoq.com/news/2016/03/netflix-keystone-data-pipeline/) · [Netflix on Kafka](https://netflixtechblog.com/kafka-inside-keystone-pipeline-dd5aeabaf6bb) · [Later routing service](https://netflixtechblog.com/keystone-real-time-stream-processing-platform-a3ee651812a) |
+| Sentry Snuba | Kafka links ingestion, subscriptions and replacement consumers. Inside one ingestion consumer, a processor converts messages to rows, the consumer batches rows into inserts and sends them to ClickHouse. The documented at-least-once batch guarantee and batching efficiency both apply to ingestion. | **Supported for the ingestion consumer.** The outer topic graph and the inner transformation sequence can be identified separately. [Deployment and ingestion](https://getsentry.github.io/snuba/architecture/overview.html) · [Snuba consumer implementation guide](https://getsentry.github.io/snuba/architecture/consumer.html) |
+
+**Why a documented child can rank low.** The model gives C(event_driven, pipeline) its maximum value, 1.
+This removes a penalty. It awards no additional Fit for a Kafka topic, a batcher or a sequence of transformations.
+The conditional validator supplies quality weights and an empty structural context. It ranks 21 admissible
+singletons and combinations. The catalogue puts event-driven and pipeline in different deployment tiers,
+so their nesting is evaluated across levels. A same-level pair cannot represent this nesting. Four observations
+of the pair in the corpus are evaluation targets and do not add four votes to the scorer.
+[Compatibility table](../knowledge/style-selection/04_compatibility/style_compatibility.csv) ·
+[Style features](../knowledge/style-selection/04_compatibility/style_features.csv) · [Scorer](../src/steps/12-style/combine.ts)
+
+The book input rates pipeline performance at 0.4 and event-driven performance at 1.0 before evidence pooling.
+For Snuba the reviewed driver set matches the original, and pipeline at 0.45833 trails the third candidate by
+0.14042. For LinkedIn the baseline's third candidate already contains pipeline with an extra microkernel. The
+reviewed drivers move pipeline to eleventh. For Keystone the sole evidenced driver is inherited fault tolerance.
+The parent brings pipeline and the top three singletons to **the same Final of 0.75000**. The deterministic
+tie order puts pipeline fifth. NYT's baseline penalty comes from the additional service-based parent. Under
+event-driven alone it ranks second. These are different failure modes within the same nominal style pair.
+[Book inputs](../knowledge/style-selection/01_book/architecture_style_ratings.csv) · [Inheritance parameters](../knowledge/style-selection/parameters.csv)
+
+Reproduce all four configurations with `pnpm tsx eval/combo-l2-scope.ts knowledge/style-selection`.
+The command prints every exact rank, the child driver set or proxy, Final, C and the top three scores.
+This was a retrospective source review after inspecting the misses. A second coder should independently
+verify the child boundaries and drivers, especially for the two partial labels, before revising the corpus.
 
 ---
 
