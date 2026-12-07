@@ -34,6 +34,6 @@ was also edited as data, with no way to rebuild it.
 - Event-driven and pipeline follow Richards & Ford on distribution, not Table 6 (`deviation_from_table6`), as the
   project author decided on 2026-12-06. Open, from an in-project AI review (not an outside review): A has no check on top-level partitioning, so
   A(layered, modular_monolith) = 1; A(microservices, orchestration_soa) = 0.45 may deserve `should_not`.
-- Against 13 pairs coded from 10 public systems (`observed_combinations.csv`, `pnpm compat:observed`; one coder), no observed pair is excluded after the author read Uber/Airbnb service layers as a layering rule and Netflix Keystone as event-driven with a pipeline per stage (2026-12-06).
+- Against 17 pairs coded from 16 public systems (10 product teams, 6 service or infrastructure products: Supabase, Vault, Temporal, Snuba, NiFi, Airflow; `observed_combinations.csv`, `pnpm compat:observed`; one coder, fetched fragments), no observed pair is excluded after the author read Uber/Airbnb service layers as a layering rule and distributed pipelines (Keystone, Snuba) as event-driven with a pipeline per stage (2026-12-06). Two observed pairs are graded risky: A(microservices, orchestration_soa) (Prime Video) and C(service_based, event_driven) (Supabase Realtime, D1).
 - Grades and the escalation rule are design choices, not validated by an outside expert. Gacek (1998) extends
   Abd-Allah's features and mismatches; it was not read and is the next source to check the table against.
