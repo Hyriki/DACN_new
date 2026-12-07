@@ -5,8 +5,8 @@ import { useRun } from '../../run/context';
 import type { StageData } from '../../run/stage-status';
 
 // Stage 4.8 actions on GET .../deployment, which app/RunScreen.tsx holds (run/stage-status.ts) so the track follows.
-// Opening the screen fetches it again; each action answers with the new status, which replaces the held one.
-// No polling (the facts call is in the request).
+// Opening the screen fetches it again (or joins the fetch the track already asked for); each action answers with
+// the new status, which replaces the held one. No polling (the facts call is in the request).
 
 export type DeploymentAction = 'compute' | 'placement' | 'fact' | 'decision';
 
@@ -17,9 +17,9 @@ export function useDeployment(data: StageData<DeploymentStatus>) {
   const { caseName, run, detail } = useRun();
   const [busy, setBusy] = useState<DeploymentAction | null>(null);
   const [error, setError] = useState<ActionError | null>(null);
-  const { status, loadError, set, refresh } = data;
+  const { status, loadError, set, open } = data;
 
-  useEffect(() => { void refresh(); }, [refresh]);
+  useEffect(() => { void open(); }, [open]);
 
   const act = useCallback(async (action: DeploymentAction, call: () => Promise<DeploymentStatus>): Promise<boolean> => {
     setBusy(action);

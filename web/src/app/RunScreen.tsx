@@ -44,9 +44,10 @@ export function RunScreen({ view: asked, rev }: RunScreenProps) {
   const total = input ? countRequirements(input) : null;
   // Stage 4.5 is not in the run detail; the track and the 4.5 and 4.6 screens share one GET .../quantum.
   const quantum = useQuantumStatus();
-  // Neither are 4.7 and 4.8: the track and their screens share GET .../integration and .../deployment, fetched again when 4.5 changes.
-  const integration = useIntegrationStatus(quantum.status);
-  const deployment = useDeploymentStatus(quantum.status);
+  // Neither are 4.7 and 4.8: the track and their screens share GET .../integration and .../deployment, fetched again when 4.5 changes
+  // (and not before 4.5 has answered, so a page load asks once).
+  const integration = useIntegrationStatus(quantum.status, !quantum.settled);
+  const deployment = useDeploymentStatus(quantum.status, !quantum.settled);
   const track = useMemo(() => buildTrack(detail, view, total, { quantum: quantum.status, integration: integration.status, deployment: deployment.status }),
     [detail, view, total, quantum.status, integration.status, deployment.status]);
   const { refresh: refreshIntegration } = integration;
