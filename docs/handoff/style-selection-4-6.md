@@ -61,6 +61,7 @@ files (CSVs and the Kurniawan 2026 PDF); Abd-Allah's thesis PDF is on the author
 | `pnpm tsx eval/combo-l2-scope.ts knowledge/style-selection --structure` | Compare two L2 structure experiments with the reviewed 2/7 control, and trace Snuba and Monzo scores |
 | `pnpm tsx eval/combo-l2-scope.ts knowledge/style-selection --member-evidence` | Require local evidence for each member of a composite, compare with singletons only, and report exact and containment hit@3 |
 | `pnpm tsx eval/combo-l2-scope.ts knowledge/style-selection --multistyle` | Run those three policies on the historical seven, three frozen composite labels, and pooled ten |
+| `pnpm tsx eval/combo-l2-scope.ts knowledge/style-selection --keystone-ablation` | Cross direct/projected Keystone child weights with default/zero L2 size cost on all ten; trace the pair score and deterministic ties |
 | `pnpm tsx eval/style-m-sweep.ts` | Sensitivity to m_book, α, non-book m on the worked example |
 | `pnpm eval:style` | Parity of the TS port with the Python engine (60 profiles) |
 | `pnpm vitest run src/steps/12-style eval` | Tests of this stage (161 pass; 7 PlantUML render tests in `8-render` fail in environments without the jar, unrelated) |
@@ -141,6 +142,19 @@ files (CSVs and the Kurniawan 2026 PDF); Abd-Allah's thesis PDF is on the author
   picked for public documentation, not sampled. These are in-project checks, not outside reviews.
 
 ## 5. Open items (suggested order)
+
+### Session status after the seven-case and three-cell reviews
+
+| Status | Handoff item and disposition |
+|---|---|
+| Completed in the branch | Sources, parent scope and child drivers for all seven historical L2 labels; per-member evidence, including the Snuba processor contract; three additional composite targets frozen at `349955e`; PC20–PC35 quote audit (item 2). |
+| Reviewed, awaiting independent evidence | Item 3 retains C(service-based, event-driven) = 0.45, A(microservices, orchestration SOA) = 0.45 and A(layered, modular monolith) = 1.00 with the documented limitations. The OpenStack case below tests a **different** peer pair, A(layered, microkernel) = 1.00. |
+| Completed this session | On ten fixed cases, isolate the OpenStack driver and L2 size cost, verify S3 mass, ties, cohort metrics, leakage holdout and the frozen-reference output. All eight direct flexibility cells have zero mass. The pair shares the top score when size cost is zero but remains fifth after the fewer-members tie-break. The projection moves the unfiltered pair to ninth and the member filter ranks it fifth. Removing the size cost loses an unfiltered NYT exact hit. [Four-way comparison](../style-selection-formulas.md#openstack-keystone-flexibility-and-the-l2-size-cost) |
+| Next research work that can be prepared locally | Extend the blind-review materials to include the three composite cases and child-specific driver/scope judgements. The current agreement generator reads the original 16-system files. Record independent scope evidence for Snuba and OpenStack, check the full Gacek (1998) dissertation if obtained, and carry the current tables into the manuscript (items 1, 3, 9). |
+| Requires a separate reviewer or external input | Obtain the independent codings before computing agreement and adjudicating the three C/A grades. The 17 D3 pilot cases also need human source verification. Obtain the versioned original Python engine for v4 parity (item 6) and reviewed numeric weights from 4.5 for production profiles. |
+| Separate design backlog | Per-plan review/approval UI (item 7), source-reliability grading and calibration (item 8), and the deferred LLM judge (item 5). Keep the holdout controls for every rerun (item 4). This experiment supplies no basis for adopting new default weights or size costs. |
+
+### Original handoff items
 
 1. **Second human coder + Cohen's kappa** for `observed_systems.csv`, `observed_drivers.csv` and the C/A grades
    (needed for Chapter 5). Also human verification of the 17 pilot cases (D3).
