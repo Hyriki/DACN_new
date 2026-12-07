@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { parseCsv } from '../src/core/csv.js';
 import { defaultScorer, rankCombinations, type CombinationScope } from '../src/steps/12-style/combine.js';
 import { L2_STYLES, STYLES, type Style, type StyleCombination } from '../src/steps/12-style/contract.js';
@@ -8,26 +9,49 @@ import { KNOWLEDGE_DIR, loadKnowledge, normName, type Knowledge } from '../src/s
 import { withSetting, type Setting } from './combo-sensitivity.js';
 
 // pnpm eval:combo-validate [knowledge dir]
-// Checks the combination score (ADR 0008) against publicly documented systems: their styles per level
+// Checks the combination score (ADR 0011) against publicly documented systems: their styles per level
 // (04_compatibility/observed_systems.csv, coded by the compatibility work) and their quality drivers
 // (05_validation/observed_drivers.csv, coded from the same sources). For each system the drivers
 // become equal weights, and the observed level-1 combination is looked up in the ranked level-1
 // combinations; the observed level-2 combination is looked up under the observed level 1.
 // The number of quanta is not coded, so level 1 may be any one-tier combination (no S1 gate).
 
-export interface ObservedSystem { system: string; level1: Style[]; level2: Style[]; drivers: string[] }
+export interface ObservedSystem {
+  system: string;
+  level1: Style[];
+  level2: Style[];
+  drivers: string[];
+  level2Parent?: Style[];
+  level2Drivers?: string[];
+  /** Optional child-only weights for evaluation counterfactuals. */
+  level2Weights?: Record<string, number>;
+  level2Workflow?: string;
+}
 
-const styles = (text: string | undefined): Style[] =>
-  (text ?? '').split('+').map((s) => s.trim()).filter((s): s is Style => (STYLES as readonly string[]).includes(s)).sort();
+function styles(value: string | undefined): Style[] {
+  const names = (value ?? '').split('+').map((s) => s.trim()).filter(Boolean);
+  for (const name of names) {
+    if (!(STYLES as readonly string[]).includes(name)) throw new Error(`Unknown observed style: ${name}`);
+  }
+  return names.sort() as Style[];
+}
 
 export function loadObserved(knowledgeDir: string = KNOWLEDGE_DIR): ObservedSystem[] {
   const systemsFile = join(knowledgeDir, '04_compatibility', 'observed_systems.csv');
   if (!existsSync(systemsFile)) return [];
-  const drivers = new Map(parseCsv(readFileSync(join(KNOWLEDGE_DIR, '05_validation', 'observed_drivers.csv'), 'utf8'))
+  const drivers = new Map(parseCsv(readFileSync(join(knowledgeDir, '05_validation', 'observed_drivers.csv'), 'utf8'))
     .map((r) => [r.system ?? '', (r.drivers ?? '').split(';').map((d) => d.trim()).filter(Boolean)]));
-  return parseCsv(readFileSync(systemsFile, 'utf8')).map((r) => ({
-    system: r.system ?? '', level1: styles(r.level_1), level2: styles(r.level_2), drivers: drivers.get(r.system ?? '') ?? [],
-  }));
+  const seen = new Set<string>();
+  return parseCsv(readFileSync(systemsFile, 'utf8')).map((r) => {
+    const system = r.system?.trim() ?? '';
+    const observedDrivers = drivers.get(system);
+    const level1 = styles(r.level_1);
+    if (!system || seen.has(system) || !observedDrivers?.length || !level1.length) {
+      throw new Error(`Incomplete or duplicate observed system: ${system}`);
+    }
+    seen.add(system);
+    return { system, level1, level2: styles(r.level_2), drivers: observedDrivers };
+  });
 }
 
 const key = (s: readonly Style[]) => [...s].sort().join('+');
@@ -38,9 +62,12 @@ const rankOf = (ranked: StyleCombination[], observed: Style[]) => {
   return i < 0 ? null : i + 1;
 };
 
-function scopeFor(k: Knowledge, sys: ObservedSystem, sources?: Set<SourceName>): CombinationScope {
-  const w = Object.fromEntries(sys.drivers.map((d) => [normName(d), 1 / sys.drivers.length]));
-  const pool = buildPool(k, w, { q: {}, org: {}, system: {} }, sources);
+function equalWeights(drivers: string[]): Record<string, number> {
+  return Object.fromEntries(drivers.map((d) => [normName(d), 1 / drivers.length]));
+}
+
+function scopeFor(k: Knowledge, sys: ObservedSystem, sources?: Set<SourceName>, w = equalWeights(sys.drivers), workflow?: string): CombinationScope {
+  const pool = buildPool(k, w, { q: workflow ? { workflow_shape: workflow } : {}, org: {}, system: {} }, sources);
   return { id: sys.system, weights: pool.weights, pooled: pool.pooled, excluded: new Set() };
 }
 
@@ -58,10 +85,21 @@ export interface SystemResult {
   /** Null when the system has no coded level 2 or its level 2 is not admissible under its level 1. */
   level2Rank: number | null;
   hasLevel2: boolean;
+  /** Conditional ranking under the coded L1. A null match with a label means the gates excluded it. */
+  level2: {
+    parent: string;
+    label: string;
+    admissible: number;
+    candidates: StyleCombination[];
+    match: StyleCombination | null;
+    top3: StyleCombination[];
+  } | null;
 }
 
-export function evaluate(k: Knowledge, systems: ObservedSystem[], sources?: Set<SourceName>): SystemResult[] {
+export function evaluate(k: Knowledge, systems: ObservedSystem[], sources?: Set<SourceName>, l2SizePenalty = k.params.comboSizePenalty): SystemResult[] {
   const scorer = defaultScorer(k);
+  const lowerKnowledge = l2SizePenalty === k.params.comboSizePenalty ? k
+    : { ...k, params: { ...k.params, comboSizePenalty: l2SizePenalty } };
   return systems.filter((s) => s.drivers.length > 0 && s.level1.length > 0).map((sys) => {
     const scope = scopeFor(k, sys, sources);
     const ranked = rankCombinations(k, scorer, STYLES, scope, null, false);
@@ -69,13 +107,23 @@ export function evaluate(k: Knowledge, systems: ObservedSystem[], sources?: Set<
     const singles = ranked.filter((c) => c.styles.length === 1).slice(0, 3);
     const recall = (combos: StyleCombination[]) => sys.level1.filter((s) => combos.some((c) => c.styles.includes(s))).length / sys.level1.length;
     let level2Rank: number | null = null;
+    let level2: SystemResult['level2'] = null;
     if (sys.level2.length > 0) {
-      const lower = rankCombinations(k, scorer, L2_STYLES, scope, { styles: sys.level1, scope }, false);
+      const parent = sys.level2Parent ?? sys.level1;
+      const drivers = sys.level2Drivers?.length ? sys.level2Drivers : sys.drivers;
+      const childScope = sys.level2Weights || sys.level2Workflow || drivers !== sys.drivers
+        ? scopeFor(k, sys, sources, sys.level2Weights ?? equalWeights(drivers), sys.level2Workflow) : scope;
+      const lower = rankCombinations(lowerKnowledge, scorer, L2_STYLES, childScope, { styles: parent, scope }, false);
       level2Rank = rankOf(lower, sys.level2);
+      level2 = {
+        parent: key(parent), label: key(sys.level2), admissible: lower.length, candidates: lower,
+        match: level2Rank === null ? null : lower[level2Rank - 1]!, top3: lower.slice(0, 3),
+      };
     }
+    const rank = rankOf(ranked, sys.level1);
     return {
-      system: sys.system, observed: key(sys.level1), rank: rankOf(ranked, sys.level1), top3: top3.map((c) => key(c.styles)),
-      styleRecall: recall(top3), singleRecall: recall(singles), chance: Math.min(1, 3 / ranked.length), level2Rank, hasLevel2: sys.level2.length > 0,
+      system: sys.system, observed: key(sys.level1), rank, top3: top3.map((c) => key(c.styles)),
+      styleRecall: recall(top3), singleRecall: recall(singles), chance: rank === null ? 0 : Math.min(1, 3 / ranked.length), level2Rank, hasLevel2: level2 !== null, level2,
     };
   });
 }
@@ -114,7 +162,7 @@ export function withoutOwnCases(k: Knowledge, systems: ObservedSystem[]): Knowle
   return { ...k, cases: k.cases.filter((c) => !hit(c.organization ?? '')) };
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (fileURLToPath(import.meta.url) === process.argv[1]) {
   const dir = process.argv[2] ?? KNOWLEDGE_DIR;
   const systems = loadObserved(dir);
   const k0 = withoutOwnCases(loadKnowledge(dir), systems);
@@ -137,5 +185,17 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   console.log('\nper system at α 1, ρ 0.02 (all sources):');
   for (const r of evaluate(withSetting(k0, { alpha: 1, rho: 0.02, piRaw: k0.params.piRaw }), systems)) {
     console.log(`  ${r.system.padEnd(34)} observed ${r.observed.padEnd(32)} rank ${String(r.rank ?? '—').padStart(3)}  top3 ${r.top3.join(', ')}  L2 rank ${r.level2Rank ?? '—'}`);
+    const detail = r.level2;
+    if (!detail) continue;
+    console.log(`    L2 under ${detail.parent}: ${detail.label} rank ${r.level2Rank ?? 'excluded'} of ${detail.admissible} admissible`);
+    const show = (c: StyleCombination) => `${key(c.styles)} Final=${c.final.toFixed(5)} Fit=${c.fit.toFixed(5)} A=${c.cohesion} C=${c.cross}`;
+    if (detail.match) console.log(`    observed: ${show(detail.match)}`);
+    detail.top3.forEach((c, i) => console.log(`    #${i + 1}: ${show(c)}`));
+    const cutoff = detail.top3[2];
+    if (cutoff && detail.match) {
+      const weighted = new Map(detail.match.servedBy.map((c) => [c.char, c.w * c.score]));
+      const deltas = cutoff.servedBy.map((c) => `${c.char}=${(c.w * c.score - weighted.get(c.char)!).toFixed(5)}`);
+      console.log(`    #3 minus observed: Final=${(cutoff.final - detail.match.final).toFixed(5)}; weighted Fit differences: ${deltas.join(', ')}`);
+    }
   }
 }

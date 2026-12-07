@@ -60,11 +60,11 @@ export interface Params {
   alternativesShown: number;
   /** E12, E14 values tried by the bundle-order sensitivity sweep. */
   sweep: { piRaw: number[]; mu: number[] };
-  /** E22 style combinations per level (ADR 0008): most styles in one combination, penalty per extra style, deepest level. */
+  /** E24 style combinations per level (ADR 0011): most styles in one combination, penalty per extra style, deepest level. */
   comboMaxSize: number;
   comboSizePenalty: number;
   comboMaxDepth: number;
-  /** E22 orness α of the OWA that turns member scores into the combination's score: 1 = max, 0.5 = mean. */
+  /** E24 orness α of the OWA that turns member scores into the combination's score: 1 = max, 0.5 = mean. */
   comboOrness: number;
 }
 
@@ -107,7 +107,7 @@ export interface Knowledge {
   distributedStyles: Set<Style>;
   /**
    * Intra-level affinity A(s, t) of two styles used together at one level, keyed both ways by pairKey.
-   * Null while 04_compatibility/style_pair_affinity.csv does not exist (ADR 0008: then derived from `compat`).
+   * Null while 04_compatibility/style_pair_affinity.csv does not exist (ADR 0011: then derived from `compat`).
    */
   pairAffinity: Map<string, number> | null;
   notes: string[];

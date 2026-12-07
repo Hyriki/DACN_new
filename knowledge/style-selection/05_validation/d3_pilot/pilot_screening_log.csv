@@ -1,0 +1,30 @@
+cand_id,stage,decision,reason
+CAND-0001,title,exclude,"traffic routing/failover — infrastructure topic, not a style decision"
+CAND-0002,title,exclude,ML/user modelling — not architecture
+CAND-0003,title,exclude,migration process practices — not a style decision
+CAND-0004,title,exclude,GC tuning — technology/performance tweak
+CAND-0005,title,exclude,"design guideline, not a case (→ guideline pool)"
+CAND-0007,title,exclude,container platform adoption — infrastructure
+CAND-0008,title,exclude,Zookeeper migration — technology change
+CAND-0009,title,exclude,data migration — technology change
+CAND-0010,title,exclude,MySQL version upgrade — technology change
+CAND-0011,title,exclude,HBase→MyRocks — storage technology change
+CAND-0012,title,exclude,search engine replacement — technology change
+CAND-0013,title,exclude,Redis→Cassandra — storage technology change
+CAND-0014,title,exclude,Redis data move — storage technology change
+CAND-0015,title,exclude,database replacement — technology change
+CAND-0006,fulltext,exclude,general essay; no specific system or decision reported (Skyscanner)
+CAND-0016,fulltext,not_reachable,site robots unreachable on 2026-12-01; retry or open manually
+CAND-0017,fulltext,include,"LinkedIn Voyager-API: kept monolith, partitioned deployment per vertical → PC-P01"
+CAND-0131,fulltext,include,Ridecell: 3 microservices → modular monolith → PC-P02
+CAND-0132,fulltext,exclude,"Datadog: data-topology change only (shared DB split), in progress — borderline; keep for pattern/data step"
+CAND-0133,fulltext,exclude_quality,"Storyblocks: q=0.36 < 0.5 (vendor-hosted, no drawbacks, no baseline)"
+CAND-0134,fulltext,exclude,"SailPoint: messaging technology change (Redis→Kafka), not a style decision — borderline"
+CAND-0135,fulltext,exclude_quality,"Intercom (LeadDev talk summary): q=0.36 < 0.5, no drivers or metrics in text; code from talk video/slides instead"
+CAND-0136,fulltext,exclude,"link rot: URL now serves vendor marketing page, original article gone; find archived copy"
+CAND-0138,fulltext,include,Automotive dealership-management ERP (Stranner et al. 2020) → PC-P03
+CAND-0139,fulltext,exclude,"Artemis: migration is proof-of-concept/prototype only, not a production decision"
+CAND-0140,fulltext,not_fetched,academia.edu not attempted in pilot
+CAND-0141,fulltext,include,Fritzsch et al. 2019: 14 systems S1–S14 → PC-P04…PC-P17
+CAND-0142,fulltext,deferred,multi-case paper; same research group/companies as CAND-0141 → check overlap before coding
+CAND-0143,fulltext,deferred,"review pool (131 GL refs) — mine its reference list, not a case"
