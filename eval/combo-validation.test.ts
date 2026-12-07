@@ -60,4 +60,3 @@ describe('combination validation against documented systems', () => {
     expect(out.cases.map((c) => c.organization)).toEqual(['The Guardian', 'Apache Kafka users']);
   });
 });
-
