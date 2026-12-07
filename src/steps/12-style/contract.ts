@@ -204,6 +204,47 @@ export interface ReviewCard {
   answered: boolean;
 }
 
+// Style combinations per level (ADR 0008) ---------------------------------------------------------
+
+/** 1 = the system, 2 = one quantum, 3+ = inside one deployment unit of the level above. */
+export type LevelScope = 'system' | 'quantum' | 'unit';
+
+export interface StyleCombination {
+  /** 1 to E22 K_max styles, sorted by id. */
+  styles: Style[];
+  /** Σ_c w_c · aggregate over members of score(s, c). */
+  fit: number;
+  /** Intra-level fit: how well the members work together (1 for one style). */
+  cohesion: number;
+  /** Inter-level fit with the combination one level up (1 at level 1). */
+  cross: number;
+  final: number;
+  /** For each characteristic, the member that serves it best and its score. */
+  servedBy: { char: string; w: number; style: Style; score: number }[];
+}
+
+export interface LevelNode {
+  level: number;
+  scope: LevelScope;
+  /** 'system', a quantum id, or `${quantumId}/unit`. */
+  scopeId: string;
+  /** Null when no combination is admissible here (finding STEP12-NO-COMBINATION). */
+  chosen: StyleCombination | null;
+  /** The next best admissible combinations, best first. */
+  alternatives: StyleCombination[];
+  /** Why the descent stops below this node; null when it has children. */
+  stop: 'atomic' | 'max_depth' | 'no_combination' | null;
+  children: LevelNode[];
+}
+
+export interface CombinationPlan {
+  id: string;
+  rank: number;
+  /** B = μ·Final(level 1) + (1 − μ)·mean over quanta of the mean Final along the quantum's path. */
+  b: number;
+  root: LevelNode;
+}
+
 export interface StyleRecommendation {
   state: 'RECOMMENDED' | 'INCOMPATIBLE';
   system: { id: string; name: string };
@@ -216,6 +257,8 @@ export interface StyleRecommendation {
   l1: L1Row[];
   top3: Style[];
   bundles: Bundle[];
+  /** Plans of style combinations per level, from distributed down to atomic (ADR 0008). */
+  combinations: CombinationPlan[];
   cards: ReviewCard[];
   /** Shared-scope review answers queued for the expert panel. */
   proposals: ReviewAnswer[];
