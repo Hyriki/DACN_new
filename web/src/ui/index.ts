@@ -1,6 +1,7 @@
 // The look of the UI: components that know nothing about a run. Screens import from here.
 
 export { Button, LinkButton } from './Button';
+export { Chip } from './Chip';
 export { cx, INPUT, TAG } from './cx';
 export { FindingList } from './FindingList';
 export { addQuantum, assign, draftFrom, emptyQuanta, removeQuantum, toGroups, type GroupDraft } from './groups';
