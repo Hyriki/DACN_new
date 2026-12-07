@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { api } from '../../api/client';
 import type { Finding, InteractionsOutput, MappingOutput, RestructureOutput } from '../../api/types';
 import { Scroll } from '../../layout/Page';
+import { coverageHeadline, coverageOf } from '../../pipeline/coverage';
 import { fmtMs, fmtNum, plural } from '../../pipeline/format';
 import { STOP_LABEL, totals } from '../../pipeline/status';
 import { useRun } from '../../run/context';
@@ -44,8 +45,7 @@ export function ResultScreen() {
   const findings: Finding[] = detail.findings.flatMap((g) => g.findings.map((f) => ({ ...f, message: `${g.step}: ${f.message}` })));
   const svg = api.svgUrl(caseName, run, `${rev}-${detail.summary?.rows.length ?? 0}`);
   const cost = totals(detail);
-  const c = mapping?.coverage;
-  const coverage = !c ? '…' : `${c.mapped}/${c.targets} targets${c.criterionTargets ? ` · AC ${c.criterionCovered}/${c.criterionTargets}` : ''}`;
+  const coverage = !mapping ? '…' : coverageHeadline(coverageOf(mapping.coverage, mapping.mappings));
 
   return (
     <>
