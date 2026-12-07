@@ -620,8 +620,7 @@ score = (Σ m·x + α) / (Σ m + 2α)        α = 1 today (E2), so "+1 / +2"
   form because max of two increasing maps with the same λ is that map of the max; the penalty λ·π·(1 − C) is
   scaled by the same λ; and B is a mean of such terms. Every comparison is between two values of one increasing
   affine map, so the L1 order, every L2 choice and the bundle order are the same for any m_book > 0 and any α > 0.
-  Two things break this: the structural fit term (η·SF is not scaled by λ, so a smaller m_book gives SF a larger
-  relative say), and any non-book evidence. If SF is removed from U_L1, only the second remains.
+  Since ADR 0009 removed the structural fit term (η·SF was not scaled by λ), only non-book evidence breaks this.
 - So **m_book matters only through its ratio to the non-book sources.** Today one book rating weighs as much as
   one EXTRACTED Model A row (2), less than a MEASURED one (3), and as much as 4 practice cases that match the scope
   perfectly with high confidence (4 × 0.5) or 4 high-confidence guidelines.
@@ -634,25 +633,29 @@ score = (Σ m·x + α) / (Σ m + 2α)        α = 1 today (E2), so "+1 / +2"
 2. **A single case cannot overturn the book, a handful can [choice].** Practice cases weigh at most 0.5, so it takes
    about four well-matched, well-documented migrations against the book's rating to move the score past neutral.
    That matches how the sources are used: the book rates styles in general, a case is one organisation's outcome.
-3. **The ranking is stable around 2 [run].** On the §5 worked example (4 quanta, 12 L2 choices):
+3. **The ranking is stable for m_book ≥ 2, not below it [run].** On the §5 worked example (4 quanta, 12 L2 choices),
+   rerun on 07/12/2026 after ADR 0009 (weights from the 4.5 hand-off, no structural fit), with the knowledge the
+   worked-example gold uses (practice cases PC01–PC19, v3 compatibility table):
 
 | Setting | L1 order | Bundle order | L2 choices that change |
 |---|---|---|---|
-| default (m_book 2, α 1) | ED 0.694 > MS 0.614 > SB 0.581 > SVC 0.526 | ED 0.670 > MS 0.631 > SB 0.607 | — |
-| m_book 0.5 | same order (0.604 / 0.552 / 0.551 / 0.502) | same order | 3 (Q4 pipeline → layered under ED, MS, SB) |
-| m_book 1 | same order | same order | 1 (Q4 under SB) |
+| default (m_book 2, α 1) | ED 0.556 > SVC 0.548 > MS 0.515 > SB 0.514 | ED 0.601 > MS 0.581 > SVC 0.572 | — |
+| m_book 0.5 | ED 0.523 > SVC 0.519 > SB 0.506 > MS 0.501 | ED 0.544 > SB 0.534 > SVC 0.534 | 6 |
+| m_book 1 | ED > SVC > SB > MS | ED 0.568 > SB 0.551 > SVC 0.551 | 5 |
 | m_book 4 | same order | same order | 0 |
 | m_book 8 | same order | same order | 0 |
-| α 0.5 or 2 | same order | same order | 0 |
+| α 0.5 | same order | same order | 0 |
+| α 2 | ED > SVC > SB > MS (SB and MS tie at 0.509) | ED 0.567 > SB 0.549 > SVC 0.548 | 4 |
 | all non-book m × 0 | same order | same order | 0 |
-| all non-book m × 2 | same order | same order | 1 (Q4 under SB) |
+| all non-book m × 2 | same order | same order | 1 (Q4 under SVC) |
 
-   ED = event_driven, MS = microservices, SB = space_based, SVC = service_based. The only choices that move are Q4
-   (Reporting/ETL), where pipeline beats layered by 0.006 under space_based at the default; they move when the
-   non-book evidence gains weight relative to the book (m_book ≤ 1 or non-book × 2). At m_book = 0.5,
-   microservices and space_based are 0.001 apart. The script fails if the default does not reproduce the
-   worked example. **Not claimed:** this is one profile, chosen by the report, not a sample of real systems; it
-   shows stability of this example, not that 2 is the best value.
+   ED = event_driven, MS = microservices, SB = space_based, SVC = service_based. The top style (ED) never moves.
+   Below it, microservices and space_based are 0.001 apart at the default, so any setting that weakens the book
+   relative to the prior or the other sources (m_book ≤ 1, α = 2) swaps them, which brings space_based into the
+   bundles and changes 4–6 L2 choices. m_book ≥ 2 and α ≤ 1 give the default result. The script fails if the default
+   does not reproduce the worked-example gold. **Not claimed:** this is one profile, chosen by the report, not a
+   sample of real systems; it shows the sensitivity of this example, not that 2 is the best value. (The table
+   before ADR 0009, with the structural fit, was stable down to m_book = 0.5; see git history of this section.)
 
 ### 13.4 How to replace the choice with a calibration
 
@@ -664,8 +667,9 @@ score = (Σ m·x + α) / (Σ m + 2α)        α = 1 today (E2), so "+1 / +2"
 - **Estimate source reliability from agreement** once several sources rate the same cells (§14.4).
 
 For the report: "m_book = 2 is an elicited equivalent sample size equal to the strength of the uniform prior
-(W = 2); scores and rankings depend only on its ratio to the other sources; on the worked example the L1 and
-bundle orders are unchanged for m_book ∈ [0.5, 8] and α ∈ [0.5, 2]."
+(W = 2); scores and rankings depend only on its ratio to the other sources; on the worked example the top style is
+unchanged for m_book ∈ [0.5, 8] and α ∈ [0.5, 2], and the full L1 and bundle orders are unchanged for m_book ≥ 2
+and α ≤ 1."
 
 ---
 

@@ -1,7 +1,9 @@
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { KNOWLEDGE_DIR, loadKnowledge } from '../src/steps/12-style/knowledge.js';
+import { ENGINE_CASE_IDS, KNOWLEDGE_DIR, loadKnowledge } from '../src/steps/12-style/knowledge.js';
+import { V3_COMPAT_FILE } from './style-parity.js';
+import { parseCsv } from '../src/core/csv.js';
 import { recommendStyles } from '../src/steps/12-style/step.js';
 
 // pnpm tsx eval/style-m-sweep.ts
@@ -35,7 +37,12 @@ function run(s: Setting) {
       return cells.join(',');
     });
     writeFileSync(path, rows.join('\n'));
-    const rec = recommendStyles(JSON.parse(readFileSync(join(KNOWLEDGE_DIR, 'worked-example/quanta.json'), 'utf8')), loadKnowledge(dir)).recommendation;
+    // Same knowledge as the worked-example gold: practice cases PC01-PC19 and the v3 compatibility table.
+    const k = {
+      ...loadKnowledge(dir, { caseIds: ENGINE_CASE_IDS }),
+      compat: new Map(parseCsv(readFileSync(V3_COMPAT_FILE, 'utf8')).map((r) => [`${r.system_style_L1}|${r.quantum_style_L2}`, Number(r.value)])),
+    };
+    const rec = recommendStyles(JSON.parse(readFileSync(join(KNOWLEDGE_DIR, 'worked-example/quanta.json'), 'utf8')), k).recommendation;
     if (!rec) throw new Error(`${s.label}: no recommendation`);
     return rec;
   } finally {
@@ -45,10 +52,14 @@ function run(s: Setting) {
 
 const results = SETTINGS.map((s) => ({ s, rec: run(s) }));
 const base = results[0]!.rec;
-// Failure control: the default setting must reproduce the report's worked example (U_L1 and B of event_driven).
+// Failure control: the default setting must reproduce the worked-example gold (U_L1 and B of event_driven, ADR 0009).
+const gold = (file: string) => parseCsv(readFileSync(join(KNOWLEDGE_DIR, 'worked-example', file), 'utf8')).find((r) => r.L1 === 'event_driven');
+const goldU = Number(gold('worked_example_beta_L1.csv')?.U_L1);
+const goldB = Number(gold('worked_example_beta_bundles.csv')?.B);
 const ed = base.bundles.find((b) => b.l1 === 'event_driven');
-if (base.l1[0]?.style !== 'event_driven' || Math.abs(base.l1[0].uL1 - 0.694) > 0.0005 || !ed || Math.abs(ed.b - 0.670) > 0.0005) {
-  console.error('default setting does not reproduce the worked example (event_driven U_L1 0.694, B 0.670)');
+const edL1 = base.l1.find((r) => r.style === 'event_driven');
+if (!edL1 || Math.abs(edL1.uL1 - goldU) > 0.0005 || !ed || Math.abs(ed.b - goldB) > 0.0005) {
+  console.error(`default setting does not reproduce the worked example (event_driven U_L1 ${goldU}, B ${goldB})`);
   process.exit(1);
 }
 const choices = (rec: typeof base) => rec.bundles.flatMap((b) => b.quanta.map((q) => `${b.l1}/${q.quantumId}=${q.best?.style ?? '-'}`));
