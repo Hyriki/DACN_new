@@ -574,9 +574,9 @@ so level 1 may be any one-tier combination. Level 2 is ranked under the observed
 | 0.5 | 0.02 | 0.13 | 0.50 | 6.4 | 0.57 |
 
 What this shows, and what it does not:
-- Every setting finds the observed level-1 combination in the top 3 far more often than chance: 5 to 9 of 16
-  against a chance of about 0.08 per system (3 / admissible combinations), a one-sided binomial p between 0.006 and
-  1e-6 under that chance rate.
+- Every setting finds the observed level-1 combination in the top 3 more often than chance: 5 to 9 of 16 with all
+  sources (4 to 9 without the practice cases), against about 0.08 per system (3 / admissible combinations); a
+  one-sided binomial p between 0.006 and 1e-6 for 5 to 9 hits, and 0.03 for 4, under that chance rate.
 - **It does not pick α.** The settings differ by 1 to 4 systems out of 16, and the order changes between the two
   evidence variants (all sources; without the practice cases, which already contain Segment and Prime Video). With 16
   systems, α and ρ stay design choices; α = 1 is kept because it is the only setting under which the stage can
