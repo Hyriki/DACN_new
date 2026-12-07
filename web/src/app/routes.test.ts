@@ -30,6 +30,15 @@ describe('routes', () => {
     expect(isRunId(null)).toBe(false);
   });
 
+  it('keeps a segment that is not valid percent-encoding as written instead of throwing', () => {
+    expect(parseHash('#/clinic/%E0%A4%A')).toEqual({ caseName: 'clinic', run: '%E0%A4%A', view: 'overview' });
+    expect(parseHash('#/%E0%A4%A')).toEqual({ caseName: '%E0%A4%A', run: null, view: 'overview' });
+  });
+
+  it('drops a revision that is not a number', () => {
+    expect(parseHash('#/clinic/r1/5-interactions/rev-x')).toEqual({ caseName: 'clinic', run: 'r1', view: '5-interactions' });
+  });
+
   it('ignores the query of an address', () => {
     expect(parseHash('#/clinic/r1?x=1')).toEqual({ caseName: 'clinic', run: 'r1', view: 'overview' });
   });

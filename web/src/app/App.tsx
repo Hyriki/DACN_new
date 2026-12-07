@@ -3,6 +3,7 @@ import type { User } from '../api/types';
 import { AuthScreen } from '../screens/auth/AuthScreen';
 import { LandingScreen } from '../screens/landing/LandingScreen';
 import { Spinner } from '../ui';
+import { ErrorBoundary } from './ErrorBoundary';
 import { LOGIN, replaceHash, screenFor, SIGNUP } from './routes';
 import { Studio } from './Studio';
 import { useSession } from './useSession';
@@ -10,12 +11,18 @@ import { useSession } from './useSession';
 // The front door: who is signed in decides what the address shows (routes.ts screenFor). Signed
 // out: the landing page, the sign-in and sign-up pages. Signed in: the studio (Studio.tsx), and
 // the landing page at #/welcome. The address is read at every render, so the session and the
-// address can never disagree for a frame.
+// address can never disagree for a frame. A screen that throws while drawing shows ErrorBoundary.tsx.
 
 const LANDING_LINKS = { signIn: `#/${LOGIN}`, signUp: `#/${SIGNUP}`, studio: '#/' };
 const AUTH_LINKS = { landing: '#/', login: `#/${LOGIN}`, signup: `#/${SIGNUP}` };
 
-export function App() {
+export const App = () => (
+  <ErrorBoundary>
+    <Front />
+  </ErrorBoundary>
+);
+
+function Front() {
   const { session, error, signIn, signOut } = useSession();
   const [, rerender] = useReducer((n: number) => n + 1, 0);
   /** True while signing out, so the studio is gone before the address changes under it. */
