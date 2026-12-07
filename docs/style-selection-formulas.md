@@ -477,3 +477,116 @@ Results on 60 randomly generated profiles (2–6 quanta):
 The only difference is deliberate. With the book alone N should be exactly 2, but Python's float sum gives
 1.9999999999999998 and wrongly raises `LOW_EVIDENCE`. The TS port compares thresholds with a 1e-9 margin, so it does
 not.
+
+---
+
+## 12. Style combinations per level (ADR 0008)
+
+Real systems rarely use one style per level: "microservices + event-driven" or "microkernel + layered" are common.
+`pnpm style` therefore also prints **combination plans** (`combinations` in `output.json`), next to the bundles.
+
+**Levels.** Level 1 is the system, level 2 each quantum, level 3 the inside of one deployment unit of that quantum.
+At each level the stage picks a **combination of 1 to 3 styles** (E22 `combo_max_size`).
+
+**Tiers.** A style is *distributed* if `style_features.csv` says `multiple_nodes` (service-based, event-driven,
+space-based, orchestration SOA, microservices), otherwise *atomic* (layered, modular monolith, pipeline, microkernel).
+One combination stays within one tier: an atomic style next to a distributed one describes the level below, so it
+is chosen there. With more than one quantum, level 1 must be distributed.
+
+**The loop.** If the chosen combination is distributed, the stage goes one level down and chooses again; if it is
+atomic, it stops (`[atomic]`). The deepest level (E22 `combo_max_depth`, 3) takes atomic styles only, so the loop
+always ends.
+
+**Score of a combination S at one level** (defaults, replaceable through `CombinationScorer` in `combine.ts`).
+**Status: design choice, not validated.** No paper yet supports this formula as a whole: the max over members, the
+min over pairs, the penalty terms and ρ are choices to be checked against literature and real systems (item 7).
+
+```text
+Fit(S)      = Σ_c w_c · OWA_α{score(s, c) : s ∈ S}   α = 1: the best member (max); α = 0.5: the mean of members
+Cohesion(S) = min over pairs {s,t} ⊂ S of A(s, t)    intra-level fit (1 for one style)
+Cross(S)    = min over u ∈ upper, s ∈ S of C(u, s)   inter-level fit with the combination one level up (1 at level 1)
+Final(S)    = Fit − π_β·(1 − Cohesion) − π_β·(1 − Cross) − ρ·(|S| − 1)
+```
+
+A pair or a cross value below `c_min` makes the combination inadmissible. `ρ` (E22 `combo_size_penalty`, 0.02) keeps
+an extra style only when it adds more fit than it costs. Characteristics in E11 keep the upper level's score when it is
+higher, as in L2. `A(s, t)` comes from `04_compatibility/style_pair_affinity.csv`; until that file exists it is
+`min(C(s,t), C(t,s))` of the nesting table and the stage says so (`STEP12-AFFINITY-PLACEHOLDER`).
+
+**Plans.** The 3 best level-1 combinations each start a plan; below them the best combination is taken per scope.
+A plan scores `B = μ·Final(level 1) + (1 − μ)·mean over quanta of the mean Final along the quantum's path`.
+
+**What the literature says about this formula** (search of 06/12/2026; "read" = the passage itself was read,
+"relayed" = read by another session of this project and not re-checked here, "not opened" = known only from a search).
+
+| Part | Status | Sources |
+|---|---|---|
+| Σ_c w_c · … (additive over characteristics) | Same additive model as L1 and L2; no new claim | — |
+| max over members per characteristic | **Design choice. The sources read argue against treating it as established.** | Farshidi et al. 2020 (JSS, arXiv 2005.08393) §3.8.1, read: pattern combinations "are more than aggregates of their elements", and a paired pattern can have entirely different characteristics. Harrison & Avgeriou 2007 (ECSA, LNCS 4758) §3.1 and §6, read: how patterns jointly affect quality attributes "has not been explored in detail". Crnkovic & Larsson §2, read: how a system attribute follows from its parts depends on the attribute (directly composable, architecture-related, derived, usage-dependent, environment). Canfora et al. 2005 (GECCO) Table 1, read, after Cardoso 2002: composite QoS uses a different function per attribute (sum, product, max) |
+| min over pairs (Cohesion, Cross) | Partly supported: weakest-link reading of mismatch; no numbers | Abd-Allah 1996 §7.3–7.4.1, relayed: any mismatch is a potential failure of the composition. Schiex, "Possibilistic constraint satisfaction problems" (arXiv 1303.5427; year not given on the page), read: a labelling's degree in a possibilistic CSP is the inf over its constraints. Dubois, Fargier & Prade 1996: not opened |
+| max, min, mean as one family | Framing only | Yager 1988 (IEEE SMC 18(1)) OWA: max, min and mean are special cases with orness 1, 0 and 0.5; known here from a summary only |
+| grade values 1 / 0.7 / 0.45 / 0.1 | Design choice (E19); the source supports an ordinal scale only | Yakimovich, Bieman & Basili 1999 (ICSE), relayed |
+| π_β(1 − x) penalties, ρ per extra style | Design choice; no source found | — |
+
+Consequence: the thesis presents the combination score as a design choice with a sensitivity analysis, not as a
+validated formula. Two checks would make it defensible: (1) rerun the plans with the aggregate set to the mean and to
+OWA weights between max and mean, and report whether the top plans change; (2) compare the plans with the
+combinations of publicly documented systems that the compatibility validation is coding.
+
+**The orness α (E22 `combo_orness`).** The member scores are combined by an OWA operator (Yager 1988) with orness
+α, the mix of max, mean and min whose orness is exactly α: `(2α − 1)·max + (2 − 2α)·mean` for α ≥ 0.5 and
+`(1 − 2α)·min + 2α·mean` below. α = 1 (the default) is the max above. α is the one number that says how much a
+combination is more than its best member, which the literature leaves open; it is to be calibrated on real systems.
+
+*Proved (short argument, `reasoning`):* with α ≤ 0.5, a combination never has a higher level-1 Final than its best
+member alone. OWA_α ≤ mean, so Fit(S) ≤ Σ_c w_c · mean_s score(s, c) = mean_s Fit({s}) ≤ max_s Fit({s}); Cohesion ≤ 1
+and the size penalty is ≥ 0 only lower Final(S), and at level 1 Cross = 1 for every candidate. So the model can only
+recommend mixing styles if it assumes the members complement each other (α > 0.5). Tested in `step.test.ts`, with
+α = 1 as the control in which some combinations do beat their best member.
+
+**Sensitivity** (`pnpm eval:combo [knowledge dir]`, 07/12/2026): the worked example plus the 60 seeded profiles of
+the parity set, over α ∈ {1, 0.75, 0.5}, ρ ∈ {0, 0.02, 0.05}, π ∈ {0.15, 0.25, 0.4}, against the baseline
+(α 1, ρ 0.02, π 0.25). The profiles have no right answer, so this measures stability only.
+
+| Data | Same top plan | Same level-1 combination | Top level-1 mixes styles |
+|---|---|---|---|
+| v3 table (placeholder A), over the grid | 0.38–1.00 | 0.72–1.00 | 0.00–0.31 (baseline 0.07) |
+| v4 tables (PR 4, commit 36b27eb), over the grid | 0.12–1.00 | 0.44–1.00 | 0.00–0.87 (baseline 0.54) |
+
+With the v4 tables the result is **not** stable: α and ρ decide whether combinations appear at all (α 1 with ρ 0
+gives 85–87 % mixed top plans, α 0.5 gives 0–2 %). π mostly moves the choices below level 1. The formula therefore cannot
+be fixed by argument; α and ρ have to be calibrated against the combinations of documented systems (hit rate@3), and
+the thesis must report that calibration and this table.
+
+**Validation against documented systems** (`pnpm eval:combo-validate <knowledge dir>`, 07/12/2026, v4 tables of PR 4
+at commit b4c9cfd). 16 systems with published architectures: styles per level coded by the compatibility work
+(`04_compatibility/observed_systems.csv`), quality drivers coded from the same sources, with a quote each, before any
+ranking was run (`05_validation/observed_drivers.csv`). Drivers get equal weights; the number of quanta is not coded,
+so level 1 may be any one-tier combination. Level 2 is ranked under the observed level 1 (7 systems).
+
+| α | ρ | hit@1 | hit@3 | mean rank | L2 hit@3 |
+|---|---|---|---|---|---|
+| 1 | 0 | 0.19 | 0.25 | 10.8 | 0.14 |
+| 1 | 0.02 | 0.19 | 0.38 | 8.5 | 0.14 |
+| 1 | 0.05 | 0.19 | 0.38 | 7.3 | 0.57 |
+| 0.75 | 0.02 | 0.13 | 0.44 | 7.3 | 0.29 |
+| 0.75 | 0.05 | 0.13 | 0.56 | 6.6 | 0.57 |
+| 0.5 | 0.02 | 0.13 | 0.56 | 6.3 | 0.57 |
+
+Practice cases about an observed system are dropped before scoring (matched by organization name: PC01–03, PC06–09,
+PC12, PC14, PC16, PC17, PC19, and PC20–PC27 once PR 5 merges), so no system's own case votes for its answer; a second
+run drops every practice case.
+
+What this shows, and what it does not:
+- Every setting finds the observed level-1 combination in the top 3 more often than chance: 4 to 9 of 16, in both
+  runs, against about 0.08 per system (3 / admissible combinations); a one-sided binomial p of 0.03 for 4 hits and
+  between 0.006 and 1e-6 for 5 to 9, under that chance rate.
+- **It does not pick α.** The settings differ by 1 to 4 systems out of 16, and the order changes between the two
+  evidence variants (own cases dropped; every practice case dropped). With 16
+  systems, α and ρ stay design choices; α = 1 is kept because it is the only setting under which the stage can
+  recommend a mix at all (see the bound above), not because it scored best.
+- Misses are informative: Prime Video (rank 20), Supabase (27), NiFi (25) and Airflow (15). For NiFi and Airflow the
+  drivers include scalability, so the score prefers distributed styles while the coding reads them as single-node.
+- Limits: one coder for the styles and one for the drivers, both AI sessions of this project, coded from fetched
+  fragments; equal weights; 16 systems chosen for having public documentation, not sampled. This is an in-project
+  check, not an outside review.

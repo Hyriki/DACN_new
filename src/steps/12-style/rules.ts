@@ -33,6 +33,10 @@ export const RULES = {
   NO_CANDIDATE: 'STEP12-NO-CANDIDATE',
   /** No admissible L2 style for a quantum under one L1 style. */
   NO_L2: 'STEP12-NO-L2',
+  /** ADR 0008: no admissible style combination for one scope at one level of a plan. */
+  NO_COMBINATION: 'STEP12-NO-COMBINATION',
+  /** ADR 0008: the intra-level pair affinity is derived from the nesting table, not a sourced table. */
+  AFFINITY_PLACEHOLDER: 'STEP12-AFFINITY-PLACEHOLDER',
   /** Data that is a placeholder (D2) took part in the scores. */
   PLACEHOLDER_DATA: 'STEP12-PLACEHOLDER-DATA',
   /** A practice guideline precondition fired for a style that is still a candidate. */
