@@ -61,7 +61,7 @@ export function ResultScreen() {
             { label: 'REVISION', value: `${rev} · stopped: ${STOP_LABEL[model.stopped] ?? model.stopped}` },
             { label: 'COVERAGE', value: coverage },
             { label: 'COST', value: `${plural(cost.calls, 'call')} · ${fmtNum(cost.tokens)} tokens${cost.ms > 1000 ? ` · ${fmtMs(cost.ms)}` : ''}` },
-            { label: 'NEXT', tone: 'muted', value: <NextStage onOpen={() => go('stage-4.4')} /> },
+            { label: 'NEXT STAGE', tone: 'muted', value: <NextStage onOpen={() => go('stage-4.4')} /> },
           ]} />
         </div>
         <aside aria-label="Review and open questions" className="flex min-h-0 min-w-0 flex-col gap-3.5">
@@ -90,7 +90,7 @@ const Exports = ({ rev, svg, puml, model, onQuantum }: {
   </span>
 );
 
-/** What comes after the initial component diagram: the first stage that is not released. */
+/** The stage after the initial component diagram (the track marks what needs you next). */
 const NextStage = ({ onOpen }: { onOpen: () => void }) => (
   <button type="button" onClick={onOpen} className="border-0 bg-transparent p-0 font-semibold text-ink-2 underline decoration-dotted underline-offset-2">
     4.4 Refinement & Human Review
