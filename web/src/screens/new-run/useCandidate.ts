@@ -8,6 +8,8 @@ import { asInput } from '../../records/input';
 /** A case already under cases/, or an input the user just gave (a dropped file, pasted JSON). */
 export type Source = { kind: 'case'; name: string } | { kind: 'given'; raw: unknown; origin: string };
 export interface Check { ok: boolean; findings: Finding[] }
+/** An input the user gave that is not JSON: where it came from and the parser's message. */
+export interface Invalid { origin: string; message: string }
 
 export interface Candidate {
   source: Source | null;
