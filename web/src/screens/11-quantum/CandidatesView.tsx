@@ -5,6 +5,7 @@ import { CountPanel } from './CountPanel';
 import { NextRound } from './NextRound';
 import { PartitionsPanel } from './PartitionsPanel';
 import { SearchSummary } from './SearchSummary';
+import { selectionDraftKey } from './selection-draft';
 import { SelectionEditor } from './SelectionEditor';
 import { SelectionStatus } from './SelectionStatus';
 import { SurfacesPanel } from './SurfacesPanel';
@@ -24,7 +25,8 @@ interface Props {
 
 /**
  * A decision step of a round (stations 6–9): the solver's candidates, the quantum count, the user interfaces and
- * stores, then the guarded selection and the next round. Earlier rounds are read-only.
+ * stores, then the guarded selection and the next round. Earlier rounds are read-only. The selection editor is
+ * mounted on its own step only; its unsaved draft outlives the other steps (selection-draft.ts).
  */
 export function CandidatesView({ step, status, round, names, q, onReview, onStyle }: Props) {
   if (!round.review) {
@@ -51,11 +53,12 @@ export function CandidatesView({ step, status, round, names, q, onReview, onStyl
   if (step === 'count') return <CountPanel round={round} current={current} names={names} q={q} />;
   if (step === 'surfaces') return <SurfacesPanel round={round} current={current} names={names} q={q} />;
   const selectable = current && !!round.options?.leader;
+  const draftKey = selectionDraftKey(status.revision, round);
   return (
     <div className="grid items-start gap-3.5 lg:grid-cols-[minmax(0,1fr)_420px]">
       <div className="flex min-w-0 flex-col gap-3.5">
         {selectable && (
-          <SelectionEditor key={`${status.revision}-${round.round}`} round={round} components={round.review.state.components}
+          <SelectionEditor key={draftKey} draftKey={draftKey} round={round} components={round.review.state.components}
             actor={round.review.review.actor} q={q} />
         )}
         {!current && <p className="m-0 text-meta text-muted">Round {round.round} is closed: round {status.currentRound} is the current one.</p>}

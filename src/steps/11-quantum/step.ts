@@ -216,7 +216,9 @@ export async function proposeCounts(
  * manages and which components it calls, and what each data store manages with its owner, writers and readers.
  * Normalize drops bad records and references with findings. Code then derives, per interface, the characteristic
  * labels of the components it calls (what splitting it off would touch), its SYNC calls, and whether it could be
- * its own quantum without cutting a SYNC call. Returns a null record when the call fails.
+ * its own quantum without cutting a SYNC call: true only with at least one call and none SYNC or UNKNOWN, false
+ * with a SYNC call, null otherwise (no call, or a call of UNKNOWN mode: no basis for a split, as in the rest of
+ * the stage). Returns a null record when the call fails.
  */
 export async function proposeSurfaces(
   ctx: SurfacesContext, options: QuantumLlmOptions, deps: Partial<QuantumLlmDeps> = {},
@@ -236,15 +238,19 @@ export async function proposeSurfaces(
   const ask = caller(options, deps, usage);
   const response = await ask('surfaces', buildSurfacesSchema(componentIds, storeIds, ctx.actors, evidence), buildSurfacesMessages(ctx), dir);
   if (!response.ok) return finish(null, [...response.findings]);
+  // Only an id that is a requirement's and nothing else's proves a statement: one shared with a component, dependency or store does not.
+  const structural = new Set([...componentIds, ...storeIds, ...problem.edges.map((e) => e.id)]);
+  const requirementIds = ctx.requirements.map((r) => r.id).filter((id) => !structural.has(id));
   const { record, findings } = normalizeSurfaces(
-    response.data, { componentIds, storeIds, actors: ctx.actors, evidenceIds: evidence },
+    response.data, { componentIds, storeIds, actors: ctx.actors, evidenceIds: evidence, requirementIds },
     new Map(problem.stores.map((s) => [s.id, s.members])), new Map(problem.stores.map((s) => [s.id, s.name])),
   );
   writeArtefact(dir, 'normalized.json', record);
   for (const ui of record.interfaces) {
     ui.characteristics = [...new Set(ui.calls.flatMap((c) => problem.labels[c.componentId] ?? []))].sort();
     ui.syncCalls = ui.calls.filter((c) => c.mode === 'SYNC').length;
-    ui.separable = ui.syncCalls === 0;
+    const known = ui.calls.length > 0 && ui.calls.every((c) => c.mode !== 'UNKNOWN');
+    ui.separable = ui.syncCalls > 0 ? false : known ? true : null;
   }
   return finish(record, [...response.findings, ...findings]);
 }

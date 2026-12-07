@@ -16,8 +16,9 @@ export function CharacteristicRanking({ ranking, names }: { ranking: RankedChara
   return (
     <Sheet strip={['Characteristics ranked from the requirements', `${ranking.length} kinds · ${driving} driving`]}>
       <p className="m-0 border-b border-line-2 px-3.5 py-2 text-meta text-ink-2">
-        Ranked by: (1) the highest BA priority of its sources, (2) step 6 records that affect boundaries, dependencies or coordination,
-        (3) NFRs and constraints that state it, (4) of those, the ones with a number, (5) components it applies to. Only BA text counts as evidence.
+        Ranked by: (1) the highest BA priority of its sources, the NFRs and constraints that state it (a functional requirement is not a source;
+        a kind with no source comes after those that have one), (2) step 6 records that affect boundaries, dependencies or coordination,
+        (3) the number of sources, (4) of those, the ones with a number, (5) components it applies to. Only BA text counts as evidence.
       </p>
       <ol className="m-0 grid list-none gap-px bg-line-2 p-0">
         {ranking.map((r) => (
@@ -30,7 +31,7 @@ export function CharacteristicRanking({ ranking, names }: { ranking: RankedChara
               <span className={cx('font-mono text-tag', r.role === 'implicit' || r.role === 'beyond' ? 'text-muted' : 'font-bold')}>{ROLE[r.role]}</span>
             </div>
             <span className="font-mono text-tag text-ink-2">
-              priority {r.priority ?? 'not given'} · {r.architectural}/{r.records} structural · sources {r.sources.join(', ') || 'none'}
+              priority {r.sources.length ? r.priority ?? 'not given' : 'none'} · {r.architectural}/{r.records} structural · sources {r.sources.join(', ') || 'none'}
               {' '}· measurable {r.measurable.join(', ') || 'none'}
             </span>
             <span className="text-tag text-muted">

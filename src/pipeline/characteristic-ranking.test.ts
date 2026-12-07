@@ -37,6 +37,31 @@ describe('rankCharacteristics', () => {
     expect(row!.flags.join(' ')).toMatch(/NFR-9/);
   });
 
+  it('takes the priority from NFR and constraint sources only, never from a functional requirement', () => {
+    // FR-1 is a must, NFR-1 a should: the functional requirement is not a source, so it gives availability no priority.
+    const ranked = rankCharacteristics(input, [
+      record('CH1', 'availability', ['FR-1'], ['C1']),
+      record('CH2', 'performance', ['NFR-1'], ['C2']),
+    ]);
+    expect(ranked.map((r) => [r.quality, r.priority, r.role])).toEqual([['performance', 'should', 'driving'], ['availability', null, 'driving']]);
+    expect(ranked[1]).toMatchObject({ sources: [], measurable: [] });
+    expect(ranked[1]!.flags.join(' ')).toMatch(/only functional requirements/);
+
+    // A functional requirement cited next to an NFR does not raise the priority above the NFR's own.
+    const [mixed] = rankCharacteristics(input, [record('CH1', 'performance', ['FR-1', 'NFR-1'], ['C1'])]);
+    expect(mixed).toMatchObject({ priority: 'should', sources: ['NFR-1'] });
+  });
+
+  it('ranks a characteristic with no NFR or constraint after one whose source gives no priority', () => {
+    const ranked = rankCharacteristics(input, [
+      record('CH1', 'availability', ['FR-1'], ['C1', 'C2']),
+      record('CH2', 'availability', ['FR-1'], ['C3']),
+      record('CH3', 'modifiability', ['NFR-3'], ['C1']),
+    ]);
+    expect(ranked.map((r) => [r.quality, r.priority])).toEqual([['modifiability', null], ['availability', null]]);
+    expect(ranked[0]!.tiedWithNext).toBe(false);
+  });
+
   it('marks ties and puts structural kinds after the first five beyond the short list', () => {
     const qualities = ['performance', 'security', 'availability', 'scalability', 'modifiability', 'interoperability'];
     const ranked = rankCharacteristics(input, qualities.map((q, i) => record(`CH${i}`, q, ['CON-1'], ['C1'])));

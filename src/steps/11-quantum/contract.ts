@@ -287,6 +287,11 @@ export const CountOption = z.object({
   criteria: z.array(CountCriterion),
   checks: z.array(z.string()),
   tradeoff: z.string(),
+  /**
+   * The revised ranking's verdict on this partition (`guardOk` is about the count only); absent in options recorded
+   * before it was added. A getter because `Acceptability` is declared further down.
+   */
+  get acceptability() { return Acceptability.optional(); },
 });
 export type CountOption = z.infer<typeof CountOption>;
 
@@ -358,13 +363,15 @@ export type Origin = z.infer<typeof Origin>;
 
 /**
  * What makes a partition unacceptable or taxed (costs.ts `acceptability`). UNACCEPTABLE: SYNC_CUT (a SYNC dependency
- * crosses quanta, against S69-DEFINITION) and AVOIDABLE_MIX (one quantum joins SYNC clusters whose characteristic
- * sets differ, against S69-DIFFERING, although keeping those clusters apart cuts no SYNC). Taxed but acceptable:
- * UNKNOWN_CUT (a dependency of unknown mode crosses quanta, taxed as if SYNC). Notes, already in the score:
- * FORCED_MIX (SYNC itself joins different sets: the conflict raised by the count) and ASYNC_KEPT (an ASYNC seam
- * between two SYNC clusters kept inside one quantum).
+ * crosses quanta, against S69-DEFINITION) and AVOIDABLE_MIX (one quantum holds SYNC clusters whose characteristic
+ * sets differ, against S69-DIFFERING, although putting them apart cuts no SYNC and no further UNKNOWN dependency).
+ * Taxed but acceptable: UNKNOWN_CUT (a dependency of unknown mode crosses quanta, taxed as if SYNC). Notes, already in
+ * the score: FORCED_MIX (SYNC itself joins different sets: the conflict raised by the count), UNKNOWN_MIX (different
+ * sets joined inside the quantum only by dependencies of unknown mode: the split would cut one, which the count guard
+ * refuses, so the mix is not avoidable until the mode is known) and ASYNC_KEPT (an ASYNC seam between two SYNC
+ * clusters kept inside one quantum).
  */
-export const VIOLATION_KINDS = ['SYNC_CUT', 'AVOIDABLE_MIX', 'UNKNOWN_CUT', 'FORCED_MIX', 'ASYNC_KEPT'] as const;
+export const VIOLATION_KINDS = ['SYNC_CUT', 'AVOIDABLE_MIX', 'UNKNOWN_CUT', 'FORCED_MIX', 'UNKNOWN_MIX', 'ASYNC_KEPT'] as const;
 export const Violation = z.object({
   kind: z.enum(VIOLATION_KINDS),
   unacceptable: z.boolean(),
@@ -484,14 +491,21 @@ export const InterfaceKind = z.enum(['web', 'mobile', 'admin', 'public_api', 'cl
 export type InterfaceKind = z.infer<typeof InterfaceKind>;
 const OFFERED_KINDS = InterfaceKind.options.filter((k) => k !== 'unknown');
 
-/** explicit: a requirement or actor states this interface; inferred: the LLM judged it likely from the requirements. */
-export const SurfaceBasis = z.enum(['explicit', 'inferred']);
+/**
+ * explicit: a requirement states this interface and the entry cites it; inferred: the LLM judged it likely from
+ * the requirements. `unknown` is never offered to the LLM; normalize maps an odd value to it.
+ */
+export const SurfaceBasis = z.enum(['explicit', 'inferred', 'unknown']);
 export type SurfaceBasis = z.infer<typeof SurfaceBasis>;
+const OFFERED_BASES = SurfaceBasis.options.filter((b) => b !== 'unknown');
+/** What the surfaces call answers for a store owner the listed facts do not show; normalize turns it into a null owner. */
+export const UNKNOWN_OWNER = 'unknown';
 
 /**
  * One user interface (web app, mobile app, admin console, public API, CLI, device). The LLM gives kind…evidenceIds;
  * code gives the id (`UI-<n>`) and the three derived fields: the characteristic labels of the components it calls
- * (what a split of this interface would touch), its SYNC calls, and whether it could be split off without cutting one.
+ * (what a split of this interface would touch), its SYNC calls, and whether it could be split off without cutting one
+ * (`separable`: true with at least one call and none SYNC or UNKNOWN, false with a SYNC call, null when not known).
  */
 export const UserInterface = z.object({
   id: z.string(),
@@ -506,11 +520,15 @@ export const UserInterface = z.object({
   evidenceIds: z.array(z.string()),
   characteristics: z.array(z.string()),
   syncCalls: z.number().int(),
-  separable: z.boolean(),
+  separable: z.boolean().nullable(),
 });
 export type UserInterface = z.infer<typeof UserInterface>;
 
-/** What one data store manages. Code adds `issues`: the owner is not a member, writers or readers outside the store's members. */
+/**
+ * What one data store manages. `ownerComponentId` is null when the owner is not known (the LLM answered `unknown`,
+ * or named a component that is not in the input). Code adds `issues`: the owner is not a member, writers or readers
+ * outside the store's members.
+ */
 export const StoreDuty = z.object({
   storeId: z.string(),
   name: z.string(),
@@ -539,14 +557,14 @@ export interface SurfacesContext extends QuantumContext {
   purposes: Record<string, string>;
 }
 
-/** Schema of the surfaces call: nested lists of flat objects, enums for every id. */
+/** Schema of the surfaces call: nested lists of flat objects, enums for every id; a store owner may be `unknown`. */
 export function buildSurfacesSchema(componentIds: readonly string[], storeIds: readonly string[], actors: readonly string[], evidence: readonly string[]) {
   const actorList = actors.length ? z.array(enumOf(actors)) : z.array(z.string());
   return z.strictObject({
     interfaces: z.array(z.strictObject({
       kind: enumOf(OFFERED_KINDS),
       name: z.string(),
-      basis: SurfaceBasis,
+      basis: enumOf(OFFERED_BASES),
       actors: actorList,
       purpose: z.string(),
       manages: z.array(z.string()),
@@ -557,7 +575,7 @@ export function buildSurfacesSchema(componentIds: readonly string[], storeIds: r
       storeId: storeIds.length ? enumOf(storeIds) : z.string(),
       manages: z.string(),
       entities: z.array(z.string()),
-      ownerComponentId: enumOf(componentIds),
+      ownerComponentId: enumOf([...componentIds, UNKNOWN_OWNER]),
       writerIds: z.array(enumOf(componentIds)),
       readerIds: z.array(enumOf(componentIds)),
       evidenceIds: z.array(enumOf(evidence)),

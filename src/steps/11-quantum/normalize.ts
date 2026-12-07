@@ -1,6 +1,7 @@
 import type { Finding } from '../../contracts/finding.js';
 import {
-  type InterfaceKind, QuantumProblem, type QuantumProblemInput, type StoreDuty, type SurfaceBasis, type SurfacesRecord, type UserInterface,
+  type EdgeMode, type InterfaceKind, QuantumProblem, type QuantumProblemInput, type StoreDuty, type SurfaceBasis, type SurfacesRecord,
+  UNKNOWN_OWNER, type UserInterface,
 } from './contract.js';
 import { finding, RULES } from './rules.js';
 
@@ -243,7 +244,11 @@ export function normalizeCountAnswer(data: unknown, known: { evidenceIds: readon
 
 // ---------------------------------------------------------------- the surfaces answer
 
-export interface SurfacesKnown { componentIds: readonly string[]; storeIds: readonly string[]; actors: readonly string[]; evidenceIds: readonly string[] }
+export interface SurfacesKnown {
+  componentIds: readonly string[]; storeIds: readonly string[]; actors: readonly string[]; evidenceIds: readonly string[];
+  /** The requirement ids among `evidenceIds`; only a cited requirement supports an `explicit` interface. */
+  requirementIds: readonly string[];
+}
 
 const KIND_ALIASES: Record<string, InterfaceKind> = {
   web: 'web', website: 'web', web_app: 'web', webapp: 'web', spa: 'web', browser: 'web',
@@ -252,9 +257,12 @@ const KIND_ALIASES: Record<string, InterfaceKind> = {
   public_api: 'public_api', api: 'public_api', rest: 'public_api', rest_api: 'public_api',
   cli: 'cli', command_line: 'cli', device: 'device', iot: 'device', other: 'other',
 };
-const kindOf = (value: unknown): InterfaceKind => {
+const BASES: Record<string, SurfaceBasis> = { explicit: 'explicit', inferred: 'inferred' };
+const MODES: Record<string, EdgeMode> = { sync: 'SYNC', async: 'ASYNC' };
+/** Case, spaces and hyphens are forgiven; any other value is the `fallback` (reported by STEP11-SURFACE-UNKNOWN-VALUE). */
+const oneOf = <T extends string>(table: Record<string, T>, value: unknown, fallback: T): T => {
   const key = typeof value === 'string' ? value.trim().toLowerCase().replace(/[\s-]+/g, '_') : '';
-  return KIND_ALIASES[key] ?? 'unknown';
+  return Object.hasOwn(table, key) ? table[key]! : fallback;
 };
 const texts = (value: unknown): string[] => (typeof value === 'string' ? [value] : Array.isArray(value) ? value : [])
   .map(text).filter((t): t is string => t !== null);
@@ -281,6 +289,7 @@ function normalizeInterfaces(rows: unknown[], known: SurfacesKnown, findings: Fi
     const evidence = split(field(raw, 'evidenceIds', 'evidence_ids'), known.evidenceIds);
     const calls: UserInterface['calls'] = [];
     const droppedCalls: string[] = [];
+    const oddModes: string[] = [];
     for (const c of Array.isArray(raw.calls) ? raw.calls : []) {
       const target = isRecord(c) ? text(field(c, 'componentId', 'component_id')) : null;
       const componentId = target === null ? null : canonical(target, known.componentIds);
@@ -289,20 +298,27 @@ function normalizeInterfaces(rows: unknown[], known: SurfacesKnown, findings: Fi
         continue;
       }
       if (calls.some((x) => x.componentId === componentId)) continue;
-      const mode = isRecord(c) && typeof c.mode === 'string' ? c.mode.trim().toUpperCase() : '';
-      calls.push({ componentId, mode: mode === 'SYNC' || mode === 'ASYNC' ? mode : 'UNKNOWN' });
+      const mode = oneOf(MODES, isRecord(c) ? c.mode : undefined, 'UNKNOWN');
+      if (mode === 'UNKNOWN') oddModes.push(componentId);
+      calls.push({ componentId, mode });
     }
     const dropped = [...actors.dropped, ...evidence.dropped, ...droppedCalls];
     if (dropped.length) findings.push(finding(RULES.SURFACE_REFERENCE_DROPPED, 'warning', path, `Interface ${id} cites ids that are not in the input; dropped: ${dropped.join(', ')}.`, id));
-    let basis: SurfaceBasis = raw.basis === 'explicit' ? 'explicit' : 'inferred';
-    const citesRequirement = evidence.kept.some((e) => !known.componentIds.includes(e) && !known.storeIds.includes(e));
-    if (basis === 'explicit' && !citesRequirement && !actors.kept.length) {
+    const kind = oneOf<InterfaceKind>(KIND_ALIASES, raw.kind, 'unknown');
+    let basis = oneOf<SurfaceBasis>(BASES, raw.basis, 'unknown');
+    const odd = (key: string, what: string) => findings.push(finding(
+      RULES.SURFACE_UNKNOWN_VALUE, 'warning', `${path}/${key}`, `Interface ${id}: ${what}; the original value is in raw.json.`, id));
+    if (kind === 'unknown') odd('kind', 'the kind is outside its list and was set to "unknown"');
+    if (basis === 'unknown') odd('basis', 'the basis is neither explicit nor inferred and was set to "unknown"');
+    if (oddModes.length) odd('calls', `the mode of the call to ${oddModes.join(', ')} is neither SYNC nor ASYNC and was set to UNKNOWN`);
+    // An actor using the interface, or a cited dependency, component or store, does not state it: only a requirement does.
+    if (basis === 'explicit' && !evidence.kept.some((e) => known.requirementIds.includes(e))) {
       basis = 'inferred';
-      findings.push(finding(RULES.SURFACE_INFERRED, 'info', path, `Interface ${id} "${name}" is marked explicit but cites no requirement or actor; kept as inferred.`, id));
+      findings.push(finding(RULES.SURFACE_INFERRED, 'info', path, `Interface ${id} "${name}" is marked explicit but cites no requirement; kept as inferred.`, id));
     }
     interfaces.push({
-      id, kind: kindOf(raw.kind), name, basis, actors: actors.kept, purpose: text(raw.purpose) ?? '', manages: texts(raw.manages),
-      calls, evidenceIds: evidence.kept, characteristics: [], syncCalls: 0, separable: true,
+      id, kind, name, basis, actors: actors.kept, purpose: text(raw.purpose) ?? '', manages: texts(raw.manages),
+      calls, evidenceIds: evidence.kept, characteristics: [], syncCalls: 0, separable: null,
     });
   });
   return interfaces;
@@ -327,10 +343,12 @@ function normalizeStores(
     const owner = text(field(raw, 'ownerComponentId', 'owner_component_id'));
     const ownerId = owner === null ? null : canonical(owner, known.componentIds);
     const ownerKept = ownerId !== null && known.componentIds.includes(ownerId) ? ownerId : null;
+    // `unknown` is the answer the schema offers for an owner the facts do not show: no owner, and nothing to report.
+    const ownerInvented = ownerId !== null && !ownerKept && ownerId.toLowerCase() !== UNKNOWN_OWNER;
     const writers = split(field(raw, 'writerIds', 'writer_ids'), known.componentIds);
     const readers = split(field(raw, 'readerIds', 'reader_ids'), known.componentIds);
     const evidence = split(field(raw, 'evidenceIds', 'evidence_ids'), known.evidenceIds);
-    const dropped = [...writers.dropped, ...readers.dropped, ...evidence.dropped, ...(ownerId !== null && !ownerKept ? [ownerId] : [])];
+    const dropped = [...writers.dropped, ...readers.dropped, ...evidence.dropped, ...(ownerInvented ? [ownerId] : [])];
     if (dropped.length) findings.push(finding(RULES.SURFACE_REFERENCE_DROPPED, 'warning', path, `Store ${storeId} cites ids that are not in the input; dropped: ${dropped.join(', ')}.`, storeId!));
     const issues: string[] = [];
     if (ownerKept && !member.has(ownerKept)) issues.push(`Owner ${ownerKept} does not use this store in the model.`);
@@ -347,9 +365,10 @@ function normalizeStores(
 
 /**
  * The surfaces answer, record by record. Interfaces need a name and keep only known components, actors and
- * evidence; an explicit interface that cites no requirement and no actor becomes inferred. Stores need a known
- * store id (the first description wins); an owner, writer or reader outside the store's members is kept but
- * named in `issues`. The derived fields of an interface are left empty here; step.ts fills them.
+ * evidence; a kind, basis or call mode outside its list becomes unknown with a warning; an explicit interface
+ * whose evidence cites no requirement id becomes inferred. Stores need a known store id (the first description
+ * wins); an owner answered as `unknown` is a null owner; an owner, writer or reader outside the store's members
+ * is kept but named in `issues`. The derived fields of an interface are left empty here; step.ts fills them.
  */
 export function normalizeSurfaces(
   data: unknown, known: SurfacesKnown, members: ReadonlyMap<string, readonly string[]>, storeNames: ReadonlyMap<string, string>,

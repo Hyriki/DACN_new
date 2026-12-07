@@ -84,7 +84,7 @@ export interface AxisVector { syncCross: number; dataSplit: number; asyncShared:
 export type Origin = 'SOLVER' | 'LLM' | 'BOTH';
 
 /** Why a partition is unacceptable or taxed (src/steps/11-quantum/contract.ts `Violation`). */
-export type ViolationKind = 'SYNC_CUT' | 'AVOIDABLE_MIX' | 'UNKNOWN_CUT' | 'FORCED_MIX' | 'ASYNC_KEPT';
+export type ViolationKind = 'SYNC_CUT' | 'AVOIDABLE_MIX' | 'UNKNOWN_CUT' | 'FORCED_MIX' | 'UNKNOWN_MIX' | 'ASYNC_KEPT';
 export interface Violation { kind: ViolationKind; unacceptable: boolean; subject: string; components: string[]; quanta: number[]; units: number; tax: number }
 export interface Acceptability { acceptable: boolean; tax: number; taxedScore: number; violations: Violation[] }
 
@@ -121,6 +121,8 @@ export interface CountRecord { proposals: CountProposal[]; characteristics?: Cha
 export interface CountOption {
   option: OptionLabel; k: number; id: string; groups: string[][]; groupNames: string[][]; score: number; vector: AxisVector;
   status: string; sources: string[]; guardOk: boolean; llmRationale: string | null; criteria: CountCriterion[]; checks: string[]; tradeoff: string;
+  /** The revised ranking's verdict on the partition (`guardOk` is about the count only); absent in counts recorded before it was added. */
+  acceptability?: Acceptability;
 }
 
 export interface SearchStatus {
@@ -172,8 +174,11 @@ export interface RoundView {
   /** `llm`: every kept LLM partition by candidate id (P### when the solver found it too, else LLM-nn), with its text. */
   options: {
     top: TopOption[]; leader: Leader | null; tiedWithLeader: number; llm: LlmOrigin[];
-    /** Unacceptable partitions Studio or the LLM offered (empty in older rounds). */
-    rejected: TopOption[]; acceptance: { acceptable: number; candidates: number } | null;
+    /**
+     * Unacceptable partitions Studio or the LLM offered (empty in older rounds). `scope` FOUND_POOL: only the partitions
+     * the search kept were ranked, so the leader is the best found, not proven (absent in older rounds).
+     */
+    rejected: TopOption[]; acceptance: { acceptable: number; candidates: number; scope?: 'ALL' | 'FOUND_POOL' } | null;
   } | null;
   partitions: { summary: { solverCandidates: number; llmProposed: number; llmValid: number; agreements: string[]; llmOnly: string[]; llmAgreesWithLeader: boolean }; findings: Finding[]; at: string } | null;
   count: { record: CountRecord; options: CountOption[]; leaderCount: number; findings: Finding[]; at: string } | null;
@@ -206,14 +211,17 @@ export interface RankedCharacteristic {
 
 export type InterfaceKind = 'web' | 'mobile' | 'admin' | 'public_api' | 'cli' | 'device' | 'other' | 'unknown';
 
-/** One user interface (src/steps/11-quantum/contract.ts `UserInterface`); characteristics/syncCalls/separable are code-derived. */
+/**
+ * One user interface (src/steps/11-quantum/contract.ts `UserInterface`); characteristics/syncCalls/separable are code-derived.
+ * `separable` is null when not known: no call, or a call of UNKNOWN mode.
+ */
 export interface UserInterface {
-  id: string; kind: InterfaceKind; name: string; basis: 'explicit' | 'inferred'; actors: string[]; purpose: string; manages: string[];
+  id: string; kind: InterfaceKind; name: string; basis: 'explicit' | 'inferred' | 'unknown'; actors: string[]; purpose: string; manages: string[];
   calls: { componentId: string; mode: 'SYNC' | 'ASYNC' | 'UNKNOWN' }[]; evidenceIds: string[];
-  characteristics: string[]; syncCalls: number; separable: boolean;
+  characteristics: string[]; syncCalls: number; separable: boolean | null;
 }
 
-/** What one data store manages; `issues` are the code's checks against the model. */
+/** What one data store manages; `ownerComponentId` is null when the owner is not known; `issues` are the code's checks against the model. */
 export interface StoreDuty {
   storeId: string; name: string; manages: string; entities: string[]; ownerComponentId: string | null;
   writerIds: string[]; readerIds: string[]; evidenceIds: string[]; issues: string[];

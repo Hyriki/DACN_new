@@ -167,6 +167,46 @@ describe('stage 4.5 rounds on a run', () => {
     await expect(runPartitions(run, { deps })).rejects.toThrow(/already proposed/);
   });
 
+  it('describes the leader the reviewer sees: ties, LLM agreement and the count option come from the revised ranking', async () => {
+    // C1 Security and C3 Reliability joined by REL3 (UNKNOWN); REL1 and REL2 ASYNC. Studio's leader is every component
+    // alone (cutting REL3 is free on its five axes); with the tax the leader keeps C1 and C3 together.
+    const labels = [
+      { characteristicId: 'CH1', iso: 'Security' as const, componentIds: ['C1'], apply: true },
+      { characteristicId: 'CH3', iso: 'Reliability' as const, componentIds: ['C3'], apply: true },
+    ];
+    const review = { ...WHO, modes: { REL1: 'ASYNC' as const, REL2: 'ASYNC' as const }, labels };
+    const proposal = (groups: string[][]): LlmPartition => ({ id: 'LLM-01', groups, title: 't', rationale: 'r', tradeoff: 'x', evidenceIds: [] });
+    const run = await clinicRun();
+    const recorded = (await recordRound(run, review, NOW)).rounds[0]!.options!;
+    expect(recorded.leader!.groups).toEqual([['C1', 'C3'], ['C2']]);
+    expect(recorded.acceptance).toEqual({ acceptable: 5, candidates: 5, scope: 'ALL' });
+    const studio = (await runPartitions(run, { deps: fakes([proposal([['C1'], ['C2'], ['C3']])]).deps }, NOW)).rounds[0]!;
+    expect(studio.options!.leader!.groups).toEqual([['C1', 'C3'], ['C2']]);
+    expect(studio.partitions!.summary).toMatchObject({ llmValid: 1, llmAgreesWithLeader: false });
+
+    const other = await clinicRun();
+    await recordRound(other, review, NOW);
+    const agreed = (await runPartitions(other, { deps: fakes([proposal([['C1', 'C3'], ['C2']])]).deps }, NOW)).rounds[0]!;
+    expect(agreed.options!.leader).toMatchObject({ groups: [['C1', 'C3'], ['C2']], origin: 'BOTH' });
+    expect(agreed.partitions!.summary.llmAgreesWithLeader).toBe(true);
+    const problem = (await other.json('11-quantum/rev-0/round-1/problem.json')).problem;
+    const counted = (await runCount(other, { deps: fakes([], { proposals: [], signals: signals(problem) }).deps }, NOW)).rounds[0]!;
+    expect(counted.count!.options.find((o) => o.sources.includes('Solver: step 6 leading partition'))?.groups).toEqual([['C1', 'C3'], ['C2']]);
+
+    // No labels: {C1, C3} {C2} and every component alone cost the same on the five axes, so Studio counts a tie of two;
+    // only the second cuts REL3, so the leader shown stands alone.
+    const plain = await clinicRun();
+    const off = labels.map((l) => ({ ...l, apply: false }));
+    const untied = (await recordRound(plain, { ...review, labels: off }, NOW)).rounds[0]!.options!;
+    expect(untied.leader!.groups).toEqual([['C1', 'C3'], ['C2']]);
+    expect(untied.tiedWithLeader).toBe(1);
+    // Every edge UNKNOWN and no labels: no partition differs from another except by the tax.
+    const even = await clinicRun();
+    const tied = (await recordRound(even, { ...WHO, modes: { REL1: 'UNKNOWN', REL2: 'UNKNOWN' }, labels: off }, NOW)).rounds[0]!.options!;
+    expect(tied.leader!.groups).toEqual([['C1', 'C2', 'C3']]);
+    expect(tied.tiedWithLeader).toBe(1);
+  });
+
   it('describes interfaces and stores once per round, with the actors and component purposes', async () => {
     const run = await clinicRun();
     await recordRound(run, WHO);

@@ -10,17 +10,19 @@ export const VIOLATION: Record<ViolationKind, string> = {
   AVOIDABLE_MIX: 'Avoidable characteristic mix',
   UNKNOWN_CUT: 'UNKNOWN cut (taxed as SYNC)',
   FORCED_MIX: 'Mix forced by SYNC',
+  UNKNOWN_MIX: 'Mix kept by an UNKNOWN dependency (set its mode to split)',
   ASYNC_KEPT: 'ASYNC seam kept inside',
 };
 
 export const ACCEPTANCE_NOTE =
-  'Unacceptable: a SYNC dependency across quanta, or one quantum joining SYNC clusters with different characteristic sets. '
-  + 'Taxed: an UNKNOWN dependency across quanta (× SYNC weight). Ranking: acceptable first, then score + tax.';
+  'Unacceptable: a SYNC dependency across quanta, or one quantum holding SYNC clusters with different characteristic sets that '
+  + 'no dependency inside it joins. Taxed: an UNKNOWN dependency across quanta (× SYNC weight). Sets joined only by UNKNOWN '
+  + 'dependencies may share a quantum: an unknown mode is no basis for a split. Ranking: acceptable first, then score + tax.';
 
 /** Verdict, taxed score and the violations of one option. */
 export function Verdict({ a }: { a?: Acceptability }) {
   if (!a) return <span className="text-tag text-muted">—</span>;
-  const shown = a.violations.filter((v) => v.unacceptable || v.tax > 0);
+  const shown = a.violations.filter((v) => v.unacceptable || v.tax > 0 || v.kind === 'UNKNOWN_MIX');
   const notes = a.violations.length - shown.length;
   return (
     <div className="grid gap-0.5">
@@ -35,7 +37,7 @@ export function Verdict({ a }: { a?: Acceptability }) {
   );
 }
 
-/** Partitions the old frontier or the LLM offered that the revised ranking rejects, with the reason. */
+/** Partitions the plain cost frontier (at most three) or the LLM (every one) offered that the revised ranking rejects, with the reason. */
 export function RejectedOptions({ round, names }: { round: RoundView; names: Map<string, string> }) {
   const options = round.options;
   if (!options || !options.rejected.length) return null;

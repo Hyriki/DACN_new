@@ -32,7 +32,7 @@ Rules:
 - Propose at most ONE partition, as one candidate.
 - \`assignments\`: assign every listed component to exactly one quantum label (Q1, Q2, …). Components with the same label form one quantum. Every component occurs exactly once.
 - Keep every hard constraint: KEEP_APART puts its two components in different quanta; LOCAL_TRANSACTION and KEEP_SHARED put all their components in one quantum.
-- The application REJECTS two kinds of partition as unacceptable (see \`Acceptability\` in the user message), so never propose them: (1) a SYNC dependency that crosses a boundary (S69-DEFINITION); (2) one quantum that joins SYNC clusters with different characteristic sets (S69-DIFFERING). Keep each SYNC cluster whole and give each characteristic set its own quantum. A mix that SYNC itself forces inside one cluster is allowed.
+- The application REJECTS two kinds of partition as unacceptable (see \`Acceptability\` in the user message), so never propose them: (1) a SYNC dependency that crosses a boundary (S69-DEFINITION); (2) one quantum that joins SYNC clusters with different characteristic sets (S69-DIFFERING) when no dependency of UNKNOWN mode inside that quantum links them. Keep each SYNC cluster whole and give each characteristic set its own quantum. A mix that SYNC itself forces inside one cluster is allowed, and so is a mix of clusters linked by a dependency of UNKNOWN mode: an unknown mode is no basis for a split.
 - A dependency of UNKNOWN mode across a boundary is taxed as if it were SYNC. An ASYNC dependency allows a boundary but does not force one. A store that is not KEEP_SHARED may span quanta at a data-split cost.
 - Follow the exploration focus as a soft preference.
 - Do not return any partition listed under \`Partitions to avoid\`, not even with the groups reordered or relabelled.
@@ -52,7 +52,7 @@ const COUNT_SYSTEM = `${CONTEXT} In this step you propose how many quanta the sy
 Rules:
 - Propose between 2 and 4 DIFFERENT numbers of quanta, best first, so a reviewer can compare them; fewer only when fewer are possible.
 - Check \`Components by characteristic set\` before claiming components share characteristics, and the number of data stores before claiming a shared or own database.
-- Reason in this order, characteristics BEFORE coupling: (1) Each quantum is the scope of ONE set of architecture characteristics (S69-SCOPE); components with differing sets need separate quanta (S69-DIFFERING). So first take how many quanta the characteristic sets need (\`Quanta the characteristic sets need\` in the signals). (2) Only then check synchronous coupling: components joined by SYNC dependencies, a local transaction or a KEEP_SHARED store are one quantum (S69-DEFINITION); the signals give the most quanta possible without cutting a SYNC dependency, the most without cutting a dependency of UNKNOWN mode, and how many characteristic sets SYNC lets be kept apart. (3) If SYNC joins components with different sets (\`Conflicts\` in the signals is not empty), the split the characteristics need is blocked: RAISE it in \`characteristicAnalysis\` (\`syncBlocksSplit\` yes; name the dependencies E… or stores that would have to become ASYNC and cite them). Never hide this conflict. (4) Own users and own data per part (S72-OWN-DATA, S73-SHARED-DB, S75-ASYNC-SPLIT). (5) Granularity and simplicity (S40-GRANULARITY, S17-LEAST-WORST, S19-KEEP-SIMPLE).
+- Reason in this order, characteristics BEFORE coupling: (1) Each quantum is the scope of ONE set of architecture characteristics (S69-SCOPE); components with differing sets need separate quanta (S69-DIFFERING). A component without characteristics adds no set and may join any quantum. So first take how many quanta the characteristic sets need (\`Quanta the characteristic sets need\` in the signals). (2) Only then check synchronous coupling: components joined by SYNC dependencies, a local transaction or a KEEP_SHARED store are one quantum (S69-DEFINITION); the signals give the most quanta possible without cutting a SYNC dependency, the most without cutting a dependency of UNKNOWN mode, and how many characteristic sets SYNC lets be kept apart. (3) If SYNC joins components with different sets (\`Conflicts\` in the signals is not empty), the split the characteristics need is blocked: RAISE it in \`characteristicAnalysis\` (\`syncBlocksSplit\` yes; name the dependencies E… or stores that would have to become ASYNC and cite them). Never hide this conflict. (4) Own users and own data per part (S72-OWN-DATA, S73-SHARED-DB, S75-ASYNC-SPLIT). (5) Granularity and simplicity (S40-GRANULARITY, S17-LEAST-WORST, S19-KEEP-SIMPLE).
 - \`characteristicAnalysis\`: \`characteristicSetsNeeded\` (the number from step 1), \`syncBlocksSplit\` (yes or no), a short \`explanation\`, and \`evidenceIds\`.
 - \`quantumCount\`: the number of quanta.
 - \`criteria\`: 2 to 5 criteria, each citing one rule in \`ruleId\`, with a short \`assessment\` (one sentence) and \`evidenceIds\` from the input ids (components, dependencies E…, stores, requirements).
@@ -118,7 +118,7 @@ function acceptabilitySections(ctx: QuantumContext): string[] {
   const anchor = acceptableAnchors(ctx.problem).at(-1);
   return [
     section('Acceptability', [
-      '- UNACCEPTABLE: a SYNC dependency across quanta; one quantum holding two SYNC clusters below whose characteristic sets differ.',
+      '- UNACCEPTABLE: a SYNC dependency across quanta; one quantum holding two SYNC clusters below whose characteristic sets differ, unless a dependency of UNKNOWN mode kept inside that quantum links them.',
       '- Taxed: a dependency of UNKNOWN mode across quanta (counted as SYNC).',
       '- SYNC clusters (never split one; a cluster without characteristics may join any quantum):',
       ...clusters.map((cl, i) => {
@@ -162,7 +162,7 @@ export function buildCountMessages(ctx: QuantumContext & { leaderCount: number }
     section('Chapter 4 rules', SLIDE_RULES.map((r) => `[${r.id}] (slide ${r.slide}) ${r.text}`)),
     ...problemSections(ctx, (id) => traits.get(id) ?? []),
     section('Signals computed by code', [
-      `- Quanta the characteristic sets need (one per distinct set): ${facts.quantaNeeded}`,
+      `- Quanta the characteristic sets need (one per distinct set; a component without characteristics adds no set): ${facts.quantaNeeded}`,
       `- Characteristic sets SYNC lets be kept apart: ${facts.quantaReachable}`,
       `- Conflicts (a SYNC cluster joining different sets): ${conflicts.join('; ') || NONE}`,
       `- Clusters joined by SYNC dependencies or keep-together rules: ${s.syncClusters.map((cl) => `{${cl.join(', ')}}`).join(' ')}`,
@@ -170,7 +170,7 @@ export function buildCountMessages(ctx: QuantumContext & { leaderCount: number }
       `- Most quanta if UNKNOWN dependencies are SYNC: ${s.maxQuantaIfUnknownEdgesAreSync}`,
       `- Characteristics per SYNC cluster: ${s.clusterCharacteristics.map((c, i) => `{${s.syncClusters[i]!.join(', ')}}: ${list(c)}`).join('; ')}`,
       `- Components by characteristic set: ${s.componentsByCharacteristicSet.map((row) => `${list(row.characteristics)} → ${row.components.join(', ')}`).join('; ')}`,
-      `- Distinct characteristic sets: ${s.distinctComponentCharacteristicSets}`,
+      `- Distinct groups of components by characteristic set (components without characteristics are one group and need no quantum of their own): ${s.distinctComponentCharacteristicSets}`,
       `- Data stores: ${s.dataStoreCount}; stores spanning SYNC clusters: ${list(s.storesSpanningClusters)}`,
       `- Keep-apart pairs: ${s.keepApartPairs}; fewest quanta allowed: ${s.minQuanta}`,
       `- Dependencies by mode: SYNC ${s.edges.SYNC}, ASYNC ${s.edges.ASYNC}, UNKNOWN ${s.edges.UNKNOWN}`,
@@ -185,7 +185,7 @@ const SURFACES_SYSTEM = `${CONTEXT} The actors of the system and each component'
 
 Rules for \`interfaces\`:
 - List every separate user interface the system needs: a web app, a mobile app, an admin or back-office console, a public API for other systems, a command-line tool, a device. Give each its own entry; do not merge a mobile app into a web app or an admin console into the user-facing app.
-- \`basis\`: \`explicit\` only when a requirement or an actor states this interface (cite it in \`evidenceIds\`); \`inferred\` when you judge it likely from the requirements without a statement. Never mark a mobile app or admin console explicit unless a requirement says so.
+- \`basis\`: \`explicit\` only when a requirement states this interface, and then cite that requirement's id in \`evidenceIds\`; \`inferred\` when you judge it likely from the requirements without a statement. An actor who would use it, a component or a dependency is not a statement: an \`explicit\` entry that cites no requirement id is recorded as inferred. Never mark a mobile app or admin console explicit unless a requirement says so.
 - \`kind\`: web, mobile, admin, public_api, cli, device or other.
 - \`actors\`: the listed actors who use it.
 - \`purpose\`: one sentence on what it is for.
@@ -197,7 +197,7 @@ Rules for \`stores\`:
 - Describe every listed data store once.
 - \`manages\`: one or two sentences on what data it holds and why.
 - \`entities\`: the main kinds of records it holds.
-- \`ownerComponentId\`: the one component that should own it (create and change its records); \`writerIds\` and \`readerIds\`: the components that write and read it. Prefer the components listed as its users.
+- \`ownerComponentId\`: the one component that should own it (create and change its records), or \`unknown\` when the listed facts do not show which component owns it; do not guess an owner. \`writerIds\` and \`readerIds\`: the components that write and read it. Prefer the components listed as its users.
 ${COMMON_RULES}
 
 Answer with JSON only, following the given schema.`;

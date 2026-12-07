@@ -14,7 +14,7 @@ export const RULES = {
   FRONTIER_TIES_CAPPED: 'STEP11-FRONTIER-TIES-CAPPED',
   /** An LLM partition is incomplete, repeats or invents a component, breaks a hard constraint or repeats an earlier proposal: it is not scored. */
   PARTITION_DROPPED: 'STEP11-PARTITION-DROPPED',
-  /** A kept LLM partition cuts a SYNC dependency or mixes the characteristic sets of separate SYNC clusters: scored, ranked after every acceptable one. */
+  /** A kept LLM partition cuts a SYNC dependency or mixes the characteristic sets of SYNC clusters that no dependency inside the quantum joins: scored, ranked after every acceptable one. */
   PARTITION_UNACCEPTABLE: 'STEP11-PARTITION-UNACCEPTABLE',
   /** An LLM partition cites an id that is not in the input: that id is dropped, the partition is kept. */
   PARTITION_EVIDENCE_DROPPED: 'STEP11-PARTITION-EVIDENCE-DROPPED',
@@ -42,8 +42,10 @@ export const RULES = {
   SURFACE_DROPPED: 'STEP11-SURFACE-DROPPED',
   /** A surface cites a component, actor or id that is not in the input: that reference is dropped, the record is kept. */
   SURFACE_REFERENCE_DROPPED: 'STEP11-SURFACE-REFERENCE-DROPPED',
-  /** An interface marked explicit cites no requirement or actor: it is kept as inferred. */
+  /** An interface marked explicit cites no requirement id: it is kept as inferred. */
   SURFACE_INFERRED: 'STEP11-SURFACE-INFERRED',
+  /** An interface's kind, basis or call mode is outside its list: the value becomes unknown, the record is kept. */
+  SURFACE_UNKNOWN_VALUE: 'STEP11-SURFACE-UNKNOWN-VALUE',
   /** A store is described with an owner, writer or reader outside its members, or not described at all. */
   SURFACE_STORE_CHECK: 'STEP11-SURFACE-STORE-CHECK',
   /** The problem changed after the selection was confirmed. */

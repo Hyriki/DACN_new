@@ -7,13 +7,14 @@ import type { Finding } from '../../contracts/finding.js';
 import { toProviderSchema } from '../../llm/schema.js';
 import type { StructuredCall, StructuredResult } from '../../llm/structured.js';
 import type { Analysis, Preferences, QuantumContext, QuantumProblem, Ranking } from './contract.js';
-import { buildCountSchema, buildPartitionSchema, buildSurfacesSchema, DEFAULT_PREFERENCES, evidenceIds, quantumLabels, SLIDE_RULES } from './contract.js';
-import { acceptability, candidateId, canonicalGroups, costDrivers, Fnv64, hardConstraints, isFeasible, rankPrefix, scoreBounds, vectorOf } from './costs.js';
+import { buildCountSchema, buildPartitionSchema, buildSurfacesSchema, DEFAULT_PREFERENCES, evidenceIds, quantumLabels, SLIDE_RULES, SurfaceBasis } from './contract.js';
+import { acceptability, candidateId, canonicalGroups, costDrivers, Fnv64, groupKey, hardConstraints, isFeasible, rankPrefix, scoreBounds, syncClusters, vectorOf } from './costs.js';
 import { Engine } from './engine.js';
-import { signals } from './count.js';
+import { enumerateUnits } from './enumerate.js';
+import { reconcile, signals } from './count.js';
 import { normalizeCountAnswer, normalizePartitionCandidate, normalizeProblem, quantumNumber } from './normalize.js';
 import { type Json, fixture, studioProfiles, toPrefs, toProblem, toSignals } from './parity-fixtures.js';
-import { buildCountMessages, buildPartitionMessages, FOCI } from './prompt.js';
+import { buildCountMessages, buildPartitionMessages, buildSurfacesMessages, FOCI } from './prompt.js';
 import { RULES } from './rules.js';
 import { acceptableAnchors, analyze, bestByCount, closure, combine, conflictWitnesses, optimalOptions, partitionIssues, tiedWithLeader, topOptions } from './solver.js';
 import { proposeCounts, proposePartitions, proposeSurfaces } from './step.js';
@@ -433,6 +434,7 @@ describe('LLM schemas', () => {
   const schemas = {
     partition: buildPartitionSchema(['A', 'B', 'C', 'D'], quantumLabels(4), ids),
     count: buildCountSchema(4, ids),
+    surfaces: buildSurfacesSchema(['A', 'B', 'C', 'D'], ['S1'], ['Customer'], ids),
   };
 
   it.each(Object.entries(schemas))('%s: inside the provider subset, no bound, no union, no nested array', (_name, schema) => {
@@ -689,8 +691,9 @@ describe('proposeCounts', () => {
     ] }]);
     const { record, findings } = await proposeCounts(ctx, { artefactDir: llmDir }, fake.deps);
     expect(record!.proposals.map((p) => [p.llmCount, p.criteria.map((c) => [c.ruleId, c.evidenceIds])])).toEqual([[2, [['S73-SHARED-DB', ['S1']]]]]);
-    // k=2 is below the 3 characteristic sets (Security, Performance efficiency, none), and the answer has no characteristic analysis.
-    expect(findings.map((f) => f.ruleId)).toEqual([RULES.COUNT_PROPOSAL_DROPPED, RULES.COUNT_PROPOSAL_DROPPED, RULES.COUNT_CRITERION_DROPPED, RULES.COUNT_EVIDENCE_DROPPED, RULES.COUNT_RAISED, RULES.COUNT_RAISED]);
+    // k=2 covers the 2 characteristic sets (Security, Performance efficiency; Audit has none and adds no set); the one raise
+    // is that the answer has no characteristic analysis.
+    expect(findings.map((f) => f.ruleId)).toEqual([RULES.COUNT_PROPOSAL_DROPPED, RULES.COUNT_PROPOSAL_DROPPED, RULES.COUNT_CRITERION_DROPPED, RULES.COUNT_EVIDENCE_DROPPED, RULES.COUNT_RAISED]);
   });
 
   it('a failed call gives a null record and the call findings, without throwing', async () => {
@@ -761,6 +764,7 @@ describe('proposeSurfaces', () => {
     expect(record!.stores[0]!.issues).toEqual(['Owner C does not use this store in the model.', 'D do not use this store in the model.']);
     expect(findings.map((f) => [f.ruleId, f.path])).toEqual([
       [RULES.SURFACE_REFERENCE_DROPPED, '/surfaces/interfaces/0'],
+      [RULES.SURFACE_UNKNOWN_VALUE, '/surfaces/interfaces/0/calls'],
       [RULES.SURFACE_DROPPED, '/surfaces/interfaces/1'],
       [RULES.SURFACE_INFERRED, '/surfaces/interfaces/2'],
       [RULES.SURFACE_DROPPED, '/surfaces/interfaces/3'],
@@ -768,6 +772,79 @@ describe('proposeSurfaces', () => {
       [RULES.SURFACE_DROPPED, '/surfaces/stores/1'],
       [RULES.SURFACE_DROPPED, '/surfaces/stores/2'],
     ]);
+  });
+
+  it('explicit stands only when the evidence cites a requirement id; an actor, a dependency, a component or a store is no proof', async () => {
+    const fake = fakeLlm([{
+      interfaces: [
+        ui({ name: 'Mobile app', kind: 'mobile', actors: ['Customer'], evidenceIds: ['E3'] }),
+        ui({ name: 'Admin console', kind: 'admin', actors: ['Accountant'], evidenceIds: ['A', 'S1'] }),
+        ui({ name: 'Shop web app', actors: [], evidenceIds: ['E1', ' r1 '] }),
+      ],
+      stores: [store()],
+    }]);
+    const { record, findings } = await proposeSurfaces(ctx, { artefactDir: llmDir }, fake.deps);
+    expect(record!.interfaces.map((i) => [i.name, i.basis, i.evidenceIds])).toEqual([
+      ['Mobile app', 'inferred', ['E3']], ['Admin console', 'inferred', ['A', 'S1']], ['Shop web app', 'explicit', ['E1', 'R1']],
+    ]);
+    expect(findings.map((f) => [f.ruleId, f.severity, f.path, f.recordId])).toEqual([
+      [RULES.SURFACE_INFERRED, 'info', '/surfaces/interfaces/0', 'UI-1'],
+      [RULES.SURFACE_INFERRED, 'info', '/surfaces/interfaces/1', 'UI-2'],
+    ]);
+    expect(fake.calls[0]!.messages[0]!.content).toContain('`explicit` only when a requirement states this interface');
+    // A requirement whose id is also a dependency, component or store id is ambiguous evidence: no proof either.
+    const clash = { ...ctx, requirements: [...ctx.requirements, { id: 'E3', kind: 'FR' as const, text: 'Có ứng dụng di động.', componentIds: [] }] };
+    const again = await proposeSurfaces(clash, { artefactDir: llmDir }, fakeLlm([{ interfaces: [ui({ evidenceIds: ['E3'] }), ui({ name: 'Other', evidenceIds: ['E3', 'R2'] })], stores: [store()] }]).deps);
+    expect(again.record!.interfaces.map((i) => i.basis)).toEqual(['inferred', 'explicit']);
+  });
+
+  it('separable is true with calls of known mode and none SYNC, false with a SYNC call, null when nothing is known', async () => {
+    const calls = (...modes: [string, string][]) => modes.map(([componentId, mode]) => ({ componentId, mode }));
+    const fake = fakeLlm([{
+      interfaces: [
+        ui({ name: 'async only', calls: calls(['C', 'ASYNC'], ['D', 'async']) }),
+        ui({ name: 'sync and odd', calls: calls(['A', 'SYNC'], ['C', 'later']) }),
+        ui({ name: 'async and odd', calls: calls(['C', 'ASYNC'], ['B', 'later']) }),
+        ui({ name: 'no call', calls: [] }),
+        ui({ name: 'calls dropped', calls: calls(['Z', 'SYNC']) }),
+      ],
+      stores: [store()],
+    }]);
+    const { record } = await proposeSurfaces(ctx, { artefactDir: llmDir }, fake.deps);
+    expect(record!.interfaces.map((i) => [i.name, i.syncCalls, i.separable])).toEqual([
+      ['async only', 0, true], ['sync and odd', 1, false], ['async and odd', 0, null], ['no call', 0, null], ['calls dropped', 0, null],
+    ]);
+  });
+
+  it('an odd basis, kind or call mode becomes unknown with a warning; the record is kept', async () => {
+    const fake = fakeLlm([{
+      interfaces: [
+        ui({ name: 'Kiosk', kind: 'hologram', basis: 'probably', calls: [{ componentId: 'A', mode: 'later' }, { componentId: 'B' }] }),
+        ui({ name: 'Portal', kind: ' Web-App ', basis: ' Explicit ', calls: [{ componentId: 'A', mode: ' sync ' }] }),
+      ],
+      stores: [store()],
+    }]);
+    const { record, findings } = await proposeSurfaces(ctx, { artefactDir: llmDir }, fake.deps);
+    expect(record!.interfaces.map((i) => [i.name, i.kind, i.basis, i.calls.map((c) => c.mode)])).toEqual([
+      ['Kiosk', 'unknown', 'unknown', ['UNKNOWN', 'UNKNOWN']], ['Portal', 'web', 'explicit', ['SYNC']],
+    ]);
+    expect(findings.map((f) => [f.ruleId, f.severity, f.path, f.recordId])).toEqual([
+      [RULES.SURFACE_UNKNOWN_VALUE, 'warning', '/surfaces/interfaces/0/kind', 'UI-1'],
+      [RULES.SURFACE_UNKNOWN_VALUE, 'warning', '/surfaces/interfaces/0/basis', 'UI-1'],
+      [RULES.SURFACE_UNKNOWN_VALUE, 'warning', '/surfaces/interfaces/0/calls', 'UI-1'],
+    ]);
+    expect(SurfaceBasis.options).toContain('unknown');
+  });
+
+  it('a store owner answered as unknown is no owner and no finding; an owner outside the input is a dropped reference', async () => {
+    const honest = await proposeSurfaces(ctx, { artefactDir: llmDir }, fakeLlm([{ interfaces: [], stores: [store({ ownerComponentId: ' Unknown ' })] }]).deps);
+    expect(honest.record!.stores.map((s) => [s.storeId, s.ownerComponentId, s.writerIds, s.issues])).toEqual([['S1', null, ['A'], []]]);
+    expect(honest.findings).toEqual([]);
+    const invented = await proposeSurfaces(ctx, { artefactDir: llmDir }, fakeLlm([{ interfaces: [], stores: [store({ ownerComponentId: 'Z9' })] }]).deps);
+    expect(invented.record!.stores[0]!.ownerComponentId).toBeNull();
+    expect(invented.findings.map((f) => [f.ruleId, f.path])).toEqual([[RULES.SURFACE_REFERENCE_DROPPED, '/surfaces/stores/0']]);
+    const system = buildSurfacesMessages(ctx)[0]!.content;
+    expect(system).toContain('`unknown` when the listed facts do not show which component owns it');
   });
 
   it('names stores the answer leaves out; a failed call gives a null record', async () => {
@@ -783,8 +860,13 @@ describe('proposeSurfaces', () => {
     const schema = toProviderSchema(buildSurfacesSchema(['A', 'B'], ['S1'], ['Customer'], ['A', 'R1'])) as Json;
     const item = schema.properties.interfaces.items.properties;
     expect(item.kind.enum).not.toContain('unknown');
+    expect(item.basis.enum).toEqual(['explicit', 'inferred']);
     expect(item.calls.items.properties.componentId.enum).toEqual(['A', 'B']);
-    expect(schema.properties.stores.items.properties.storeId.enum).toEqual(['S1']);
+    const storeItem = schema.properties.stores.items.properties;
+    expect(storeItem.storeId.enum).toEqual(['S1']);
+    expect(storeItem.ownerComponentId).toEqual({ type: 'string', enum: ['A', 'B', 'unknown'] });
+    expect(storeItem.writerIds.items.enum).toEqual(['A', 'B']);
+    expect(storeItem.readerIds.items.enum).toEqual(['A', 'B']);
   });
 });
 
@@ -821,8 +903,10 @@ describe('acceptability, tax and the revised Pareto', () => {
     expect(a.violations.map((v) => v.kind)).toEqual(['UNKNOWN_CUT', 'FORCED_MIX']);
   });
 
-  it('anchors: every SYNC cluster alone, and one quantum per characteristic set', () => {
-    expect(acceptableAnchors(problem)).toEqual([[['A', 'B'], ['C'], ['D'], ['F']], [['A', 'B'], ['C', 'D', 'F']]]);
+  it('anchors: every SYNC cluster alone, every cautious cluster alone, and one quantum per characteristic set', () => {
+    const anchors = acceptableAnchors(problem);
+    expect(anchors).toEqual([[['A', 'B'], ['C'], ['D'], ['F']], [['A', 'B'], ['C', 'F'], ['D']], [['A', 'B'], ['C', 'D', 'F']]]);
+    expect(anchors.map((groups) => acceptability(problem, groups, prefs).acceptable)).toEqual([true, true, true]);
   });
 
   it('offers only acceptable partitions and lists the unacceptable ones the LLM or Studio offered', () => {
@@ -844,5 +928,166 @@ describe('acceptability, tax and the revised Pareto', () => {
     expect(result.acceptableCount).toBe(0);
     expect(result.top[0]!.acceptability!.acceptable).toBe(false);
     expect(result.rejected).toEqual([]);
+  });
+});
+
+describe('acceptability and the count guard agree on dependencies of UNKNOWN mode', () => {
+  const edge = (id: string, source: string, target: string, mode: 'SYNC' | 'ASYNC' | 'UNKNOWN') => ({ id, source, target, mode, weight: 1, localTransaction: false, basis: '' });
+  const prefs = DEFAULT_PREFERENCES;
+  // Two SYNC clusters with different characteristic sets, joined only by a dependency of UNKNOWN mode (a clinic-like round).
+  const problem: QuantumProblem = {
+    components: ['A', 'B', 'C', 'D'].map((id) => ({ id, name: id })),
+    edges: [edge('E1', 'A', 'B', 'SYNC'), edge('E2', 'C', 'D', 'SYNC'), edge('E3', 'B', 'C', 'UNKNOWN')],
+    stores: [], keepApart: [],
+    labels: { A: ['Security · CH1'], B: ['Security · CH1'], C: ['Performance efficiency · CH2'], D: ['Performance efficiency · CH2'] },
+  };
+
+  it('the one quantum the guard forces is acceptable; its mix is a note that names the UNKNOWN dependency as the reason', () => {
+    expect(reconcile(2, signals(problem)).guardedCount).toBe(1);
+    expect(acceptability(problem, [['A', 'B', 'C', 'D']], prefs)).toEqual({
+      acceptable: true, tax: 0, taxedScore: prefs.characteristics,
+      violations: [{ kind: 'UNKNOWN_MIX', unacceptable: false, subject: '{Security} + {Performance efficiency}', components: ['A', 'B', 'C', 'D'], quanta: [1], units: 1, tax: 0 }],
+    });
+    expect(acceptability(problem, [['A', 'B'], ['C', 'D']], prefs)).toMatchObject({ acceptable: true, tax: prefs.sync, violations: [{ kind: 'UNKNOWN_CUT' }] });
+  });
+
+  it('the candidates lead with a partition the guard allows, and it is an anchor', () => {
+    const result = optimalOptions(problem, analyze(problem, prefs, 'SYNC_FIRST'), prefs, 'SYNC_FIRST');
+    expect(result.top[0]).toMatchObject({ groups: [['A', 'B', 'C', 'D']], acceptability: { acceptable: true, tax: 0 } });
+    expect(result.rejected.map((o) => o.groups)).not.toContainEqual([['A', 'B', 'C', 'D']]);
+    expect(acceptableAnchors(problem)).toContainEqual([['A', 'B', 'C', 'D']]);
+  });
+
+  it('a mix stays avoidable when no dependency of UNKNOWN mode kept inside the quantum joins the two sets', () => {
+    // A (Security) – B (none) – C (Performance), both UNKNOWN: with B elsewhere nothing holds A and C together.
+    const chain: QuantumProblem = {
+      components: ['A', 'B', 'C'].map((id) => ({ id, name: id })), stores: [], keepApart: [],
+      edges: [edge('E1', 'A', 'B', 'UNKNOWN'), edge('E2', 'B', 'C', 'UNKNOWN')],
+      labels: { A: ['Security · CH1'], C: ['Performance efficiency · CH2'] },
+    };
+    const kinds = (groups: string[][]) => acceptability(chain, groups, prefs).violations.map((v) => `${v.kind}${v.unacceptable ? '!' : ''}`);
+    expect(kinds([['A', 'C'], ['B']])).toEqual(['UNKNOWN_CUT', 'UNKNOWN_CUT', 'AVOIDABLE_MIX!']);
+    expect(kinds([['A', 'B', 'C']])).toEqual(['UNKNOWN_MIX']);
+    expect(acceptableAnchors(chain).every((groups) => acceptability(chain, groups, prefs).acceptable)).toBe(true);
+  });
+});
+
+describe('the revised ranking: leader ties, kept LLM partitions and what it is proven over', () => {
+  const edge = (id: string, source: string, target: string, mode: 'SYNC' | 'ASYNC' | 'UNKNOWN') => ({ id, source, target, mode, weight: 1, localTransaction: false, basis: '' });
+  const prefs = DEFAULT_PREFERENCES;
+  const note = { title: 't', rationale: 'r', tradeoff: 'x' };
+  // A–B SYNC (Security); C (Performance) ASYNC from B; D (Performance) ASYNC from C; F (none) UNKNOWN to C.
+  const problem: QuantumProblem = {
+    components: ['A', 'B', 'C', 'D', 'F'].map((id) => ({ id, name: id })),
+    edges: [edge('E1', 'A', 'B', 'SYNC'), edge('E2', 'B', 'C', 'ASYNC'), edge('E3', 'C', 'D', 'ASYNC'), edge('E4', 'F', 'C', 'UNKNOWN')],
+    stores: [], keepApart: [],
+    labels: { A: ['Security · CH1'], B: ['Security · CH1'], C: ['Performance efficiency · CH2'], D: ['Performance efficiency · CH2'] },
+  };
+  const revised = (p: QuantumProblem, proposals: { id: string; groups: string[][] }[] = [], options = {}) => {
+    const combined = combine(p, prefs, 'SYNC_FIRST', analyze(p, prefs, 'SYNC_FIRST', options), proposals.map((x) => ({ ...x, ...note })));
+    return { combined, result: optimalOptions(p, combined.analysis, prefs, 'SYNC_FIRST', {}, combined.origins) };
+  };
+
+  it('counts the ties of the leader it shows, on the five axes and the tax (not of Studio\'s leader)', () => {
+    const { combined, result } = revised(problem);
+    // Studio: four frontier partitions share the leader's vector; three of them cut the UNKNOWN dependency E4.
+    expect(tiedWithLeader(combined.analysis)).toBe(4);
+    expect(canonicalGroups(result.top[0]!.groups)).toEqual([['A', 'B'], ['C', 'F'], ['D']]);
+    expect(result.tiedWithLeader).toBe(1);
+    const free: QuantumProblem = { components: [{ id: 'A', name: 'A' }, { id: 'B', name: 'B' }], edges: [], stores: [], keepApart: [], labels: {} };
+    expect(revised(free).result.tiedWithLeader).toBe(2);
+    const none = { ...free, keepApart: [{ left: 'A', right: 'B', basis: '' }], stores: [{ id: 'S1', name: 's', members: ['A', 'B'], policy: 'KEEP_SHARED' as const, weight: 1, basis: '' }] };
+    expect(revised(none).result).toMatchObject({ top: [], tiedWithLeader: 0 });
+  });
+
+  it('keeps an acceptable LLM partition in the list with its true rank, beyond the five rows', () => {
+    const { result } = revised(problem, [{ id: 'LLM-01', groups: [['A', 'B'], ['C', 'D'], ['F']] }]);
+    expect(result.top.map((o) => o.rank)).toEqual([1, 2, 3, 4, 5, 7]);
+    expect(result.top.at(-1)).toMatchObject({ origin: 'BOTH', pareto: false, groups: [['A', 'B'], ['C', 'D'], ['F']], acceptability: { acceptable: true, tax: prefs.sync } });
+    expect(result.top.slice(0, 5).every((o) => o.origin === 'SOLVER')).toBe(true);
+  });
+
+  it('lists every unacceptable LLM partition first among the rejected; the limit of three is for solver-only rows', () => {
+    // Three components with three different characteristic sets and a splittable store on each pair:
+    // every merge saves a data split and mixes two sets, so Studio's frontier holds four unacceptable partitions.
+    const store = (id: string, members: string[]) => ({ id, name: id, members, policy: 'SPLITTABLE' as const, weight: 1, basis: '' });
+    const mixed: QuantumProblem = {
+      components: ['A', 'B', 'C'].map((id) => ({ id, name: id })), edges: [], keepApart: [],
+      stores: [store('S1', ['A', 'B']), store('S2', ['B', 'C']), store('S3', ['A', 'C'])],
+      labels: { A: ['Security · CH1'], B: ['Performance efficiency · CH2'], C: ['Reliability · CH3'] },
+    };
+    const solverOnly = revised(mixed).result;
+    expect(solverOnly.rejected.map((o) => o.groups)).toEqual([[['A', 'B', 'C']], [['A', 'B'], ['C']], [['A', 'C'], ['B']]]);
+    const { result } = revised(mixed, [{ id: 'LLM-01', groups: [['A'], ['B', 'C']] }, { id: 'LLM-02', groups: [['A', 'B', 'C']] }]);
+    expect(result.rejected.map((o) => [o.origin, o.groups])).toEqual([
+      ['BOTH', [['A'], ['B', 'C']]], ['BOTH', [['A', 'B', 'C']]], ['SOLVER', [['A', 'B'], ['C']]], ['SOLVER', [['A', 'C'], ['B']]],
+    ]);
+    expect(result.rejected.every((o) => o.acceptability!.acceptable === false && o.acceptability!.violations.some((v) => v.kind === 'AVOIDABLE_MIX'))).toBe(true);
+    expect(result.top.map((o) => o.groups)).toEqual([[['A'], ['B'], ['C']]]);
+  });
+
+  it('when nothing is acceptable every LLM partition is still listed', () => {
+    const apart = { ...problem, keepApart: [{ left: 'A', right: 'B', basis: 'audit' }] };
+    const { result } = revised(apart, [{ id: 'LLM-01', groups: [['A'], ['B'], ['C'], ['D'], ['F']] }]);
+    expect(result.acceptableCount).toBe(0);
+    expect(result.top.filter((o) => o.origin !== 'SOLVER').map((o) => o.groups)).toEqual([[['A'], ['B'], ['C'], ['D'], ['F']]]);
+  });
+
+  // Ten components, ten must-link blocks, four SYNC clusters: W1–W3–W4–W5 and W2–W6–W7–W8 (SYNC chains, W1 and W2 kept
+  // apart), U (Security) and V (Performance) joined by a dependency of UNKNOWN mode. Cutting U–V costs nothing on the
+  // five axes and removes a mix, so every partition that keeps U and V together is dominated and the block enumeration
+  // drops it; with the tax it is the cheapest acceptable one.
+  const ids = ['U', 'V', 'W1', 'W2', 'W3', 'W4', 'W5', 'W6', 'W7', 'W8'];
+  const big: QuantumProblem = {
+    components: ids.map((id) => ({ id, name: id })),
+    edges: [
+      edge('E1', 'W1', 'W3', 'SYNC'), edge('E2', 'W3', 'W4', 'SYNC'), edge('E3', 'W4', 'W5', 'SYNC'),
+      edge('E4', 'W2', 'W6', 'SYNC'), edge('E5', 'W6', 'W7', 'SYNC'), edge('E6', 'W7', 'W8', 'SYNC'), edge('E7', 'U', 'V', 'UNKNOWN'),
+    ],
+    stores: [], keepApart: [{ left: 'W1', right: 'W2', basis: 'regulation' }],
+    labels: { U: ['Security · CH1'], V: ['Performance efficiency · CH2'] },
+  };
+
+  it('above 8 components it ranks every acceptable partition when the SYNC clusters are few enough to enumerate', () => {
+    const analysis = analyze(big, prefs, 'SYNC_FIRST');
+    expect(analysis.search.backend).toBe('EXHAUSTIVE_BLOCKS');
+    expect(analysis.feasible.length).toBeLessThan(analysis.feasibleCount!);
+    // The pool of the five axes has no partition that keeps U and V together with the two chains.
+    expect(analysis.feasible.some((c) => c.k === 2 && c.groups.some((g) => g.includes('U') && g.includes('V')))).toBe(false);
+    const result = optimalOptions(big, analysis, prefs, 'SYNC_FIRST');
+    expect(result.scope).toBe('ALL');
+    expect(result.top[0]).toMatchObject({ pareto: true, acceptability: { acceptable: true, tax: 0, taxedScore: prefs.characteristics } });
+    expect(result.top[0]!.groups).toHaveLength(2);
+    expect(result.top[0]!.groups.some((g) => g.includes('U') && g.includes('V'))).toBe(true);
+    // 3 acceptable partitions keep U with V, 7 cut E7; the other candidates cut a SYNC chain.
+    expect(result.acceptableCount).toBe(10);
+    expect(result.candidateCount).toBe(analysis.feasibleCount);
+    // Studio's own ranking is untouched.
+    expect(analysis.ranked[0]!.groups.some((g) => g.includes('U') && g.includes('V'))).toBe(false);
+  });
+
+  it('every acceptable partition is a partition of the SYNC clusters (what ALL rests on above 8 components)', () => {
+    const store = { id: 'S1', name: 's', members: ['D', 'F'], policy: 'KEEP_SHARED' as const, weight: 1, basis: '' };
+    for (const p of [problem, { ...problem, stores: [store], keepApart: [{ left: 'B', right: 'C', basis: '' }] }]) {
+      const keys = (list: { groups: string[][] }[]) => list.filter((c) => acceptability(p, c.groups, prefs).acceptable).map((c) => groupKey(c.groups)).sort();
+      const rules = hardConstraints(p);
+      const overClusters = enumerateUnits(p, syncClusters(p), [['B', 'C']], prefs).filter((c) => isFeasible(rules, c.groups));
+      expect(keys(overClusters)).toEqual(keys(analyze(p, prefs, 'SYNC_FIRST').feasible));
+      expect(keys(overClusters).length).toBeGreaterThan(0);
+    }
+  });
+
+  it('says so when it ranks only the pool the search kept (FOUND_POOL), and ALL when every partition is in it', () => {
+    expect(revised(problem).result.scope).toBe('ALL');
+    // Ten unrelated components: ten SYNC clusters, too many to enumerate again, and the pool is not every partition.
+    const loose: QuantumProblem = { components: ids.map((id) => ({ id, name: id })), edges: [edge('E1', 'U', 'V', 'UNKNOWN')], stores: [], keepApart: [], labels: big.labels };
+    const analysis = analyze(loose, prefs, 'SYNC_FIRST');
+    expect(analysis.search.backend).toBe('EXHAUSTIVE_BLOCKS');
+    const result = optimalOptions(loose, analysis, prefs, 'SYNC_FIRST');
+    expect(result.scope).toBe('FOUND_POOL');
+    expect(result.candidateCount).toBeLessThan(analysis.feasibleCount!);
+    const bounded = optimalOptions(big, analyze(big, prefs, 'SYNC_FIRST', { exactBlockLimit: 8, budget: { nodes: 20_000, ms: 1_000 } }), prefs, 'SYNC_FIRST');
+    expect(bounded.scope).toBe('ALL');
+    expect(bounded.top[0]).toMatchObject({ acceptability: { tax: 0, taxedScore: prefs.characteristics } });
   });
 });

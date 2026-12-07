@@ -236,8 +236,8 @@ export function characteristicsOf(problem: QuantumProblem): Map<string, string[]
   return new Map(problem.components.map((c) => [c.id, [...new Set((problem.labels[c.id] ?? []).map((l) => l.split(' · ')[0]!))].sort(cmp)]));
 }
 
-/** SYNC clusters: components joined by SYNC edges, local transactions or KEEP_SHARED stores; members and groups in input order. */
-export function syncClusters(problem: QuantumProblem): string[][] {
+/** Components joined by dependencies of the given modes, local transactions or KEEP_SHARED stores; members and groups in input order. */
+function coupled(problem: QuantumProblem, modes: readonly string[]): string[][] {
   const parent = new Map(problem.components.map((c) => [c.id, c.id]));
   const root = (x: string): string => {
     while (parent.get(x) !== x) {
@@ -247,7 +247,7 @@ export function syncClusters(problem: QuantumProblem): string[][] {
     return x;
   };
   const join = (a: string, b: string) => { if (parent.has(a) && parent.has(b)) parent.set(root(b), root(a)); };
-  for (const e of problem.edges) if (e.mode === 'SYNC' || e.localTransaction) join(e.source, e.target);
+  for (const e of problem.edges) if (modes.includes(e.mode) || e.localTransaction) join(e.source, e.target);
   for (const r of hardConstraints(problem)) if (r.kind !== 'KEEP_APART') for (const c of r.components.slice(1)) join(r.components[0]!, c);
   const groups = new Map<string, string[]>();
   for (const c of problem.components) {
@@ -258,17 +258,25 @@ export function syncClusters(problem: QuantumProblem): string[][] {
   return [...groups.values()];
 }
 
-/** The characteristic sets a SYNC cluster carries (a component without characteristics adds none), as sorted keys. */
+/** SYNC clusters: components joined by SYNC edges, local transactions or KEEP_SHARED stores; members and groups in input order. */
+export const syncClusters = (problem: QuantumProblem): string[][] => coupled(problem, ['SYNC']);
+
+/** Cautious clusters: SYNC clusters further joined by dependencies of UNKNOWN mode (the count guard's second cap, ADR 0006 point 5). */
+export const cautiousClusters = (problem: QuantumProblem): string[][] => coupled(problem, ['SYNC', 'UNKNOWN']);
+
+/** The characteristic sets a cluster carries (a component without characteristics adds none), as sorted keys. */
 export function clusterSets(cluster: readonly string[], traits: ReadonlyMap<string, readonly string[]>): string[] {
   return [...new Set(cluster.map((c) => (traits.get(c) ?? []).join(', ')).filter(Boolean))].sort(cmp);
 }
 
 /**
  * Acceptability of one partition and its tax. UNACCEPTABLE: a SYNC dependency across quanta (SYNC_CUT), or one
- * quantum joining SYNC clusters whose characteristic sets differ (AVOIDABLE_MIX; keeping each SYNC cluster whole
- * and apart never cuts SYNC, so that mix is always avoidable). Each unit costs UNACCEPTABLE_TAX. Acceptable but
- * taxed: a dependency of UNKNOWN mode across quanta (UNKNOWN_CUT, weight × sync weight, as if it were SYNC).
- * Notes without tax (already in the score): FORCED_MIX, ASYNC_KEPT.
+ * quantum holding SYNC clusters with different characteristic sets that nothing inside it joins (AVOIDABLE_MIX:
+ * putting them apart cuts no SYNC and no further UNKNOWN dependency). Each unit costs UNACCEPTABLE_TAX. Acceptable
+ * but taxed: a dependency of UNKNOWN mode across quanta (UNKNOWN_CUT, weight × sync weight, as if it were SYNC).
+ * Notes without tax (already in the score): FORCED_MIX (SYNC joins the sets), UNKNOWN_MIX (the sets are joined inside
+ * the quantum only by dependencies of UNKNOWN mode: splitting them would cut one, which the count guard refuses as
+ * a basis for a split, so the mix is not avoidable until the mode is known), ASYNC_KEPT.
  */
 export function acceptability(problem: QuantumProblem, groups: readonly (readonly string[])[], prefs: Preferences, score?: number): Acceptability {
   const where = groupIndex(groups);
@@ -277,6 +285,7 @@ export function acceptability(problem: QuantumProblem, groups: readonly (readonl
   const clusterOf = new Map(clusters.flatMap((cl, i) => cl.map((c) => [c, i] as const)));
   const out: Violation[] = [];
   const add = (v: Omit<Violation, 'unacceptable'>, unacceptable: boolean) => out.push({ ...v, unacceptable });
+  const braces = (keys: Iterable<string>) => [...keys].map((k) => `{${k}}`).join(' + ');
   for (const e of problem.edges) {
     const a = where.get(e.source)!;
     const b = where.get(e.target)!;
@@ -288,19 +297,35 @@ export function acceptability(problem: QuantumProblem, groups: readonly (readonl
     }
   }
   groups.forEach((g, i) => {
+    const quantum = i + 1;
     const present = [...new Set(g.map((c) => clusterOf.get(c)!))].sort((x, y) => x - y);
-    const keyed = new Map<string, string[]>();
+    // Islands: the SYNC clusters of this quantum joined by dependencies of UNKNOWN mode kept inside it.
+    const island = new Map(present.map((ci) => [ci, ci]));
+    const root = (ci: number): number => (island.get(ci) === ci ? ci : root(island.get(ci)!));
+    for (const e of problem.edges) {
+      if (e.mode !== 'UNKNOWN' || where.get(e.source) !== quantum || where.get(e.target) !== quantum) continue;
+      const [first, second] = [root(clusterOf.get(e.source)!), root(clusterOf.get(e.target)!)].sort((x, y) => x - y) as [number, number];
+      island.set(second, first);
+    }
+    const parts = new Map<number, string[][]>();
     for (const ci of present) {
-      const inside = clusters[ci]!.filter((c) => where.get(c) === i + 1);
+      const inside = clusters[ci]!.filter((c) => where.get(c) === quantum);
       const sets = clusterSets(inside, traits);
-      if (sets.length > 1) add({ kind: 'FORCED_MIX', subject: sets.map((s) => `{${s}}`).join(' + '), components: inside, quanta: [i + 1], units: sets.length - 1, tax: 0 }, false);
-      if (!sets.length) continue;
-      const key = sets.join(' | ');
-      keyed.set(key, [...(keyed.get(key) ?? []), ...inside]);
+      if (sets.length > 1) add({ kind: 'FORCED_MIX', subject: braces(sets), components: inside, quanta: [quantum], units: sets.length - 1, tax: 0 }, false);
+      parts.set(root(ci), [...(parts.get(root(ci)) ?? []), inside]);
+    }
+    const keyed = new Map<string, string[]>();
+    for (const inside of parts.values()) {
+      const members = inside.flat();
+      const key = clusterSets(members, traits).join(' | ');
+      if (!key) continue;
+      const own = new Set(inside.map((cl) => clusterSets(cl, traits).join(' | ')).filter(Boolean));
+      if (own.size > 1) add({ kind: 'UNKNOWN_MIX', subject: braces(own), components: members, quanta: [quantum], units: own.size - 1, tax: 0 }, false);
+      keyed.set(key, [...(keyed.get(key) ?? []), ...members]);
     }
     if (keyed.size > 1) {
       const units = keyed.size - 1;
-      add({ kind: 'AVOIDABLE_MIX', subject: [...keyed.keys()].map((k) => `{${k}}`).join(' + '), components: [...keyed.values()].flat(), quanta: [i + 1], units, tax: units * UNACCEPTABLE_TAX }, true);
+      add({ kind: 'AVOIDABLE_MIX', subject: braces(keyed.keys()), components: [...keyed.values()].flat(), quanta: [quantum], units, tax: units * UNACCEPTABLE_TAX }, true);
     }
   });
   const tax = out.reduce((sum, v) => sum + v.tax, 0);

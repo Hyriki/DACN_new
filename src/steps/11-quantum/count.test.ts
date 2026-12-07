@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { CountOption, CountProposal, GuardResult, Preferences, QuantumProblem } from './contract.js';
 import { DEFAULT_PREFERENCES } from './contract.js';
-import { characteristicFacts, countChecks, reconcile, signals, threeOptions, validateCountProposals } from './count.js';
+import { acceptability } from './costs.js';
+import { characteristicFacts, countChecks, preferredOption, reconcile, signals, threeOptions, validateCountProposals } from './count.js';
 import { normalizeCountAnswer } from './normalize.js';
 import { confirmSelection, guardFindings, problemDigest, recheck, recheckFindings, verifyPartition } from './guard.js';
 import { type Json, fixture, toCriteria, toPrefs, toProblem, toSignals, toVector, translate, translateAll } from './parity-fixtures.js';
+import { buildCountMessages } from './prompt.js';
 import { RULES } from './rules.js';
 
 // Parity of the quantum count with Quantum Studio (`quantum_count.py`). Studio's texts are Vietnamese;
@@ -30,10 +32,11 @@ const studioGuard = (g: Json) => ({
 const stable = ({ inputDigest: _i, checkedAt: _c, digest: _d, ...rest }: GuardResult) => rest;
 /**
  * The parity fixtures come from Studio's QUANTUM-COUNT-CH4@2, before the characteristics-first additions (@3): compare
- * proposals without `raised` and options without the "characteristic sets" source line. The @3 behaviour has its own tests.
+ * proposals without `raised` and options without the "characteristic sets" source line and without `acceptability` (the
+ * revised Pareto's verdict, not in Studio). The @3 behaviour has its own tests.
  */
 const v2 = ({ raised: _r, ...rest }: CountProposal) => rest;
-const v2Option = (o: CountOption) => ({ ...o, sources: o.sources.filter((x) => !x.includes('characteristic set')) });
+const v2Option = ({ acceptability: _a, ...o }: CountOption) => ({ ...o, sources: o.sources.filter((x) => !x.includes('characteristic set')) });
 const v2All = (ps: CountProposal[]) => ps.map(v2);
 const v2Options = (os: CountOption[]) => os.map(v2Option);
 /** Raw LLM answer (camelCase) rebuilt from the proposals Studio validated. */
@@ -173,7 +176,8 @@ describe('clinic_round_flow: count, selection and recheck (with the ADR 0006 gua
     expect(v2All(record.proposals)).toEqual([
       { ...k3, guardedCount: 1, guardReason: `${UPPER(3, 2)} ${CAUTIOUS(2, 1)}`,
         checks: [...k3!.checks, 'k=3 cuts an edge of UNKNOWN mode (2 edges of unknown mode); if they are SYNC there are only 1 clusters. Confirm the mode in step 3 before splitting further.'] },
-      k1,
+      // Intentional difference from Studio: C2 and C3 carry no characteristic, so k=1 mixes no two sets and is not questioned.
+      { ...k1, checks: k1!.checks.filter((c: string) => !c.startsWith('k=1 but')) },
     ]);
   });
 
@@ -231,6 +235,19 @@ describe('reconcile and countChecks', () => {
     expect(checks).toEqual([
       'The problem declares no data store; the S72/S73 claim about a shared or own database has no basis in the input.',
       'Criteria that need evidence from the input cite no id: S75-ASYNC-SPLIT.',
+    ]);
+  });
+
+  it('k=1 is questioned only when two sets differ: a component without characteristics is no set of its own', () => {
+    const base = { components: [{ id: 'A', name: 'A' }, { id: 'D', name: 'D' }], edges: [], stores: [], keepApart: [] };
+    const k1 = (labels: QuantumProblem['labels']) => {
+      const problem: QuantumProblem = { ...base, labels };
+      return countChecks(problem, 1, [{ ruleId: 'S19-KEEP-SIMPLE', assessment: 'simple', evidenceIds: [] }], signals(problem))
+        .filter((c) => c.startsWith('k=1 but'));
+    };
+    expect(k1({ A: ['Security · AC-1'] })).toEqual([]);
+    expect(k1({ A: ['Security · AC-1'], D: ['Reliability · AC-2'] })).toEqual([
+      'k=1 but the components have different characteristic sets (A: Security; D: Reliability); S69-DIFFERING: consider an option with more quanta.',
     ]);
   });
 
@@ -298,45 +315,169 @@ describe('characteristics first (QUANTUM-COUNT-CH4@3)', () => {
 
   it('counts the sets first, then how many SYNC lets be kept apart, and names the joining links', () => {
     expect(characteristicFacts(problem)).toEqual({
-      quantaNeeded: 4, quantaReachable: 2,
+      // D carries no characteristic: it adds no set, and E3 (D → A) does not join two different sets.
+      quantaNeeded: 3, quantaReachable: 2,
       conflicts: [{
         components: ['A', 'B', 'D'],
-        sets: [{ characteristics: ['Security'], components: ['A'] }, { characteristics: ['Performance efficiency'], components: ['B'] }, { characteristics: [], components: ['D'] }],
-        links: ['E1', 'E3'], directLinks: 2,
+        sets: [{ characteristics: ['Security'], components: ['A'] }, { characteristics: ['Performance efficiency'], components: ['B'] }],
+        links: ['E1', 'E3'], directLinks: 1,
       }],
     });
   });
 
   it('raises per count and per conflict, and compares the LLM analysis with the code', () => {
-    const { record, findings } = validateCountProposals(problem, answer({ characteristicSetsNeeded: 3, syncBlocksSplit: false, explanation: 'x', evidenceIds: ['E1', 'Z'] }));
+    // The LLM counts D's empty set as a fourth set; the code counts three.
+    const { record, findings } = validateCountProposals(problem, answer({ characteristicSetsNeeded: 4, syncBlocksSplit: false, explanation: 'x', evidenceIds: ['E1', 'Z'] }));
     const [k4, k2] = record.proposals;
     expect(k4!.raised).toEqual([
-      'The guard lowers k=4 to 2 because of SYNC, below the 4 characteristic sets: SYNC blocks the split by characteristics.',
+      'The guard lowers k=4 to 2 because of SYNC, below the 3 characteristic sets: SYNC blocks the split by characteristics.',
     ]);
-    expect(k2!.raised).toEqual(['k=2 is below the 4 characteristic sets to satisfy (S69-DIFFERING): at least one quantum must carry two sets.']);
-    expect(record.analysis).toEqual({ characteristicSetsNeeded: 3, syncBlocksSplit: false, explanation: 'x', evidenceIds: ['E1'] });
+    expect(k2!.raised).toEqual(['k=2 is below the 3 characteristic sets to satisfy (S69-DIFFERING): at least one quantum must carry two sets.']);
+    expect(record.analysis).toEqual({ characteristicSetsNeeded: 4, syncBlocksSplit: false, explanation: 'x', evidenceIds: ['E1'] });
     expect(record.raised).toHaveLength(3);
-    expect(record.raised![0]).toMatch(/^Characteristics vs SYNC: A \(Security\); B \(Performance efficiency\); D \(no characteristic\) need separate quanta .* through E1, E3/);
+    expect(record.raised![0]).toMatch(/^Characteristics vs SYNC: A \(Security\); B \(Performance efficiency\) need separate quanta .* through E1, E3/);
     expect(record.raised!.slice(1)).toEqual([
-      'The LLM counts 3 characteristic sets to satisfy; the code counts 4 (components by characteristic set).',
+      'The LLM counts 4 characteristic sets to satisfy; the code counts 3 (components by characteristic set; a component without characteristics adds none).',
       'The LLM misses a conflict: SYNC joins components with different characteristic sets.',
     ]);
     expect(findings.filter((f) => f.ruleId === RULES.COUNT_RAISED)).toHaveLength(5);
   });
 
   it('an analysis that agrees with the code raises only the conflict; none at all is raised', () => {
-    const agrees = validateCountProposals(problem, answer({ characteristicSetsNeeded: 4, syncBlocksSplit: true, explanation: 'E1 joins them', evidenceIds: ['E1'] }));
+    const agrees = validateCountProposals(problem, answer({ characteristicSetsNeeded: 3, syncBlocksSplit: true, explanation: 'E1 joins them', evidenceIds: ['E1'] }));
     expect(agrees.record.raised).toHaveLength(1);
     expect(validateCountProposals(problem, answer()).record.raised!.at(-1)).toMatch(/gave no characteristic analysis/);
   });
 
   it('options keep the characteristic count even when SYNC blocks it, marked as not passing the guard', () => {
-    const { record } = validateCountProposals(problem, answer({ characteristicSetsNeeded: 4, syncBlocksSplit: true, explanation: 'x', evidenceIds: [] }));
+    const { record } = validateCountProposals(problem, answer({ characteristicSetsNeeded: 3, syncBlocksSplit: true, explanation: 'x', evidenceIds: [] }));
     const options = threeOptions(problem, record, DEFAULT_PREFERENCES);
     const char = options.find((o) => o.sources.some((s) => s.includes('characteristic sets to satisfy')))!;
-    expect(char).toMatchObject({ k: 4, guardOk: false });
-    expect(char.sources).toContain('Code: 4 characteristic sets to satisfy (cuts SYNC/UNKNOWN, did not pass the guard)');
+    expect(char).toMatchObject({ k: 3, guardOk: false });
+    expect(char.sources).toContain('Code: 3 characteristic sets to satisfy (cuts SYNC/UNKNOWN, did not pass the guard)');
     expect(options.some((o) => o.llmRationale !== null)).toBe(true);
+  });
+
+  const edge = (id: string, source: string, target: string, mode: 'SYNC' | 'ASYNC' | 'UNKNOWN') => ({ id, source, target, mode, weight: 1, localTransaction: false, basis: '' });
+  const parts = (ids: string[]) => ids.map((id) => ({ id, name: id }));
+  const proposal = (quantumCount: number) => ({ quantumCount, rationale: 'r', criteria: [{ ruleId: 'S69-DEFINITION', assessment: 'x', evidenceIds: ['A'] }] });
+
+  it('a component without characteristics adds no set: no conflict, no raise, no blocked option (differs from Studio @3)', () => {
+    // A (Security) calls D (no characteristic) by SYNC: one set, and D is free to share A's quantum.
+    const labelled: QuantumProblem = { components: parts(['A', 'D']), edges: [edge('E1', 'A', 'D', 'SYNC')], stores: [], keepApart: [], labels: { A: ['Security · CH1'] } };
+    expect(characteristicFacts(labelled)).toEqual({ quantaNeeded: 1, quantaReachable: 1, conflicts: [] });
+    const { record, findings } = validateCountProposals(labelled, {
+      characteristicAnalysis: { characteristicSetsNeeded: 1, syncBlocksSplit: false, explanation: 'One set.', evidenceIds: ['E1'] }, proposals: [proposal(1)],
+    });
+    expect(record.raised).toEqual([]);
+    expect(record.proposals[0]!.raised).toEqual([]);
+    expect(findings.filter((f) => f.ruleId === RULES.COUNT_RAISED)).toEqual([]);
+    const sources = threeOptions(labelled, record, DEFAULT_PREFERENCES).flatMap((o) => o.sources);
+    expect(sources.filter((s) => s.includes('characteristic set'))).toEqual(['Code: 1 characteristic set to satisfy']);
+  });
+
+  it('no characteristic at all is one set; an unlabelled component between two sets still joins them', () => {
+    const bare: QuantumProblem = { components: parts(['A', 'B']), edges: [], stores: [], keepApart: [], labels: {} };
+    expect(characteristicFacts(bare)).toEqual({ quantaNeeded: 1, quantaReachable: 1, conflicts: [] });
+    expect(characteristicFacts({ ...bare, components: [] })).toEqual({ quantaNeeded: 0, quantaReachable: 0, conflicts: [] });
+    const bridge: QuantumProblem = {
+      components: parts(['A', 'D', 'B']), edges: [edge('E1', 'A', 'D', 'SYNC'), edge('E2', 'D', 'B', 'SYNC')], stores: [], keepApart: [],
+      labels: { A: ['Security · CH1'], B: ['Performance efficiency · CH2'] },
+    };
+    expect(characteristicFacts(bridge)).toEqual({
+      quantaNeeded: 2, quantaReachable: 1,
+      conflicts: [{
+        components: ['A', 'D', 'B'], links: ['E1', 'E2'], directLinks: 0,
+        sets: [{ characteristics: ['Security'], components: ['A'] }, { characteristics: ['Performance efficiency'], components: ['B'] }],
+      }],
+    });
+  });
+
+  it('the count prompt counts sets the same way: a component without characteristics adds none', () => {
+    const [system, user] = buildCountMessages({ problem, requirements: [], preferences: DEFAULT_PREFERENCES, ranking: 'SYNC_FIRST', previousRound: null, leaderCount: 2 }).map((m) => m.content);
+    expect(system).toContain('A component without characteristics adds no set and may join any quantum.');
+    expect(user).toContain('- Quanta the characteristic sets need (one per distinct set; a component without characteristics adds no set): 3');
+    expect(user).toContain('- Conflicts (a SYNC cluster joining different sets): {A: Security / B: Performance efficiency} joined by E1, E3');
+    expect(user).toContain('- Distinct groups of components by characteristic set (components without characteristics are one group and need no quantum of their own): 4');
+  });
+
+  // A ↔ B SYNC with different sets; C and D share one set and hang on ASYNC: 3 sets, 3 SYNC clusters, but only 2 sets can be kept apart.
+  const inside: QuantumProblem = {
+    components: parts(['A', 'B', 'C', 'D']), edges: [edge('E1', 'A', 'B', 'SYNC'), edge('E2', 'B', 'C', 'ASYNC'), edge('E3', 'C', 'D', 'ASYNC')], stores: [], keepApart: [],
+    labels: { A: ['Security · CH1'], B: ['Performance efficiency · CH2'], C: ['Reliability · CH3'], D: ['Reliability · CH3'] },
+  };
+
+  it('a conflict inside one SYNC cluster is not hidden by the number of clusters: the option does not claim to satisfy the sets', () => {
+    expect(characteristicFacts(inside)).toMatchObject({ quantaNeeded: 3, quantaReachable: 2 });
+    expect(signals(inside).maxQuantaWithoutCuttingSync).toBe(3);
+    const { record } = validateCountProposals(inside, { proposals: [proposal(3)] });
+    expect(record.proposals[0]!.raised).toEqual(['k=3 covers the 3 characteristic sets, but SYNC lets them be kept apart in only 2 groups; a quantum still mixes sets.']);
+    const options = threeOptions(inside, record, DEFAULT_PREFERENCES);
+    expect(options.flatMap((o) => o.sources).filter((s) => /characteristic sets? to satisfy$/.test(s))).toEqual([]);
+    const k3 = options.find((o) => o.k === 3)!;
+    // The count k=3 passes the count guard (3 SYNC clusters); what fails is the split by characteristics.
+    expect(k3).toMatchObject({ groups: [['A', 'B'], ['C'], ['D']], guardOk: true });
+    expect(k3.sources).toContain('Code: 3 characteristic sets, SYNC lets only 2 be kept apart (a quantum still mixes sets)');
+    expect(k3.tradeoff).not.toContain('Does not pass the quantum-count guard');
+  });
+
+  it('every option carries the acceptability of its partition', () => {
+    const { record } = validateCountProposals(inside, { proposals: [proposal(3), proposal(1)] });
+    const options = threeOptions(inside, record, DEFAULT_PREFERENCES);
+    expect(options.length).toBeGreaterThan(1);
+    for (const o of options) expect(o.acceptability).toEqual(acceptability(inside, o.groups, DEFAULT_PREFERENCES, o.score));
+  });
+
+  it('an option the cost ranking puts first can be unacceptable; the default prefers the first acceptable option that passes the guard', () => {
+    // A and B have different sets, no dependency, and one splittable store: keeping them together (mix, J=2) is cheaper than
+    // splitting the store (J=6), so A is the avoidable mix {A, B}. Its count k=1 passes the count guard.
+    const mixed: QuantumProblem = {
+      components: parts(['A', 'B']), edges: [], keepApart: [],
+      stores: [{ id: 'S1', name: 'Shared', members: ['A', 'B'], policy: 'SPLITTABLE', weight: 1, basis: '' }],
+      labels: { A: ['Security · CH1'], B: ['Performance efficiency · CH2'] },
+    };
+    const { record } = validateCountProposals(mixed, { proposals: [proposal(1), proposal(2)] });
+    const options = threeOptions(mixed, record, DEFAULT_PREFERENCES);
+    expect(options.map((o) => [o.option, o.groups, o.guardOk, o.acceptability!.acceptable])).toEqual([
+      ['A', [['A', 'B']], true, false],
+      ['B', [['A'], ['B']], true, true],
+    ]);
+    expect(options[0]!.acceptability!.violations.map((v) => v.kind)).toEqual(['AVOIDABLE_MIX']);
+    expect(preferredOption(options)?.option).toBe('B');
+    // Fallback (the behaviour before): option A when no option is both acceptable and guard-passing, or none carries a verdict.
+    expect(preferredOption([options[0]!])?.option).toBe('A');
+    expect(preferredOption(options.map(({ acceptability: _a, ...o }) => o))?.option).toBe('A');
+    expect(preferredOption(options.map((o) => ({ ...o, guardOk: false })))?.option).toBe('A');
+    expect(preferredOption([])).toBeUndefined();
+  });
+
+  describe('the step-6 leader (leaderGroups)', () => {
+    // No dependency and no characteristic: every partition costs 0; Studio's best k=2 partition is {A, B} {C} (lowest id).
+    const flat: QuantumProblem = { components: parts(['A', 'B', 'C']), edges: [], stores: [], keepApart: [], labels: {} };
+    const record = validateCountProposals(flat, { proposals: [] }).record;
+    const LEADER = 'Solver: step 6 leading partition';
+    const leaders = (options: CountOption[]) => options.filter((o) => o.sources.includes(LEADER)).map((o) => o.groups);
+
+    it('without leaderGroups the label goes to the best partition with leaderCount quanta, as in Studio', () => {
+      expect(leaders(threeOptions(flat, record, DEFAULT_PREFERENCES, {}, 'SYNC_FIRST', 2))).toEqual([[['A', 'B'], ['C']]]);
+    });
+
+    it('with leaderGroups the label goes to exactly that partition, even when another one is best for the same count', () => {
+      const options = threeOptions(flat, record, DEFAULT_PREFERENCES, {}, 'SYNC_FIRST', 2, { leaderGroups: [['B'], ['C', 'A']] });
+      expect(leaders(options)).toEqual([[['A', 'C'], ['B']]]);
+      expect(options.find((o) => o.sources.includes(LEADER))).toMatchObject({ k: 2, score: 0, guardOk: true, acceptability: { acceptable: true } });
+      expect(options.some((o) => JSON.stringify(o.groups) === JSON.stringify([['A', 'B'], ['C']]))).toBe(false);
+    });
+
+    it('leaderGroups equal to the best partition of its count changes nothing', () => {
+      expect(threeOptions(flat, record, DEFAULT_PREFERENCES, {}, 'SYNC_FIRST', 2, { leaderGroups: [['C'], ['B', 'A']] }))
+        .toEqual(threeOptions(flat, record, DEFAULT_PREFERENCES, {}, 'SYNC_FIRST', 2));
+    });
+
+    it('a leaderGroups that is not a partition of the components is ignored', () => {
+      expect(threeOptions(flat, record, DEFAULT_PREFERENCES, {}, 'SYNC_FIRST', 2, { leaderGroups: [['A'], ['Z']] }))
+        .toEqual(threeOptions(flat, record, DEFAULT_PREFERENCES, {}, 'SYNC_FIRST', 2));
+    });
   });
 
   it('reads a yes/no syncBlocksSplit and a string count from the provider', () => {

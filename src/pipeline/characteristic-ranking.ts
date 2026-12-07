@@ -8,7 +8,9 @@ import { list, strings } from './revision-artefacts.js';
 // acceptance criteria); text step 6's LLM wrote (goal, verification) is not, since it can invent targets.
 //
 // Order, most important first, each key breaking the previous key's ties:
-//   1. priority: the highest BA priority among the sources (must > should > could > not given)
+//   1. priority: the highest BA priority among the sources (must > should > could > not given > no source). A source
+//      is an NFR or a constraint, as in key 3: a functional requirement step 6 cites gives no priority, so a
+//      characteristic that only functional requirements mention ranks after every one that has a source
 //   2. architectural: how many of its records step 6 marked as affecting boundaries, dependencies or coordination
 //   3. sources: distinct requirements (NFR or constraint) that state it
 //   4. measurable: sources whose text or acceptance criteria carry a number
@@ -17,6 +19,8 @@ import { list, strings } from './revision-artefacts.js';
 // secondary, the rest are beyond the short list; one that affects no structure is implicit, whatever its rank.
 
 const PRIORITY = { must: 3, should: 2, could: 1 } as const;
+/** Priority key of a characteristic no NFR or constraint states: below a source whose priority is not given (0). */
+const NO_SOURCE = -1;
 const DRIVING = 3;
 const SECONDARY = 2;
 
@@ -44,7 +48,7 @@ export function rankCharacteristics(input: SystemInput, records: CharacteristicR
   const rows = [...groups].map(([quality, items]) => {
     const cited = [...new Set(items.flatMap((item) => item.sourceRequirementIds))].filter((id) => sources.has(id));
     const quality_sources = cited.filter((id) => sources.get(id)!.kind !== 'FR');
-    const best = Math.max(0, ...cited.map((id) => PRIORITY[sources.get(id)!.priority ?? 'x' as never] ?? 0));
+    const best = Math.max(0, ...quality_sources.map((id) => PRIORITY[sources.get(id)!.priority ?? 'x' as never] ?? 0));
     const flags: string[] = [];
     if (!quality_sources.length) flags.push('No NFR or constraint states it; only functional requirements.');
     if (quality === 'other' || quality === 'unknown') flags.push('Step 6 could not name the quality.');
@@ -58,7 +62,7 @@ export function rankCharacteristics(input: SystemInput, records: CharacteristicR
       names: items.map((item) => item.name), flags,
     };
   });
-  const key = (row: typeof rows[number]) => [PRIORITY[row.priority ?? 'x' as never] ?? 0, row.architectural, row.sources.length, row.measurable.length, row.components.length];
+  const key = (row: typeof rows[number]) => [row.sources.length ? PRIORITY[row.priority ?? 'x' as never] ?? 0 : NO_SOURCE, row.architectural, row.sources.length, row.measurable.length, row.components.length];
   const compare = (a: typeof rows[number], b: typeof rows[number]) => {
     const [ka, kb] = [key(a), key(b)];
     for (let i = 0; i < ka.length; i += 1) if (ka[i] !== kb[i]) return kb[i]! - ka[i]!;
