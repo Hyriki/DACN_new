@@ -37,6 +37,8 @@ formula), `step.ts`, `rules.ts`, `contract.ts`. Profile from a run: `src/pipelin
   `style_pair_affinity.csv` (A), never hand-edited; `compatibility_v3_vs_v4.csv` (diff); `observed_combinations.csv`
   and `observed_systems.csv` (16 coded public systems, with source URLs).
 - `05_validation/observed_drivers.csv`: quality drivers of the 16 systems, with a quote each.
+- `05_validation/observed_l2_scope.csv`: parent, child unit, scored and unscored qualities, evidence and
+  source URLs for the seven L2 observations. Blank child drivers request the explicit system-driver proxy.
 - `parity/` (Python engine oracle, `style_compatibility_v3.csv`) and `worked-example/` (gold of report §5).
 - `parameters.csv` (values) and `expert_parameters.csv` (who sets each parameter, basis, how to calibrate).
   E22 identifies bridging connectors. E24 identifies combination parameters.
@@ -55,6 +57,7 @@ files (CSVs and the Kurniawan 2026 PDF); Abd-Allah's thesis PDF is on the author
 | `pnpm eval:combo [knowledge dir]` | Sensitivity of combination plans to α, ρ, π |
 | `pnpm eval:combo-validate knowledge/style-selection` | Exact hit@k for 16 systems, plus per-candidate L2 scores and driver differences for all seven labelled children |
 | `pnpm tsx eval/combo-case-review.ts` | Rerank after changing one C/A cell at a time and rerun the NYT query under its documented nested parent |
+| `pnpm tsx eval/combo-l2-scope.ts knowledge/style-selection` | Compare the original seven labels using baseline, reviewed parent only, child drivers only and both |
 | `pnpm tsx eval/style-m-sweep.ts` | Sensitivity to m_book, α, non-book m on the worked example |
 | `pnpm eval:style` | Parity of the TS port with the Python engine (60 profiles) |
 | `pnpm vitest run src/steps/12-style eval` | Tests of this stage (161 pass; 7 PlantUML render tests in `8-render` fail in environments without the jar, unrelated) |
@@ -89,6 +92,15 @@ files (CSVs and the Kurniawan 2026 PDF); Abd-Allah's thesis PDF is on the author
   cases have the observed style as a member of a top-three set (Monzo, LinkedIn and Supabase), and only
   Monzo matches the entire set. The [evaluation](../style-selection-formulas.md#conditional-l2-error-analysis)
   gives the candidate order, cutoff margin, driver contributions and source interpretation for each system.
+- **L2 parent and driver review.** All seven systems have a reviewed parent and six have scorable child
+  drivers. The paired comparison gives **1/7 baseline, 2/7 parent only, 1/7 drivers only and 2/7 with both**.
+  NYT and Supabase are the two reviewed hits. NYT retains the system-driver proxy. Monzo loses its baseline
+  hit. On the six cases with child drivers both runs score 1/6. The four historical ED → pipeline labels
+  cover four distributed dataflows. NYT and Snuba also document steps inside a named processing unit.
+  LinkedIn and the surveyed Keystone version leave more of the inner decomposition implicit. Keystone's
+  fifth-ranked pipeline ties the leaders on inherited fault tolerance. Snuba remains fifteenth despite
+  explicit evidence of an ingestion pipeline. C(ED, pipeline) is 1 in both cases.
+  [Comparison and source-by-source assessment](../style-selection-formulas.md#l2-parent-and-driver-review)
 - **m sweep**: see §1 row 3 and formulas §13.3.
 - **Limits**: one coder per data set, all AI sessions of this project, coded from fetched web fragments; 16 systems
   picked for public documentation, not sampled. These are in-project checks, not outside reviews.
@@ -101,8 +113,9 @@ files (CSVs and the Kurniawan 2026 PDF); Abd-Allah's thesis PDF is on the author
 3. **Three compatibility grades reviewed on 7 December.** The [source review](#source-review-of-three-compatibility-cells)
    records the rule, observed scope and effect of changing each cell. The remaining work is to code release
    boundaries, control ownership and partition axes independently, and check the full Gacek (1998) thesis.
-   For L2, record each child's actual parent and its own quality drivers where the source identifies them.
-   Keep the full-parent baseline available when comparing a revised corpus.
+   The L2 scope records and paired rerun are complete. An independent coder should check the operator
+   boundaries of the surveyed LinkedIn standardizer and Keystone router, and whether the NYT Denormalizer
+   has a scorable requirement of its own. Record service version and driver evidence before viewing ranks.
 4. **Leakage**: PC20–PC27 describe systems in `observed_systems.csv`; always drop them when validating (the scripts
    do). Mimir and Loki are one vendor family, not independent evidence.
 5. **Deferred LLM-judge for compatibility**: Kimi K3 and Qwen grade each cell blind (no table shown), weighted kappa
