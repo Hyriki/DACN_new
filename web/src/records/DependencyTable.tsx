@@ -49,8 +49,8 @@ export function DependencyTable({ relationships, names, limit = 12 }: Dependency
             <span role="cell"><Reqs ids={r.sourceRequirementIds} max={3} requirement={requirement} /></span>
           </div>
         ))}
-        {more}
       </div>
+      {more}
     </div>
   );
 }

@@ -62,8 +62,8 @@ export function InputPreview({ input, origin }: InputPreviewProps) {
               <span role="cell" className="text-right font-mono text-meta">{r.acceptance_criteria.length}</span>
             </div>
           ))}
-          {more}
         </div>
+        {more}
       </div>
 
       <Cells className="mt-auto !border-x-0 !border-b-0" items={[

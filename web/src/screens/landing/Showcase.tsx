@@ -20,7 +20,7 @@ export function Showcase() {
         </Reveal>
 
         <div ref={ref} className="mt-[8vh] [perspective:1800px]">
-          <div className="origin-top will-change-transform" style={{ transform: `rotateX(${tilt}deg) scale(${scale})`, opacity: 0.35 + 0.65 * p }}>
+          <div className="origin-top will-change-transform" style={{ transform: `rotateX(${tilt}deg) scale(${scale})` }}>
             <Shot eager title="Diagram · review" src="/screens/result.png"
               alt="The result screen: a UML component diagram of six components and three dependencies, open Solution Architect questions pinned to the components they affect, and a review card with Accept and Reject." />
           </div>

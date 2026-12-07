@@ -19,9 +19,9 @@ export const Scroll = ({ children, className, fill }: ScrollProps) => (
 
 /** Pinned under the scrolling middle: the action of the screen, or its record switch. */
 export const BottomBar = ({ children }: { children: ReactNode }) => (
-  <div className="flex min-h-[46px] flex-none flex-wrap items-center gap-x-5 gap-y-2 border-t-[1.5px] border-ink bg-sheet px-4 py-1.5 sm:px-7">
+  <section aria-label="Screen actions" className="flex min-h-[46px] flex-none flex-wrap items-center gap-x-5 gap-y-2 border-t-[1.5px] border-ink bg-sheet px-4 py-1.5 sm:px-7">
     {children}
-  </div>
+  </section>
 );
 
 export const Loading = () => <Empty><Spinner /> Loading artefacts…</Empty>;

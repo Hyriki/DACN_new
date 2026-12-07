@@ -33,7 +33,7 @@ export function FactsTable({ status, deployment }: { status: DeploymentStatus; d
       <table className="w-full border-collapse text-meta">
         <thead>
           <tr className="text-left font-mono text-tag text-muted">
-            {['ID', 'REQUIREMENT', 'KIND', 'APPLIES TO', 'STATEMENT', 'REVIEW', ''].map((h) => <th key={h} className="border-b border-line-2 px-2 py-1.5 font-normal first:pl-3.5">{h}</th>)}
+            {['ID', 'REQUIREMENT', 'KIND', 'APPLIES TO', 'STATEMENT', 'REVIEW', 'EDIT'].map((h) => <th key={h} className="border-b border-line-2 px-2 py-1.5 font-normal first:pl-3.5">{h === 'EDIT' ? <span className="sr-only">Edit</span> : h}</th>)}
           </tr>
         </thead>
         <tbody>

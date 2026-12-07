@@ -31,8 +31,8 @@ export function ScenarioTable({ scenarios, limit = 8 }: { scenarios: Scenario[];
             </span>
           </div>
         ))}
-        {more}
       </div>
+      {more}
     </div>
   );
 }

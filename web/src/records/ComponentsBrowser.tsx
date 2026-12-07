@@ -62,7 +62,7 @@ function ComponentDetail({ component: c }: { component: Component }) {
     <div className="grid content-start gap-2.5 px-[18px] pb-4 pt-3">
       <div>
         <div className={TAG}>{c.id} · {c.kind === 'external_system' ? 'EXTERNAL SYSTEM' : 'COMPONENT'}</div>
-        <h3 className="m-0 text-lead font-semibold">{c.name}</h3>
+        <h2 className="m-0 text-lead font-semibold">{c.name}</h2>
         <p className="m-0 mt-1 text-ink-2">{c.purpose}</p>
       </div>
       <div className={TAG}>{c.responsibilities.length} RESPONSIBILIT{c.responsibilities.length === 1 ? 'Y' : 'IES'}</div>

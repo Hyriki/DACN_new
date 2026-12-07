@@ -33,8 +33,8 @@ export function OperationTable({ operations, dataNames }: OperationTableProps) {
             <span role="cell"><Ids ids={o.writes} names={dataNames} /></span>
           </div>
         ))}
-        {more}
       </div>
+      {more}
     </div>
   );
 }

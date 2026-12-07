@@ -34,8 +34,8 @@ export function ChangeLog({ changes, names }: ChangeLogProps) {
             </span>
           </div>
         ))}
-        {more}
       </div>
+      {more}
     </div>
   );
 }

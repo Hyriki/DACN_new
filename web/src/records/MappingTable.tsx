@@ -34,8 +34,8 @@ export function MappingTable({ mappings, names, limit = 12 }: MappingTableProps)
             <span role="cell" className="text-ink-2">{m.uncovered ?? '–'}</span>
           </div>
         ))}
-        {more}
       </div>
+      {more}
     </div>
   );
 }

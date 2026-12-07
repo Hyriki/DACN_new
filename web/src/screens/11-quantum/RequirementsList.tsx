@@ -6,7 +6,7 @@ export function RequirementsList({ requirements, names }: { requirements: Quantu
   const unmapped = requirements.filter((r) => r.componentIds.length === 0).length;
   return (
     <Sheet strip={['Step 2 · Requirements → components', `${requirements.length} requirements${unmapped ? ` · ${unmapped} on no internal component` : ''}`]}>
-      <ul className="m-0 grid max-h-[300px] list-none gap-px overflow-auto bg-line-2 p-0">
+      <ul tabIndex={0} aria-label="Requirements and their components" className="m-0 grid max-h-[300px] list-none gap-px overflow-auto bg-line-2 p-0">
         {requirements.map((r) => (
           <li key={r.id} className="grid grid-cols-[104px_minmax(0,1fr)_minmax(0,220px)] gap-2 bg-sheet px-3.5 py-1.5 text-meta">
             <span className="font-mono text-tag"><b>{r.id}</b> <span className="text-muted">{r.kind}</span></span>

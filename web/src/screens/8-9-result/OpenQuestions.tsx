@@ -43,7 +43,7 @@ export function OpenQuestions({ names, focus, onFocus }: OpenQuestionsProps) {
         </div>
       )}
       {shown.length === 0 ? <p className="m-0 px-3.5 py-3 text-ink-2">{nothing}</p> : (
-        <ul className="m-0 max-h-[340px] min-h-0 list-none overflow-auto p-0 lg:max-h-none">
+        <ul tabIndex={0} aria-label="Open questions" className="m-0 max-h-[340px] min-h-0 list-none overflow-auto p-0 lg:max-h-none">
           {shown.map((q) => <QuestionItem key={q.id} question={q} />)}
         </ul>
       )}

@@ -58,7 +58,9 @@ export function Header({ route, cases, runs, state, job, lastRun, user, onSignOu
             <span className="text-muted">RUN</span>
             <RunChip href={shownRun ? at(shownRun) : null} current={!isHistory && !isNew}
               dashed={isNew}>
-              {isNew ? 'new run · not started' : brief ? <>{state && !isHistory ? <StateDot state={state} /> : <StateDot state={brief.state} />}{runLabel(brief)}</> : shownRun ? fmtRun(shownRun) : 'no run open'}
+              {isNew ? 'new run · not started' : brief
+                ? <>{state && !isHistory ? <StateDot state={state} /> : <StateDot state={brief.state} />}<span className="min-w-0 truncate" title={runLabel(brief)}>{runLabel(brief)}</span></>
+                : shownRun ? fmtRun(shownRun) : 'no run open'}
             </RunChip>
             <a href={at(HISTORY)} aria-current={isHistory ? 'page' : undefined}
               className={cx(CHIP, isHistory ? 'border-ink bg-ink text-white' : 'border-ink bg-sheet text-ink hover:bg-wash')}>
@@ -81,13 +83,15 @@ export function Header({ route, cases, runs, state, job, lastRun, user, onSignOu
   );
 }
 
+const DECISION: Record<string, string> = { accept: 'accepted', reject: 'rejected' };
+
 /** A run in the header: when it started, its state, the revision drawn and the review decision. */
 const runLabel = (r: RunBrief) =>
-  [fmtRun(r.run), stateText(r.state), r.revision !== null ? `rev ${r.revision}` : null, r.decision].filter(Boolean).join(' · ');
+  [fmtRun(r.run), stateText(r.state), r.revision !== null ? `rev ${r.revision}` : null, r.decision ? DECISION[r.decision] ?? r.decision : null].filter(Boolean).join(' · ');
 
 /** The run on screen (or the one viewed last); a link back to it from the history screen. */
 function RunChip({ href, current, dashed, children }: { href: string | null; current: boolean; dashed: boolean; children: ReactNode }) {
-  const look = cx(CHIP, 'max-w-[340px] truncate border-ink', dashed && 'border-dashed', current ? 'bg-accent-soft text-ink' : 'bg-sheet text-ink-2 hover:bg-wash');
+  const look = cx(CHIP, 'max-w-[420px] overflow-hidden border-ink', dashed && 'border-dashed', current ? 'bg-accent-soft text-ink' : 'bg-sheet text-ink-2 hover:bg-wash');
   if (!href || current) return <span className={look} aria-current={current ? 'page' : undefined}>{children}</span>;
   return <a href={href} className={look} title="Back to this run">{children}</a>;
 }
