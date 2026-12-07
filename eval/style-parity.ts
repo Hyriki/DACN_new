@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import type { StyleRecommendation } from '../src/steps/12-style/contract.js';
 import { parseCsv } from '../src/core/csv.js';
-import { type Knowledge, loadKnowledge } from '../src/steps/12-style/knowledge.js';
+import { ENGINE_CASE_IDS, KNOWLEDGE_DIR, type Knowledge, loadKnowledge } from '../src/steps/12-style/knowledge.js';
 import { recommendStyles } from '../src/steps/12-style/step.js';
 
 // pnpm eval:style
@@ -38,7 +38,7 @@ export const loadParityCases = (): ParityCase[] => JSON.parse(readFileSync(PARIT
 /** The fixture was computed on the v3 compatibility table; parity checks the math, so it keeps that table (the live table is v4). */
 export const V3_COMPAT_FILE = fileURLToPath(new URL('../knowledge/style-selection/parity/style_compatibility_v3.csv', import.meta.url));
 export const loadParityKnowledge = (): Knowledge => ({
-  ...loadKnowledge(),
+  ...loadKnowledge(KNOWLEDGE_DIR, { caseIds: ENGINE_CASE_IDS }), // the engine saw PC01-PC19 only
   compat: new Map(parseCsv(readFileSync(V3_COMPAT_FILE, 'utf8')).map((r) => [`${r.system_style_L1}|${r.quantum_style_L2}`, Number(r.value)])),
 });
 
