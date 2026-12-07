@@ -97,6 +97,13 @@ export function createRunView(store: RunStore, jobs: JobRunner) {
     return found.sort((a, b) => a.step.localeCompare(b.step, 'en', { numeric: true }));
   };
 
+  /** The answers of answers.json, each with the issue it answers when the file says (`issueIds`, written since 2026-12-07). */
+  const answersWithIssues = (file: any): unknown[] | null => {
+    if (!Array.isArray(file?.answers)) return null;
+    const ids: unknown[] = Array.isArray(file.issueIds) ? file.issueIds : [];
+    return file.answers.map((a: unknown, i: number) => (typeof ids[i] === 'string' && a && typeof a === 'object' ? { ...a, issueId: ids[i] } : a));
+  };
+
   /** Everything one run screen of the UI reads; `job` is the active job as this user may see it. */
   const detail = async (run: RunHandle, job: ActiveJob | null) => {
     const [line, summary, clarify, answers, model, hasSvg, found, pkg, reviews, log] = await Promise.all([
@@ -110,7 +117,7 @@ export function createRunView(store: RunStore, jobs: JobRunner) {
       ...line,
       summary,
       issues: clarify?.issues ?? [],
-      answers: answers?.answers ?? null,
+      answers: answersWithIssues(answers),
       model,
       hasSvg,
       findings: found,

@@ -307,13 +307,15 @@ export function createApp(root: string, jobs: JobRunner, store: RunStore, users:
     const given: any[] = Array.isArray(body?.answers) ? body.answers : [];
     const issues: any[] = (await run.json('1-clarify/output.json'))?.issues ?? [];
     const asked = new Map(issues.filter((i) => typeof i?.question === 'string').map((i) => [i.id, i]));
-    const answers = given.flatMap((g) => {
+    const picked = given.flatMap((g) => {
       const issue = asked.get(g?.issueId);
       const answer = typeof g?.answer === 'string' ? g.answer.trim() : '';
-      return issue && answer !== '' ? [{ question: issue.question, requirementIds: issue.requirementIds ?? [], answer }] : [];
+      return issue && answer !== '' ? [{ issueId: issue.id as string, answer: { question: issue.question, requirementIds: issue.requirementIds ?? [], answer } }] : [];
     });
+    const answers = picked.map((p) => p.answer);
     // run-case reads the run's answers.json in the build phase, which replays or calls fresh as the clarify phase did.
-    await run.writeJson('answers.json', { note: `Answered in the UI at ${new Date().toISOString()}.`, answers });
+    // `issueIds[i]` is the issue `answers[i]` answers: two issues may ask the same question (the UI shows each its own answer).
+    await run.writeJson('answers.json', { note: `Answered in the UI at ${new Date().toISOString()}.`, answers, issueIds: picked.map((p) => p.issueId) });
     const spec: JobSpec = { caseName: run.caseName, runId: run.runId, phase: 'build', useCache: summary?.useCache !== false };
     return startJob(c, spec, (job) => c.json({ answers: answers.length, job }, 202));
   };
