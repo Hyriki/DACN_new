@@ -7,7 +7,7 @@ import { recommendStyles } from '../src/steps/12-style/step.js';
 import { loadParityCases } from './style-parity.js';
 
 // pnpm tsx eval/combo-sensitivity.ts [knowledge dir]
-// Sensitivity of the combination plans (ADR 0008) to the design choices of their score: the OWA
+// Sensitivity of the combination plans (ADR 0011) to the design choices of their score: the OWA
 // orness α of the member scores, the size penalty ρ and the compatibility penalty π. Runs the
 // worked example and the 60 seeded profiles of the parity set over the grid and reports, per
 // setting, how often the top plan and the top-3 level-1 combinations stay as at the baseline.

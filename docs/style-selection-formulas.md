@@ -468,13 +468,13 @@ or `LOW_FIT`. The TS port compares thresholds with a 1e-9 margin, so it does not
 
 ---
 
-## 12. Style combinations per level (ADR 0008)
+## 12. Style combinations per level (ADR 0011)
 
 Real systems rarely use one style per level: "microservices + event-driven" or "microkernel + layered" are common.
 `pnpm style` therefore also prints **combination plans** (`combinations` in `output.json`), next to the bundles.
 
 **Levels.** Level 1 is the system, level 2 each quantum, level 3 the inside of one deployment unit of that quantum.
-At each level the stage picks a **combination of 1 to 3 styles** (E22 `combo_max_size`).
+At each level the stage picks a **combination of 1 to 3 styles** (E24 `combo_max_size`).
 
 **Tiers.** A style is *distributed* if `style_features.csv` says `multiple_nodes` (service-based, event-driven,
 space-based, orchestration SOA, microservices), otherwise *atomic* (layered, modular monolith, pipeline, microkernel).
@@ -482,7 +482,7 @@ One combination stays within one tier: an atomic style next to a distributed one
 is chosen there. With more than one quantum, level 1 must be distributed.
 
 **The loop.** If the chosen combination is distributed, the stage goes one level down and chooses again; if it is
-atomic, it stops (`[atomic]`). The deepest level (E22 `combo_max_depth`, 3) takes atomic styles only, so the loop
+atomic, it stops (`[atomic]`). The deepest level (E24 `combo_max_depth`, 3) takes atomic styles only, so the loop
 always ends.
 
 **Score of a combination S at one level** (defaults, replaceable through `CombinationScorer` in `combine.ts`).
@@ -496,7 +496,7 @@ Cross(S)    = min over u ∈ upper, s ∈ S of C(u, s)   inter-level fit with th
 Final(S)    = Fit − π_β·(1 − Cohesion) − π_β·(1 − Cross) − ρ·(|S| − 1)
 ```
 
-A pair or a cross value below `c_min` makes the combination inadmissible. `ρ` (E22 `combo_size_penalty`, 0.02) keeps
+A pair or a cross value below `c_min` makes the combination inadmissible. `ρ` (E24 `combo_size_penalty`, 0.02) keeps
 an extra style only when it adds more fit than it costs. Characteristics in E11 keep the upper level's score when it is
 higher, as in L2. `A(s, t)` comes from `04_compatibility/style_pair_affinity.csv`; until that file exists it is
 `min(C(s,t), C(t,s))` of the nesting table and the stage says so (`STEP12-AFFINITY-PLACEHOLDER`).
@@ -521,7 +521,7 @@ validated formula. Two checks would make it defensible: (1) rerun the plans with
 OWA weights between max and mean, and report whether the top plans change; (2) compare the plans with the
 combinations of publicly documented systems that the compatibility validation is coding.
 
-**The orness α (E22 `combo_orness`).** The member scores are combined by an OWA operator (Yager 1988) with orness
+**The orness α (E24 `combo_orness`).** The member scores are combined by an OWA operator (Yager 1988) with orness
 α, the mix of max, mean and min whose orness is exactly α: `(2α − 1)·max + (2 − 2α)·mean` for α ≥ 0.5 and
 `(1 − 2α)·min + 2α·mean` below. α = 1 (the default) is the max above. α is the one number that says how much a
 combination is more than its best member, which the literature leaves open; it is to be calibrated on real systems.

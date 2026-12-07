@@ -9,7 +9,7 @@ import { KNOWLEDGE_DIR, loadKnowledge, normName, type Knowledge } from '../src/s
 import { withSetting, type Setting } from './combo-sensitivity.js';
 
 // pnpm eval:combo-validate [knowledge dir]
-// Checks the combination score (ADR 0008) against publicly documented systems: their styles per level
+// Checks the combination score (ADR 0011) against publicly documented systems: their styles per level
 // (04_compatibility/observed_systems.csv, coded by the compatibility work) and their quality drivers
 // (05_validation/observed_drivers.csv, coded from the same sources). For each system the drivers
 // become equal weights, and the observed level-1 combination is looked up in the ranked level-1
