@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import type { StyleRecommendation } from '../src/steps/12-style/contract.js';
-import { loadKnowledge } from '../src/steps/12-style/knowledge.js';
+import { parseCsv } from '../src/core/csv.js';
+import { type Knowledge, loadKnowledge } from '../src/steps/12-style/knowledge.js';
 import { recommendStyles } from '../src/steps/12-style/step.js';
 
 // pnpm eval:style
@@ -33,6 +34,13 @@ export const floatEdges = { count: 0 };
 
 export const PARITY_FILE = fileURLToPath(new URL('../knowledge/style-selection/parity/cases.json', import.meta.url));
 export const loadParityCases = (): ParityCase[] => JSON.parse(readFileSync(PARITY_FILE, 'utf8')).cases;
+
+/** The fixture was computed on the v3 compatibility table; parity checks the math, so it keeps that table (the live table is v4). */
+export const V3_COMPAT_FILE = fileURLToPath(new URL('../knowledge/style-selection/parity/style_compatibility_v3.csv', import.meta.url));
+export const loadParityKnowledge = (): Knowledge => ({
+  ...loadKnowledge(),
+  compat: new Map(parseCsv(readFileSync(V3_COMPAT_FILE, 'utf8')).map((r) => [`${r.system_style_L1}|${r.quantum_style_L2}`, Number(r.value)])),
+});
 
 /** Every difference between the TS result and the engine's, as one line each; empty when they agree. */
 export function compareCase(rec: StyleRecommendation, exp: ParityCase['expected']): string[] {
@@ -88,7 +96,7 @@ export function compareCase(rec: StyleRecommendation, exp: ParityCase['expected'
 }
 
 function main(): number {
-  const k = loadKnowledge();
+  const k = loadParityKnowledge();
   const cases = loadParityCases();
   const times: number[] = [];
   let agree = 0;

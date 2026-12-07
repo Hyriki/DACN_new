@@ -258,25 +258,59 @@ testability 0.30, fault_tolerance 0.25.
 
 Fit = 0.45 × 0.625 + 0.30 × 0.625 + 0.25 × 0.75 = **0.656**
 
-### 6.2 C: do the two styles get along?
+### 6.2 C and A: do two styles get along?
 
-C (compatibility, 0.1 to 1) comes from `style_compatibility.csv`. The table is built on Abd-Allah's mismatch model
-(1996). It asks questions such as "how does the system style call into the quantum, and can the style inside the
-quantum take that kind of call?". Each conflict subtracts a penalty:
+Two tables, built by `pnpm compat:build` (`eval/compat-build.ts`) from the inputs in
+`knowledge/style-selection/04_compatibility/`. `pnpm compat:build --check` and `eval/compat-build.test.ts` fail when a
+committed table differs from what its inputs give, so the tables are never edited by hand. ADR 0010 records why.
+
+Garlan & Shaw (1994, s.3.8) name two ways to combine styles, and each table models one:
+
+| Table | Meaning | Direction |
+|---|---|---|
+| `style_compatibility.csv`, **C(U, L)** | style L inside one unit (a quantum) of style U: *hierarchical* combination, across levels | directed |
+| `style_pair_affinity.csv`, **A(s, t)** | styles s and t organise the same units: combination *at one level* | symmetric |
+
+**Method.** Each style has the seven conceptual features of Abd-Allah (1996) s.6.3 Table 6
+(`style_features.csv`) and a set of bridging connectors it uses to reach a unit (`bridging_connectors.csv`).
+Abd-Allah's Table 8 (`table8.csv`) says which mismatches a connector can cause against which feature. For C(U, L) the
+connectors of U are checked against the features of L; for A(s, t) the connectors of s against t *and* of t against s
+(Abd-Allah's group operation joins peers, so both directions count). Two supplementary checks are not in Table 8: D1 (a
+distributed style inside one deployable unit of another distributed style) and G1 (a style that brings its own
+central orchestrator). Where a feature departs from Table 6 (event-driven, pipeline), `style_features.csv` says why
+in its column `deviation_from_table6`.
+
+Each check that fires has a **grade** (`mismatch_decisions.csv`, columns `cross_level` and `peer`, each with its
+reason). The grades are the four answers of a review card, with the values of E19:
+
+| Grade | Value | Meaning |
+|---|---|---|
+| fits_naturally | 1.0 | nothing to do, or a design note (for example the unit's endpoint takes the remote call) |
+| extra_effort | 0.7 | works with a known mechanism (message translation, wrapping a shared database) |
+| risky | 0.45 | possible but against the grain of one style |
+| should_not | 0.1 | **removed** (below c_min = 0.4) |
 
 ```text
-C = max(0.1, 1 − sum of penalties)
+C (or A) = value of the worst grade among the checks that fire
+           two or more distinct `risky` families give `should_not`
 ```
 
-| C | Level | Meaning |
-|---|---|---|
-| ≥ 0.85 | natural | fits naturally |
-| ≥ 0.6 | conditional | works, but takes effort |
-| ≥ 0.4 | weak | risky |
-| < 0.4 | excluded | **removed outright** |
+There is no numeric cost model of mismatches to borrow: Yakimovich, Bieman & Basili (1999) order integration effort
+only as ordinal distances. So C and A are ordinal grades, and the four values are design choices (E19), the same
+values a reviewer's answer gives. A monolithic upper style is the last level, so C(monolithic, other) is not defined
+(rule R0, value 0).
 
-Example: orchestration_soa inside microservices has C = 0.15. It brings a central coordinator (ESB), which goes
-against the spirit of microservices, so it is removed.
+Examples: orchestration_soa inside microservices has C = 0.1 (D1 and G1 are both risky), so it is removed.
+Microservices and event-driven at one level have A = 1; Richards & Ford (2025, ch. 15) say event-driven
+architecture can be "embedded within other architecture styles", with event-driven microservices as the example. Layered and event-driven at one level have A = 0.1 (#15: one needs one node, the other
+several), so layered goes one level down instead.
+
+`compatibility_v3_vs_v4.csv` lists every cell that changed against the v3 table:
+18 judgement changes (5 more rows are new, and 10 cells moved only because the grade values replace the v3
+penalties). The three corrections behind most of them: event-based has shared data variables in Table 6 (v3 left them out, so #11 fired wrongly); #9/#12 is a
+boundary adapter like #15 (v3 charged 0.25 for one and 0 for the other); D1 now depends on distribution only (v3
+used a flag that gave service_based × service_based 0.5 but event_driven × event_driven 1). The worked example in
+section 6.3 and the parity fixture were computed on the v3 table and still use it (`parity/style_compatibility_v3.csv`).
 
 ### 6.3 Final: balancing "fits the quantum" and "fits the system"
 
@@ -403,7 +437,7 @@ trusting the stage.
 | E11 | expert | 5 inherited characteristics | L2 |
 | E12 | expert | π = 0.25, so π_β = 0.125 | L2 |
 | E14 | expert | μ = 0.5 | Bundle |
-| E16, E17 | expert | mismatch penalties, thresholds 0.85/0.6/0.4 | C |
+| E16, E17 | expert | mismatch grades (`mismatch_decisions.csv`), thresholds 0.85/0.6/0.4 | C, A |
 | E19 | expert | 1.0 / 0.7 / 0.45 / 0.1 for the 4 answers | L2-V |
 | D2 | data-entry expert | modular_monolith star row (currently a **placeholder**) | S2, S3 |
 
