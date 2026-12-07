@@ -1,13 +1,18 @@
+import { useRef } from 'react';
 import type { RunHistory } from '../../api/types';
 import { fmtMs, fmtNum, label, plural } from '../../pipeline/format';
 import { HEAD, ROW } from '../../records/table';
 import { cx, StateDot, stateText, TAG } from '../../ui';
+import { useScrollFade } from '../../ui/useScrollFade';
 import { shortModel, started, took } from './history';
 
 // One line per run: when it started, its state, what it produced, what is still open for the Solution Architect,
 // the review decision and what the LLM cost. A line is a link that opens the run.
 
-const COLS = 'grid-cols-[minmax(150px,1.3fr)_minmax(130px,1fr)_minmax(150px,1.2fr)_minmax(110px,0.9fr)_minmax(80px,0.6fr)_minmax(120px,0.9fr)_minmax(140px,1fr)]';
+// Minimums fit each column's head and short values on one line; the whole table (960px) fits a 1024px window.
+const COLS = 'grid-cols-[minmax(120px,1.2fr)_minmax(110px,1fr)_minmax(140px,1.2fr)_minmax(115px,0.9fr)_minmax(90px,0.6fr)_minmax(110px,0.9fr)_minmax(150px,1fr)]';
+/** Rows carry a 3px left edge (accent on the run viewed last); the head row has a clear one so the columns line up. */
+const EDGE = 'border-l-[3px] border-l-transparent';
 const SUB = 'mt-0.5 block truncate font-mono text-tag text-muted';
 /** How a run went through the phases (src/cli/run-case.ts `--phase`). */
 const PHASE: Record<string, string> = { clarify: 'questions only', build: 'answers, then build', all: 'all steps' };
@@ -22,11 +27,13 @@ interface RunTableProps {
 }
 
 export function RunTable({ caseName, runs, current, href }: RunTableProps) {
+  const box = useRef<HTMLDivElement>(null);
+  const fade = useScrollFade(box);
   return (
-    <div className="overflow-x-auto">
-      <div role="table" aria-label={`Runs of ${caseName}`} className="min-w-[1000px]">
-        <div role="row" className={cx(HEAD, COLS)}>
-          {['STARTED', 'STATE', 'RESULT', 'OPEN QUESTIONS', 'REVIEW', 'LLM', 'COST'].map((h) => <span key={h} role="columnheader">{h}</span>)}
+    <div ref={box} style={fade} className="overflow-x-auto">
+      <div role="table" aria-label={`Runs of ${caseName}`} className="min-w-[960px]">
+        <div role="row" className={cx(HEAD, COLS, EDGE)}>
+          {['STARTED', 'STATE', 'RESULT', 'OPEN QUESTIONS', 'REVIEW', 'LLM', 'COST'].map((h) => <span key={h} role="columnheader" className="whitespace-nowrap">{h}</span>)}
         </div>
         {runs.map((r) => <Line key={r.run} run={r} href={href(r.run)} current={r.run === current} />)}
       </div>
@@ -38,7 +45,7 @@ function Line({ run: r, href, current }: { run: RunHistory; href: string; curren
   const duration = took(r);
   return (
     // A row is not a link (axe aria-allowed-role): the start time is, and it stretches over the whole row.
-    <div role="row" className={cx(ROW, COLS, 'relative border-l-[3px] hover:bg-wash', current ? 'border-l-accent bg-accent-soft' : 'border-l-transparent')}>
+    <div role="row" className={cx(ROW, COLS, 'relative border-l-[3px]', current ? 'border-l-accent bg-accent-soft' : 'border-l-transparent hover:bg-hover')}>
       <span role="cell" className="min-w-0">
         <a href={href} aria-current={current ? 'true' : undefined} className="font-semibold text-ink no-underline after:absolute after:inset-0">{started(r)}</a>
         {current && <span className="ml-2 font-mono text-tag text-accent">viewing</span>}
@@ -64,14 +71,14 @@ function Line({ run: r, href, current }: { run: RunHistory; href: string; curren
           </>
         ) : <span className="text-muted">–</span>}
       </span>
-      <span role="cell" className={cx(r.decision === 'reject' ? 'text-bad' : r.decision === 'accept' ? 'font-semibold' : 'text-muted')}>
+      <span role="cell" className={cx('whitespace-nowrap', r.decision === 'reject' ? 'text-bad' : r.decision === 'accept' ? 'font-semibold' : 'text-muted')}>
         {r.decision === 'accept' ? 'accepted' : r.decision === 'reject' ? 'rejected' : 'not reviewed'}
       </span>
       <span role="cell" className="min-w-0">
         <span className="font-mono text-meta">{shortModel(r.llmModel) ?? '–'}</span>
         {r.useCache !== null && <span className={SUB}>{r.useCache ? 'LLM replies reused' : 'new LLM calls'}</span>}
       </span>
-      <span role="cell" className="min-w-0 font-mono text-meta">
+      <span role="cell" className="min-w-0 whitespace-nowrap font-mono text-meta">
         {r.cost.calls > 0 ? (
           <>
             <span>{plural(r.cost.calls, 'call')} · {fmtNum(r.cost.tokens)} tok</span>
