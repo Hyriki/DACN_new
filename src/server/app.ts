@@ -185,7 +185,8 @@ export function createApp(root: string, jobs: JobRunner, store: RunStore, users:
   // Step 0 on a candidate input (a dropped file, pasted JSON, or a case's input), nothing written.
   app.post('/api/check-input', async (c) => {
     const body = await c.req.json().catch(() => null);
-    return c.json(checkInput(body?.input));
+    if (body === null || typeof body !== 'object' || !('input' in body)) return c.json({ error: 'Send the input JSON in the `input` field.', field: 'input' }, 400);
+    return c.json(checkInput(body.input));
   });
 
   // A new case: cases/<name>/input.json, written once after step 0 passes, owned by the user.

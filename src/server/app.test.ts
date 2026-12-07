@@ -96,6 +96,13 @@ describe('server API', () => {
     const input = JSON.parse(readFileSync(join(root, 'cases/clinic/input.json'), 'utf8'));
     expect(await (await call('/api/check-input', { body: { input } })).json()).toEqual({ ok: true, findings: [] });
     expect((await (await call('/api/check-input', { body: { input: { title: 'x' } } })).json()).ok).toBe(false);
+    for (const body of [{}, { inptu: input }, []]) {
+      const missing = await call('/api/check-input', { body });
+      expect(missing.status).toBe(400);
+      expect(await missing.json()).toEqual({ error: 'Send the input JSON in the `input` field.', field: 'input' });
+    }
+    const notJson = await call('/api/check-input', { body: 'x', headers: { 'Content-Type': 'application/json' } });
+    expect(notJson.status).toBe(400);
 
     const added = await call('/api/cases', { body: { name: 'clinic-2', input } });
     expect(added.status).toBe(201);
