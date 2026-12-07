@@ -566,19 +566,22 @@ so level 1 may be any one-tier combination. Level 2 is ranked under the observed
 
 | α | ρ | hit@1 | hit@3 | mean rank | L2 hit@3 |
 |---|---|---|---|---|---|
-| 1 | 0 | 0.25 | 0.31 | 11.2 | 0.14 |
-| 1 | 0.02 | 0.19 | 0.38 | 8.9 | 0.14 |
-| 1 | 0.05 | 0.19 | 0.38 | 7.8 | 0.57 |
-| 0.75 | 0.02 | 0.13 | 0.44 | 7.7 | 0.29 |
-| 0.75 | 0.05 | 0.13 | 0.56 | 6.7 | 0.57 |
-| 0.5 | 0.02 | 0.13 | 0.50 | 6.4 | 0.57 |
+| 1 | 0 | 0.19 | 0.25 | 10.8 | 0.14 |
+| 1 | 0.02 | 0.19 | 0.38 | 8.5 | 0.14 |
+| 1 | 0.05 | 0.19 | 0.38 | 7.3 | 0.57 |
+| 0.75 | 0.02 | 0.13 | 0.44 | 7.3 | 0.29 |
+| 0.75 | 0.05 | 0.13 | 0.56 | 6.6 | 0.57 |
+| 0.5 | 0.02 | 0.13 | 0.56 | 6.3 | 0.57 |
+
+Practice cases about an observed system (matched by name, e.g. Segment, Prime Video, and PC20–PC27 of PR 5) are
+dropped before scoring, so no system's own case votes for its answer; a second run drops every practice case.
 
 What this shows, and what it does not:
-- Every setting finds the observed level-1 combination in the top 3 more often than chance: 5 to 9 of 16 with all
-  sources (4 to 9 without the practice cases), against about 0.08 per system (3 / admissible combinations); a
-  one-sided binomial p between 0.006 and 1e-6 for 5 to 9 hits, and 0.03 for 4, under that chance rate.
+- Every setting finds the observed level-1 combination in the top 3 more often than chance: 4 to 9 of 16, in both
+  runs, against about 0.08 per system (3 / admissible combinations); a one-sided binomial p of 0.03 for 4 hits and
+  between 0.006 and 1e-6 for 5 to 9, under that chance rate.
 - **It does not pick α.** The settings differ by 1 to 4 systems out of 16, and the order changes between the two
-  evidence variants (all sources; without the practice cases, which already contain Segment and Prime Video). With 16
+  evidence variants (own cases dropped; every practice case dropped). With 16
   systems, α and ρ stay design choices; α = 1 is kept because it is the only setting under which the stage can
   recommend a mix at all (see the bound above), not because it scored best.
 - Misses are informative: Prime Video (rank 20), Supabase (27), NiFi (25) and Airflow (15). For NiFi and Airflow the
