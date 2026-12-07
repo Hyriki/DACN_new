@@ -32,7 +32,7 @@ export function BundleList({ bundles, groups, names }: Props) {
                     → <b>{styleName(c.best.style)}</b>
                     {c.forced && <span className="ml-1 font-mono text-tag text-accent">[architect]</span>}
                     <span className="ml-2 font-mono text-tag text-ink-2">Fit {fmt3(c.best.fit)} · C {fmt3(c.best.c)} · Final {fmt3(c.best.final)}</span>
-                    {c.flags.length > 0 && <span className="ml-2 font-mono text-tag text-wait">{c.flags.join(', ')}</span>}
+                    {c.flags.length > 0 && <span className="ml-2 wrap-anywhere font-mono text-tag text-wait">{c.flags.join(', ')}</span>}
                   </span>
                 ) : <span className="text-wait">→ no admissible L2 style</span>}
               </li>
