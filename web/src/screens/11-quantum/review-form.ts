@@ -67,6 +67,12 @@ export function reviewIssues(draft: ReviewDraft, proposal: QuantumProposal): str
   return [...new Set(issues)];
 }
 
+/** A recorded rationale as shown after its actor: a rationale that repeats the actor (`evaluation script: …`) loses the repeat. */
+export function rationaleAfter(actor: string, rationale: string): string {
+  const prefix = `${actor.trim()}:`;
+  return actor.trim() && rationale.toLowerCase().startsWith(prefix.toLowerCase()) ? rationale.slice(prefix.length).trim() : rationale;
+}
+
 /** The body of POST .../quantum/rounds. */
 export function toRoundRequest(draft: ReviewDraft, proposal: QuantumProposal): RoundReviewBody {
   const edges = changedEdges(draft, proposal);

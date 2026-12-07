@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import type { QuantumProposal } from '../../api/types';
-import { changedEdges, draftFrom, reviewIssues, toRoundRequest } from './review-form';
+import { changedEdges, draftFrom, rationaleAfter, reviewIssues, toRoundRequest } from './review-form';
+
+describe('rationaleAfter', () => {
+  it('drops an actor the rationale repeats, and keeps any other rationale', () => {
+    expect(rationaleAfter('evaluation script', 'evaluation script: scripted decision')).toBe('scripted decision');
+    expect(rationaleAfter('Lan', 'Two quanta: booking scales apart')).toBe('Two quanta: booking scales apart');
+    expect(rationaleAfter('', ': x')).toBe(': x');
+  });
+});
 
 const proposal: QuantumProposal = {
   revision: 0,

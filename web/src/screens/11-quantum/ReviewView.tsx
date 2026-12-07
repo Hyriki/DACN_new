@@ -3,7 +3,7 @@ import type { QuantumStatus, RoundView } from '../../api/types';
 import { fmtTime } from '../../pipeline/format';
 import type { QuantumSubstepKey } from '../../pipeline/stages';
 import { Empty, Sheet } from '../../ui';
-import { draftFrom } from './review-form';
+import { draftFrom, rationaleAfter } from './review-form';
 import { ReviewForm } from './ReviewForm';
 import { RoundSection } from './RoundSection';
 import type { QuantumActions } from './useQuantum';
@@ -46,7 +46,7 @@ function RecordedReview({ step, round, ranking, names }: RecordedProps) {
   return (
     <Sheet strip={[`Round ${round.round} recorded`, fmtTime(recorded.recordedAt) ?? '']}>
       <p className="m-0 px-3.5 py-2.5 text-meta">
-        <b>{recorded.review.actor}</b>: {recorded.review.rationale}
+        <b>{recorded.review.actor}</b>: {rationaleAfter(recorded.review.actor, recorded.review.rationale)}
         <span className="block text-ink-2">{changed.edges.size} modes and {changed.labels.size} labels changed from the prefill.</span>
         {round.feedback && <span className="block text-ink-2">Started from the feedback: {round.feedback}</span>}
       </p>
