@@ -23,7 +23,7 @@ export function LabelsEditor({ labels, drafts, changed, components, readOnly, on
           const set = (patch: Partial<LabelDraft>) => onChange(l.characteristicId, { ...d, ...patch });
           const toggle = (id: string) => set({ componentIds: d.componentIds.includes(id) ? d.componentIds.filter((c) => c !== id) : [...d.componentIds, id] });
           return (
-            <li key={l.characteristicId} className={cx('grid gap-2 bg-sheet px-3.5 py-2.5', changed.has(l.characteristicId) && 'border-l-[3px] border-accent', !d.apply && 'bg-wash')}>
+            <li key={l.characteristicId} className={cx('grid gap-2 border-l-[3px] px-3.5 py-2.5', changed.has(l.characteristicId) ? 'border-accent' : 'border-transparent', d.apply ? 'bg-sheet' : 'bg-wash')}>
               <div className="flex flex-wrap items-baseline justify-between gap-2 text-meta">
                 <span>
                   <code className="font-mono text-tag text-muted">{l.characteristicId}</code> <b>{l.name}</b>
@@ -46,7 +46,7 @@ export function LabelsEditor({ labels, drafts, changed, components, readOnly, on
                     const on = d.componentIds.includes(c.id);
                     return (
                       <button key={c.id} type="button" aria-pressed={on} disabled={readOnly} onClick={() => toggle(c.id)}
-                        className={cx('border px-1.5 py-0.5 text-tag', on ? 'border-ink bg-ink text-white' : 'border-line bg-sheet text-ink-2', !readOnly && 'hover:border-ink')}>
+                        className={cx('border px-1.5 py-0.5 text-tag disabled:cursor-default disabled:opacity-100', on ? 'border-ink bg-ink text-white' : 'border-line bg-sheet text-muted', !readOnly && 'hover:border-ink')}>
                         {c.name}
                       </button>
                     );

@@ -36,10 +36,10 @@ export function TopOptions({ round, names }: { round: RoundView; names: Map<stri
           <ScrollX>
             <table className="w-full border-collapse text-meta">
               <thead>
-                <tr className="border-b border-line text-left align-bottom text-tag uppercase text-muted">
-                  <th className="py-1 pr-2">#</th><th className="pr-2">Option</th><th className="pr-2">Origin</th><th className="pr-2">Quanta</th>
-                  <th className="pr-2">Verdict</th><th className="pr-2 text-right">Score</th>
-                  {AXES.map((axis) => <th key={axis.key} title={axis.hint} className="max-w-[90px] pr-2 text-right font-normal normal-case">{axis.label}</th>)}
+                <tr className="border-b border-line text-left align-bottom font-mono text-tag uppercase tracking-[0.07em] text-muted [&>th]:py-1 [&>th]:pr-2 [&>th]:font-normal">
+                  <th>#</th><th>Option</th><th>Origin</th><th>Quanta</th>
+                  <th>Verdict</th><th className="text-right">Score</th>
+                  {AXES.map((axis) => <th key={axis.key} title={`${axis.label}: ${axis.hint}`} className="whitespace-nowrap text-right">{axis.short}</th>)}
                 </tr>
               </thead>
               <tbody>
@@ -52,7 +52,7 @@ export function TopOptions({ round, names }: { round: RoundView; names: Map<stri
                       {o.groups.map((g, i) => (
                         <div key={i}><span className="font-mono text-tag text-muted">Q{i + 1}</span> {g.map((id) => names.get(id) ?? id).join(', ')}</div>
                       ))}
-                      {o.rationale && <div className="text-tag text-ink-2">LLM: {o.rationale}</div>}
+                      {o.rationale && <div className="line-clamp-3 text-tag text-ink-2" title={o.rationale}>LLM: {o.rationale}</div>}
                     </td>
                     <td className="pr-2"><Verdict a={o.acceptability} /></td>
                     <td className="pr-2 text-right font-mono font-semibold">{o.score}</td>

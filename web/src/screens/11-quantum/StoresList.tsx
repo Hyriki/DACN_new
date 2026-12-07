@@ -22,14 +22,12 @@ export function StoresList({ stores, keepShared, names, readOnly, onChange }: Pr
           const canKeep = s.proposedPolicy === 'KEEP_SHARED';
           const kept = keepShared[s.id] ?? false;
           return (
-            <li key={s.id} className={cx('grid gap-1 bg-sheet px-3.5 py-2 text-meta', kept && 'border-l-[3px] border-ink')}>
-              <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <span>
-                  <code className="font-mono text-tag text-muted">{s.id}</code> <b>{s.name}</b>
-                  <span className="text-ink-2"> · used by {s.members.map((id) => names.get(id) ?? id).join(', ')}</span>
-                </span>
-                <span className="font-mono text-tag">suggested in step 2: <b>{s.dacnPolicy}</b></span>
-              </div>
+            <li key={s.id} className={cx('grid gap-1 border-l-[3px] bg-sheet px-3.5 py-2 text-meta', kept ? 'border-ink' : 'border-transparent')}>
+              <span>
+                <code className="font-mono text-tag text-muted">{s.id}</code> <b>{s.name}</b>
+                <span className="text-ink-2"> · used by {s.members.map((id) => names.get(id) ?? id).join(', ')}</span>
+              </span>
+              <span className="block font-mono text-tag">suggested in step 2: <b>{s.dacnPolicy}</b></span>
               {s.policyReason && <span className="text-tag text-muted">{s.policyReason}</span>}
               {canKeep && (
                 <label className="flex items-center gap-2 text-meta">
