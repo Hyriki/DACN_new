@@ -13,16 +13,14 @@ export const RULES = {
   /** S1.3: a blocking gap; the run is INCOMPATIBLE. */
   BLOCKING_GAP: 'STEP12-BLOCKING-GAP',
   /**
-   * S0: a quantum has no characteristic any source rates; it gets no L2 recommendation. Blocking when the
+   * A quantum has no characteristic any source rates; it gets no L2 recommendation. Blocking when the
    * system scope has none: every style would score the same, so the result is INCOMPATIBLE.
    */
   INSUFFICIENT_EVIDENCE: 'STEP12-INSUFFICIENT-EVIDENCE',
-  /** S0: no source rates this characteristic for the styles the scope chooses from, so it scores 0.5 for each. The weight stays. */
+  /** No source rates this characteristic for the styles the scope chooses from, so it scores 0.5 for each. The weight stays. */
   UNKNOWN_CHARACTERISTIC: 'STEP12-UNKNOWN-CHARACTERISTIC',
-  /** S0: every characteristic of a scope is H, so the ratings do not discriminate. */
-  ALL_HIGH: 'STEP12-ALL-HIGH',
-  /** S0: neither weights nor importance for every characteristic; equal weights were used. */
-  WEIGHTS_EQUAL: 'STEP12-WEIGHTS-EQUAL',
+  /** The hand-off weights of a quantum do not sum to 1 (Gate B requires it); they are rescaled to sum 1. */
+  WEIGHTS_NOT_NORMALISED: 'STEP12-WEIGHTS-NOT-NORMALISED',
   /** S1.2: a deployment-unit constraint under review only warns. */
   CONSTRAINT_UNDER_REVIEW: 'STEP12-CONSTRAINT-UNDER-REVIEW',
   /** S2: a style was vetoed by 1★ on a must-have characteristic. */
