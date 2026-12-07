@@ -7,7 +7,7 @@ import {
   buildCountSchema, buildPartitionSchema, buildSurfacesSchema, type CountRecord, evidenceIds, type LlmPartition, type QuantumContext,
   quantumLabels, type SurfacesContext, type SurfacesRecord,
 } from './contract.js';
-import { acceptability, canonicalGroups, groupKey, inputOrderGroups } from './costs.js';
+import { acceptability, canonicalGroups, groupKey, inputOrderGroups, syncClusters } from './costs.js';
 import { signals, validateCountProposals } from './count.js';
 import { normalizeCountAnswer, normalizePartitionCandidate, type NormalizedPartition, normalizeSurfaces } from './normalize.js';
 import { buildCountMessages, buildPartitionMessages, buildSurfacesMessages, FOCI } from './prompt.js';
@@ -122,11 +122,23 @@ export async function proposePartitions(
     return finish();
   }
 
+  const units = syncClusters(problem);
+  const clusterIds = units.map((_, i) => `S${i + 1}`);
+  if (units.length < 2) {
+    findings.push(skipped('/partitions', 'Every component is in one SYNC cluster; the only partition that cuts no SYNC is one quantum, so no partition call is made.'));
+    return finish();
+  }
+  const where = new Map(units.flatMap((cl, i) => cl.map((c) => [c, i] as const)));
+  const torn = problem.keepApart.find((r) => where.get(r.left) === where.get(r.right));
+  if (torn) {
+    findings.push(skipped('/partitions', `KEEP_APART ${torn.left}–${torn.right} lies inside one SYNC cluster, so every partition cuts SYNC; no partition call is made. Change a SYNC edge to ASYNC or drop the rule.`));
+    return finish();
+  }
   const componentIds = problem.components.map((c) => c.id);
-  const known = { componentIds, evidenceIds: evidenceIds(ctx) };
-  const schema = buildPartitionSchema(componentIds, quantumLabels(n), known.evidenceIds);
+  const known = { componentIds, evidenceIds: evidenceIds(ctx), clusters: Object.fromEntries(units.map((cl, i) => [clusterIds[i]!, cl])) };
+  const schema = buildPartitionSchema(clusterIds, quantumLabels(units.length), known.evidenceIds);
   const ask = caller(options, deps, usage);
-  const possible = partitionCount(n);
+  const possible = partitionCount(units.length);
   const seen = new Set<string>();
   const avoid: string[][][] = [];
   let next = 1;
@@ -134,7 +146,7 @@ export async function proposePartitions(
   for (const [i, focus] of PARTITION_FOCI.entries()) {
     const name = `focus-${i + 1}`;
     if (seen.size >= possible) {
-      findings.push(skipped(`/partitions/${name}`, `All ${possible} partitions of ${n} components are already proposed; no call for focus ${i + 1}.`));
+      findings.push(skipped(`/partitions/${name}`, `All ${possible} partitions of ${units.length} SYNC clusters are already proposed; no call for focus ${i + 1}.`));
       break;
     }
     const callDir = join(dir, name);

@@ -4,7 +4,7 @@ import {
   type CountOption, DEFAULT_PREFERENCES, type GuardResult, type OptionLabel, type Preferences, type QuantumProblem,
   type Recheck, type Selection,
 } from './contract.js';
-import { axisTuple, axisVector, canonicalGroups, costDrivers, groupIndex, hardConstraints, ruleText, scoreOf, shapeIssues, vectorOf, violatedBy } from './costs.js';
+import { acceptability, axisTuple, axisVector, canonicalGroups, costDrivers, groupIndex, hardConstraints, ruleText, scoreOf, shapeIssues, vectorOf, violatedBy } from './costs.js';
 import { axisDelta } from './count.js';
 import { finding, RULES } from './rules.js';
 
@@ -18,7 +18,8 @@ export const problemDigest = (problem: QuantumProblem): string => digestOf(probl
 /**
  * Blocking: a component missing, unknown or repeated, an empty quantum (returned at once, no score), a hard
  * constraint broken. Warnings: each cut SYNC edge (S69-DEFINITION), each cut UNKNOWN edge (S75), a store
- * split (S73), a mixed quantum (S69-SCOPE), options at least as good on every axis.
+ * split (S73), a mixed quantum (S69-SCOPE), an avoidable mix of characteristic sets and an unacceptable partition
+ * when an acceptable option exists (revised Pareto), options at least as good on every axis.
  */
 export function verifyPartition(
   problem: QuantumProblem, groups: readonly (readonly string[])[], prefs: Preferences = DEFAULT_PREFERENCES,
@@ -48,10 +49,16 @@ export function verifyPartition(
     return v.join() !== vector.join() && v.every((x, i) => x <= vector[i]!);
   }).map((row) => row.option);
   if (better.length) warnings.push(`Option ${better.join(', ')} is better than or equal on every cost axis.`);
+  const verdict = acceptability(problem, canonical, prefs, scoreOf(vector, prefs));
+  for (const v of verdict.violations.filter((x) => x.kind === 'AVOIDABLE_MIX')) {
+    warnings.push(`Unacceptable: Q${v.quanta[0]} joins SYNC clusters with different characteristic sets ${v.subject}; keeping them apart cuts no SYNC (S69-DIFFERING).`);
+  }
+  const acceptable = options.filter((row) => row.acceptability?.acceptable).map((row) => row.option);
+  if (!verdict.acceptable && acceptable.length) warnings.push(`Unacceptable partition (tax ${verdict.tax}); ${acceptable.length > 1 ? 'options' : 'option'} ${acceptable.join(', ')} ${acceptable.length > 1 ? 'are' : 'is'} acceptable.`);
   const base = options.find((row) => row.option === baseOption);
   return {
     ...head, status: blocking.length ? 'BLOCKED' : warnings.length ? 'PASSED_WITH_WARNINGS' : 'PASSED', blocking, warnings,
-    score: scoreOf(vector, prefs), vector: axisVector(vector), baseOption, modified: Boolean(base && JSON.stringify(canonicalGroups(base.groups)) !== JSON.stringify(canonical)),
+    score: scoreOf(vector, prefs), vector: axisVector(vector), acceptability: verdict, baseOption, modified: Boolean(base && JSON.stringify(canonicalGroups(base.groups)) !== JSON.stringify(canonical)),
     deltaVsBase: base ? axisDelta(axisTuple(base.vector), vector) : [],
   };
 }

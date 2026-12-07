@@ -134,6 +134,8 @@ export function quantumNumber(value: unknown): number | null {
 export interface PartitionKnown {
   componentIds: readonly string[];
   evidenceIds: readonly string[];
+  /** SYNC cluster id (`S<n>`) → its components; an assignment naming a cluster places all of them. */
+  clusters?: Readonly<Record<string, readonly string[]>>;
 }
 
 export interface NormalizedPartition {
@@ -150,7 +152,8 @@ export interface NormalizedPartition {
 }
 
 /**
- * One partition candidate: assignments `[{componentId, quantum}]` → groups. Component ids get their known
+ * One partition candidate: assignments `[{clusterId, quantum}]` → groups, each SYNC cluster expanded to its
+ * components (an unknown cluster id is an issue). `[{componentId, quantum}]` is read too. Component ids get their known
  * spelling; a repeated (component, quantum) pair counts once, the same component in two quanta stays in both
  * (the shape check reports it). A model that answers `groups` (nested lists) instead is read too.
  */
@@ -176,8 +179,18 @@ export function normalizePartitionCandidate(raw: unknown, known: PartitionKnown)
   const groups = field(raw, 'groups');
   if (Array.isArray(assignments)) {
     assignments.forEach((a, i) => {
-      const component = isRecord(a) ? field(a, 'componentId', 'component_id', 'component') : undefined;
+      const cluster = isRecord(a) ? field(a, 'clusterId', 'cluster_id', 'cluster') : undefined;
       const quantum = isRecord(a) ? field(a, 'quantum', 'quantumId', 'quantum_id') : undefined;
+      if (typeof cluster === 'string' && cluster.trim() !== '') {
+        const key = cluster.trim().toUpperCase();
+        const members = known.clusters?.[key];
+        const n = quantumNumber(quantum);
+        if (!members) out.issues.push(`Assignment ${i + 1} names an unknown SYNC cluster ${JSON.stringify(cluster)}.`);
+        else if (n === null) out.issues.push(`Assignment of ${key} names no quantum (${JSON.stringify(quantum ?? null)}).`);
+        else members.forEach((id) => put(n, id));
+        return;
+      }
+      const component = isRecord(a) ? field(a, 'componentId', 'component_id', 'component') : undefined;
       if (typeof component !== 'string' || component.trim() === '') {
         out.issues.push(`Assignment ${i + 1} names no component.`);
         return;

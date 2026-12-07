@@ -30,9 +30,9 @@ const PARTITION_SYSTEM = `${CONTEXT} In this step you propose how to group the c
 
 Rules:
 - Propose at most ONE partition, as one candidate.
-- \`assignments\`: assign every listed component to exactly one quantum label (Q1, Q2, …). Components with the same label form one quantum. Every component occurs exactly once.
+- \`assignments\`: assign every SYNC cluster (S1, S2, … in \`Acceptability\`) to exactly one quantum label (Q1, Q2, …). A cluster moves as a whole with all its components; clusters with the same label form one quantum. Every cluster occurs exactly once.
 - Keep every hard constraint: KEEP_APART puts its two components in different quanta; LOCAL_TRANSACTION and KEEP_SHARED put all their components in one quantum.
-- The application REJECTS two kinds of partition as unacceptable (see \`Acceptability\` in the user message), so never propose them: (1) a SYNC dependency that crosses a boundary (S69-DEFINITION); (2) one quantum that joins SYNC clusters with different characteristic sets (S69-DIFFERING). Keep each SYNC cluster whole and give each characteristic set its own quantum. A mix that SYNC itself forces inside one cluster is allowed.
+- The application REJECTS a quantum that joins SYNC clusters with different characteristic sets (S69-DIFFERING; see \`Acceptability\`): give each characteristic set its own quantum. Clusters with the same set, or a cluster with no characteristic, may share a quantum. A mix of sets inside one cluster is forced by SYNC and allowed.
 - A dependency of UNKNOWN mode across a boundary is taxed as if it were SYNC. An ASYNC dependency allows a boundary but does not force one. A store that is not KEEP_SHARED may span quanta at a data-split cost.
 - Follow the exploration focus as a soft preference.
 - Do not return any partition listed under \`Partitions to avoid\`, not even with the groups reordered or relabelled.
@@ -118,9 +118,9 @@ function acceptabilitySections(ctx: QuantumContext): string[] {
   const anchor = acceptableAnchors(ctx.problem).at(-1);
   return [
     section('Acceptability', [
-      '- UNACCEPTABLE: a SYNC dependency across quanta; one quantum holding two SYNC clusters below whose characteristic sets differ.',
+      '- UNACCEPTABLE: one quantum holding two SYNC clusters below whose characteristic sets differ (a SYNC dependency across quanta cannot happen: clusters move whole).',
       '- Taxed: a dependency of UNKNOWN mode across quanta (counted as SYNC).',
-      '- SYNC clusters (never split one; a cluster without characteristics may join any quantum):',
+      '- SYNC clusters, the units you assign (a cluster without characteristics may join any quantum):',
       ...clusters.map((cl, i) => {
         const sets = clusterSets(cl, traits);
         return `  S${i + 1} = ${cl.map(name).join(', ')}: ${sets.map((s) => `{${s}}`).join(' + ') || 'no characteristic'}${sets.length > 1 ? ' (SYNC forces these sets together)' : ''}`;

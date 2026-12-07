@@ -232,7 +232,7 @@ export async function runCount(run: RunHandle, options: LlmRunOptions = {}, now 
   const failed = providerFailure(result.findings, !result.record?.proposals.length);
   if (failed) throw failed;
   const record = result.record ?? { proposals: [], signals: signals(c.problem) };
-  const countOptions = threeOptions(c.problem, record, PREFS, namesOf(c.problem), RANKING, leaderCount);
+  const countOptions = threeOptions(c.problem, record, PREFS, namesOf(c.problem), RANKING, leaderCount, { alternatives: c.analysis.feasible });
   const next: OptionsFile = {
     ...c.options, count: { record, options: countOptions, leaderCount, findings: result.findings, usage: result.usage, at: now.toISOString() },
   };

@@ -1,19 +1,21 @@
 import type { CountOption } from '../../api/types';
 import { cx } from '../../ui';
+import { Verdict } from './Acceptability';
 import { axisRows, groupLines } from './axes';
 
-/** Options A/B/C of the quantum count: the best partition for each count, its cost and its trade-off. */
+/** Options A/B/C of the quantum count: the best partition for each count (acceptable first), its verdict, cost and trade-off. */
 export function CountOptions({ options, names }: { options: CountOption[]; names: Map<string, string> }) {
   if (!options.length) return <p className="m-0 text-muted">No option: no partition satisfies the hard rules.</p>;
   return (
     <ul className="m-0 grid list-none gap-2 p-0 xl:grid-cols-3">
       {options.map((o) => (
-        <li key={o.option} className={cx('grid content-start gap-1 border-[1.5px] p-2.5', o.guardOk ? 'border-ink' : 'border-dashed border-wait')}>
+        <li key={o.option} className={cx('grid content-start gap-1 border-[1.5px] p-2.5', o.acceptability?.acceptable === false ? 'border-dashed border-bad' : o.guardOk ? 'border-ink' : 'border-dashed border-wait')}>
           <div className="flex items-baseline justify-between gap-2">
             <b className="font-mono text-lead">{o.option}</b>
             <span className="font-mono text-tag">k={o.k} · score {o.score}</span>
           </div>
           {groupLines(o.groups, names).map((line) => <span key={line}>{line}</span>)}
+          {o.acceptability && <Verdict a={o.acceptability} />}
           <dl className="m-0 grid grid-cols-[minmax(0,1fr)_auto] gap-x-2 text-tag">
             {axisRows(o.vector).map((r) => (
               <div key={r.key} className="contents">

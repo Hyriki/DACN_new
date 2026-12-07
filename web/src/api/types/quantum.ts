@@ -121,6 +121,8 @@ export interface CountRecord { proposals: CountProposal[]; characteristics?: Cha
 export interface CountOption {
   option: OptionLabel; k: number; id: string; groups: string[][]; groupNames: string[][]; score: number; vector: AxisVector;
   status: string; sources: string[]; guardOk: boolean; llmRationale: string | null; criteria: CountCriterion[]; checks: string[]; tradeoff: string;
+  /** Revised Pareto verdict; absent in counts recorded before it. */
+  acceptability?: Acceptability;
 }
 
 export interface SearchStatus {
