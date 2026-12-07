@@ -1,5 +1,6 @@
 import type { IntegrationStatus } from '../../api/types';
-import { Button, Sheet, Spinner } from '../../ui';
+import { RecomputeButton } from '../../layout/RecomputeButton';
+import { Sheet } from '../../ui';
 import type { IntegrationState } from './useIntegration';
 
 /** Computes the integration (again), says why it cannot, and sums up the last result: reflexion counts and notes. */
@@ -14,15 +15,18 @@ export function ComputePanel({ status, integration }: { status: IntegrationStatu
           Reads the confirmed 4.5 quanta and reviewed problem, the 4.6 decision, the accepted model, steps 4–6 and the input. Code only, no LLM.
         </p>
         {status.reason && <p className="m-0 text-wait">{status.reason}</p>}
-        <Button variant={out && !status.stale ? 'outline' : 'accent'} disabled={busy || !!status.reason} onClick={() => void integration.compute()}>
-          {integration.busy === 'compute' ? <Spinner /> : null}{out ? 'Compute again' : 'Compute the integration'}
-        </Button>
+        <span className="flex">
+          <RecomputeButton first="Compute the integration" again="Compute again" computed={!!out} stale={status.stale}
+            decided={status.decisions.some((d) => d.current)} busy={integration.busy === 'compute'} disabled={busy || !!status.reason}
+            warning="A decision was made on this result. Computing again replaces the result and the decision will no longer count."
+            onCompute={() => void integration.compute()} />
+        </span>
         {error && <p role="alert" className="m-0 text-bad">{error.message}</p>}
         {out && (
           <dl className="m-0 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 border-t border-line-2 pt-2">
-            <dt className="text-muted">Convergent</dt><dd className="m-0 font-mono text-tag">{out.reflexion.convergent.join(', ') || '–'}</dd>
-            <dt className="text-muted">Divergent</dt><dd className="m-0 font-mono text-tag">{out.reflexion.divergent.join(', ') || '–'}</dd>
-            <dt className="text-muted">Absent</dt><dd className="m-0 font-mono text-tag">{out.reflexion.absent.join(', ') || '–'}</dd>
+            <dt className="text-muted" title="Convergent: in the 4.3 model and in the 4.5 edges">Matching</dt><dd className="m-0 font-mono text-tag">{out.reflexion.convergent.join(', ') || '–'}</dd>
+            <dt className="text-muted" title="Divergent: in the 4.5 edges, not in the 4.3 model">Unexpected</dt><dd className="m-0 font-mono text-tag">{out.reflexion.divergent.join(', ') || '–'}</dd>
+            <dt className="text-muted" title="Absent: in the 4.3 model, not in the 4.5 edges">Missing</dt><dd className="m-0 font-mono text-tag">{out.reflexion.absent.join(', ') || '–'}</dd>
             <dt className="text-muted">External</dt>
             <dd className="m-0">{out.externalSystems.map((e) => `${e.componentId} ${e.name} (${e.quantumIds.join(', ') || 'no quantum'})`).join('; ') || '–'}</dd>
           </dl>

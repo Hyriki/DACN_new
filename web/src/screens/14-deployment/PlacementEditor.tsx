@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { type DeploymentModel, NODE_KINDS, type NodeKind } from '../../api/types';
 import { label } from '../../pipeline/format';
-import { Button, cx, INPUT, Sheet, Spinner, TAG } from '../../ui';
+import { Button, cx, INPUT, Sheet, shortName, Spinner, TAG } from '../../ui';
 import type { DeploymentApi } from './useDeployment';
 
 const NEW = '__new__';
@@ -31,13 +31,13 @@ export function PlacementEditor({ model, edits, deployment }: { model: Deploymen
     <Sheet strip={['Placement editor', `${edits} edit(s)`]}>
       <div className="grid gap-2.5 px-3.5 py-3">
         <label className="grid gap-0.5"><span className={TAG}>MOVE ARTIFACT</span>
-          <select aria-label="Artifact to move" className={cx(INPUT, 'py-1')} value={artifactId} onChange={(e) => setArtifactId(e.target.value)}>
-            {model.artifacts.map((a) => <option key={a.id} value={a.id}>{a.id} {a.name}</option>)}
+          <select aria-label="Artifact to move" title={nameOf(model.artifacts, artifactId)} className={cx(INPUT, 'py-1')} value={artifactId} onChange={(e) => setArtifactId(e.target.value)}>
+            {model.artifacts.map((a) => <option key={a.id} value={a.id} title={a.name}>{a.id} {shortName(a.name)}</option>)}
           </select>
         </label>
         <label className="grid gap-0.5"><span className={TAG}>TO NODE{current ? ` (now on ${current})` : ''}</span>
-          <select aria-label="Target node" className={cx(INPUT, 'py-1')} value={target} onChange={(e) => setTarget(e.target.value)}>
-            {model.nodes.map((n) => <option key={n.id} value={n.id}>{n.id} {n.name}</option>)}
+          <select aria-label="Target node" title={nameOf(model.nodes, target)} className={cx(INPUT, 'py-1')} value={target} onChange={(e) => setTarget(e.target.value)}>
+            {model.nodes.map((n) => <option key={n.id} value={n.id} title={n.name}>{n.id} {shortName(n.name, 40)}</option>)}
             <option value={NEW}>+ a new node…</option>
           </select>
         </label>
@@ -54,9 +54,9 @@ export function PlacementEditor({ model, edits, deployment }: { model: Deploymen
         </Button>
         <div className="grid grid-cols-[minmax(0,1fr)_150px_auto] items-end gap-2 border-t border-line-2 pt-2.5">
           <label className="grid gap-0.5"><span className={TAG}>SET NODE KIND</span>
-            <select aria-label="Node to change" className={cx(INPUT, 'py-1')} value={nodeId}
+            <select aria-label="Node to change" title={nameOf(model.nodes, nodeId)} className={cx(INPUT, 'py-1')} value={nodeId}
               onChange={(e) => { setNodeId(e.target.value); setKind(model.nodes.find((n) => n.id === e.target.value)?.kind ?? 'unknown'); }}>
-              {model.nodes.map((n) => <option key={n.id} value={n.id}>{n.id} {n.name}</option>)}
+              {model.nodes.map((n) => <option key={n.id} value={n.id} title={n.name}>{n.id} {shortName(n.name, 20)}</option>)}
             </select>
           </label>
           <select aria-label="Node kind" className={cx(INPUT, 'py-1')} value={kind} onChange={(e) => setKind(e.target.value as NodeKind)}>
@@ -70,3 +70,6 @@ export function PlacementEditor({ model, edits, deployment }: { model: Deploymen
     </Sheet>
   );
 }
+
+/** The full name of the picked record, for the select's title (its option shows a short one). */
+const nameOf = (records: { id: string; name: string }[], id: string) => records.find((r) => r.id === id)?.name;

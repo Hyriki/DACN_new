@@ -1,11 +1,12 @@
 import type { L1Row, Style } from '../../api/types';
 import { HEAD, NONE, ROW } from '../../records/table';
 import { cx } from '../../ui';
+import { Flags } from './Flags';
 import { fmt3, styleName } from './names';
 
-const COLS = 'grid-cols-[44px_minmax(150px,2fr)_repeat(4,72px)_minmax(110px,1.4fr)]';
+const COLS = 'grid-cols-[44px_minmax(150px,2fr)_repeat(4,84px)_minmax(110px,1.4fr)]';
 
-/** The system styles (L1) ranked: U_L1 combines U_char and the structural fit SF, with the evidence N and the engine's flags. */
+/** The system styles (L1) ranked: the score (U_L1) combines the characteristics score (U_char) and the structure fit (SF), with the evidence (N) and the engine's flags. */
 export function L1Table({ rows, top3 }: { rows: L1Row[]; top3: Style[] }) {
   if (rows.length === 0) return <p className={NONE}>No system style was ranked.</p>;
   return (
@@ -14,11 +15,11 @@ export function L1Table({ rows, top3 }: { rows: L1Row[]; top3: Style[] }) {
         <div role="row" className={cx(HEAD, COLS)}>
           <span role="columnheader">RANK</span>
           <span role="columnheader">STYLE</span>
-          <span role="columnheader" title="Score of the system style, from U_char and SF">U_L1</span>
-          <span role="columnheader" title="Utility from the weighted characteristics">U_CHAR</span>
-          <span role="columnheader" title="Structural fit">SF</span>
-          <span role="columnheader" title="Evidence behind the score">N</span>
-          <span role="columnheader">FLAGS</span>
+          <span role="columnheader" title="U_L1: score of the system style, from the characteristics score and the structure fit">SCORE</span>
+          <span role="columnheader" title="U_char: how well the style serves the weighted characteristics">CHARACT.</span>
+          <span role="columnheader" title="SF: structural fit of the style to the quanta">STRUCTURE</span>
+          <span role="columnheader" title="N: amount of evidence behind the score">EVIDENCE</span>
+          <span role="columnheader">CAVEATS</span>
         </div>
         {rows.map((r) => (
           <div role="row" key={r.style} className={cx(ROW, COLS, top3.includes(r.style) && 'bg-accent-soft')}>
@@ -30,7 +31,7 @@ export function L1Table({ rows, top3 }: { rows: L1Row[]; top3: Style[] }) {
             <span role="cell" className="font-mono text-tag">{fmt3(r.uChar)}</span>
             <span role="cell" className="font-mono text-tag">{fmt3(r.sf)}</span>
             <span role="cell" className="font-mono text-tag">{fmt3(r.n)}</span>
-            <span role="cell" className="font-mono text-tag text-wait">{r.flags.join(', ') || <span className="text-muted">–</span>}</span>
+            <span role="cell"><Flags flags={r.flags} /></span>
           </div>
         ))}
       </div>

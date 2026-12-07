@@ -7,7 +7,7 @@ import { ScenarioTable } from '../../records/ScenarioTable';
 import { NONE, ROW } from '../../records/table';
 import { useComponentsAt, useFile } from '../../run/files';
 import { cx, Empty, Ids, Tabs, TAG } from '../../ui';
-import { LoopNotRun, useLoopRevision, type LoopScreenProps } from '../loop-revision';
+import { LoopNotRun, useLoopRevision, type LoopScreenProps } from '../../layout/loop-revision';
 
 const STEP = '5-interactions';
 

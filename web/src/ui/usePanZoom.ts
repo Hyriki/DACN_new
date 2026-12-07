@@ -1,21 +1,23 @@
-import { useEffect, useRef, useState, type PointerEvent, type RefObject } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type RefObject } from 'react';
+import { clampScale } from './zoom';
 
-// Dragging moves the drawing, Ctrl/⌘ + wheel zooms it, a double click puts it back. A press that
-// does not turn into a drag is reported as a click, with the point it happened at.
+// Dragging moves the drawing, Ctrl/⌘ + wheel zooms it, a double click goes back to the start view.
+// With the area focused, arrow keys pan and + / - zoom. A press that does not turn into a drag is
+// reported as a click, with the point it happened at. The zoom is the drawing's scale (1 = drawn size).
 
-const MIN = 0.3;
-const MAX = 6;
-const clamp = (zoom: number) => Math.min(MAX, Math.max(MIN, zoom));
 /** How far the pointer may move, in pixels, before a press counts as a drag. */
 const DRAG_THRESHOLD = 4;
+/** How far one arrow key press pans, in pixels. */
+const KEY_STEP = 48;
 
 interface PanZoom {
   zoom: number;
-  /** CSS transform for the element that is moved and scaled. */
+  /** CSS transform for the element that is moved and scaled (after centring it). */
   transform: string;
   zoomIn: () => void;
   zoomOut: () => void;
-  reset: () => void;
+  /** Shows the drawing at `scale`, centred. */
+  view: (scale: number) => void;
   /** Handlers for the area that receives the gestures. */
   handlers: {
     onPointerDown: (e: PointerEvent) => void;
@@ -23,10 +25,12 @@ interface PanZoom {
     onPointerUp: (e: PointerEvent) => void;
     onPointerCancel: () => void;
     onDoubleClick: () => void;
+    onKeyDown: (e: KeyboardEvent) => void;
   };
 }
 
-export function usePanZoom(area: RefObject<HTMLElement | null>, onClick: (x: number, y: number) => void): PanZoom {
+/** `onHome` is the start view, for a double click; `onFit` the whole drawing, for the 0 key. */
+export function usePanZoom(area: RefObject<HTMLElement | null>, onClick: (x: number, y: number) => void, onHome: () => void, onFit: () => void): PanZoom {
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const drag = useRef<{ x: number; y: number; panX: number; panY: number; moved: boolean } | null>(null);
@@ -38,25 +42,38 @@ export function usePanZoom(area: RefObject<HTMLElement | null>, onClick: (x: num
     const onWheel = (e: WheelEvent) => {
       if (!e.ctrlKey && !e.metaKey) return;
       e.preventDefault();
-      setZoom((z) => clamp(z * (e.deltaY < 0 ? 1.12 : 1 / 1.12)));
+      setZoom((z) => clampScale(z * (e.deltaY < 0 ? 1.12 : 1 / 1.12)));
     };
     el.addEventListener('wheel', onWheel, { passive: false });
     return () => el.removeEventListener('wheel', onWheel);
   }, [area]);
 
-  const reset = () => {
-    setZoom(1);
+  const view = (scale: number) => {
+    setZoom(clampScale(scale));
     setPan({ x: 0, y: 0 });
+  };
+  const zoomIn = () => setZoom((z) => clampScale(z * 1.25));
+  const zoomOut = () => setZoom((z) => clampScale(z / 1.25));
+  const keys: Record<string, () => void> = {
+    ArrowLeft: () => setPan((p) => ({ ...p, x: p.x + KEY_STEP })),
+    ArrowRight: () => setPan((p) => ({ ...p, x: p.x - KEY_STEP })),
+    ArrowUp: () => setPan((p) => ({ ...p, y: p.y + KEY_STEP })),
+    ArrowDown: () => setPan((p) => ({ ...p, y: p.y - KEY_STEP })),
+    '+': zoomIn,
+    '=': zoomIn,
+    '-': zoomOut,
+    '0': onFit,
   };
 
   return {
     zoom,
     transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`,
-    zoomIn: () => setZoom((z) => clamp(z * 1.25)),
-    zoomOut: () => setZoom((z) => clamp(z / 1.25)),
-    reset,
+    zoomIn,
+    zoomOut,
+    view,
     handlers: {
       onPointerDown: (e) => {
+        if (e.button !== 0) return;
         (e.currentTarget as Element).setPointerCapture?.(e.pointerId);
         drag.current = { x: e.clientX, y: e.clientY, panX: pan.x, panY: pan.y, moved: false };
       },
@@ -74,7 +91,13 @@ export function usePanZoom(area: RefObject<HTMLElement | null>, onClick: (x: num
       onPointerCancel: () => {
         drag.current = null;
       },
-      onDoubleClick: reset,
+      onDoubleClick: onHome,
+      onKeyDown: (e) => {
+        const act = keys[e.key];
+        if (!act || e.ctrlKey || e.metaKey || e.altKey) return;
+        e.preventDefault();
+        act();
+      },
     },
   };
 }

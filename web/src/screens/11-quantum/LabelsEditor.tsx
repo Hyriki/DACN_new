@@ -16,7 +16,7 @@ export function LabelsEditor({ labels, drafts, changed, components, readOnly, on
   const applied = labels.filter((l) => drafts[l.characteristicId]?.apply).length;
   return (
     <Sheet strip={['Step 4 · Quality characteristics (ISO 25010)', `${applied} of ${labels.length} applied`]}>
-      {labels.length === 0 && <p className="m-0 px-3.5 py-3 text-meta text-muted">DACN step 6 marked no characteristic as architectural.</p>}
+      {labels.length === 0 && <p className="m-0 px-3.5 py-3 text-meta text-muted">Step 6 marked no characteristic as architectural.</p>}
       <ul className="m-0 grid list-none gap-px bg-line-2 p-0">
         {labels.map((l) => {
           const d = drafts[l.characteristicId] ?? { iso: l.iso, componentIds: l.componentIds, apply: l.apply };
@@ -27,7 +27,7 @@ export function LabelsEditor({ labels, drafts, changed, components, readOnly, on
               <div className="flex flex-wrap items-baseline justify-between gap-2 text-meta">
                 <span>
                   <code className="font-mono text-tag text-muted">{l.characteristicId}</code> <b>{l.name}</b>
-                  <span className="text-ink-2"> · DACN quality {l.quality}</span>
+                  <span className="text-ink-2"> · step 6 quality {l.quality}</span>
                   {changed.has(l.characteristicId) && <span className="ml-1.5 font-mono text-tag text-accent">changed</span>}
                 </span>
                 {readOnly

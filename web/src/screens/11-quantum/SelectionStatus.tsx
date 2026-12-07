@@ -3,6 +3,7 @@ import { fmtTime } from '../../pipeline/format';
 import { Button, cx, Sheet } from '../../ui';
 import { axisRows, groupLines } from './axes';
 import { GuardCheck } from './GuardCheck';
+import { rationaleAfter } from './review-form';
 
 /** The confirmed selection of this revision and whether the latest recorded round still matches it. */
 export function SelectionStatus({ status, names, onStyle }: { status: QuantumStatus; names: Map<string, string>; onStyle: () => void }) {
@@ -13,12 +14,12 @@ export function SelectionStatus({ status, names, onStyle }: { status: QuantumSta
     <Sheet strip={['Confirmed selection', stale ? 'stale' : 'current']}>
       <div className={cx('grid gap-1.5 border-l-[3px] px-3.5 py-3 text-meta', stale ? 'border-wait' : 'border-accent')}>
         <b>
-          Round {s.round} · {s.option ? `option ${s.option}${s.modified ? ' (edited)' : ''}` : 'edited partition'} · k={s.k} · score {s.score} · guard {s.guardStatus.replace(/_/g, ' ').toLowerCase()}
+          Round {s.round} · {s.option ? `option ${s.option}${s.modified ? ' (edited)' : ''}` : 'edited partition'} · k={s.k} · score {s.score} · check {s.guardStatus.replace(/_/g, ' ').toLowerCase()}
         </b>
         {groupLines(s.groups, names).map((line) => <span key={line}>{line}</span>)}
         <span className="font-mono text-tag text-ink-2">{axisRows(s.vector).map((r) => `${r.label} ${r.value}`).join(' · ')}</span>
         {s.guardWarnings.map((w) => <span key={w} className="text-wait">⚠ {w}</span>)}
-        <span className="text-ink-2"><b className="text-ink">{s.actor}</b>, {fmtTime(s.recordedAt)}: {s.rationale}</span>
+        <span className="text-ink-2"><b className="text-ink">{s.actor}</b>, {fmtTime(s.recordedAt)}: {rationaleAfter(s.actor, s.rationale)}</span>
         {stale ? (
           <>
             <span className="font-semibold text-wait">STALE: a later round changed the problem. Stage 4.6 will not take this selection until you confirm one again.</span>

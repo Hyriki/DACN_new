@@ -350,10 +350,19 @@ describe('system architecture drawing', () => {
     const puml = systemPuml(output!, new Map([['C2', 'Hồ sơ bệnh nhân']]), 'Clinic');
     expect(puml).toContain('package "Q1 Quản lý lịch hẹn" <<style unknown>> as Q1 {');
     expect(puml).toContain('package "Q3 Kiểm soát phạm vi truy cập" <<event_driven>> as Q3 {');
-    expect(puml).toContain('  [Hồ sơ bệnh nhân] as C2');
-    expect(puml).toContain('[SMS gateway] <<external>> as C9');
+    expect(puml).toContain('  component "Hồ sơ bệnh nhân" as C2');
+    expect(puml).toContain('component "SMS gateway" <<external>> as C9');
     expect(puml).toContain('Q1 -- C9 : REL9');
     expect(puml).toContain('Q2 --> Q3 : X1 call · sync/unknown/unknown');
     expect(puml).toContain('!pragma layout smetana');
+  });
+
+  it('prints input text literally: a new line in the title or a creole image in a name adds no PlantUML line', () => {
+    const { output } = integrate(demoInput(), K);
+    const puml = systemPuml(output!, new Map([['C2', 'Records ] <img:/etc/hosts.png>']]), 'Clinic\nskinparam backgroundColor red');
+    expect(puml).not.toContain('\nskinparam backgroundColor red');
+    expect(puml).toContain('title Clinic skinparam backgroundColor red — system architecture');
+    expect(puml).not.toContain('<img:');
+    expect(puml).toContain('component "Records <U+005D> <U+003C>img:/etc/hosts.png<U+003E>" as C2');
   });
 });

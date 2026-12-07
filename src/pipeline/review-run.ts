@@ -5,7 +5,7 @@ import { review, type ReviewResult } from '../steps/9-review/step.js';
 // Step 9 on a finished run. The package under review is what run-case stored for it:
 // model.json (revision, stopped, openIssueIds) and diagram.svg.
 // Artefacts: 9-review/reviews.json (the append-only log) and, per submission,
-// 9-review/<timestamp>/{input,output,findings}.json, also for a submission that was blocked.
+// 9-review/<timestamp>[-n]/{input,output,findings}.json, also for a submission that was blocked.
 
 /** The drawn package of a run, or null when the run has no model yet. */
 export async function reviewedPackage(run: RunHandle): Promise<ReviewedPackage | null> {
@@ -28,7 +28,10 @@ export async function reviewRun(run: RunHandle, request: unknown, now: Date = ne
   const pkg = (await reviewedPackage(run)) ?? { revision: 0, rendered: false, stopped: 'unknown', openIssueIds: [] };
   const earlier = await readReviews(run);
   const result = review(earlier, request, pkg, now);
-  const dir = `9-review/${now.toISOString().replace(/[:.]/g, '-')}`;
+  // Two submissions in one millisecond (the server serializes them per run) each keep their own directory.
+  const stamp = `9-review/${now.toISOString().replace(/[:.]/g, '-')}`;
+  let dir = stamp;
+  for (let n = 2; await run.has(`${dir}/input.json`); n += 1) dir = `${stamp}-${n}`;
   const artefacts: Artefact[] = [
     { path: `${dir}/input.json`, kind: 'json', value: { request, package: pkg } },
     { path: `${dir}/output.json`, kind: 'json', value: result.record ?? null },

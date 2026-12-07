@@ -11,7 +11,7 @@ interface Props {
   onChange: (id: string, mode: EdgeMode) => void;
 }
 
-const COST = 'SYNC costs when a boundary cuts it, ASYNC costs when kept inside one quantum, UNKNOWN costs nothing (the count guard treats it as SYNC).';
+const COST = 'SYNC costs when a boundary cuts it, ASYNC costs when kept inside one quantum, UNKNOWN costs nothing (the quantum-count check treats it as SYNC).';
 
 /** Step 3: the mode of every dependency between internal components, prefilled from DACN. */
 export function EdgeModes({ edges, modes, changed, names, readOnly, onChange }: Props) {
@@ -32,7 +32,7 @@ export function EdgeModes({ edges, modes, changed, names, readOnly, onChange }: 
                   {changed.has(e.id) && <span className="ml-1.5 font-mono text-tag text-accent">changed</span>}
                 </div>
                 <div className="text-tag text-muted">
-                  DACN mode <b className="font-mono">{e.dacnMode}</b> · basis {e.basis}
+                  suggested <b className="font-mono">{e.dacnMode}</b> · basis {e.basis}
                   {e.sourceRequirementIds.length ? ` · ${e.sourceRequirementIds.join(', ')}` : ' · no source requirement'}
                   {e.rationale ? ` · ${e.rationale}` : ''}
                 </div>

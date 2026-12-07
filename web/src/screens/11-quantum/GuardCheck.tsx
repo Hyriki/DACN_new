@@ -3,7 +3,7 @@ import { cx } from '../../ui';
 import { axisRows } from './axes';
 
 const TONE = { PASSED: 'border-accent', PASSED_WITH_WARNINGS: 'border-wait', BLOCKED: 'border-bad' } as const;
-const TEXT = { PASSED: 'Guard passed', PASSED_WITH_WARNINGS: 'Guard passed with warnings', BLOCKED: 'Guard blocked' } as const;
+const TEXT = { PASSED: 'Check passed', PASSED_WITH_WARNINGS: 'Check passed with warnings', BLOCKED: 'Check failed' } as const;
 
 /** One guard result: blocking rules, warnings, the score and what changed against the base option. */
 export function GuardCheck({ guard, title }: { guard: GuardResult; title?: string }) {

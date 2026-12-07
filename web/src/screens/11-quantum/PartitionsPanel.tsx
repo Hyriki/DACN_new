@@ -22,15 +22,15 @@ export function PartitionsPanel({ round, current, names, q }: Props) {
         {!done && current && (
           <div className="flex flex-wrap items-center gap-2">
             <Button size="sm" variant="outline" disabled={q.locked || infeasible} onClick={() => void q.partitions()}>Ask the LLM for partitions</Button>
-            <span className="text-muted">{infeasible ? 'Not possible: no partition satisfies the hard rules.' : 'Once per round. The solver already gave its candidates; this adds the LLM’s.'}</span>
+            <span className="text-muted">{infeasible ? 'Not possible: no partition satisfies the hard rules.' : 'Once per round. The search already gave its candidates; this adds the LLM’s.'}</span>
           </div>
         )}
         {!done && !current && <p className="m-0 text-muted">The LLM was not asked for partitions in this round.</p>}
         <ActionNote q={q} action="partitions" slow="10–40 s" />
         {done && (
           <p className="m-0 text-ink-2">
-            {done.summary.llmAgreesWithLeader ? 'The LLM proposed the leader the solver found. ' : ''}
-            {done.summary.agreements.length ? `The solver found these too: ${done.summary.agreements.join(', ')}. ` : ''}
+            {done.summary.llmAgreesWithLeader ? 'The LLM proposed the leader the search found. ' : ''}
+            {done.summary.agreements.length ? `The search found these too: ${done.summary.agreements.join(', ')}. ` : ''}
             {done.summary.llmOnly.length ? `Found by the LLM only: ${done.summary.llmOnly.join(', ')}.` : ''}
             {done.summary.llmValid === 0 ? 'No proposal of the LLM was kept.' : ''}
           </p>
@@ -44,7 +44,7 @@ export function PartitionsPanel({ round, current, names, q }: Props) {
                 <li key={o.id} className="grid gap-0.5 border-l-2 border-accent pl-2">
                   <span>
                     <b>{o.title ?? o.llmIds.join(', ')}</b>
-                    <span className="font-mono text-tag text-muted"> {o.llmIds.join(', ')}{o.origin === 'BOTH' ? ` = solver ${o.id}` : ''}</span>
+                    <span className="font-mono text-tag text-muted"> {o.llmIds.join(', ')}{o.origin === 'BOTH' ? ` = search ${o.id}` : ''}</span>
                     {offered && <span className="text-ink-2"> · rank {offered.rank} · score {offered.score}</span>}
                     {!offered && shown && <span className="text-bad"> · unacceptable, not offered · score {shown.score}</span>}
                     {!shown && <span className="text-muted"> · not listed among the candidates of this round</span>}

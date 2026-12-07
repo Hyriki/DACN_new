@@ -1,11 +1,14 @@
-import type { Finding, InteractionsOutput, MappingOutput, Model } from '../../api/types';
+import type { InteractionsOutput, MappingOutput, Model } from '../../api/types';
 import { BottomBar, Loading } from '../../layout/Page';
 import { ComponentsBrowser } from '../../records/ComponentsBrowser';
 import { DependencyTable } from '../../records/DependencyTable';
 import { MappingTable } from '../../records/MappingTable';
+import { coverageOf, coverageShort } from '../../pipeline/coverage';
 import { ScenarioTable } from '../../records/ScenarioTable';
-import { NONE } from '../../records/table';
-import { Button, Chevron, cx, FindingList } from '../../ui';
+import { runFindings } from '../../records/findings';
+import { useRun } from '../../run/context';
+import { Button, Chevron, cx } from '../../ui';
+import { DrawerFindings } from './DrawerFindings';
 
 // The records behind the drawn model, opened from the bar under the diagram: one table at a time
 // in a drawer that takes room from the diagram instead of covering it.
@@ -17,7 +20,6 @@ interface RecordsDrawerProps {
   /** Mapping and step 5 output of the drawn revision; undefined while they load. */
   mapping: MappingOutput | null | undefined;
   interactions: InteractionsOutput | null | undefined;
-  findings: Finding[];
   /** Open questions per component id. */
   counts: Map<string, number>;
   /** The open table; null when the drawer is closed. */
@@ -27,25 +29,29 @@ interface RecordsDrawerProps {
   onFocus: (id: string | null) => void;
 }
 
-export function RecordsDrawer({ model, mapping, interactions, findings, counts, tab, onTab, focus, onFocus }: RecordsDrawerProps) {
+export function RecordsDrawer({ model, mapping, interactions, counts, tab, onTab, focus, onFocus }: RecordsDrawerProps) {
+  const { detail } = useRun();
   const names = new Map(model.components.map((c) => [c.id, c.name]));
+  const findings = runFindings(detail.findings, model.revision);
+  const current = findings.filter((f) => f.revision === model.revision).length;
   const tabs: { id: RecordTab; label: string; count: string | number }[] = [
     { id: 'components', label: 'Components', count: model.components.length },
     { id: 'dependencies', label: 'Dependencies', count: model.relationships.length },
-    { id: 'mapping', label: 'Mapping', count: mapping ? `${mapping.coverage.mapped}/${mapping.coverage.targets}` : '…' },
+    { id: 'mapping', label: 'Mapping', count: mapping ? coverageShort(coverageOf(mapping.coverage, mapping.mappings)) : '…' },
     { id: 'scenarios', label: 'Scenarios', count: interactions ? interactions.scenarios.length : '…' },
-    { id: 'findings', label: 'Findings', count: findings.length },
+    // Those of the drawn revision; the drawer lists earlier ones behind a revision switch.
+    { id: 'findings', label: 'Findings', count: current },
   ];
 
   return (
     <>
       {tab && (
-        <section aria-label="Model records" className="max-h-[52vh] flex-none overflow-auto border-t-[1.5px] border-ink bg-sheet">
+        <section aria-label="Model records" tabIndex={0} className="max-h-[52vh] flex-none overflow-auto border-t-[1.5px] border-ink bg-sheet">
           {tab === 'components' && <ComponentsBrowser components={model.components} picked={focus} onPick={onFocus} counts={counts} />}
           {tab === 'dependencies' && <DependencyTable relationships={model.relationships} names={names} limit={40} />}
           {tab === 'mapping' && (mapping ? <MappingTable mappings={mapping.mappings} names={names} limit={40} /> : <Loading />)}
-          {tab === 'scenarios' && (interactions ? <ScenarioTable scenarios={interactions.scenarios} limit={30} /> : <Loading />)}
-          {tab === 'findings' && (findings.length ? <FindingList findings={findings} /> : <p className={NONE}>No findings.</p>)}
+          {tab === 'scenarios' && (interactions ? <ScenarioTable scenarios={interactions.scenarios} names={names} limit={30} /> : <Loading />)}
+          {tab === 'findings' && <DrawerFindings findings={findings} revision={model.revision} />}
         </section>
       )}
       <BottomBar>

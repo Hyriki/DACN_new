@@ -50,7 +50,7 @@ export function DecisionPanel({ rec, decisions, style }: Props) {
           <ol className="m-0 grid list-none gap-1.5 border-t border-line-2 p-0 pt-2">
             {[...decisions].reverse().map((d) => (
               <li key={d.id} className="text-meta">
-                <span className="font-mono text-tag text-muted">{d.id} · {fmtTime(d.decidedAt) ?? d.decidedAt} · rec {d.recommendationHash.slice(0, 8)}</span>
+                <span className="font-mono text-tag text-muted">{d.id} · {fmtTime(d.decidedAt) ?? d.decidedAt} · <span title={`Recommendation ${d.recommendationHash}`} className="underline decoration-dotted">recommendation</span></span>
                 <span className={cx('block', d.decision === 'HUMAN_REJECTED' && 'text-bad')}>
                   {d.decision === 'HUMAN_APPROVED' ? `Approved ${styleName(d.l1)}` : 'Rejected'}{d.comment ? `: ${d.comment}` : ''}
                 </span>

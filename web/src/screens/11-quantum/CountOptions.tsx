@@ -36,7 +36,7 @@ export function CountOptions({ options, names }: { options: CountOption[]; names
             ))}
           </dl>
           <span className={cx('text-tag', o.guardOk ? 'text-ink-2' : 'font-medium text-wait')}>
-            {o.guardOk ? 'Count passes the guard' : 'Count does not pass the guard as proposed'} · {o.sources.join('; ')}
+            {o.guardOk ? 'Count passes the check' : 'Count does not pass the check as proposed'} · {o.sources.join('; ')}
           </span>
           {o.acceptability && <Verdict a={o.acceptability} />}
           <span className="text-ink-2">{o.tradeoff}</span>

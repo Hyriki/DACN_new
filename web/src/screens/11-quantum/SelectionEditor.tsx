@@ -47,7 +47,7 @@ export function SelectionEditor({ draftKey, round, components, actor, q }: Props
         {options.length === 0 && <p className="m-0 text-muted">Ask the LLM for quantum counts to get options A/B/C, or edit the leader’s partition.</p>}
         <QuantaAssign components={components} draft={draft.quanta} onChange={(quanta) => setDraft((d) => ({ ...d, quanta }))} idPrefix={`sel-${round.round}`} />
         <div className="flex flex-wrap items-center gap-2">
-          <Button size="sm" variant="outline" disabled={q.locked || groups.length === 0} onClick={() => void q.guard(groups, draft.base)}>Check with the guard</Button>
+          <Button size="sm" variant="outline" disabled={q.locked || groups.length === 0} onClick={() => void q.guard(groups, draft.base)} title="The guard: hard rules and the quantum-count limits">Check the partition</Button>
           {round.guard && !guard && <span className="text-wait">The quanta changed since the last check; check again before confirming.</span>}
         </div>
         <ActionNote q={q} action="guard" />
@@ -64,7 +64,7 @@ export function SelectionEditor({ draftKey, round, components, actor, q }: Props
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Button variant="accent" disabled={!canConfirm} onClick={() => void confirm()}>Confirm</Button>
-          {!guardPasses(guard, groups) && <span className="text-muted">Confirm opens after a passing guard check on these quanta.</span>}
+          {!guardPasses(guard, groups) && <span className="text-muted">Confirm opens after a passing check on these quanta.</span>}
         </div>
         <ActionNote q={q} action="select" />
       </div>

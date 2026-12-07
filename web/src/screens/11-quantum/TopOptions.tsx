@@ -1,7 +1,7 @@
 import type { RoundView } from '../../api/types';
 import { cx, Sheet } from '../../ui';
 import { ACCEPTANCE_NOTE, Verdict } from './Acceptability';
-import { AXES, ORIGIN, SCORE_NOTE } from './axes';
+import { AXES, ORIGIN, SCORE_NOTE, shortId } from './axes';
 
 /** The top candidate partitions of the round (revised Pareto: acceptable frontier first, by score + tax), the leader first. */
 export function TopOptions({ round, names }: { round: RoundView; names: Map<string, string> }) {
@@ -16,7 +16,7 @@ export function TopOptions({ round, names }: { round: RoundView; names: Map<stri
   const exact = !pool && round.analysis?.feasibleCount != null;
   const counted = acceptance ? ` · ${acceptance.acceptable} of ${acceptance.candidates} ${exact ? 'acceptable' : 'examined are acceptable'}` : '';
   return (
-    <Sheet strip={['Candidates', `${options.top.length} shown${counted}${leader ? ` · ${pool ? 'best found' : 'leader'} ${leader}` : ''}`]}>
+    <Sheet strip={['Candidates', <>{options.top.length} shown{counted}{leader && <> · <span title={`Partition ${leader}`}>{pool ? 'best found' : 'leader'} ★</span></>}</>]}>
       <div className="grid gap-2 px-3.5 py-3">
         {pool && (
           <p role="status" className="m-0 border-l-2 border-wait pl-2 text-meta text-ink-2">
@@ -27,7 +27,7 @@ export function TopOptions({ round, names }: { round: RoundView; names: Map<stri
         {tied > 1 && (
           <p role="status" className="m-0 border-l-2 border-wait pl-2 text-meta text-ink-2">
             {tied} candidates tie with the leader on every axis and the tax, so the leader is only the tie-break (fewer quanta). Apply
-            characteristics or set ASYNC edges in a new round so the solver can tell them apart.
+            characteristics or set ASYNC edges in a new round so the search can tell them apart.
           </p>
         )}
         {options.top.length === 0 && <p className="m-0 text-meta text-muted">No candidate: no partition satisfies the hard rules.</p>}
@@ -45,7 +45,7 @@ export function TopOptions({ round, names }: { round: RoundView; names: Map<stri
                 {options.top.map((o) => (
                   <tr key={o.id} className={cx('border-b border-line align-top', o.id === leader && 'bg-accent-soft')}>
                     <td className="py-1 pr-2 font-mono">{o.rank}</td>
-                    <td className="pr-2 font-mono">{o.id}{o.id === leader ? ' ★' : ''}{o.pareto ? '' : <span className="block text-tag text-muted">off frontier</span>}</td>
+                    <td className="pr-2 font-mono" title={o.id}>{shortId(o.id)}{o.id === leader ? ' ★' : ''}{o.pareto ? '' : <span className="block text-tag text-muted">off frontier</span>}</td>
                     <td className="pr-2">{ORIGIN[o.origin]}</td>
                     <td className="pr-2">
                       {o.groups.map((g, i) => (

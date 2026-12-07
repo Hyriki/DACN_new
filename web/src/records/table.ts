@@ -8,3 +8,9 @@ export const HEAD = `grid gap-3.5 border-b border-ink px-[18px] py-[7px] ${TAG}`
 export const ROW = 'grid items-baseline gap-3.5 border-b border-line-2 px-[18px] py-2';
 /** What a table says when it has nothing to list. */
 export const NONE = 'm-0 px-[18px] py-3 text-ink-2';
+
+// The same look for a real <table> (table-fixed, widths on a <colgroup>), where columns must line
+// up whatever the content of a row.
+const CELL = 'px-[7px] first:pl-[18px] last:pr-[18px]';
+export const TH = `${CELL} py-[7px] text-left align-bottom font-normal ${TAG}`;
+export const TD = `${CELL} py-2 align-baseline`;

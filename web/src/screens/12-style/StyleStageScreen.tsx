@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import type { QuantumStatus } from '../../api/types';
 import { Loading, Scroll } from '../../layout/Page';
 import { useRun } from '../../run/context';
-import { Button, Empty, NotReleased, PageHead, Spinner } from '../../ui';
+import { Button, Empty, PageHead, Spinner } from '../../ui';
 import { DecisionPanel } from './DecisionPanel';
 import { QuantaPanel } from './QuantaPanel';
 import { ResultPanel } from './ResultPanel';
@@ -11,7 +11,7 @@ import { StyleFindings } from './StyleFindings';
 import { StyleReadiness } from './StyleReadiness';
 import { useStyle } from './useStyle';
 
-// Stage 4.6, a preview: the style recommendation of the accepted revision. (1) compute it, with the quanta
+// Stage 4.6: the style recommendation of the accepted revision. (1) compute it, with the quanta
 // stage 4.5 confirmed or grouped by hand, (2) read the result, (3) answer the review cards, (4) decide.
 // Code only on the server (src/pipeline/style-run.ts); nothing here calls an LLM.
 
@@ -28,12 +28,12 @@ export function StyleStageScreen({ quantum, onChanged }: { quantum: QuantumStatu
 
   const head = (
     <PageHead tag={`Stage 4.6 · Style${status?.revision != null ? ` · rev ${status.revision}` : ''}`} title="Recommend an architectural style"
-      right={<><NotReleased preview /><Button onClick={() => go('stage-4.5')}>← 4.5 Quantum</Button><Button variant="accent" onClick={() => go('stage-4.7')}>4.7 Integration →</Button></>}
+      right={<><Button onClick={() => go('stage-4.5')}>← 4.5 Quantum</Button><Button variant="accent" onClick={() => go('stage-4.7')}>4.7 Integration →</Button></>}
       lead="Computed from the quanta, their characteristics and the style knowledge base; no LLM. The proposal is advisory: you answer the review cards and record the decision." />
   );
 
   if (!detail.model) {
-    return <Scroll>{head}<Empty>{detail.state === 'running' ? <><Spinner /> Waiting for the component model…</> : 'Run DACN through the component diagram (stage 4.3) first.'}</Empty></Scroll>;
+    return <Scroll>{head}<Empty>{detail.state === 'running' ? <><Spinner /> Waiting for the component model…</> : 'Run the pipeline through the component diagram (stage 4.3) first.'}</Empty></Scroll>;
   }
   if (style.loadError) return <Scroll>{head}<p role="alert" className="m-0 text-bad">Could not load stage 4.6: {style.loadError}</p></Scroll>;
   if (!status) return <Scroll>{head}<Loading /></Scroll>;

@@ -44,9 +44,9 @@ export type SubstepState = 'done' | 'available' | 'waiting' | 'failed' | 'idle' 
 
 /** The folded 4.5 station: one line for the whole stage. */
 export function quantumLine(p: QuantumProgress): { state: SubstepState; sub: string } {
-  if (!p.hasModel) return { state: 'idle', sub: 'connected demo' };
-  if (p.rejectedInDacn) return { state: 'failed', sub: 'revise DACN first' };
-  if (!p.accepted) return { state: 'idle', sub: 'accept in 4.4 first' };
+  if (!p.hasModel) return { state: 'idle', sub: 'not started' };
+  if (p.rejectedInDacn) return { state: 'failed', sub: 'revision rejected in 4.4' };
+  if (!p.accepted) return { state: 'idle', sub: 'after the 4.4 decision' };
   if (p.selection === 'CURRENT') return { state: 'done', sub: 'selection confirmed' };
   if (p.selection === 'STALE') return { state: 'waiting', sub: 'selection stale' };
   if (!p.loaded) return { state: 'available', sub: 'review round 1' };
@@ -57,18 +57,18 @@ const REVIEW_SUB: Partial<Record<QuantumSubstepKey, string>> = { ranking: 'ranke
 
 /** The state of one 4.5 step and the short line under its station. */
 export function substepState(key: QuantumSubstepKey, p: QuantumProgress): { state: SubstepState; sub: string } {
-  if (!p.accepted) return { state: 'locked', sub: p.rejectedInDacn ? 'DACN review rejected' : 'accept in 4.4 first' };
+  if (!p.accepted) return { state: 'locked', sub: p.rejectedInDacn ? 'revision rejected in 4.4' : 'after the 4.4 decision' };
   const phase = QUANTUM_SUBSTEPS.find((s) => s.key === key)!.phase;
   if (phase === 'review') {
     if (p.recorded) return { state: 'done', sub: `round ${p.round} recorded` };
     return { state: 'available', sub: `round ${p.round} · ${REVIEW_SUB[key]}` };
   }
   if (!p.recorded) return { state: 'idle', sub: 'after recording' };
-  if (key === 'count') return p.counted ? { state: 'done', sub: `round ${p.round} · counted` } : { state: 'available', sub: 'optional · LLM' };
-  if (key === 'surfaces') return p.described ? { state: 'done', sub: `round ${p.round} · described` } : { state: 'available', sub: 'optional · LLM' };
+  if (key === 'count') return p.counted ? { state: 'done', sub: `round ${p.round} · counted` } : { state: 'idle', sub: 'optional · LLM' };
+  if (key === 'surfaces') return p.described ? { state: 'done', sub: `round ${p.round} · described` } : { state: 'idle', sub: 'optional · LLM' };
   if (p.selection === 'CURRENT') return { state: 'done', sub: 'selection confirmed' };
   if (p.selection === 'STALE') return { state: 'waiting', sub: 'selection stale' };
-  return { state: 'available', sub: key === 'select' ? 'guard and confirm' : `round ${p.round} · candidates` };
+  return { state: 'available', sub: key === 'select' ? 'check and confirm' : `round ${p.round} · candidates` };
 }
 
 /** The step a bare stage address opens: the first review step until the round is recorded, then the candidates, then the selection. */

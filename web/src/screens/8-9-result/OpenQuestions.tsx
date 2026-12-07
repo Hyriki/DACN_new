@@ -43,7 +43,9 @@ export function OpenQuestions({ names, focus, onFocus }: OpenQuestionsProps) {
         </div>
       )}
       {shown.length === 0 ? <p className="m-0 px-3.5 py-3 text-ink-2">{nothing}</p> : (
-        <ul className="m-0 max-h-[340px] min-h-0 list-none overflow-auto p-0 lg:max-h-none">
+        // Scrolls on its own, so it takes keyboard focus (arrow keys scroll it) and has a name.
+        <ul tabIndex={0} aria-label={focus ? `Open questions touching ${focus}` : 'Open questions'}
+          className="m-0 max-h-[340px] min-h-0 list-none overflow-auto p-0 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent lg:max-h-none">
           {shown.map((q) => <QuestionItem key={q.id} question={q} />)}
         </ul>
       )}

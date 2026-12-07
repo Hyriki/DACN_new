@@ -13,7 +13,7 @@ export function WorkflowRows({ workflows }: { workflows: Workflow[] }) {
         <div key={w.id} className="grid gap-x-8 gap-y-2 border-b border-line-2 px-[18px] py-3 md:grid-cols-[minmax(0,4fr)_minmax(0,8fr)]">
           <div className="min-w-0">
             <div className={TAG}>{w.id} · {plural(w.operationIds.length, 'operation').toUpperCase()}</div>
-            <h3 className="m-0 text-lead font-semibold">{w.name}</h3>
+            <h2 className="m-0 text-lead font-semibold">{w.name}</h2>
             <div className="mt-1.5"><Reqs sources={w.sources} max={4} requirement={requirement} /></div>
           </div>
           <div className="min-w-0">

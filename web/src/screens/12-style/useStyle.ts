@@ -2,10 +2,12 @@ import { useCallback, useEffect, useState } from 'react';
 import { ApiError, api } from '../../api/client';
 import type { Finding, ReviewAnswer, StyleDecisionRequest, StyleStatus } from '../../api/types';
 import { useRun } from '../../run/context';
+import { useLatest } from '../../ui/latest';
 
 // Stage 4.6 data: GET .../style when the screen opens and whenever the run's revision or reviews change,
 // and the three actions. Each action answers with the new status (and calls `onChanged`: 4.7 and 4.8 read the
-// 4.6 decision, so the track fetches them again); no polling, the server computes at once.
+// 4.6 decision, so the track fetches them again); no polling, the server computes at once. Answers that come back
+// out of order are dropped (ui/latest.ts): a slow GET never overwrites an action's answer.
 
 export type StyleAction = 'compute' | 'answers' | 'decision';
 
@@ -22,21 +24,22 @@ export function useStyle(onChanged: () => void = () => undefined) {
   const [decisionFindings, setDecisionFindings] = useState<Finding[]>([]);
   const revision = detail.model?.revision ?? null;
   const reviews = detail.reviews.length;
+  const latest = useLatest();
 
   useEffect(() => {
-    let live = true;
+    const apply = latest.begin();
     setLoadError(null);
     api.style(caseName, run)
-      .then((next) => { if (live) setStatus(next); })
-      .catch((cause: unknown) => { if (live) setLoadError(cause instanceof Error ? cause.message : String(cause)); });
-    return () => { live = false; };
-  }, [caseName, run, revision, reviews]);
+      .then((next) => apply(() => setStatus(next)))
+      .catch((cause: unknown) => apply(() => setLoadError(cause instanceof Error ? cause.message : String(cause))));
+  }, [caseName, run, revision, reviews, latest]);
 
   const act = useCallback(async <T,>(action: StyleAction, call: () => Promise<T>, done: (result: T) => void): Promise<boolean> => {
     setBusy(action);
     setError(null);
     try {
-      done(await call());
+      const result = await call();
+      latest.now(() => done(result));
       onChanged();
       return true;
     } catch (cause) {
@@ -45,7 +48,7 @@ export function useStyle(onChanged: () => void = () => undefined) {
     } finally {
       setBusy(null);
     }
-  }, [onChanged]);
+  }, [onChanged, latest]);
 
   const compute = (groups?: string[][]) => act('compute', () => api.computeStyle(caseName, run, groups), (next) => {
     setStatus(next);

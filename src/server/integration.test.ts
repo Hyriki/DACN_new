@@ -330,7 +330,7 @@ describe('integration routes (stage 4.7)', () => {
   const groups = [['C1'], ['C2', 'C3']];
 
   it('computes on a confirmed 4.5 selection, takes resolutions and refuses bad bodies and early decisions', async () => {
-    await start();
+    const run = await start();
     expect(await (await call(`${RUN}/integration`)).json()).toMatchObject({ revision: 0, accepted: false, output: null });
     expect((await call(`${RUN}/integration/system.svg`)).status).toBe(404);
     expect((await call(`${RUN}/integration`, { body: {} })).status).toBe(409);
@@ -353,6 +353,11 @@ describe('integration routes (stage 4.7)', () => {
     const puml = await call(`${RUN}/integration/system.puml`);
     expect(puml.status).toBe(200);
     expect(await puml.text()).toContain('Q1 --> Q2 : X1 call');
+    await run.writeText('13-integration/rev-0/system.svg', '<svg id="system"/>'); // PlantUML does not run in tests
+    const system = await call(`${RUN}/integration/system.svg`);
+    expect(system.headers.get('content-type')).toContain('image/svg+xml');
+    expect(system.headers.get('content-security-policy')).toBe("default-src 'none'; style-src 'unsafe-inline'; img-src data:");
+    expect(system.headers.get('x-content-type-options')).toBe('nosniff');
 
     for (const body of [{}, { findingId: 'F1' }, { findingId: 'F1', resolution: 'maybe' }, { findingId: 'F1', resolution: 'resolved_by_change', x: 1 },
       { findingId: 'F1', resolution: 'accepted_outstanding', comment: 'x'.repeat(4001) }]) {
@@ -431,6 +436,8 @@ describe('deployment routes (stage 4.8)', () => {
     const svg = await call(`${RUN}/deployment.svg`);
     expect(svg.headers.get('content-type')).toContain('image/svg+xml');
     expect(await svg.text()).toBe('<svg id="deployment"/>');
+    expect(svg.headers.get('content-security-policy')).toBe("default-src 'none'; style-src 'unsafe-inline'; img-src data:");
+    expect(svg.headers.get('x-content-type-options')).toBe('nosniff');
 
     for (const body of [{}, { artifactId: 'A1' }, { artifactId: 'A1', nodeId: 'N1', extra: 1 }, { nodeId: 'N1', kind: 'mainframe' }]) {
       expect((await call(`${RUN}/deployment/placement`, { body })).status, JSON.stringify(body)).toBe(400);
@@ -450,5 +457,24 @@ describe('deployment routes (stage 4.8)', () => {
     const approved = await call(`${RUN}/deployment/decision`, { body: { decision: 'HUMAN_APPROVED', comment: 'ok' } });
     expect(approved.status).toBe(201);
     expect((await approved.json() as any).decisions).toEqual([expect.objectContaining({ id: 'D1', decision: 'HUMAN_APPROVED', current: true })]);
+  });
+
+  it('keeps every placement edit and decision sent at the same moment (one change at a time per run)', async () => {
+    const { deps } = fakeDeps();
+    const run = await start({ deploymentDeps: deps });
+    await call(`${RUN}/reviews`, { body: { revision: 0, decision: 'accept', comment: 'ok' } });
+    await run.writeJson('13-integration/rev-0/output.json', INTEGRATION);
+    expect((await call(`${RUN}/deployment`, { body: {} })).status).toBe(201);
+
+    const edits = await Promise.all(['Host A', 'Host B', 'Host C'].map((name) =>
+      call(`${RUN}/deployment/placement`, { body: { artifactId: 'A1', newNode: { name, kind: 'physical_host' } } })));
+    expect(edits.map((r) => r.status)).toEqual([201, 201, 201]);
+    expect((await run.json('14-deployment/rev-0/placements.json')).edits).toHaveLength(3);
+
+    const decided = await Promise.all(['one', 'two', 'three'].map((comment) =>
+      call(`${RUN}/deployment/decision`, { body: { decision: 'HUMAN_REJECTED', comment } })));
+    expect(decided.map((r) => r.status)).toEqual([201, 201, 201]);
+    const { decisions } = await (await call(`${RUN}/deployment`)).json() as any;
+    expect(decisions.map((d: { id: string }) => d.id)).toEqual(['D1', 'D2', 'D3']);
   });
 });

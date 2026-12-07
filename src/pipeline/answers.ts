@@ -57,7 +57,7 @@ export function possiblyAnswered(issues: readonly ClarificationRecord[], fromBa:
  * `issues` are step 1's; `fromBa` is what the Solution Architect answered (the UI's answers of the run, or a
  * file of earlier answers). Nothing is assumed for a question
  * - the Solution Architect answered (same text up to case and spacing),
- * - without a recommended option,
+ * - without a recommended option (also an issue stored before ADR 0003, with no `options` at all),
  * - or that an answer worded differently from every question most likely answers: the question's
  *   requirements all lie within that answer's, and it is the only open question on the answer's
  *   requirements. When several open questions share the answer's requirements, which one it answers
@@ -74,7 +74,8 @@ export function resolveAnswers(issues: readonly ClarificationRecord[], fromBa: r
   const assumed = new Map<string, string>();
   const assumedAnswers: AnsweredClarification[] = [];
   for (const issue of asked) {
-    const option = issue.recommended === null ? undefined : issue.options[issue.recommended];
+    // Issues stored before ADR 0003 have neither `options` nor `recommended`: no recommended option.
+    const option = typeof issue.recommended === 'number' ? issue.options?.[issue.recommended] : undefined;
     if (option === undefined || answeredKeys.has(questionKey(issue.question)) || covered.has(issue.id)) continue;
     assumed.set(issue.id, option);
     if (issue.neededBy !== 'later') assumedAnswers.push({ question: issue.question, requirementIds: issue.requirementIds, answer: option });

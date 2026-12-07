@@ -4,9 +4,9 @@ import { Scroll } from '../../layout/Page';
 import { currentRefinementStep, refinementProgress, refinementState } from '../../pipeline/refinement';
 import { REFINEMENT_SUBSTEPS, type RefinementSubstepKey } from '../../pipeline/stages';
 import { useRun } from '../../run/context';
-import { Button, cx, Empty, NotReleased, PageHead, Sheet, Spinner } from '../../ui';
-import { Canvas } from '../8-9-result/Canvas';
-import { ReviewCard } from '../8-9-result/ReviewCard';
+import { Button, cx, Empty, PageHead, Sheet, Spinner } from '../../ui';
+import { Canvas } from '../../records/diagram/Canvas';
+import { ReviewCard } from '../../layout/ReviewCard';
 import { LlmReviewPanel } from './LlmReviewPanel';
 
 // Stage 4.4 one step at a time: (1) the advisory LLM review, (2) the Human Review decision.
@@ -27,7 +27,7 @@ export function RefinementStageScreen({ step }: { step?: RefinementSubstepKey })
   }, [step, model, index, go]);
 
   if (!model) {
-    return <Scroll><Empty>{detail.state === 'running' ? <><Spinner /> Waiting for the component model…</> : 'Run DACN through the component diagram (stage 4.3) first.'}</Empty></Scroll>;
+    return <Scroll><Empty>{detail.state === 'running' ? <><Spinner /> Waiting for the component model…</> : 'Run the pipeline through the component diagram (stage 4.3) first.'}</Empty></Scroll>;
   }
 
   const steps = (
@@ -46,7 +46,7 @@ export function RefinementStageScreen({ step }: { step?: RefinementSubstepKey })
 
   return (
     <Scroll>
-      <PageHead tag={`Stage 4.4 · Refinement · ${index + 1}/2 · rev ${model.revision}`} title={meta.title} right={<NotReleased preview />}
+      <PageHead tag={`Stage 4.4 · Refinement · ${index + 1}/2 · rev ${model.revision}`} title={meta.title}
         lead={current === 'llm'
           ? 'The local model reads the requirements and the model; code checks every answer and sends the problems back for another round. Advisory only.'
           : 'Look at the diagram and the model’s findings, then decide. Only an accepted revision goes on to stage 4.5 (quantum identification).'} />
@@ -68,7 +68,7 @@ export function RefinementStageScreen({ step }: { step?: RefinementSubstepKey })
         <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_380px]">
           <div className="flex h-[min(640px,68vh)] min-w-0 flex-col">
             {detail.hasSvg
-              ? <Canvas src={api.svgUrl(caseName, run, `${model.revision}-${detail.summary?.rows.length ?? 0}`)} components={model.components} counts={new Map()} focus={null} onFocus={() => undefined} />
+              ? <Canvas src={api.svgUrl(caseName, run, `${model.revision}-${detail.summary?.rows.length ?? 0}`)} components={model.components} relationships={model.relationships} counts={new Map()} focus={null} onFocus={() => undefined} />
               : <Empty>The current model has no rendered diagram.</Empty>}
           </div>
           <aside className="flex min-w-0 flex-col gap-3">
@@ -80,7 +80,7 @@ export function RefinementStageScreen({ step }: { step?: RefinementSubstepKey })
             </Sheet>
             <ReviewCard />
             {progress.decision === 'accept' && <Button variant="accent" onClick={() => go('stage-4.5')}>Next: 4.5 Quantum →</Button>}
-            {progress.decision === 'reject' && <p className="m-0 text-meta text-bad">Rejected: revise in DACN (new run or answers), then review the new revision.</p>}
+            {progress.decision === 'reject' && <p className="m-0 text-meta text-bad">Rejected: start a new run or change the step 1 answers, then review the new revision.</p>}
           </aside>
         </div>
       )}
