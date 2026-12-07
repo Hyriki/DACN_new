@@ -41,7 +41,7 @@ describe('practice cases', () => {
     for (const c of live.cases.filter((x) => quoted.has(x.case_id ?? ''))) {
       for (const [col, dir] of [['improved', 'improved'], ['degraded', 'degraded']] as const) {
         for (const ch of (c[col] ?? '').split(';').filter(Boolean)) {
-          const hit = quotes.some((q) => q.case_id === c.case_id && q.style === c.style_to_norm && q.characteristic === ch && q.direction.startsWith(dir) && q.quote !== '');
+          const hit = quotes.some((q) => q.case_id === c.case_id && q.style === c.style_to_norm && q.characteristic === ch && (q.direction ?? '').startsWith(dir) && q.quote !== '');
           expect(hit, `${c.case_id} ${col} ${ch}`).toBe(true);
         }
       }
