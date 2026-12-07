@@ -42,3 +42,4 @@ E21,alternatives_shown,5,alternatives shown per review card
 E22,combo_max_size,3,most styles mixed at one level (ADR 0008)
 E22,combo_size_penalty,0.02,score subtracted per style beyond the first in a combination (parsimony)
 E22,combo_max_depth,3,"deepest level: 1 system, 2 quantum, 3 inside a deployment unit; the last level takes atomic styles only"
+E22,combo_orness,1,"OWA orness of the combination score per characteristic: 1 = best member (max), 0.5 = mean of members"

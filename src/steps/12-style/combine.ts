@@ -28,15 +28,30 @@ export interface CombinationScorer {
 }
 
 /**
- * Defaults until the sourced formula exists: design choices, not validated by any study yet. Aggregate = max: each characteristic is carried by the
- * member that is best at it, which is why styles are mixed. Cohesion and cross = min: one mismatched
- * pair is enough to cause the trouble (Garlan, Allen & Ockerbloom 1995). Pair affinity reads
- * style_pair_affinity.csv; without it, min(C(a,b), C(b,a)) of the nesting table stands in.
+ * OWA aggregation (Yager 1988) with orness α ∈ [0, 1], as the convex mix of the max, mean and min OWA
+ * operators: α ≥ 0.5 gives (2α − 1)·max + (2 − 2α)·mean, α < 0.5 gives (1 − 2α)·min + 2α·mean. A convex
+ * mix of OWA weight vectors is an OWA weight vector, and orness is linear in the weights, so the
+ * operator's orness is exactly α: 1 = max, 0.5 = mean, 0 = min.
+ */
+export function owa(xs: readonly number[], alpha: number): number {
+  if (xs.length === 0) return 0.5;
+  const mean = xs.reduce((a, b) => a + b, 0) / xs.length;
+  return alpha >= 0.5
+    ? (2 * alpha - 1) * Math.max(...xs) + (2 - 2 * alpha) * mean
+    : (1 - 2 * alpha) * Math.min(...xs) + 2 * alpha * mean;
+}
+
+/**
+ * Defaults: design choices, not validated by any study yet (formulas §12). Aggregate = OWA with orness
+ * E22 `combo_orness`: 1 means each characteristic is carried by the member best at it, 0.5 the mean of
+ * the members; the value is to be calibrated on real systems. Cohesion and cross = min: one mismatched
+ * pair is enough to cause the trouble (Abd-Allah 1996). Pair affinity reads style_pair_affinity.csv;
+ * without it, min(C(a,b), C(b,a)) of the nesting table stands in.
  */
 export function defaultScorer(k: Knowledge): CombinationScorer {
   const min = (xs: number[]) => (xs.length ? Math.min(...xs) : 1);
   return {
-    aggregate: (xs) => Math.max(...xs),
+    aggregate: (xs) => owa(xs, k.params.comboOrness),
     pairAffinity: (a, b) => {
       if (k.pairAffinity) return k.pairAffinity.get(pairKey(a, b));
       const both = [k.compat.get(pairKey(a, b)), k.compat.get(pairKey(b, a))].filter((x): x is number => x !== undefined);
