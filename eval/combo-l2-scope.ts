@@ -6,8 +6,9 @@ import { L2_STYLES } from '../src/steps/12-style/contract.js';
 import { KNOWLEDGE_DIR, knownCharacteristic, loadKnowledge } from '../src/steps/12-style/knowledge.js';
 import { evaluate, loadObserved, withoutOwnCases } from './combo-validation.js';
 import { reportStructure } from './combo-structure.js';
+import { reportMemberEvidence } from './combo-member-evidence.js';
 
-const dir = process.argv.slice(2).find((arg) => arg !== '--structure') ?? KNOWLEDGE_DIR;
+const dir = process.argv.slice(2).find((arg) => !arg.startsWith('--')) ?? KNOWLEDGE_DIR;
 const systems = loadObserved(dir);
 const k = withoutOwnCases(loadKnowledge(dir), systems);
 const labelled = systems.filter((s) => s.level2.length > 0);
@@ -48,7 +49,7 @@ for (const mode of ['baseline', 'parent only', 'drivers only', 'parent and drive
   }
 }
 
-if (process.argv.includes('--structure')) {
+if (process.argv.includes('--structure') || process.argv.includes('--member-evidence')) {
   const scoped = reviewed.map((sys) => {
     const workflow = records.get(sys.system)?.workflow_shape;
     if (!workflow || !['unknown', 'sequential_pipeline', 'plugin_variability', 'event_stream'].includes(workflow)) {
@@ -56,5 +57,6 @@ if (process.argv.includes('--structure')) {
     }
     return { ...sys, level2Workflow: workflow };
   });
-  reportStructure(k, scoped);
+  if (process.argv.includes('--structure')) reportStructure(k, scoped);
+  if (process.argv.includes('--member-evidence')) reportMemberEvidence(dir, k, scoped);
 }
