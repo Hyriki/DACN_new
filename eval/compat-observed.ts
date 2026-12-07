@@ -25,12 +25,12 @@ export function observations(dir: string = COMPAT_DIR): Observation[] {
   });
 }
 
-export const suspects = (obs: Observation[]) => obs.filter((o) => o.level === 'should_not' || o.value === undefined);
+export const suspects = (obs: Observation[]) => obs.filter((o) => o.level === 'should_not' || o.level === 'n/a' || !Number.isFinite(o.value));
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const obs = observations();
   for (const o of obs) console.log(`${o.relation === 'nested' ? 'C' : 'A'}(${o.a}, ${o.b}) = ${o.value} ${o.level}  ← ${o.system}`);
   const bad = suspects(obs);
-  console.log(`\n${obs.length} observations, ${new Set(obs.map((o) => o.system)).size} systems; ${bad.length} observed pairs graded should_not:`);
+  console.log(`\n${obs.length} observations, ${new Set(obs.map((o) => o.system)).size} systems; ${bad.length} excluded or ungraded observed pairs:`);
   for (const o of bad) console.log(`  ${o.relation === 'nested' ? 'C' : 'A'}(${o.a}, ${o.b}) ← ${o.system}`);
 }

@@ -1,8 +1,9 @@
 # Architecture style selection: the formulas in plain words
 
 This file explains each number that `pnpm style` prints: where it comes from, why it is computed that way, and how to
-read it. All examples come from the **worked example in §5 of the report** (4 quanta: Catalog/Search, Order/Payment,
-Notification, Reporting/ETL). To check them yourself:
+read it. The §5 example has four quanta (Catalog/Search, Order/Payment, Notification and Reporting/ETL).
+The numerical gold and §13 sweep use the frozen v3 compatibility table and PC01–PC19. The CLI uses the live v4
+table and PC01–PC35, so some values differ. Run the live example with:
 
 ```bash
 pnpm style knowledge/style-selection/worked-example/quanta.json
@@ -42,7 +43,7 @@ One thing to keep in mind from the start: **no step uses an LLM**. Every number 
 papers, case studies), from the stage 4.5 hand-off and from what the architect declares.
 
 Two parts of the style report v0.13 are **not** in the stage any more (decision of 2026-12-06): the S0 form that turned
-H/M/L ratings into weights, because stage 4.5 already hands over reviewed weights per quantum; and the structural fit
+H/M/L ratings into weights, because the 4.5 contract accepts per-quantum weights (the current adapter supplies equal weights); and the structural fit
 SF in the L1 score, because stage 4.5 already grouped the components on the same edges, stores and must-links.
 
 ---
@@ -468,13 +469,13 @@ or `LOW_FIT`. The TS port compares thresholds with a 1e-9 margin, so it does not
 
 ---
 
-## 12. Style combinations per level (ADR 0008)
+## 12. Style combinations per level (ADR 0011)
 
 Real systems rarely use one style per level: "microservices + event-driven" or "microkernel + layered" are common.
 `pnpm style` therefore also prints **combination plans** (`combinations` in `output.json`), next to the bundles.
 
 **Levels.** Level 1 is the system, level 2 each quantum, level 3 the inside of one deployment unit of that quantum.
-At each level the stage picks a **combination of 1 to 3 styles** (E22 `combo_max_size`).
+At each level the stage picks a **combination of 1 to 3 styles** (E24 `combo_max_size`).
 
 **Tiers.** A style is *distributed* if `style_features.csv` says `multiple_nodes` (service-based, event-driven,
 space-based, orchestration SOA, microservices), otherwise *atomic* (layered, modular monolith, pipeline, microkernel).
@@ -482,7 +483,7 @@ One combination stays within one tier: an atomic style next to a distributed one
 is chosen there. With more than one quantum, level 1 must be distributed.
 
 **The loop.** If the chosen combination is distributed, the stage goes one level down and chooses again; if it is
-atomic, it stops (`[atomic]`). The deepest level (E22 `combo_max_depth`, 3) takes atomic styles only, so the loop
+atomic, it stops (`[atomic]`). The deepest level (E24 `combo_max_depth`, 3) takes atomic styles only, so the loop
 always ends.
 
 **Score of a combination S at one level** (defaults, replaceable through `CombinationScorer` in `combine.ts`).
@@ -496,7 +497,7 @@ Cross(S)    = min over u ∈ upper, s ∈ S of C(u, s)   inter-level fit with th
 Final(S)    = Fit − π_β·(1 − Cohesion) − π_β·(1 − Cross) − ρ·(|S| − 1)
 ```
 
-A pair or a cross value below `c_min` makes the combination inadmissible. `ρ` (E22 `combo_size_penalty`, 0.02) keeps
+A pair or a cross value below `c_min` makes the combination inadmissible. `ρ` (E24 `combo_size_penalty`, 0.02) keeps
 an extra style only when it adds more fit than it costs. Characteristics in E11 keep the upper level's score when it is
 higher, as in L2. `A(s, t)` comes from `04_compatibility/style_pair_affinity.csv`; until that file exists it is
 `min(C(s,t), C(t,s))` of the nesting table and the stage says so (`STEP12-AFFINITY-PLACEHOLDER`).
@@ -521,10 +522,10 @@ validated formula. Two checks would make it defensible: (1) rerun the plans with
 OWA weights between max and mean, and report whether the top plans change; (2) compare the plans with the
 combinations of publicly documented systems that the compatibility validation is coding.
 
-**The orness α (E22 `combo_orness`).** The member scores are combined by an OWA operator (Yager 1988) with orness
+**The orness α (E24 `combo_orness`).** The member scores are combined by an OWA operator (Yager 1988) with orness
 α, the mix of max, mean and min whose orness is exactly α: `(2α − 1)·max + (2 − 2α)·mean` for α ≥ 0.5 and
 `(1 − 2α)·min + 2α·mean` below. α = 1 (the default) is the max above. α is the one number that says how much a
-combination is more than its best member, which the literature leaves open; it is to be calibrated on real systems.
+combination rewards complementary strengths. The project chooses its value.
 
 *Proved (short argument, `reasoning`):* with α ≤ 0.5, a combination never has a higher level-1 Final than its best
 member alone. OWA_α ≤ mean, so Fit(S) ≤ Σ_c w_c · mean_s score(s, c) = mean_s Fit({s}) ≤ max_s Fit({s}); Cohesion ≤ 1
@@ -539,45 +540,536 @@ the parity set, over α ∈ {1, 0.75, 0.5}, ρ ∈ {0, 0.02, 0.05}, π ∈ {0.15
 | Data | Same top plan | Same level-1 combination | Top level-1 mixes styles |
 |---|---|---|---|
 | v3 table (placeholder A), over the grid | 0.38–1.00 | 0.72–1.00 | 0.00–0.31 (baseline 0.07) |
-| v4 tables (PR 4, commit 36b27eb), over the grid | 0.12–1.00 | 0.44–1.00 | 0.00–0.87 (baseline 0.54) |
+| v4 tables, all 35 practice cases (integration run, 7 December) | 0.049–1.000 | 0.344–1.000 | 0.000–0.984 (baseline 0.656) |
 
-With the v4 tables the result is **not** stable: α and ρ decide whether combinations appear at all (α 1 with ρ 0
-gives 85–87 % mixed top plans, α 0.5 gives 0–2 %). π mostly moves the choices below level 1. The formula therefore cannot
-be fixed by argument; α and ρ have to be calibrated against the combinations of documented systems (hit rate@3), and
-the thesis must report that calibration and this table.
+A mix leads at α = 0.75 on 5 of 61 profiles with ρ = 0.02 and π = 0.25. The bound applies only
+to α ≤ 0.5. For example, give two characteristics equal weight and let two styles score (1,0) and (0,1).
+Each singleton scores 0.5. With full cohesion, α = 0.75 and ρ = 0.02, the pair scores 0.73 at level 1.
+α = 1 gives the greatest credit for specialization. Its value remains an architectural choice.
 
-**Validation against documented systems** (`pnpm eval:combo-validate <knowledge dir>`, 07/12/2026, v4 tables of PR 4
-at commit b4c9cfd). 16 systems with published architectures: styles per level coded by the compatibility work
-(`04_compatibility/observed_systems.csv`), quality drivers coded from the same sources, with a quote each, before any
-ranking was run (`05_validation/observed_drivers.csv`). Drivers get equal weights; the number of quanta is not coded,
-so level 1 may be any one-tier combination. Level 2 is ranked under the observed level 1 (7 systems).
+**Validation against documented systems** (`pnpm eval:combo-validate knowledge/style-selection`, v4).
+The 16 systems have published architectures. Their level labels and quality drivers were coded before ranking.
+Drivers get equal weight. The quantum count is unknown, so L1 admits combinations from either tier.
+The L2 evaluation uses the observed L1 as its parent. Seven systems have an L2 label.
 
 | α | ρ | hit@1 | hit@3 | mean rank | L2 hit@3 |
 |---|---|---|---|---|---|
-| 1 | 0 | 0.19 | 0.25 | 10.8 | 0.14 |
-| 1 | 0.02 | 0.19 | 0.38 | 8.5 | 0.14 |
-| 1 | 0.05 | 0.19 | 0.38 | 7.3 | 0.57 |
-| 0.75 | 0.02 | 0.13 | 0.44 | 7.3 | 0.29 |
-| 0.75 | 0.05 | 0.13 | 0.56 | 6.6 | 0.57 |
-| 0.5 | 0.02 | 0.13 | 0.56 | 6.3 | 0.57 |
+| 1 | 0 | 0.188 | 0.250 | 11.2 | 0.000 |
+| 1 | 0.02 | 0.188 | 0.375 | 8.4 | 0.143 |
+| 1 | 0.05 | 0.188 | 0.375 | 7.3 | 0.571 |
+| 0.75 | 0 | 0.250 | 0.375 | 8.1 | 0.000 |
+| 0.75 | 0.02 | 0.125 | 0.438 | 7.3 | 0.286 |
+| 0.75 | 0.05 | 0.125 | 0.563 | 6.6 | 0.571 |
+| 0.5 | 0 | 0.125 | 0.563 | 6.9 | 0.286 |
+| 0.5 | 0.02 | 0.125 | 0.563 | 6.3 | 0.571 |
+| 0.5 | 0.05 | 0.125 | 0.500 | 6.4 | 0.571 |
 
-Practice cases about an observed system are dropped before scoring (matched by organization name: PC01–03, PC06–09,
-PC12, PC14, PC16, PC17, PC19, and PC20–PC27 once PR 5 merges), so no system's own case votes for its answer; a second
-run drops every practice case.
+Cases about the observed systems are removed from the evidence pool, including PC20–PC27. Removing all practice
+cases gives the same default L1 and L2 hit counts. The baseline probability of an exact L1 hit in three uniformly
+drawn admissible combinations is 0.077. At the default setting, the union of the three proposed combinations
+recovers 0.813 of the observed styles on average, compared with 0.750 for the three best single styles.
+Exact hit@3 asks a harder question because the entire observed combination must match.
 
-What this shows, and what it does not:
-- Every setting finds the observed level-1 combination in the top 3 more often than chance: 4 to 9 of 16, in both
-  runs, against about 0.08 per system (3 / admissible combinations); a one-sided binomial p of 0.03 for 4 hits and
-  between 0.006 and 1e-6 for 5 to 9, under that chance rate.
-- **It does not pick α.** The settings differ by 1 to 4 systems out of 16, and the order changes between the two
-  evidence variants (own cases dropped; every practice case dropped). With 16
-  systems, α and ρ stay design choices; α = 1 is kept because it is the only setting under which the stage can
-  recommend a mix at all (see the bound above), not because it scored best.
-- Misses are informative: Prime Video (rank 20), Supabase (27), NiFi (25) and Airflow (15). For NiFi and Airflow the
-  drivers include scalability, so the score prefers distributed styles while the coding reads them as single-node.
-- Limits: one coder for the styles and one for the drivers, both AI sessions of this project, coded from fetched
-  fragments; equal weights; 16 systems chosen for having public documentation, not sampled. This is an in-project
-  check, not an outside review.
+The default ranks Prime Video 13th, Supabase 26th, NiFi 25th and Airflow 15th. NiFi and Airflow include
+scalability among their drivers and are coded as single-node systems. The sample is small, selected for accessible
+documentation and coded within this project. Its scores describe this corpus. Independent reviewers and new systems
+are needed to estimate generalization or tune α and ρ. Mimir and Loki share a vendor and design family.
+
+### Conditional L2 error analysis
+
+At α = 1 and ρ = 0.02, Monzo is the only exact top-three hit among seven labelled systems. All seven
+labels pass the compatibility gate, and each ranking contains 21 admissible combinations. Nine other
+systems have no L2 label. The evaluator conditions on the full observed L1 set, even when the predicted
+L1 misses. It reuses the system's equally weighted drivers for the child because the corpus supplies
+no child-specific weights. These results measure conditional retrieval on the documented cases.
+
+The gap is the third candidate's Final minus the observed candidate's Final. A positive gap measures
+how far the label misses third place. Ranks use Final rounded to nine decimals, then fewer members and
+lexicographic style order to break ties. Displayed scores below use five decimals.
+In the table, ED means event-driven, MS microservices, SVC service-based, MM modular monolith and MK microkernel.
+
+| System | Observed parent → child | L2 rank | Observed Final | Gap to third | First / second / third L2 candidates |
+|---|---|---:|---:|---:|---|
+| Uber DOMA | MS → MK | 7 | 0.57974 | +0.01789 | pipeline / MM + pipeline / layered + pipeline |
+| Monzo | MS → layered | 2 | 0.64907 | −0.00077 | MM / layered / pipeline |
+| The New York Times | ED + SVC → pipeline | 6 | 0.55583 | +0.02611 | ED + SVC / layered + MK / MK + MM |
+| LinkedIn | ED → pipeline | 4 | 0.60417 | +0.00238 | layered + MK / MK + MM / MK + pipeline |
+| Netflix Keystone | ED → pipeline | 12 | 0.55556 | +0.06403 | ED / space-based / ED + SVC |
+| Supabase | SVC → ED | 17 | 0.51458 | +0.05184 | ED + SVC / MK + MM / layered + MK |
+| Sentry Snuba | ED → pipeline | 15 | 0.45833 | +0.14042 | ED / space-based / ED + SVC |
+
+The comparisons below use the candidate at rank three as the cutoff. Fit contributions are weighted
+differences in the model's pooled quality scores. They are not measurements of the deployed systems.
+All seven observed children are single styles with A = 1.
+
+- **Uber DOMA.** The microkernel label comes from service-specific plug-in interfaces. Uber also describes
+  dependency layers *between* domains. The third candidate gains 0.02122 on simplicity, 0.01250 on
+  evolutionary design and 0.00417 on modularity. Those gains cover its 0.02000 two-style cost. Both
+  candidates have C = 1. [Uber engineering](https://www.uber.com/blog/microservice-architecture/)
+- **Monzo.** The interview describes a thin business-logic layer backed by core libraries. Layered finishes
+  0.00060 behind modular monolith and 0.00077 ahead of pipeline. The advantage over pipeline comes from
+  simplicity alone. Its L1 ranks seventh, illustrating why this conditional hit cannot count as an
+  end-to-end hit. [Monzo engineering interview](https://www.infoq.com/news/2020/08/banking-microservices/)
+- **The New York Times.** The coded child is the Denormalizer, a Kafka Streams application. The nested
+  observation names ED as its parent, while the system row also includes SVC. Using both parents takes the
+  minimum of C(ED, pipeline) = 1 and C(SVC, pipeline) = 0.70 under mismatch #11. This costs 0.03750.
+  The third candidate gains another 0.00861 in Fit and pays 0.02000 for size. Reranking all candidates
+  under ED alone puts pipeline **second**, Final 0.59333. The published baseline uses the full parent.
+  [NYT engineering account](https://www.confluent.io/blog/publishing-apache-kafka-new-york-times/) ·
+  [Nested and same-level observations](../knowledge/style-selection/04_compatibility/observed_combinations.csv)
+- **LinkedIn.** The source describes stream processing downstream of Kafka. Third-ranked MK + pipeline
+  contains the observed style. Its 0.02238 performance advantage covers the 0.02000 size cost by 0.00238.
+  The extra MK makes the predicted set an exact-match miss. [LinkedIn platform account](https://www.confluent.io/blog/event-streaming-platform-1/)
+- **Netflix Keystone.** The source describes Kafka buffering and per-sink routing. A pipeline *inside*
+  a stage is the project's interpretation of that distributed design. The third candidate gains 0.11111
+  on performance and 0.04167 on reliability at equal fault tolerance. It pays 0.06875 in cross-level
+  penalty and 0.02000 for size. The observed pipeline already has C = 1. [Keystone architecture report](https://www.infoq.com/news/2016/03/netflix-keystone-data-pipeline/)
+- **Supabase.** The child is Realtime within the service-based platform. D1 yields C = 0.45 and a
+  0.06875 penalty. The third candidate gains 0.16790 on simplicity, offset by 0.08333 on evolutionary
+  design and 0.08148 on scalability. Its net Fit advantage is 0.00309 before its 0.02000 size cost.
+  The first candidate includes ED with an extra style. Raising just the D1 cell to 0.70 moves the exact
+  label to ninth. [Realtime architecture](https://supabase.com/docs/guides/realtime/architecture)
+- **Sentry Snuba.** Snuba documents Kafka input streams and chains of consumers. Coding the inner chain
+  as a pipeline follows the same project convention as Keystone. With only performance and reliability
+  rated, the third candidate gains 0.16667 and 0.06250 respectively. These cover its 0.06875 cross-level
+  penalty and 0.02000 size cost. The resulting 0.14042 is the largest gap, even with C = 1 for pipeline.
+  [Snuba architecture](https://getsentry.github.io/snuba/architecture/overview.html)
+
+Reproduce the per-candidate Fit, A, C, Final and weighted driver differences with
+`pnpm eval:combo-validate knowledge/style-selection`. Run `pnpm tsx eval/combo-case-review.ts`
+for the separate parent-scope and compatibility experiments. The [handoff source review](handoff/style-selection-4-6.md#source-review-of-three-compatibility-cells)
+records how each compatibility grade was derived and what evidence could change it.
+
+### L2 parent and driver review
+
+The seven observations above are the fixed comparison set. The unit of analysis for the second run is the
+named child application, job or service. A child driver requires a source that ties a quality goal, constraint
+or guarantee to that unit. Each mapped driver receives equal weight before the existing alias conversion.
+When the documented requirement has no rated equivalent, the row retains the baseline system drivers and
+is marked as a proxy. The original parent scope still supplies inherited characteristic scores. The reviewed
+parent style applies only to the conditional query. All four runs use the same L1 inputs, labels, held-out
+practice cases, compatibility tables and scorer. The case-level evidence and links are in the
+[scope records](../knowledge/style-selection/05_validation/observed_l2_scope.csv).
+
+| System and reviewed unit | Reviewed parent | Child drivers scored | Baseline rank | Parent only | Drivers only | Both |
+|---|---|---|---:|---:|---:|---:|
+| Uber DOMA, one service's logic extension | microservices | evolvability, reliability | 7 | 7 | 9 | 9 |
+| Monzo, one banking service's logic and libraries | microservices | maintainability | **2** | **2** | 21 | 21 |
+| NYT, Denormalizer | event-driven | system proxy | 6 | **2** | 6 | **2** |
+| LinkedIn, one profile attribute standardizer | event-driven | performance, fault tolerance, deployability | 4 | 4 | 11 | 11 |
+| Netflix Keystone, one per-sink routing job | event-driven | fault tolerance | 12 | 12 | 5 | 5 |
+| Supabase, Realtime | service-based | scalability, performance, availability | 17 | 17 | **1** | **1** |
+| Sentry Snuba, one ingestion consumer | event-driven | performance, reliability | 15 | 15 | 15 | 15 |
+| **Exact conditional L2 hit@3** | | | **1/7** | **2/7** | **1/7** | **2/7** |
+
+Correcting the parent gains NYT. Changing the drivers gains Supabase and loses Monzo. Among the six cases with
+scorable child drivers the baseline and reviewed results are both **1/6**, with different hits. In Monzo the
+shared library allows changes without editing each service. The project maps maintainability equally to
+modularity and evolutionary design. A single such driver puts layered last in this comparison. In Supabase,
+event-driven and space-based tie for first at 0.59792 even with C(service-based, event-driven) = 0.45.
+Alphabetical tie-breaking puts event-driven first. Neither change measures an improvement on unseen systems.
+
+#### Do the four event-driven systems contain a pipeline?
+
+Four of the six baseline misses carry this nested label. In all four, an L1 candidate in the baseline top three
+contains event-driven. Only NYT and Keystone have an **exact** L1 hit there. The conditional L2 evaluation supplies
+the observed parent regardless of L1 rank. A correct L1 member gives no automatic credit for the child.
+The project's catalogue treats a pipeline as directed transformations in one deployment unit. A broker, a topic
+or a diagram connecting several services documents event transport. To support nesting we also looked for a
+child boundary and identifiable processing steps *within* it. This yields two well-supported instances and two
+qualified interpretations of the surveyed versions.
+
+| Case | Structural evidence at the two levels | Strength of the nested label |
+|---|---|---|
+| NYT | The publishing log carries asset changes. One containerized Denormalizer maintains local state, resolves referenced assets and emits bundled publications. Parallel replay and indexing concern downstream readers. The child has a consistency requirement with no rated driver here. | **Supported for the Denormalizer.** This is a stateful transformation pipeline. Strictly independent filters are not established. [NYT publishing architecture, Denormalizer and search sections](https://www.confluent.io/blog/publishing-apache-kafka-new-york-times/) |
+| LinkedIn | Kafka connects publishers, processors and downstream indexes. The standardization case identifies a job per classifier with a derived output stream, isolation between teams and separate rollout of job versions. The classifier may implement a single transformation. | **Partial.** The platform has a distributed data pipeline. The cited implementation leaves the decomposition into filters inside one standardizer open. [Platform account](https://www.confluent.io/blog/event-streaming-platform-1/) · [LinkedIn engineering, data standardization](https://www.linkedin.com/blog/engineering/data-streaming-processing/moving-faster-data-streams-rise-samza-linkedin) |
+| Netflix Keystone | Fronting Kafka buffers events. A routing job filters and forwards to its sink, with isolation across routes. A later platform description explicitly allows filter and projection operators per delivery job with at-least-once semantics. | **Partial for the surveyed 2016 version.** Delivery pipelines are documented. Internal operator composition is clearer in the later version and depends on route configuration. The later version supplies no retrospective driver labels here. [2016 account](https://www.infoq.com/news/2016/03/netflix-keystone-data-pipeline/) · [Netflix on Kafka](https://netflixtechblog.com/kafka-inside-keystone-pipeline-dd5aeabaf6bb) · [Later routing service](https://netflixtechblog.com/keystone-real-time-stream-processing-platform-a3ee651812a) |
+| Sentry Snuba | Kafka links ingestion, subscriptions and replacement consumers. Inside one ingestion consumer, a processor converts messages to rows, the consumer batches rows into inserts and sends them to ClickHouse. The documented at-least-once batch guarantee and batching efficiency both apply to ingestion. | **Supported for the ingestion consumer.** The outer topic graph and the inner transformation sequence can be identified separately. [Deployment and ingestion](https://getsentry.github.io/snuba/architecture/overview.html) · [Snuba consumer implementation guide](https://getsentry.github.io/snuba/architecture/consumer.html) |
+
+**Why a documented child can rank low.** The model gives C(event_driven, pipeline) its maximum value, 1.
+This removes a penalty. It awards no additional Fit for a Kafka topic, a batcher or a sequence of transformations.
+The conditional validator supplies quality weights and an empty structural context. It ranks 21 admissible
+singletons and combinations. The catalogue puts event-driven and pipeline in different deployment tiers,
+so their nesting is evaluated across levels. A same-level pair cannot represent this nesting. Four observations
+of the pair in the corpus are evaluation targets and do not add four votes to the scorer.
+[Compatibility table](../knowledge/style-selection/04_compatibility/style_compatibility.csv) ·
+[Style features](../knowledge/style-selection/04_compatibility/style_features.csv) · [Scorer](../src/steps/12-style/combine.ts)
+
+The book input rates pipeline performance at 0.4 and event-driven performance at 1.0 before evidence pooling.
+For Snuba the reviewed driver set matches the original, and pipeline at 0.45833 trails the third candidate by
+0.14042. For LinkedIn the baseline's third candidate already contains pipeline with an extra microkernel. The
+reviewed drivers move pipeline to eleventh. For Keystone the sole evidenced driver is inherited fault tolerance.
+The parent brings pipeline and the top three singletons to **the same Final of 0.75000**. The deterministic
+tie order puts pipeline fifth. NYT's baseline penalty comes from the additional service-based parent. Under
+event-driven alone it ranks second. These are different failure modes within the same nominal style pair.
+[Book inputs](../knowledge/style-selection/01_book/architecture_style_ratings.csv) · [Inheritance parameters](../knowledge/style-selection/parameters.csv)
+
+Reproduce all four configurations with `pnpm tsx eval/combo-l2-scope.ts knowledge/style-selection`.
+The command prints every exact rank, the child driver set or proxy, Final, C and the top three scores.
+This was a retrospective source review after inspecting the misses. A second coder should independently
+verify the child boundaries and drivers, especially for the two partial labels, before revising the corpus.
+
+### Snuba and the L2 structure experiment
+
+**Question.** Does evidence of a processing sequence inside one child unit help recover its observed
+style after correcting the parent and quality drivers? The paired control is the reviewed **2/7** above.
+Each run uses the same seven labels, parent scopes, driver weights, held-out practice cases, C/A gates and
+21 admissible candidates per system. L1 is scored before the intervention. Scores describe retrieval of
+documented architectures, with no throughput or availability measurements taken from the deployments.
+
+**What the Snuba label describes.** Kafka topics connect independently running consumers. Inside the
+documented Python ingestion consumer, a message processor turns a Kafka message into rows, the batcher
+combines the rows into a ClickHouse insert, and the consumer submits it. Converting and batching are two
+identifiable transformations of the same flow. Their presence supports a local pipeline even if workers
+parallelize part of the work. The consumer's at-least-once batch guarantee supports reliability as a driver.
+Deduplication also depends on the storage engine. The query API and synchronous test inserts have different
+requirements and are outside this label. [Consumer implementation](https://getsentry.github.io/snuba/architecture/consumer.html) ·
+[Ingestion and delivery guarantees](https://getsentry.github.io/snuba/architecture/overview.html)
+
+**Reconstructing rank 15.** At weights 0.5 for performance and 0.5 for reliability, the two pipeline cells
+are 0.41667 and 0.50000. Performance gets a two-star book rating (normalized to 0.25) and a neutral Model A
+rating (0.50), each of mass 2. With Beta(1,1), the pooled score is (1 + 2×0.25 + 2×0.50)/(2 + 2 + 2) = 5/12.
+Reliability has only the neutral three-star book rating. The survey's at-least-once guarantee identifies
+*which quality matters* for Snuba. It is not an additional rating for pipeline in the reference pool.
+Neither quality inherits an L1 score. With one member, A = C = 1, all penalties are zero and Final = 11/24.
+[Evidence pooling](../src/steps/12-style/evidence.ts) · [Ratings conversion](../src/steps/12-style/knowledge.ts)
+
+| Snuba control candidate | Performance | Reliability | Fit | Compatibility and size deductions | Final |
+|---|---:|---:|---:|---:|---:|
+| #1 event-driven | 0.75000 | 0.50000 | 0.62500 | 0 | 0.62500 |
+| #2 space-based | 0.75000 | 0.62500 | 0.68750 | 0.06875 | 0.61875 |
+| #3 event-driven + service-based | 0.75000 | 0.62500 | 0.68750 | 0.06875 + 0.02000 | 0.59875 |
+| #15 pipeline | 0.41667 | 0.50000 | 0.45833 | 0 | 0.45833 |
+
+Fourteen candidates outscore pipeline. At the cutoff, the two-style candidate takes performance from
+event-driven and reliability from service-based because α = 1 takes the best member per driver.
+Its weighted advantages are 0.16667 and 0.06250. After deductions it still leads pipeline by 0.14042.
+These numbers locate the loss in the quality scores and explain why the maximum nesting grade cannot fix it.
+
+**Two experiments.** First supply the child's coded `workflow_shape` to the existing evidence pool.
+This can change practice-case similarity and activate a guideline. Code a sequential chain only when the source
+identifies two ordered transformations within the unit. An input topic, a single classifier, or forwarding to a
+sink is insufficient. NYT updates a local asset representation before assembling dependent assets, and Snuba
+converts then batches. Uber has a provider extension and Supabase a published event stream. The sources leave
+the corresponding inner workflow unknown for Monzo, LinkedIn and the surveyed Keystone version.
+[Scope records with source links](../knowledge/style-selection/05_validation/observed_l2_scope.csv)
+
+The second experiment starts afresh from the reviewed control. Add a fixed bonus once to each admissible
+candidate containing pipeline when the local chain is documented. Equally adjusted scores retain control order.
+The reference bonus was set at 0.10 before running this experiment. It is an exploratory score increment in
+Final units. The sweep shows how much the conclusion depends on its magnitude. The following are **exact-set ranks**.
+
+| System | Control | Workflow in evidence pool | Bonus 0.05 | Bonus 0.10 | Bonus 0.15 | Bonus 0.20 |
+|---|---:|---:|---:|---:|---:|---:|
+| Uber DOMA | 9 | 9 | 9 | 9 | 9 | 9 |
+| Monzo | 21 | 21 | 21 | 21 | 21 | 21 |
+| The New York Times | 2 | 2 | 1 | 1 | 1 | 1 |
+| LinkedIn | 11 | 11 | 11 | 11 | 11 | 11 |
+| Netflix Keystone | 5 | 5 | 5 | 5 | 5 | 5 |
+| Supabase | 1 | 1 | 1 | 1 | 1 | 1 |
+| Sentry Snuba | 15 | 15 | 10 | 9 | 6 | 4 |
+| **Exact conditional hit@3** | **2/7** | **2/7** | **2/7** | **2/7** | **2/7** | **2/7** |
+
+In Snuba the workflow changes some competitors' evidence mass. The pipeline performance and reliability
+cells still contain exactly the book and Model A inputs listed above. The direct 0.10 bonus lifts pipeline
+to 0.55833 and ninth. At 0.20 its 0.65833 places fourth. **All three leaders now contain pipeline.** They
+are microkernel + pipeline (0.68460), layered + microkernel + pipeline (0.66460), and microkernel +
+modular monolith + pipeline (0.66460). In the control those same supersets already lead the singleton
+at 0.48460, 0.46460 and 0.46460. Any common additive bonus preserves those differences, so this rule
+alone can never put the Snuba singleton in the top three. The extra members improve the pooled performance
+score enough to cover the current size penalty. The member review below found a separate extension
+mechanism for microkernel. Layered and modular monolith still lack evidence at this scope.
+
+**Why Monzo moved earlier.** The switch from rank 2 to 21 happened in the *driver review*. Monzo's parent
+remained microservices and its L1 rank remained 7. With the system proxy, the four equally weighted scores
+for layered were deployability 0.58824 and scalability 0.75496 (both inherited from microservices),
+flexibility 0.50000 and simplicity 0.75309. Their mean was 0.64907, only 0.00077 ahead of third. At the
+reviewed service scope the interview supports maintenance through shared libraries. The project's maintainability
+alias gives evolutionary design and modularity 0.5 weight each. Layered scores 0.40000 on both, for Final
+0.40000 and rank 21. That coding choice changes the question being scored. Monzo still documents a business
+logic layer over core libraries. Within the new structural runs it stays at 21, and a regression check also
+compares the complete Monzo result before and after changing Snuba's workflow alone.
+[Monzo engineering interview](https://www.infoq.com/news/2020/08/banking-microservices/) ·
+[Driver mapping](../src/steps/12-style/knowledge.ts)
+
+Run `pnpm tsx eval/combo-l2-scope.ts knowledge/style-selection --structure` to print all ranks, all 21
+Snuba candidates and their component scores, pipeline evidence items, and the two Monzo driver profiles.
+The signal is coded retrospectively from descriptions also used to assign labels, with two documented chains
+and no independent negative set. It tests how known structure changes reconstruction. Applying it to a design
+decision would require comparable evidence available before style selection and independent evaluation.
+
+### Evidence for each additional L2 style
+
+**Rule.** Start with the reviewed 2/7 control and its admissible, ranked L2 candidates. Keep singleton
+hypotheses eligible. For a candidate containing two or more styles, require a separately identifiable
+mechanism for **every member** in the same reviewed child unit. There is no privileged first style in a
+set. Evidence for the parent cannot qualify the child. A single source can document two distinct mechanisms.
+Partial evidence or an unrecorded mechanism leaves a member unconfirmed for combination purposes. This
+expresses the limits of the available documentation. It does not establish that the mechanism is absent.
+The filter reads the case's evidence ledger without using its observed label. Original grades, labels,
+driver weights, admissibility checks and scores are held fixed. The optional chain bonuses reproduce the
+two previously reported settings. [Case-by-style ledger](../knowledge/style-selection/05_validation/l2_member_evidence.csv)
+
+**What qualifies.** For pipeline, identify two successive transformations in one unit. For microkernel,
+identify a host, an extension contract and how a provider is selected or registered and invoked. For
+event-driven, identify local event dispatch to subscribers. Layered requires distinct technical strata
+and a documented dependency direction. Modular monolith requires domain module boundaries in a shared
+deployable. The other catalogue styles would require same-scope evidence of their own mechanism, such as
+independently operating services, a distributed data grid, or centrally coordinated service composition.
+Kafka usage, a generic library, a quality rating or the mere existence of classes cannot qualify an added style.
+
+**Snuba corrects the earlier interpretation.** The Python consumer's row transformation and batching support
+pipeline. Separately, a dataset-specific processor implements the `DatasetMessageProcessor` contract.
+Subclass registration makes a processor selectable in storage YAML. The consumer dispatches message conversion
+through the configured processor, then performs batching and insertion. This meets the local host/extension
+criterion. It does not establish a microkernel classification for all of Snuba. The reviewed sources supply
+neither a technical layer dependency rule nor domain-module boundaries inside this consumer. Accordingly,
+`microkernel + pipeline` survives, while both three-member supersets previously leading at +0.20 are dropped.
+The frozen exact label remains `pipeline`. Independent adjudication can now examine whether the composite
+should also be accepted in a future label set. [Consumer and processor contract](https://getsentry.github.io/snuba/architecture/consumer.html)
+· [Writable storage configuration](https://getsentry.github.io/snuba/configuration/writable_storage.html)
+
+**Metrics.** Each system contributes one vote. Exact hit@3 requires equality of the entire observed set
+with one of the first three candidates. Containment@3 requires at least one of those candidates to contain
+the observed style (all seven labels are singletons). A candidate can therefore trigger containment while
+missing exact. Values below are **exact hits / containment hits**, each out of seven systems.
+
+| Candidate policy | No bonus | +0.10 chain bonus | +0.20 chain bonus |
+|---|---:|---:|---:|
+| Reviewed control, all admissible combinations | 2 / 2 | 2 / 2 | 2 / 3 |
+| Require support for every member of a combination | **3 / 3** | **3 / 4** | **4 / 4** |
+| Singletons only (candidate-count control) | 3 / 3 | 4 / 4 | 4 / 4 |
+
+| System | Member evidence in the reviewed child | Exact rank before → after gate, no bonus | Exact rank with gate +0.10 | Contains at +0.10 |
+|---|---|---:|---:|---|
+| Uber DOMA | Service-defined provider contract and registered logic extensions | 9 → 3 | 3 | Yes |
+| Monzo | Logic over shared libraries, strict layering only partially supported | 21 → 7 | 7 | No |
+| NYT | Denormalizer updates local state and assembles dependent assets | 2 → 2 | 1 | Yes |
+| LinkedIn | Separate classifier jobs, inner chain only partially supported | 11 → 5 | 5 | No |
+| Netflix Keystone | Per-sink filter and forward, internal chain only partially supported in the surveyed version | 5 → 5 | 5 | No |
+| Supabase | Local PubSub plus a separate CDC driver dispatch contract | 1 → 1 | 1 | Yes |
+| Sentry Snuba | Local processing chain and configured dataset processor | 15 → 6 | 4 | **Yes, via the pair** |
+
+The gate reduces 21 candidates to seven singletons in six systems. Supabase documents two mechanisms,
+but event-driven and microkernel occupy different deployment tiers under the existing same-level rule.
+Snuba retains eight candidates, including its supported pair. With the gate alone, Uber accounts for
+the third exact hit. Restricting all cases to singletons produces the same 3/7. Thus the gate-only gain
+can already be explained by removing competing multi-style candidates from a singleton-labelled corpus.
+[Supabase CDC dispatch](https://github.com/supabase/realtime/blob/main/lib/realtime/postgres_cdc.ex) ·
+[Realtime PubSub](https://supabase.com/docs/guides/realtime/architecture)
+
+At +0.10 Snuba's pair ranks third (0.58460) and the exact singleton fourth (0.55833). This is the extra
+containment hit. The singletons-only control discards the supported pair and moves pipeline into third.
+At +0.20 the gate gives first place to the pair (0.68460) and second to pipeline (0.65833). The larger
+bonus is a sensitivity run. The evidence was coded retrospectively using the systems that supplied the
+targets. Generalization and the ability to recover true multi-style labels need independent coding and
+held-out cases that actually contain such labels.
+
+Run `pnpm tsx eval/combo-l2-scope.ts knowledge/style-selection --member-evidence` for every top three,
+candidate count, exact rank and both binary outcomes in all nine comparisons.
+
+### Frozen evaluation on three new composite L2 labels
+
+Commit `349955e` recorded the three new systems, observed sets, scope, quality drivers, per-member evidence,
+primary comparison and sensitivity settings before the first ranking. All three were retained. The original
+seven labels were kept for a paired comparison. Across all ten queries the union holdout retained 15 of 35
+practice cases, the same 15 as the historical holdout. The input ledger supplies mechanisms to the member
+filter. The observed set is used only to measure retrieval. Both were coded by the same reviewer.
+[Frozen protocol](../knowledge/style-selection/05_validation/multistyle_l2_protocol.md) ·
+[Labels and drivers](../knowledge/style-selection/05_validation/multistyle_l2_cases.csv) ·
+[Member evidence](../knowledge/style-selection/05_validation/multistyle_l2_member_evidence.csv)
+
+| Parent and child unit | Frozen exact L2 set | Evidence at that unit |
+|---|---|---|
+| Astronomy Shop microservices → OpenTelemetry Collector, demo 2.0.2 | microkernel + pipeline | The trace configuration orders transform and batch in one Collector. Named component factories implement the host's processor contract. This is a reference deployment. [Demo architecture](https://opentelemetry.io/docs/demo/architecture/) · [Trace configuration](https://github.com/open-telemetry/opentelemetry-demo/blob/2.0.2/src/otel-collector/otelcol-config.yml) · [Batch factory](https://github.com/open-telemetry/opentelemetry-collector/blob/v0.120.0/processor/batchprocessor/factory.go) |
+| Event-driven Pod scheduling loop → Kubernetes v1.33 scheduler | microkernel + pipeline | One scheduling cycle filters nodes, then scores the feasible set. The in-process framework separately registers and invokes profile-enabled plugins. The label excludes remote extenders. [Scheduling framework](https://v1-33.docs.kubernetes.io/docs/concepts/scheduling-eviction/scheduling-framework/) · [Filter-to-score path](https://github.com/kubernetes/kubernetes/blob/v1.33.0/pkg/scheduler/schedule_one.go) · [Registry](https://github.com/kubernetes/kubernetes/blob/v1.33.0/pkg/scheduler/framework/plugins/registry.go) |
+| Service-based OpenStack → Keystone 27.0.0 Identity API worker | layered + microkernel | On the user lookup path, HTTP resources delegate to a manager which calls the backend. The backend has a separate configuration-driven extension contract. This codes technical layers on the scoped path. [OpenStack logical architecture](https://docs.openstack.org/install-guide/get-started-logical-architecture.html) · [Keystone architecture](https://docs.openstack.org/keystone/2025.1/getting-started/architecture.html) · [Identity manager](https://github.com/openstack/keystone/blob/27.0.0/keystone/identity/core.py) |
+
+Each cell below gives **exact hits / full-set containment hits**. The column heading supplies the
+denominator for each count. Containment requires all observed styles in **one** top-three candidate.
+Counts in the pooled column add case outcomes from both cohorts. A singleton-only policy necessarily
+misses both metrics for every multi-style target, even if its top three include both members separately.
+
+| Chain bonus | L2 candidate policy | New (3) | Historical (7) | Pooled (10) |
+|---|---|---:|---:|---:|
+| **0 (primary)** | All admissible | 0 / 0 | 2 / 2 | 2 / 2 |
+| **0 (primary)** | Per-member evidence | 0 / 0 | 3 / 3 | 3 / 3 |
+| **0 (primary)** | Singletons only | 0 / 0 | 3 / 3 | 3 / 3 |
+| 0.10 | All admissible | 1 / 1 | 2 / 2 | 3 / 3 |
+| 0.10 | Per-member evidence | 2 / 2 | 3 / 4 | 5 / 6 |
+| 0.10 | Singletons only | 0 / 0 | 4 / 4 | 4 / 4 |
+| 0.20 | All admissible | 2 / 2 | 2 / 3 | 4 / 5 |
+| 0.20 | Per-member evidence | 2 / 2 | 4 / 4 | 6 / 6 |
+| 0.20 | Singletons only | 0 / 0 | 4 / 4 | 4 / 4 |
+
+| New case | Unfiltered rank, primary | Filtered rank, primary | Filtered rank, +0.10 | Filtered rank, +0.20 |
+|---|---:|---:|---:|---:|
+| Astronomy Shop | 10 | 4 | 3 | 1 |
+| Kubernetes scheduling loop | 9 | 4 | 2 | 1 |
+| OpenStack Identity | 5 | 5 | 5 | 5 |
+
+Each new case starts with 21 admissible candidates. The member filter retains the documented pair and
+seven singletons. Without a chain bonus, the two pipeline pairs both miss third by 0.02000, the current
+cost of a second member. At +0.10, Kubernetes already hits without the gate; Astronomy Shop supplies the
+one extra composite hit from filtering at that setting. At +0.20 both pairs also hit unfiltered. OpenStack
+has no chain bonus. Its flexibility driver gives both singleton members 0.50000; the pair scores 0.48000
+after the size cost. Its two members appear separately in the top three, so both full-set metrics miss.
+
+The gate alone improves the pooled result only through a historical singleton hit. Its advantage on new
+composites occurs at the intermediate sensitivity setting. Two cases share the same label and workflow,
+and the third uses a different pair. Source selection favored well-documented architectures. Mechanism
+coding and labels draw on overlapping evidence and have no independent human adjudication. These results
+support a reproducible case comparison, not a population accuracy estimate or a new production default.
+
+Run `pnpm tsx eval/combo-l2-scope.ts knowledge/style-selection --multistyle` to reproduce the three
+cohorts, all nine policy/bonus comparisons and the per-case top three, ranks and scores.
+
+### OpenStack Keystone: flexibility and the L2 size cost
+
+The frozen target is the Identity API worker's user lookup, under the service-based OpenStack parent.
+Resource → identity manager → backend establishes the technical dependency direction. The manager resolves an
+implementation of the backend contract from configuration. These distinct mechanisms admit the pair through
+the member filter. The source ties flexibility to choosing a backend appropriate to a deployment, including
+SQL or LDAP. Admission gives the pair no extra quality points. [Keystone architecture](https://docs.openstack.org/keystone/2025.1/getting-started/architecture.html)
+· [Identity backends](https://docs.openstack.org/keystone/latest/contributor/services.html)
+
+**Why fifth.** The input checker recognizes flexibility through the book mapping used by S2.
+The L2 combination scorer uses S3 cells keyed by canonical quality name. Its alias conversion leaves
+`flexibility` intact. After the union holdout, all eight L2 styles have zero evidence mass at that key.
+Each receives the prior mean of 0.50000. Flexibility is outside the inherited E11 qualities. With
+α = 1 the best of two identical values is still 0.50000. The observed pair has A = 1 and C = 1,
+so its only deduction is 0.02 for its second member. Four singletons have full compatibility and score
+0.50000: layered, microkernel, modular monolith and service-based. The pair scores 0.48000, first among
+the tied pairs by the stable ordering. Setting the size cost to zero merely ties it with the four singletons.
+After rounding Final to nine decimals, the scorer prioritizes fewer styles, then lexical order. Its
+ordinal rank therefore remains fifth despite sharing the best score.
+[Book mapping](../knowledge/style-selection/char_map.csv) · [Book filter](../src/steps/12-style/rank.ts)
+· [Evidence pool](../src/steps/12-style/evidence.ts) · [Tie order](../src/steps/12-style/combine.ts)
+
+**Two factors, four reruns.** Cross Keystone's direct child driver with an exploratory projection of its
+book mapping onto S3 (scalability 0.50, deployability 0.25, evolutionary 0.25), and cross each with the
+default and zero L2 size costs. Only Keystone's child weights vary on the driver axis. All ten systems
+receive the selected size cost at L2. Parent weights, labels, L1 scoring, member evidence, holdout,
+compatibility and the zero chain bonus are fixed. The mapping was defined for book filtering; the
+Keystone source gives no numeric importance to scaling or deployability. Dropping its only driver would
+leave no observed quality to score. The projection is a sensitivity test, not a replacement label.
+
+| Keystone child weights | Cost per added style | Pair Fit | Pair Final | Rank of 21 | Rank after member filter (8) |
+|---|---:|---:|---:|---:|---:|
+| Direct flexibility | 0.02 | 0.50000 | 0.48000 | 5 | 5 |
+| Direct flexibility | 0 | 0.50000 | 0.50000 | 5 | 5 |
+| Projected mapping | 0.02 | 0.53125 | 0.51125 | 9 | 5 |
+| Projected mapping | 0 | 0.53125 | 0.53125 | 9 | 5 |
+
+The projection adds 0.03125 to the pair at either cost, and removing the cost adds 0.02000 under either
+driver encoding. The interaction in the pair score is zero. Under projection the service-based parent supplies
+scalability 0.50000 and deployability 0.62500 through E11. Microkernel supplies evolutionary 0.50000.
+These three values already give the microkernel singleton the pair's entire Fit. Layered has no additional
+quality advantage under the max-over-members rule. Event-driven reaches 0.65000 after its cross-level penalty.
+Thus the pair's absolute score improves while its unfiltered position worsens. With the member filter and
+zero cost, the pair still sits behind event-driven, space-based, service-based and the tied microkernel singleton.
+
+**Results across ten systems.** Each entry gives exact hits and full-set containment hits, both out of ten.
+Containment requires the entire observed set in a single top-three candidate. The singletons-only control
+cannot retrieve Keystone's pair. All four settings give 0/3 on both metrics for the three frozen composite
+cases under all three policies.
+
+| Driver at Keystone | L2 size cost | All candidates (exact / contains) | Member filter | Singletons only |
+|---|---:|---:|---:|---:|
+| Direct | 0.02 | 2 / 2 | 3 / 3 | 3 / 3 |
+| Direct | 0 | 1 / 2 | 3 / 3 | 3 / 3 |
+| Projected | 0.02 | 2 / 2 | 3 / 3 | 3 / 3 |
+| Projected | 0 | 1 / 2 | 3 / 3 | 3 / 3 |
+
+| System | Unfiltered direct rank, cost 0.02 → 0 | Unfiltered projected rank, cost 0.02 → 0 | Filtered rank in all four |
+|---|---:|---:|---:|
+| Uber DOMA | 9 → 12 | 9 → 12 | 3 |
+| Monzo | 21 → 21 | 21 → 21 | 7 |
+| The New York Times | 2 → 12 | 2 → 12 | 2 |
+| LinkedIn | 11 → 15 | 11 → 15 | 5 |
+| Netflix Keystone | 5 → 5 | 5 → 5 | 5 |
+| Supabase | 1 → 1 | 1 → 1 | 1 |
+| Sentry Snuba | 15 → 15 | 15 → 15 | 6 |
+| OpenTelemetry Astronomy Shop | 10 → 10 | 10 → 10 | 4 |
+| Kubernetes scheduling control loop | 9 → 10 | 9 → 10 | 4 |
+| OpenStack Identity | 5 → 5 | 9 → 9 | 5 |
+
+NYT accounts for the lost unfiltered exact hit when the size cost is removed. Its pipeline still occurs
+in the top three as part of a larger set. Changing only Keystone's driver reproduces the other nine
+rankings at each cost. Netflix Keystone and OpenStack Identity are different observations.
+
+Run `pnpm tsx eval/combo-l2-scope.ts knowledge/style-selection --keystone-ablation` to reproduce both
+metrics, candidate lists, S3 source mass, inherited contributions, penalties and tie positions. The
+experiment leaves the frozen labels and production settings intact. The empirical question for independent
+coding is which directly rated quality, if any, describes substituting an identity backend at this scope.
+
+### Blind P1 panel and D3 candidate review
+
+Two Codex judges returned separate forms for inputs frozen at `64e56c5`. Each coded 196 P1 items and
+four fields on each of 19 D3 candidates. They had separate conversation contexts but shared a model
+configuration, source list and workspace. This measures reproducibility under that setup. Neither
+human agreement nor an independently sampled architecture benchmark follows from it. Replay checks
+the frozen project inputs and nine submission/form digests. The unit of exact agreement is the entire
+label set for one question, with set order normalized. The 196 P1 items include repeated systems and
+108 compatibility cells. Pooling their κ values would obscure differences in the tasks.
+[Protocol and replay](handoff/p1-llm-panel/PROTOCOL.md) · [All task-level results](handoff/p1-llm-panel/REPORT.md)
+
+| Comparison | Exact agreement | Cohen’s κ |
+|---|---:|---:|
+| Original 16 systems, L1 / L2 / system drivers | 13/16 · 10/16 · 2/16 | .789 · .549 · .104 |
+| Historical seven, parent / unit boundary | 6/7 · 4/7 | .767 · .192 |
+| Historical seven, child style set / child driver set | 6/7 · 2/7 | .829 · .255 |
+| Three frozen composites, parent / boundary / child styles / child drivers | 3/3 · 3/3 · 3/3 · 0/3 | 1 · undefined · 1 · −.125 |
+| Eligible C grades / C applicability / A grades | 59/63 · 70/72 · 34/36 | .868 · .860 · .912 |
+
+Across P1 the judges matched on 152/196 questions. The C grade denominator includes only cells both
+judges considered applicable. C applicability uses all 72 directed cells. C and A *grades* use linear
+weights for κ. Other rows use nominal κ. Both judges assigned the same boundary to all three composite
+cases, so chance-corrected boundary agreement is undefined there.
+
+**Implications for L2.** Both judges recovered all three frozen composite child-style sets. The
+zero-chain-bonus retrieval experiment above scored 0/3 on them. This supports examining how the scorer
+orders eligible combinations. The judges also gave different child-driver sets on all three. For
+OpenStack both included flexibility and security, and B additionally included maintainability. That
+overlap gives the human reviewer specific qualities to check on the user lookup path. The forms supply
+no numeric weights for the projected Keystone experiment.
+
+Of the historical seven, both judges matched the frozen child set on four. Both added microkernel to
+Snuba’s pipeline and to Supabase’s event-driven child, yet they disagreed about the unit boundary in
+both cases. For LinkedIn, A returned event-driven within one unit, B returned no evidenced child style
+and a cross-unit boundary, and the frozen target is pipeline. Reconcile the service version, process
+boundary and interface on those three cases before revising a target. The existing ten-system hit@3
+continues to use its original labels. [Scoped labels and judge evidence](handoff/p1-llm-panel/REPORT.md#scoped-child-style-sets)
+
+**Compatibility.** The judges agreed with each other and differed from v4 on 26/36 A cells and 45/72 C
+cells (including applicability). Each matched v4 on only 8/36 A cells. Both graded the generic
+C(service-based, event-driven) as naturally fitting and A(microservices, orchestration SOA) as requiring
+extra effort. The project grades both risky. For A(layered, modular monolith) all three agreed on a
+natural fit. The first two differences concern whether the child splits the deployment and who owns
+workflow control. The generic form did not ask judges to reconstruct Supabase’s release units or Prime
+Video’s historical VQA deployment. The observations support reviewing those assumptions with a human
+before changing a grade. [Cell-level comparison](handoff/p1-llm-panel/rule-comparison.csv)
+
+**D3.** The judges agreed on 67/76 fields and on all four fields for 11/19 candidates. The last two
+columns below distinguish the fields on which both judges differ from the frozen project coding from
+those where the judges themselves differ. Source recovery identified the separate pilot cohort PC-P01–PC-P17. The two forms cover zero of its 17 systems by pilot ID.
+[Three-way comparison by field](handoff/p1-llm-panel/d3-project-comparison.csv)
+
+| D3 field | Judges agree | Nominal κ | All three agree | Judges agree on another label | Judges differ |
+|---|---:|---:|---:|---:|---:|
+| Source style | 17/19 | .862 | 12 | 5 | 2 |
+| Destination style | 19/19 | 1.000 | 12 | 7 | 0 |
+| Label confidence | 16/19 | .694 | 9 | 7 | 3 |
+| Outcome | 15/19 | .582 | 13 | 2 | 4 |
+
+An adjudicator who reads only the nine D3 disagreements would miss **21 fields** where both judges
+departed from the project coding. For example, on PC19 both read the destination as event-driven
+while the project records pipeline. Check the platform and per-sink routing scopes against the source
+dated to the transition. On PC15 both returned an unspecified destination with low confidence and
+reported insufficient access to the thesis. Source recovery takes priority over choosing a style there.
+The coordinator’s decision sheet was blank. Human source verification and a result for the official
+pilot remain open. [Judge A’s method](handoff/p1-llm-panel/judge-a/method.md) · [Judge B’s method](handoff/p1-llm-panel/judge-b/method.md)
+
 ---
 
 ## 13. Why the source strength of the book is m = 2
@@ -745,6 +1237,39 @@ per question, and run `eval/style-m-sweep.ts` to show which choices move. Decidi
 architect's call.
 
 ---
+
+### Retrospective source-strength calibration and D3 provenance
+
+Run `pnpm tsx eval/style-source-calibration.ts knowledge/style-selection`. All 16 systems share the
+same leakage control (15 of 35 practice cases retained). Each fold chooses the setting with the most
+exact L1 top-three hits among the other 15 labels. Ties use the declared iteration order, default first.
+Each column scales Model A, guideline and case evidence together. Book mass varies independently.
+All other settings use live defaults. These are full-cohort counts for interpreting the grid.
+
+| Book mass | Non-book ×0 | ×1 | ×2 |
+|---:|---:|---:|---:|
+| 0.5 | 7 | 6 | 3 |
+| 1 | 7 | 6 | 6 |
+| 2 | 6 | 6 | 6 |
+| 4 | 6 | 6 | 6 |
+| 8 | 6 | 6 | 6 |
+
+The best descriptive result is 7/16 at two settings. Fold selection picked book 0.5 with non-book
+sources disabled in 15 folds and the default in the Monzo fold. Held-out retrieval was 6/16, equal
+to the fixed default. These labels were previously inspected, and system selection reflects public
+documentation. The sweep gives a sensitivity estimate conditional on this cohort.
+
+Coverage on the live dataset is 120 Model A rows (99 reproduce the book, 21 secondary extractions,
+11 empty confidence cells), 35 practice cases (13 high, 20 medium and 2 low source confidence),
+and 18 guidelines (8 high, 10 medium). These are existing metadata grades. The separate pilot
+has seven prefilled source-quality questions per row and four source groups. Fourteen rows share
+one publication. Independent walkthroughs of those questions and corroboration of the reported
+outcomes are still required to claim reviewer agreement on source quality.
+
+The original report §4.3 and its screened ledger identify PC-P01–PC-P17. The prefill records
+12 ongoing, four positive and one unknown outcome, with zero human verifications. The two blind
+LLM forms on PC01–PC19 cannot adjudicate these cases. The official roster, four source locators
+and a reproducible blank sheet are now available. [Pilot register](../knowledge/style-selection/05_validation/d3_pilot/README.md)
 
 ## 15. Sources for §13 and §14
 

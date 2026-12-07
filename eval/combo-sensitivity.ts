@@ -1,12 +1,13 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import type { CombinationPlan, LevelNode } from '../src/steps/12-style/contract.js';
 import { KNOWLEDGE_DIR, loadKnowledge, type Knowledge } from '../src/steps/12-style/knowledge.js';
 import { recommendStyles } from '../src/steps/12-style/step.js';
 import { loadParityCases } from './style-parity.js';
 
 // pnpm tsx eval/combo-sensitivity.ts [knowledge dir]
-// Sensitivity of the combination plans (ADR 0008) to the design choices of their score: the OWA
+// Sensitivity of the combination plans (ADR 0011) to the design choices of their score: the OWA
 // orness α of the member scores, the size penalty ρ and the compatibility penalty π. Runs the
 // worked example and the 60 seeded profiles of the parity set over the grid and reports, per
 // setting, how often the top plan and the top-3 level-1 combinations stay as at the baseline.
@@ -94,7 +95,7 @@ export function loadInputs(): { id: string; input: unknown }[] {
   return [{ id: 'worked-example', input: worked }, ...loadParityCases().map((c) => ({ id: c.id, input: c.input }))];
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (fileURLToPath(import.meta.url) === process.argv[1]) {
   const k = loadKnowledge(process.argv[2] ?? KNOWLEDGE_DIR);
   const inputs = loadInputs();
   const rows = sweep(inputs.map((x) => x.input), k);

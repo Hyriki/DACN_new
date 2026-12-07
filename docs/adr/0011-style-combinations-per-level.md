@@ -1,4 +1,4 @@
-# ADR 0008: Style combinations per level in stage 4.6
+# ADR 0011: Style combinations per level in stage 4.6
 
 Status: Proposed · Date: 2026-12-06
 
@@ -29,7 +29,7 @@ structural fit are being removed (items 1 and 2).
 2. Every admissible subset is scored (129 at most per scope); the top 3 at level 1 start plans, the best is taken per
    scope below. Final = Fit − π_β(1 − Cohesion) − π_β(1 − Cross) − ρ(|S| − 1), with Fit = Σ w·max over members,
    Cohesion = min pair A, Cross = min C(upper, lower) (`docs/style-selection-formulas.md` §12). This formula is a
-   design choice with no validating study yet. The member aggregation is an OWA with orness α (E22; 1 = max), to be
+   design choice with no validating study yet. The member aggregation is an OWA with orness α (E24; 1 = max), to be
    calibrated on documented systems: with the v4 tables, α and ρ decide whether combinations win at all
    (`pnpm eval:combo`, formulas §12).
 3. The formula pieces sit behind `CombinationScorer`; A reads `04_compatibility/style_pair_affinity.csv` (columns
