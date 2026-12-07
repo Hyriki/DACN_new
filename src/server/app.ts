@@ -29,6 +29,7 @@ import {
   DeploymentDecisionRequest, DeploymentFactRequest, DeploymentPlacementRequest,
   QuantumRoundRequest, QuantumSelectionRequest, ReviewLimits, StyleAnswersLimits, StyleDecisionLimits, StyleRequest,
 } from './input-guard.js';
+import { RunLocks } from './run-lock.js';
 import { createRunView } from './run-view.js';
 import { startSession, type AppEnv } from './session.js';
 
@@ -111,6 +112,9 @@ export function createApp(root: string, jobs: JobRunner, store: RunStore, users:
   const busy = async () => jobs.active() !== null || (await view.external()) !== null;
   // One model: one call (4.4 review, 4.5 partitions or count) at a time over the whole server, and not twice in a row by one user.
   const reviews = new InFlight(auth.reviewGapMs ?? 5000, 1);
+  // One change at a time per run: the POST routes below read a log of the run, append and write it back (run-lock.ts).
+  const locks = new RunLocks();
+  const locked = <T,>(run: ReturnType<typeof runOf>, work: () => Promise<T>) => locks.run(`${run.caseName}/${run.runId}`, work);
 
   const startJob = async (c: Context<AppEnv>, spec: JobSpec, ok: (job: ActiveJob) => Response) => {
     const user = c.get('user');
@@ -279,6 +283,9 @@ export function createApp(root: string, jobs: JobRunner, store: RunStore, users:
   app.post('/api/cases/:case/runs/:run/answers', async (c) => {
     const run = runOf(c);
     if (!(await view.exists(run))) return c.json({ error: 'run not found' }, 404);
+    return locked(run, () => answer(c, run));
+  });
+  const answer = async (c: Context<AppEnv>, run: ReturnType<typeof runOf>) => {
     const limits = await parseBody(c, AnswersLimits);
     if (!limits.ok) return limits.response;
     const state = await view.state(run);
@@ -299,16 +306,18 @@ export function createApp(root: string, jobs: JobRunner, store: RunStore, users:
     await run.writeJson('answers.json', { note: `Answered in the UI at ${new Date().toISOString()}.`, answers });
     const spec: JobSpec = { caseName: run.caseName, runId: run.runId, phase: 'build', useCache: summary?.useCache !== false };
     return startJob(c, spec, (job) => c.json({ answers: answers.length, job }, 202));
-  });
+  };
 
   app.post('/api/cases/:case/runs/:run/reviews', async (c) => {
     const run = runOf(c);
     if (!(await view.exists(run))) return c.json({ error: 'run not found' }, 404);
-    if ((await view.state(run)) === 'running') return c.json({ error: 'run is still running' }, 409);
-    const limits = await parseBody(c, ReviewLimits);
-    if (!limits.ok) return limits.response;
-    const result = await reviewRun(run, await c.req.json().catch(() => null));
-    return c.json(result, result.ok ? 201 : 422);
+    return locked(run, async () => {
+      if ((await view.state(run)) === 'running') return c.json({ error: 'run is still running' }, 409);
+      const limits = await parseBody(c, ReviewLimits);
+      if (!limits.ok) return limits.response;
+      const result = await reviewRun(run, await c.req.json().catch(() => null));
+      return c.json(result, result.ok ? 201 : 422);
+    });
   });
 
   // Stage 4.4: the advisory review loop on the local model. Refused before any call when the body,
@@ -349,13 +358,13 @@ export function createApp(root: string, jobs: JobRunner, store: RunStore, users:
   // Stage 4.5: quantum identification on the accepted revision (pipeline/quantum-run.ts). A refusal (no accepted
   // revision, round already recorded, nothing computed yet, stale guard) is 409 with the reason; a body naming
   // things that do not exist is 400; a provider that gives no usable answer is 502 and nothing is recorded.
-  const quantumRoute = (handler: (run: ReturnType<typeof runOf>, c: Context<AppEnv>) => Promise<Response>) =>
+  const quantumRoute = (handler: (run: ReturnType<typeof runOf>, c: Context<AppEnv>) => Promise<Response>, lock = true) =>
     async (c: Context<AppEnv>) => {
       const run = runOf(c);
       if (!(await view.exists(run))) return c.json({ error: 'run not found' }, 404);
       if ((await view.state(run)) === 'running') return c.json({ error: 'run is still running' }, 409);
       try {
-        return await handler(run, c);
+        return await (lock ? locked(run, () => handler(run, c)) : handler(run, c));
       } catch (error) {
         if (error instanceof QuantumRefused) return c.json({ error: error.message }, 409);
         if (error instanceof QuantumBadRequest) return c.json({ error: error.message }, 400);
@@ -373,7 +382,7 @@ export function createApp(root: string, jobs: JobRunner, store: RunStore, users:
     if (refused) return c.json({ error: refused.error }, refused.status);
     try {
       const useCache = (await run.summary())?.useCache !== false;
-      return c.json(await call(run, { useCache, deps: auth.quantumDeps }));
+      return c.json(await locked(run, () => call(run, { useCache, deps: auth.quantumDeps })));
     } catch (error) {
       if (error instanceof QuantumRefused || error instanceof QuantumBadRequest || error instanceof QuantumLlmFailed) throw error;
       console.error(error);
@@ -382,7 +391,7 @@ export function createApp(root: string, jobs: JobRunner, store: RunStore, users:
     } finally {
       reviews.end(key);
     }
-  });
+  }, false);
 
   app.get('/api/cases/:case/runs/:run/quantum', async (c) => {
     const run = runOf(c);
@@ -420,13 +429,13 @@ export function createApp(root: string, jobs: JobRunner, store: RunStore, users:
 
   // Stage 4.6: style recommendation on the accepted revision (code only, no LLM). A refusal (no accepted
   // revision, no confirmed or a STALE 4.5 selection, nothing computed yet) is 409 with the reason.
-  const styleRoute = (handler: (run: ReturnType<typeof runOf>, c: Context<AppEnv>) => Promise<Response>) =>
+  const styleRoute = (handler: (run: ReturnType<typeof runOf>, c: Context<AppEnv>) => Promise<Response>, lock = true) =>
     async (c: Context<AppEnv>) => {
       const run = runOf(c);
       if (!(await view.exists(run))) return c.json({ error: 'run not found' }, 404);
       if ((await view.state(run)) === 'running') return c.json({ error: 'run is still running' }, 409);
       try {
-        return await handler(run, c);
+        return await (lock ? locked(run, () => handler(run, c)) : handler(run, c));
       } catch (error) {
         if (error instanceof StyleProfileRefused) return c.json({ error: error.message }, 409);
         throw error;
@@ -461,13 +470,13 @@ export function createApp(root: string, jobs: JobRunner, store: RunStore, users:
   // Stage 4.7: integration of the accepted revision (code only, no LLM). A refusal (no accepted revision, no
   // CURRENT 4.5 selection, nothing computed yet, a STALE result, blocking findings or open warnings at approval)
   // is 409 with the reason; a body that does not fit, or names a finding that does not exist, is 400.
-  const integrationRoute = (handler: (run: ReturnType<typeof runOf>, c: Context<AppEnv>) => Promise<Response>) =>
+  const integrationRoute = (handler: (run: ReturnType<typeof runOf>, c: Context<AppEnv>) => Promise<Response>, lock = true) =>
     async (c: Context<AppEnv>) => {
       const run = runOf(c);
       if (!(await view.exists(run))) return c.json({ error: 'run not found' }, 404);
       if ((await view.state(run)) === 'running') return c.json({ error: 'run is still running' }, 409);
       try {
-        return await handler(run, c);
+        return await (lock ? locked(run, () => handler(run, c)) : handler(run, c));
       } catch (error) {
         if (error instanceof IntegrationRefused) return c.json({ error: error.message }, 409);
         if (error instanceof IntegrationBadRequest) return c.json({ error: error.message }, 400);
@@ -513,13 +522,13 @@ export function createApp(root: string, jobs: JobRunner, store: RunStore, users:
   // Stage 4.8: the deployment model on the accepted revision (pipeline/deployment-run.ts). A refusal (no accepted
   // revision, no 4.7 output, nothing computed, STALE model) is 409 with the reason; a body naming things that do not
   // exist is 400; a provider that gives no usable answer is 502 and nothing is recorded.
-  const deploymentRoute = (handler: (run: ReturnType<typeof runOf>, c: Context<AppEnv>) => Promise<Response>) =>
+  const deploymentRoute = (handler: (run: ReturnType<typeof runOf>, c: Context<AppEnv>) => Promise<Response>, lock = true) =>
     async (c: Context<AppEnv>) => {
       const run = runOf(c);
       if (!(await view.exists(run))) return c.json({ error: 'run not found' }, 404);
       if ((await view.state(run)) === 'running') return c.json({ error: 'run is still running' }, 409);
       try {
-        return await handler(run, c);
+        return await (lock ? locked(run, () => handler(run, c)) : handler(run, c));
       } catch (error) {
         if (error instanceof DeploymentRefused) return c.json({ error: error.message }, 409);
         if (error instanceof DeploymentBadRequest) return c.json({ error: error.message }, 400);
@@ -549,7 +558,7 @@ export function createApp(root: string, jobs: JobRunner, store: RunStore, users:
     if (refused) return c.json({ error: refused.error }, refused.status);
     try {
       const useCache = (await run.summary())?.useCache !== false;
-      return c.json(await computeDeployment(run, { useCache, deps: auth.deploymentDeps }), 201);
+      return c.json(await locked(run, () => computeDeployment(run, { useCache, deps: auth.deploymentDeps })), 201);
     } catch (error) {
       if (error instanceof DeploymentRefused || error instanceof DeploymentBadRequest || error instanceof DeploymentLlmFailed) throw error;
       console.error(error);
@@ -558,7 +567,7 @@ export function createApp(root: string, jobs: JobRunner, store: RunStore, users:
     } finally {
       reviews.end(key);
     }
-  }));
+  }, false));
 
   app.post('/api/cases/:case/runs/:run/deployment/placement', deploymentRoute(async (run, c) => {
     const body = await parseBody(c, DeploymentPlacementRequest);

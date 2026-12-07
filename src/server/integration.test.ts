@@ -451,4 +451,23 @@ describe('deployment routes (stage 4.8)', () => {
     expect(approved.status).toBe(201);
     expect((await approved.json() as any).decisions).toEqual([expect.objectContaining({ id: 'D1', decision: 'HUMAN_APPROVED', current: true })]);
   });
+
+  it('keeps every placement edit and decision sent at the same moment (one change at a time per run)', async () => {
+    const { deps } = fakeDeps();
+    const run = await start({ deploymentDeps: deps });
+    await call(`${RUN}/reviews`, { body: { revision: 0, decision: 'accept', comment: 'ok' } });
+    await run.writeJson('13-integration/rev-0/output.json', INTEGRATION);
+    expect((await call(`${RUN}/deployment`, { body: {} })).status).toBe(201);
+
+    const edits = await Promise.all(['Host A', 'Host B', 'Host C'].map((name) =>
+      call(`${RUN}/deployment/placement`, { body: { artifactId: 'A1', newNode: { name, kind: 'physical_host' } } })));
+    expect(edits.map((r) => r.status)).toEqual([201, 201, 201]);
+    expect((await run.json('14-deployment/rev-0/placements.json')).edits).toHaveLength(3);
+
+    const decided = await Promise.all(['one', 'two', 'three'].map((comment) =>
+      call(`${RUN}/deployment/decision`, { body: { decision: 'HUMAN_REJECTED', comment } })));
+    expect(decided.map((r) => r.status)).toEqual([201, 201, 201]);
+    const { decisions } = await (await call(`${RUN}/deployment`)).json() as any;
+    expect(decisions.map((d: { id: string }) => d.id)).toEqual(['D1', 'D2', 'D3']);
+  });
 });
