@@ -502,7 +502,7 @@ always ends.
 min over pairs, the penalty terms and ρ are choices to be checked against literature and real systems (item 7).
 
 ```text
-Fit(S)      = Σ_c w_c · max_{s∈S} score(s, c)        each characteristic is carried by the member best at it
+Fit(S)      = Σ_c w_c · OWA_α{score(s, c) : s ∈ S}   α = 1: the best member (max); α = 0.5: the mean of members
 Cohesion(S) = min over pairs {s,t} ⊂ S of A(s, t)    intra-level fit (1 for one style)
 Cross(S)    = min over u ∈ upper, s ∈ S of C(u, s)   inter-level fit with the combination one level up (1 at level 1)
 Final(S)    = Fit − π_β·(1 − Cohesion) − π_β·(1 − Cross) − ρ·(|S| − 1)
@@ -532,3 +532,28 @@ Consequence: the thesis presents the combination score as a design choice with a
 validated formula. Two checks would make it defensible: (1) rerun the plans with the aggregate set to the mean and to
 OWA weights between max and mean, and report whether the top plans change; (2) compare the plans with the
 combinations of publicly documented systems that the compatibility validation is coding.
+
+**The orness α (E22 `combo_orness`).** The member scores are combined by an OWA operator (Yager 1988) with orness
+α, the mix of max, mean and min whose orness is exactly α: `(2α − 1)·max + (2 − 2α)·mean` for α ≥ 0.5 and
+`(1 − 2α)·min + 2α·mean` below. α = 1 (the default) is the max above. α is the one number that says how much a
+combination is more than its best member, which the literature leaves open; it is to be calibrated on real systems.
+
+*Proved (short argument, `reasoning`):* with α ≤ 0.5, a combination never has a higher level-1 Final than its best
+member alone. OWA_α ≤ mean, so Fit(S) ≤ Σ_c w_c · mean_s score(s, c) = mean_s Fit({s}) ≤ max_s Fit({s}); Cohesion ≤ 1
+and the size penalty is ≥ 0 only lower Final(S), and at level 1 Cross = 1 for every candidate. So the model can only
+recommend mixing styles if it assumes the members complement each other (α > 0.5). Tested in `step.test.ts`, with
+α = 1 as the control in which some combinations do beat their best member.
+
+**Sensitivity** (`pnpm eval:combo [knowledge dir]`, 07/12/2026): the worked example plus the 60 seeded profiles of
+the parity set, over α ∈ {1, 0.75, 0.5}, ρ ∈ {0, 0.02, 0.05}, π ∈ {0.15, 0.25, 0.4}, against the baseline
+(α 1, ρ 0.02, π 0.25). The profiles have no right answer, so this measures stability only.
+
+| Data | Same top plan | Same level-1 combination | Top level-1 mixes styles |
+|---|---|---|---|
+| v3 table (placeholder A), over the grid | 0.38–1.00 | 0.72–1.00 | 0.00–0.31 (baseline 0.07) |
+| v4 tables (PR 4, commit 36b27eb), over the grid | 0.12–1.00 | 0.44–1.00 | 0.00–0.87 (baseline 0.54) |
+
+With the v4 tables the result is **not** stable: α and ρ decide whether combinations appear at all (α 1 with ρ 0
+gives 85–87 % mixed top plans, α 0.5 gives 0–2 %). π mostly moves the choices below level 1. The formula therefore cannot
+be fixed by argument; α and ρ have to be calibrated against the combinations of documented systems (hit rate@3), and
+the thesis must report that calibration and this table.

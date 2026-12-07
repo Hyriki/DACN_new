@@ -4,11 +4,11 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { parseCsv } from '../../core/csv.js';
 import { DISTRIBUTED_L1, L2_STYLES, STYLES, type StyleRecommendation } from './contract.js';
-import { rocWeights } from './evidence.js';
+import { buildPool, rocWeights } from './evidence.js';
 import { BOOK_SOURCE_ID, KNOWLEDGE_DIR, knownCharacteristic, lambda, loadKnowledge, loadParams, PARAM_KEYS } from './knowledge.js';
 import { RULES } from './rules.js';
 import { decide, recommendStyles } from './step.js';
-import { defaultScorer, nodesOf, oneTier, searchCombinations, subsets, type CombinationInput } from './combine.js';
+import { defaultScorer, nodesOf, oneTier, owa, rankCombinations, searchCombinations, subsets, type CombinationInput } from './combine.js';
 import type { Knowledge } from './knowledge.js';
 
 // Gold: the report §5 worked example, as computed by the stage's Python engine
@@ -519,4 +519,30 @@ describe('style combinations per level (ADR 0008)', () => {
       for (const n of nodesOf(q2)) for (const s of n.chosen!.styles) expect(['service_based', 'event_driven', 'space_based', 'orchestration_soa']).not.toContain(s);
     }
   });
+
+  it('aggregates member scores by OWA with orness α: 1 = max, 0.5 = mean, 0 = min, linear in between', () => {
+    expect(owa([0.8, 0.9], 1)).toBeCloseTo(0.9, 12);
+    expect(owa([0.8, 0.9], 0.5)).toBeCloseTo(0.85, 12);
+    expect(owa([0.8, 0.9], 0)).toBeCloseTo(0.8, 12);
+    expect(owa([0.2, 0.6, 1], 0.75)).toBeCloseTo(0.5 * 1 + 0.5 * 0.6, 12);
+    expect(owa([0.4], 0.3)).toBeCloseTo(0.4, 12);
+  });
+
+  it('with α ≤ 0.5 never ranks a combination above its best member at one level (Fit is at most the mean of member fits)', () => {
+    const weights = { scalability: 0.35, evolutionary: 0.25, fault_tolerance: 0.2, overall_cost: 0.2 };
+    const pool = buildPool(k, weights, { q: {}, org: {}, system: {} });
+    const scope = { id: 'system', weights: pool.weights, pooled: pool.pooled, excluded: new Set<never>() };
+    let mixed = 0;
+    for (const alpha of [0.5, 0.25, 1]) {
+      const kk = withParams({ comboOrness: alpha, comboSizePenalty: 0 });
+      const ranked = rankCombinations(kk, defaultScorer(kk), STYLES, scope, null, false);
+      const single = new Map(ranked.filter((c) => c.styles.length === 1).map((c) => [c.styles[0]!, c.final]));
+      const beats = ranked.filter((c) => c.styles.length > 1 && c.final > Math.max(...c.styles.map((x) => single.get(x)!)) + 1e-12);
+      if (alpha <= 0.5) expect(beats).toEqual([]);
+      else mixed = beats.length;
+    }
+    // The bound is not vacuous: with α = 1 some combinations do beat their best member.
+    expect(mixed).toBeGreaterThan(0);
+  });
 });
+

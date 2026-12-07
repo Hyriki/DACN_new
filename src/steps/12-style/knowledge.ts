@@ -66,6 +66,8 @@ export interface Params {
   comboMaxSize: number;
   comboSizePenalty: number;
   comboMaxDepth: number;
+  /** E22 orness α of the OWA that turns member scores into the combination's score: 1 = max, 0.5 = mean. */
+  comboOrness: number;
 }
 
 /** λ = m_book / (m_book + 2α): a book-only cell scores 0.5 + λ·(v − 0.5). */
@@ -123,7 +125,7 @@ export const PARAM_KEYS = [
   'delta', 'k_min', 'cov_min', 'n_min', 'toss_up', 'eta', 'sweep_eta', 'inherited', 'pi', 'sweep_pi',
   'l2_toss_up', 'weak_compat', 'low_fit', 'mu', 'sweep_mu', 'c_natural', 'c_conditional', 'c_min',
   'answer_fits_naturally', 'answer_extra_effort', 'answer_risky', 'answer_should_not', 'alternatives_shown',
-  'combo_max_size', 'combo_size_penalty', 'combo_max_depth',
+  'combo_max_size', 'combo_size_penalty', 'combo_max_depth', 'combo_orness',
 ] as const;
 export type ParamKey = (typeof PARAM_KEYS)[number];
 const LIST_KEYS: ReadonlySet<ParamKey> = new Set(['sweep_eta', 'sweep_pi', 'sweep_mu', 'inherited']);
@@ -186,6 +188,7 @@ export function loadParams(dir: string = KNOWLEDGE_DIR): Params {
     comboMaxSize: num('combo_max_size'),
     comboSizePenalty: num('combo_size_penalty'),
     comboMaxDepth: num('combo_max_depth'),
+    comboOrness: num('combo_orness'),
     sweep: { piRaw: nums('sweep_pi'), eta: nums('sweep_eta'), mu: nums('sweep_mu') },
   };
 }
