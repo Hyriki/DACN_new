@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Loading, Scroll } from '../../layout/Page';
+import { RecomputeButton } from '../../layout/RecomputeButton';
 import type { DeploymentStatus } from '../../api/types';
 import { useRun } from '../../run/context';
 import type { StageData } from '../../run/stage-status';
@@ -58,9 +59,11 @@ export function DeploymentStageScreen({ data }: { data: StageData<DeploymentStat
       ) : (
         <>
           <div className="flex flex-wrap items-center gap-3">
-            <Button variant="accent" disabled={!canCompute || deployment.busy !== null} onClick={() => void deployment.compute()}>
-              {deployment.busy === 'compute' ? <><Spinner />Reading deployment facts…</> : model ? 'Compute again (new facts call)' : 'Compute the deployment model'}
-            </Button>
+            <RecomputeButton first="Compute the deployment model" again={deployment.busy === 'compute' ? 'Reading deployment facts…' : 'Compute again (new LLM call)'}
+              computed={!!model} stale={status.stale} decided={status.decisions.some((d) => d.current)}
+              busy={deployment.busy === 'compute'} disabled={!canCompute || deployment.busy !== null}
+              warning="A decision was made on this model. Computing again makes a new LLM call for the facts, replaces the model and starts its reviews and placement edits over; the decision will no longer count."
+              onCompute={() => void deployment.compute()} />
             {status.reason && <span className="text-meta text-wait">{status.reason}</span>}
             {status.integration.note && <span className="text-meta text-ink-2">{status.integration.note}</span>}
             {status.stale && <span className="text-meta text-wait">The input changed since the last computation: the model is STALE.</span>}
