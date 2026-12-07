@@ -8,6 +8,7 @@ import { NewRunScreen } from '../screens/new-run/NewRunScreen';
 import type { User } from '../api/types';
 import { Button, Spinner } from '../ui';
 import { Header } from './Header';
+import { NotFound } from './NotFound';
 import { HISTORY, isRunId, NEW_RUN, navigate, parseHash, toHash, type Route } from './routes';
 import { RunScreen } from './RunScreen';
 import { useAppData } from './useAppData';
@@ -20,7 +21,7 @@ import { useAppData } from './useAppData';
 export function Studio({ user, onSignOut }: { user: User; onSignOut: () => void }) {
   const [route, setRoute] = useState<Route>(() => parseHash());
   const data = useAppData(route);
-  const { cases, runs, runsLoaded, detail, job, external, serverBusy } = data;
+  const { cases, runs, runsLoaded, detail, missing, job, external, serverBusy } = data;
   const { caseName, run } = route;
   const isNew = run === NEW_RUN;
   const isHistory = run === HISTORY;
@@ -80,6 +81,8 @@ export function Studio({ user, onSignOut }: { user: User; onSignOut: () => void 
           <NewRunScreen cases={cases ?? []} caseName={caseName} busy={busy} onTotal={setNewTotal} refresh={data.refreshLists}
             onStarted={(startedCase, startedRun) => navigate({ caseName: startedCase, run: startedRun, view: 'overview' })} />
         </>
+      ) : missing && caseName ? (
+        <NotFound caseName={caseName} run={missing === 'run' ? run : null} />
       ) : isHistory && caseName ? (
         <HistoryScreen caseName={caseName} runs={runs} current={lastRun?.caseName === caseName ? lastRun.run : null}
           href={(id) => `#${toHash({ caseName, run: id, view: 'overview' })}`} newRunHref={`#${toHash({ caseName, run: NEW_RUN, view: 'overview' })}`} />
