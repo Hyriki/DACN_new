@@ -330,7 +330,7 @@ describe('integration routes (stage 4.7)', () => {
   const groups = [['C1'], ['C2', 'C3']];
 
   it('computes on a confirmed 4.5 selection, takes resolutions and refuses bad bodies and early decisions', async () => {
-    await start();
+    const run = await start();
     expect(await (await call(`${RUN}/integration`)).json()).toMatchObject({ revision: 0, accepted: false, output: null });
     expect((await call(`${RUN}/integration/system.svg`)).status).toBe(404);
     expect((await call(`${RUN}/integration`, { body: {} })).status).toBe(409);
@@ -353,6 +353,11 @@ describe('integration routes (stage 4.7)', () => {
     const puml = await call(`${RUN}/integration/system.puml`);
     expect(puml.status).toBe(200);
     expect(await puml.text()).toContain('Q1 --> Q2 : X1 call');
+    await run.writeText('13-integration/rev-0/system.svg', '<svg id="system"/>'); // PlantUML does not run in tests
+    const system = await call(`${RUN}/integration/system.svg`);
+    expect(system.headers.get('content-type')).toContain('image/svg+xml');
+    expect(system.headers.get('content-security-policy')).toBe("default-src 'none'; style-src 'unsafe-inline'; img-src data:");
+    expect(system.headers.get('x-content-type-options')).toBe('nosniff');
 
     for (const body of [{}, { findingId: 'F1' }, { findingId: 'F1', resolution: 'maybe' }, { findingId: 'F1', resolution: 'resolved_by_change', x: 1 },
       { findingId: 'F1', resolution: 'accepted_outstanding', comment: 'x'.repeat(4001) }]) {
@@ -431,6 +436,8 @@ describe('deployment routes (stage 4.8)', () => {
     const svg = await call(`${RUN}/deployment.svg`);
     expect(svg.headers.get('content-type')).toContain('image/svg+xml');
     expect(await svg.text()).toBe('<svg id="deployment"/>');
+    expect(svg.headers.get('content-security-policy')).toBe("default-src 'none'; style-src 'unsafe-inline'; img-src data:");
+    expect(svg.headers.get('x-content-type-options')).toBe('nosniff');
 
     for (const body of [{}, { artifactId: 'A1' }, { artifactId: 'A1', nodeId: 'N1', extra: 1 }, { nodeId: 'N1', kind: 'mainframe' }]) {
       expect((await call(`${RUN}/deployment/placement`, { body })).status, JSON.stringify(body)).toBe(400);

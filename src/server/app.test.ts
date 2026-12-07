@@ -202,7 +202,10 @@ describe('server API', () => {
     expect(run.reviews.map((r: { id: string; decision: string }) => `${r.id}:${r.decision}`)).toEqual(['V1:reject', 'V2:accept']);
     expect(run.decision).toBe('accept');
     expect(run.findings.some((f: { step: string }) => f.step.startsWith('9-review'))).toBe(false);
-    expect(await (await call('/api/cases/clinic/runs/r2/diagram.svg')).text()).toBe('<svg/>');
+    const svg = await call('/api/cases/clinic/runs/r2/diagram.svg');
+    expect(await svg.text()).toBe('<svg/>');
+    expect(svg.headers.get('content-security-policy')).toBe("default-src 'none'; style-src 'unsafe-inline'; img-src data:");
+    expect(svg.headers.get('x-content-type-options')).toBe('nosniff');
   });
 
   it('runs an advisory model review for the exact revision without recording Human Review', async () => {

@@ -51,6 +51,16 @@ const BUSY = 'Another run is in progress. Try again when it has finished.';
 /** Failed sign-ins per address before it is blocked for 15 minutes (per email it is 5). */
 const IP_MAX_FAILURES = 50;
 const readJson = (path: string): any => JSON.parse(readFileSync(path, 'utf8'));
+/**
+ * Headers of a drawing served on its own. Opened directly in the browser an SVG is a document of this
+ * origin: the policy lets it draw (inline styles, data: images) and run nothing, nor load anything.
+ */
+export const SVG_HEADERS = {
+  'Content-Type': 'image/svg+xml; charset=utf-8',
+  'Cache-Control': 'no-store',
+  'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; img-src data:",
+  'X-Content-Type-Options': 'nosniff',
+} as const;
 
 /** True when APP_URL is unset or its host is a loopback name or address; false for anything else, including a bad URL. */
 export function isLocalAppUrl(appUrl: string | undefined): boolean {
@@ -256,7 +266,7 @@ export function createApp(root: string, jobs: JobRunner, store: RunStore, users:
   app.get('/api/cases/:case/runs/:run/diagram.svg', async (c) => {
     const svg = await runOf(c).text('diagram.svg');
     if (svg === null) return c.text('no diagram', 404);
-    return c.body(svg, 200, { 'Content-Type': 'image/svg+xml; charset=utf-8', 'Cache-Control': 'no-store' });
+    return c.body(svg, 200, SVG_HEADERS);
   });
 
   app.get('/api/cases/:case/runs/:run/diagram.puml', async (c) => {
@@ -493,7 +503,7 @@ export function createApp(root: string, jobs: JobRunner, store: RunStore, users:
   app.get('/api/cases/:case/runs/:run/integration/system.svg', async (c) => {
     const svg = await systemDiagram(runOf(c), 'svg');
     if (svg === null) return c.text('no system diagram', 404);
-    return c.body(svg, 200, { 'Content-Type': 'image/svg+xml; charset=utf-8', 'Cache-Control': 'no-store' });
+    return c.body(svg, 200, SVG_HEADERS);
   });
 
   app.get('/api/cases/:case/runs/:run/integration/system.puml', async (c) => {
@@ -546,7 +556,7 @@ export function createApp(root: string, jobs: JobRunner, store: RunStore, users:
   app.get('/api/cases/:case/runs/:run/deployment.svg', async (c) => {
     const svg = await deploymentSvg(runOf(c));
     if (svg === null) return c.text('no deployment diagram', 404);
-    return c.body(svg, 200, { 'Content-Type': 'image/svg+xml; charset=utf-8', 'Cache-Control': 'no-store' });
+    return c.body(svg, 200, SVG_HEADERS);
   });
 
   // The facts call runs in-process like the 4.4 review and the 4.5 calls: one model call at a time over the server.

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { cleanSvg, cx, Sheet, Spinner, usePanZoom } from '../../ui';
+import { cx, Sheet, Spinner, svgElement, usePanZoom } from '../../ui';
 
 // The deployment diagram (14-deployment/rev-<n>/deployment.svg), mounted as real SVG so a click on a node or an
 // artifact selects it for the drill-down. PlantUML names each element by its dotted alias path (ENV1.N1.A1), so
@@ -34,15 +34,7 @@ export function DeploymentDiagram({ src, ids, selected, onSelect }: Props) {
       .then((res) => (res.ok ? res.text() : Promise.reject(new Error(String(res.status)))))
       .then((text) => {
         if (!live || !host.current) return;
-        const parsed = new DOMParser().parseFromString(text, 'image/svg+xml').documentElement;
-        if (parsed.nodeName.toLowerCase() !== 'svg') throw new Error('not an svg');
-        cleanSvg(parsed);
-        const svg = document.importNode(parsed, true) as unknown as SVGSVGElement;
-        for (const attribute of ['width', 'height', 'style']) svg.removeAttribute(attribute);
-        svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
-        svg.setAttribute('class', 'block size-full');
-        svg.setAttribute('role', 'img');
-        svg.setAttribute('aria-label', 'Deployment diagram');
+        const svg = svgElement(text, 'Deployment diagram');
         const style = document.createElementNS('http://www.w3.org/2000/svg', 'style');
         style.textContent = SELECTED_CSS;
         svg.prepend(style);
