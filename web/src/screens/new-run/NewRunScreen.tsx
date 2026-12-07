@@ -6,9 +6,10 @@ import { asInput, countRequirements } from '../../records/input';
 import { InputPreview } from '../../records/InputPreview';
 import { Button, cx, Empty, PageHead } from '../../ui';
 import { CASE_NAME, RESERVED_NAMES, slug } from './case-name';
+import { invalidText as describeInvalid, readGiven } from './given';
 import { InputCheck } from './InputCheck';
 import { SourcePicker } from './SourcePicker';
-import { useCandidate } from './useCandidate';
+import { useCandidate, type Invalid, type Source } from './useCandidate';
 
 // Where a run starts (#/<case>/new): structured Solution Architect requirements come in, step 0 checks them in
 // code, and the clarify phase is started. An input the user gives is saved once as
@@ -28,25 +29,35 @@ interface NewRunScreenProps {
 }
 
 export function NewRunScreen({ cases, caseName, busy, onStarted, onTotal, refresh }: NewRunScreenProps) {
-  const { source, setSource, input, check, setCheck, error, setError } = useCandidate(caseName);
+  const { source, setSource, input, check, setCheck, error } = useCandidate(caseName);
   const [name, setName] = useState('');
   const [starting, setStarting] = useState(false);
   // Off: same case and same answers replay the cached LLM responses, so the model does not change.
   const [fresh, setFresh] = useState(false);
+  /** The last input given was not JSON: nothing can start until another input is given or picked. */
+  const [invalid, setInvalid] = useState<Invalid | null>(null);
+  /** Why the last start failed; kept apart from the candidate's error, which a new source clears. */
+  const [startError, setStartError] = useState<string | null>(null);
 
   useEffect(() => {
-    onTotal(input ? countRequirements(input) : null);
+    onTotal(input && !invalid ? countRequirements(input) : null);
     return () => onTotal(null);
-  }, [input, onTotal]);
+  }, [input, invalid, onTotal]);
 
-  const give = (text: string, origin: string) => {
-    try {
-      const value: unknown = JSON.parse(text);
-      setSource({ kind: 'given', raw: value, origin });
-      setName(slug(asInput(value)?.title ?? '') || 'new-case');
-    } catch (e) {
-      setError(`${origin}: not valid JSON (${(e as Error).message}).`);
+  const choose = (next: Source | null) => {
+    setInvalid(null);
+    setStartError(null);
+    setSource(next);
+  };
+  const give = (text: string, origin: string): boolean => {
+    const given = readGiven(text, origin);
+    if (!given.ok) {
+      setInvalid(given.invalid);
+      return false;
     }
+    choose({ kind: 'given', raw: given.value, origin });
+    setName(slug(asInput(given.value)?.title ?? '') || 'new-case');
+    return true;
   };
 
   const given = source?.kind === 'given';
@@ -59,29 +70,34 @@ export function NewRunScreen({ cases, caseName, busy, onStarted, onTotal, refres
   const start = async () => {
     if (!source) return;
     setStarting(true);
-    setError(null);
+    setStartError(null);
     try {
       const target = source.kind === 'case' ? source.name : name;
       if (source.kind === 'given') {
         const added = await api.addCase(name, source.raw);
         if (added.error) {
           setCheck({ ok: false, findings: added.findings });
-          setError(added.error);
+          setStartError(added.error);
           return;
         }
+        // Saved: from now on it is that case, so a start that fails below can be tried again from it.
+        setSource({ kind: 'case', name: target });
         await refresh();
       }
       const { run } = await api.startRun(target, !fresh);
       onStarted(target, run);
     } catch (e) {
-      setError((e as Error).message);
+      setStartError((e as Error).message);
+      void refresh();
     } finally {
       setStarting(false);
     }
   };
 
   const origin = source?.kind === 'case' ? `cases/${source.name}/input.json` : source?.origin ?? '';
-  const cannotStart = !source || !check?.ok || nameError !== null || starting || busy !== null;
+  const cannotStart = !source || invalid !== null || !check?.ok || nameError !== null || starting || busy !== null;
+  const invalidText = invalid && describeInvalid(invalid);
+  const alert = startError ?? invalidText ?? error;
 
   return (
     <>
@@ -89,11 +105,12 @@ export function NewRunScreen({ cases, caseName, busy, onStarted, onTotal, refres
         <div className="grid min-w-0 gap-3.5">
           <PageHead tag="Step 0 · Input · report 3.2" title="New run: bring in the requirements" />
           <SourcePicker cases={cases} source={source} name={name} onName={setName} nameError={nameError}
-            onCase={(picked) => setSource({ kind: 'case', name: picked })} onGive={give}
-            onDiscard={() => setSource(caseName ? { kind: 'case', name: caseName } : null)} />
-          <InputCheck chosen={source !== null} check={check} />
+            onCase={(picked) => choose({ kind: 'case', name: picked })} onGive={give} invalid={invalid}
+            onDiscard={() => choose(caseName ? { kind: 'case', name: caseName } : null)} />
+          <InputCheck chosen={source !== null && invalid === null} check={invalid ? null : check} />
         </div>
-        {input ? <InputPreview input={input} origin={origin} /> : <Empty>{error ?? 'The input preview appears here.'}</Empty>}
+        {invalidText ? <Empty><span className="text-bad">{invalidText}</span></Empty>
+          : input ? <InputPreview input={input} origin={origin} /> : <Empty>{error ?? 'The input preview appears here.'}</Empty>}
       </Scroll>
 
       <BottomBar>
@@ -104,7 +121,7 @@ export function NewRunScreen({ cases, caseName, busy, onStarted, onTotal, refres
           <input type="checkbox" checked={fresh} onChange={(e) => setFresh(e.target.checked)} className="accent-accent" />Call the LLM fresh (no cache)
         </label>
         <span className="font-mono text-meta text-muted">steps 0–1 · {fresh ? 'real LLM calls' : 'replays cached responses when present'}, then waits for the Solution Architect</span>
-        {(error || busy) && <span role="alert" className={cx('ml-auto', error ? 'text-bad' : 'text-wait')}>{error ?? busy}</span>}
+        {(alert || busy) && <span role="alert" className={cx('ml-auto', alert ? 'text-bad' : 'text-wait')}>{alert ?? busy}</span>}
       </BottomBar>
     </>
   );

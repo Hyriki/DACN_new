@@ -23,14 +23,24 @@ export const isRunId = (run: string | null): run is string => run !== null && ru
 /** The path of an address without its '#/', '/' and query: '#/login?error=github' → 'login'. */
 const pathOf = (hash: string) => hash.replace(/^#?\/?/, '').split('?')[0]!.replace(/\/+$/, '');
 
+/** A segment as written when it is not valid percent-encoding: the screen then says it does not exist. */
+const decode = (segment: string) => {
+  try {
+    return decodeURIComponent(segment);
+  } catch {
+    return segment;
+  }
+};
+
 export function parseHash(hash: string = window.location.hash): Route {
-  const [caseName, run, view, rev] = pathOf(hash).split('/').map(decodeURIComponent);
+  const [caseName, run, view, rev] = pathOf(hash).split('/').map(decode);
   if (caseName === NEW_RUN) return { caseName: null, run: NEW_RUN, view: 'overview' };
+  const n = rev ? Number(rev.replace('rev-', '')) : NaN;
   return {
     caseName: caseName || null,
     run: run || null,
     view: view || 'overview',
-    ...(rev ? { rev: Number(rev.replace('rev-', '')) } : {}),
+    ...(Number.isInteger(n) && n >= 0 ? { rev: n } : {}),
   };
 }
 

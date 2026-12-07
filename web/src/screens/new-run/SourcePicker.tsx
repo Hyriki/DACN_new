@@ -1,7 +1,7 @@
 import { useRef, useState, type DragEvent } from 'react';
 import type { CaseBrief } from '../../api/types';
 import { Button, cx, INPUT, Sheet, TAG } from '../../ui';
-import type { Source } from './useCandidate';
+import type { Invalid, Source } from './useCandidate';
 
 // Where the input of a new run comes from: a dropped .json file, pasted JSON, or a case that is
 // already under cases/ (the user's own, or a shared example). A given input also needs the name
@@ -12,8 +12,10 @@ interface SourcePickerProps {
   source: Source | null;
   /** The user chose a case. */
   onCase: (name: string) => void;
-  /** The user gave JSON text; `origin` says where from (a file name, "Pasted JSON"). */
-  onGive: (text: string, origin: string) => void;
+  /** The user gave JSON text; `origin` says where from (a file name, "Pasted JSON"). False when it is not JSON. */
+  onGive: (text: string, origin: string) => boolean;
+  /** The last input given was not JSON; it stands in for `source` until the user gives or picks another. */
+  invalid: Invalid | null;
   /** Drops the given input and goes back to the case of the address. */
   onDiscard: () => void;
   name: string;
@@ -22,11 +24,11 @@ interface SourcePickerProps {
   nameError: string | null;
 }
 
-export function SourcePicker({ cases, source, onCase, onGive, onDiscard, name, onName, nameError }: SourcePickerProps) {
+export function SourcePicker({ cases, source, onCase, onGive, invalid, onDiscard, name, onName, nameError }: SourcePickerProps) {
   const [paste, setPaste] = useState<string | null>(null);
+  // The pasted text stays in the box until it parses, so a typo can be fixed in place.
   const give = (text: string, origin: string) => {
-    setPaste(null);
-    onGive(text, origin);
+    if (onGive(text, origin)) setPaste(null);
   };
   return (
     <Sheet className="grid gap-3 p-3.5">
@@ -39,7 +41,17 @@ export function SourcePicker({ cases, source, onCase, onGive, onDiscard, name, o
         </div>
       )}
 
-      {source?.kind === 'given' && (
+      {invalid && (
+        <div role="alert" className="grid gap-1 rounded-[2px] border-2 border-bad bg-bad-soft px-3 py-2.5">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <span className="font-semibold">New input: {invalid.origin}</span>
+            <button type="button" className="text-meta text-accent underline" onClick={onDiscard}>discard</button>
+          </div>
+          <span className="break-words text-meta text-bad">Not valid JSON: {invalid.message}</span>
+        </div>
+      )}
+
+      {!invalid && source?.kind === 'given' && (
         <div className="grid gap-1.5 rounded-[2px] border-2 border-accent bg-accent-soft px-3 py-2.5">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <span className="font-semibold">New input: {source.origin}</span>
@@ -53,9 +65,9 @@ export function SourcePicker({ cases, source, onCase, onGive, onDiscard, name, o
         </div>
       )}
 
-      <div className={TAG}>{source?.kind === 'given' ? 'OR GO BACK TO AN EXISTING CASE' : 'OR USE AN EXISTING CASE'}</div>
+      <div className={TAG}>{source?.kind === 'given' || invalid ? 'OR GO BACK TO AN EXISTING CASE' : 'OR USE AN EXISTING CASE'}</div>
       <div role="radiogroup" aria-label="Existing cases" className="-mt-1 grid max-h-[220px] gap-2 overflow-auto">
-        {cases.map((c) => <CaseOption key={c.name} item={c} on={source?.kind === 'case' && source.name === c.name} onPick={() => onCase(c.name)} />)}
+        {cases.map((c) => <CaseOption key={c.name} item={c} on={!invalid && source?.kind === 'case' && source.name === c.name} onPick={() => onCase(c.name)} />)}
         {cases.length === 0 && <span className="text-ink-2">No cases in cases/ yet.</span>}
       </div>
     </Sheet>

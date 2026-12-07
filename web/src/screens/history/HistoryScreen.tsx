@@ -23,21 +23,23 @@ interface HistoryScreenProps {
 
 export function HistoryScreen({ caseName, runs, current, href, newRunHref }: HistoryScreenProps) {
   const [history, setHistory] = useState<{ caseName: string; list: RunHistory[] } | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  /** A failed load, for the case it was asked for. */
+  const [failed, setFailed] = useState<{ caseName: string; message: string } | null>(null);
   const [filter, setFilter] = useState<Filter>('all');
   const changed = runs.map((r) => `${r.run}:${r.state}:${r.revision}:${r.decision}`).join('|');
 
   useEffect(() => {
     let live = true;
     api.history(caseName)
-      .then((res) => live && (setHistory({ caseName, list: newestFirst(res.runs) }), setError(null)))
-      .catch((e: Error) => live && setError(e.message));
+      .then((res) => live && (setHistory({ caseName, list: newestFirst(res.runs) }), setFailed(null)))
+      .catch((e: Error) => live && setFailed({ caseName, message: e.message }));
     return () => {
       live = false;
     };
   }, [caseName, changed]);
 
   const list = history?.caseName === caseName ? history.list : null;
+  const error = failed?.caseName === caseName ? failed.message : null;
   const n = useMemo(() => counts(list ?? []), [list]);
   const shown = (list ?? []).filter((r) => matches(r, filter));
   const options = FILTERS.map((f) => ({ id: f.id, text: `${f.text} ${n[f.id]}` }));

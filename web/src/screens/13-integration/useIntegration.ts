@@ -5,8 +5,9 @@ import { useRun } from '../../run/context';
 import type { StageData } from '../../run/stage-status';
 
 // Stage 4.7 actions on GET .../integration, which app/RunScreen.tsx holds (run/stage-status.ts) so the track follows.
-// Opening the screen fetches it again; each action answers with the new status, which replaces the held one, and
-// `onChanged` lets 4.8 (which reads 4.7) fetch again. The server computes at once, no polling.
+// Opening the screen fetches it again (or joins the fetch the track already asked for); each action answers with
+// the new status, which replaces the held one, and `onChanged` lets 4.8 (which reads 4.7) fetch again. The server
+// computes at once, no polling.
 
 export type IntegrationAction = 'compute' | 'resolve' | 'decision';
 
@@ -17,9 +18,9 @@ export function useIntegration(data: StageData<IntegrationStatus>, onChanged: ()
   const { caseName, run, detail } = useRun();
   const [busy, setBusy] = useState<IntegrationAction | null>(null);
   const [error, setError] = useState<ActionError | null>(null);
-  const { status, loadError, set, refresh } = data;
+  const { status, loadError, set, open } = data;
 
-  useEffect(() => { void refresh(); }, [refresh]);
+  useEffect(() => { void open(); }, [open]);
 
   const act = useCallback(async (action: IntegrationAction, call: () => Promise<IntegrationStatus>, findingId?: string): Promise<boolean> => {
     setBusy(action);
