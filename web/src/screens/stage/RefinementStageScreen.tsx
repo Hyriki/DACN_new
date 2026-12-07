@@ -7,12 +7,12 @@ import { useRun } from '../../run/context';
 import { Button, cx, Empty, PageHead, Sheet, Spinner } from '../../ui';
 import { Canvas } from '../../records/diagram/Canvas';
 import { ReviewCard } from '../../layout/ReviewCard';
+import { StageNav } from '../../layout/StageNav';
+import { SubstepGroup, SubstepTab } from '../../layout/Substeps';
 import { LlmReviewPanel } from './LlmReviewPanel';
 
 // Stage 4.4 one step at a time: (1) the advisory LLM review, (2) the Human Review decision.
 // The next step's controls appear when the one before has a record; nothing else is on screen.
-
-const MARK = { done: '✓', available: '→', waiting: '…', failed: '✕', idle: '', locked: '🔒' } as const;
 
 export function RefinementStageScreen({ step }: { step?: RefinementSubstepKey }) {
   const { detail, caseName, run, go } = useRun();
@@ -31,29 +31,32 @@ export function RefinementStageScreen({ step }: { step?: RefinementSubstepKey })
   }
 
   const steps = (
-    <nav aria-label="Stage 4.4 steps" className="grid grid-cols-2 gap-1.5">
-      {REFINEMENT_SUBSTEPS.map((item, i) => {
-        const { state, sub } = refinementState(item.key, progress);
-        return <button key={item.key} type="button" disabled={state === 'locked'} aria-current={item.key === current ? 'step' : undefined} onClick={() => go(item.view)}
-          className={cx('border px-3 py-2 text-left', item.key === current ? 'border-accent bg-accent-soft text-accent'
-            : state === 'done' ? 'border-ink bg-sheet text-ink' : state === 'failed' ? 'border-bad bg-sheet text-bad' : 'border-line bg-sheet text-ink-2')}>
-          <span className="font-mono text-tag">{i + 1} / 2 {MARK[state]}</span> <b>{item.name}</b>
-          <span className="block text-meta text-muted">{sub}</span>
-        </button>;
-      })}
+    <nav aria-label="Stage 4.4 steps">
+      <SubstepGroup label="Check, then decide" cols="grid-cols-2">
+        {REFINEMENT_SUBSTEPS.map((item, i) => {
+          const { state, sub } = refinementState(item.key, progress);
+          return <SubstepTab key={item.key} mark={`${i + 1} / 2`} name={item.name} sub={sub} state={state}
+            current={item.key === current} onOpen={() => go(item.view)} />;
+        })}
+      </SubstepGroup>
     </nav>
   );
 
+  // The decision step fills the screen: the diagram takes the height the head and the tabs leave, so the whole
+  // frame and its zoom control are on screen; the side column scrolls on its own when it is longer.
+  const fill = current === 'decision';
   return (
-    <Scroll>
+    <Scroll fill={fill} className={fill ? 'lg:h-full lg:grid-rows-[auto_auto_minmax(0,1fr)]' : undefined}>
       <PageHead tag={`Stage 4.4 · Refinement · ${index + 1}/2 · rev ${model.revision}`} title={meta.title}
+        right={<StageNav back={{ label: '4.3 Diagram', view: 'result' }}
+          forward={progress.decision === 'accept' ? { label: '4.5 Quantum', view: 'stage-4.5' } : null} />}
         lead={current === 'llm'
           ? 'The local model reads the requirements and the model; code checks every answer and sends the problems back for another round. Advisory only.'
           : 'Look at the diagram and the model’s findings, then decide. Only an accepted revision goes on to stage 4.5 (quantum identification).'} />
       {steps}
 
       {current === 'llm' && (
-        <div className="grid max-w-[920px] gap-3">
+        <div className="grid gap-3">
           <LlmReviewPanel />
           <div className="flex flex-wrap items-center gap-2">
             <Button variant={progress.llm ? 'accent' : 'outline'} onClick={() => go('stage-4.4-decision')}>
@@ -65,13 +68,13 @@ export function RefinementStageScreen({ step }: { step?: RefinementSubstepKey })
       )}
 
       {current === 'decision' && (
-        <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_380px]">
-          <div className="flex h-[min(640px,68vh)] min-w-0 flex-col">
+        <div className="grid gap-4 lg:min-h-0 lg:grid-cols-[minmax(0,1fr)_380px]">
+          <div className="flex h-[min(640px,68vh)] min-w-0 flex-col lg:h-auto lg:min-h-[360px]">
             {detail.hasSvg
               ? <Canvas src={api.svgUrl(caseName, run, `${model.revision}-${detail.summary?.rows.length ?? 0}`)} components={model.components} relationships={model.relationships} counts={new Map()} focus={null} onFocus={() => undefined} />
               : <Empty>The current model has no rendered diagram.</Empty>}
           </div>
-          <aside className="flex min-w-0 flex-col gap-3">
+          <aside className="flex min-w-0 flex-col gap-3 lg:min-h-0 lg:overflow-y-auto">
             <Sheet strip={['LLM review', progress.llm ? 'advisory' : 'not run']}>
               <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 text-meta">
                 <span>{progress.llm ? refinementState('llm', progress).sub : 'No LLM review for this revision.'}</span>
@@ -79,7 +82,6 @@ export function RefinementStageScreen({ step }: { step?: RefinementSubstepKey })
               </div>
             </Sheet>
             <ReviewCard />
-            {progress.decision === 'accept' && <Button variant="accent" onClick={() => go('stage-4.5')}>Next: 4.5 Quantum →</Button>}
             {progress.decision === 'reject' && <p className="m-0 text-meta text-bad">Rejected: start a new run or change the step 1 answers, then review the new revision.</p>}
           </aside>
         </div>
