@@ -924,6 +924,85 @@ support a reproducible case comparison, not a population accuracy estimate or a 
 Run `pnpm tsx eval/combo-l2-scope.ts knowledge/style-selection --multistyle` to reproduce the three
 cohorts, all nine policy/bonus comparisons and the per-case top three, ranks and scores.
 
+### OpenStack Keystone: flexibility and the L2 size cost
+
+The frozen target is the Identity API worker's user lookup, under the service-based OpenStack parent.
+Resource → identity manager → backend establishes the technical dependency direction. The manager resolves an
+implementation of the backend contract from configuration. These distinct mechanisms admit the pair through
+the member filter. The source ties flexibility to choosing a backend appropriate to a deployment, including
+SQL or LDAP. Admission gives the pair no extra quality points. [Keystone architecture](https://docs.openstack.org/keystone/2025.1/getting-started/architecture.html)
+· [Identity backends](https://docs.openstack.org/keystone/latest/contributor/services.html)
+
+**Why fifth.** The input checker recognizes flexibility through the book mapping used by S2.
+The L2 combination scorer uses S3 cells keyed by canonical quality name. Its alias conversion leaves
+`flexibility` intact. After the union holdout, all eight L2 styles have zero evidence mass at that key.
+Each receives the prior mean of 0.50000. Flexibility is outside the inherited E11 qualities. With
+α = 1 the best of two identical values is still 0.50000. The observed pair has A = 1 and C = 1,
+so its only deduction is 0.02 for its second member. Four singletons have full compatibility and score
+0.50000: layered, microkernel, modular monolith and service-based. The pair scores 0.48000, first among
+the tied pairs by the stable ordering. Setting the size cost to zero merely ties it with the four singletons.
+After rounding Final to nine decimals, the scorer prioritizes fewer styles, then lexical order. Its
+ordinal rank therefore remains fifth despite sharing the best score.
+[Book mapping](../knowledge/style-selection/char_map.csv) · [Book filter](../src/steps/12-style/rank.ts)
+· [Evidence pool](../src/steps/12-style/evidence.ts) · [Tie order](../src/steps/12-style/combine.ts)
+
+**Two factors, four reruns.** Cross Keystone's direct child driver with an exploratory projection of its
+book mapping onto S3 (scalability 0.50, deployability 0.25, evolutionary 0.25), and cross each with the
+default and zero L2 size costs. Only Keystone's child weights vary on the driver axis. All ten systems
+receive the selected size cost at L2. Parent weights, labels, L1 scoring, member evidence, holdout,
+compatibility and the zero chain bonus are fixed. The mapping was defined for book filtering; the
+Keystone source gives no numeric importance to scaling or deployability. Dropping its only driver would
+leave no observed quality to score. The projection is a sensitivity test, not a replacement label.
+
+| Keystone child weights | Cost per added style | Pair Fit | Pair Final | Rank of 21 | Rank after member filter (8) |
+|---|---:|---:|---:|---:|---:|
+| Direct flexibility | 0.02 | 0.50000 | 0.48000 | 5 | 5 |
+| Direct flexibility | 0 | 0.50000 | 0.50000 | 5 | 5 |
+| Projected mapping | 0.02 | 0.53125 | 0.51125 | 9 | 5 |
+| Projected mapping | 0 | 0.53125 | 0.53125 | 9 | 5 |
+
+The projection adds 0.03125 to the pair at either cost, and removing the cost adds 0.02000 under either
+driver encoding. The interaction in the pair score is zero. Under projection the service-based parent supplies
+scalability 0.50000 and deployability 0.62500 through E11. Microkernel supplies evolutionary 0.50000.
+These three values already give the microkernel singleton the pair's entire Fit. Layered has no additional
+quality advantage under the max-over-members rule. Event-driven reaches 0.65000 after its cross-level penalty.
+Thus the pair's absolute score improves while its unfiltered position worsens. With the member filter and
+zero cost, the pair still sits behind event-driven, space-based, service-based and the tied microkernel singleton.
+
+**Results across ten systems.** Each entry gives exact hits and full-set containment hits, both out of ten.
+Containment requires the entire observed set in a single top-three candidate. The singletons-only control
+cannot retrieve Keystone's pair. All four settings give 0/3 on both metrics for the three frozen composite
+cases under all three policies.
+
+| Driver at Keystone | L2 size cost | All candidates (exact / contains) | Member filter | Singletons only |
+|---|---:|---:|---:|---:|
+| Direct | 0.02 | 2 / 2 | 3 / 3 | 3 / 3 |
+| Direct | 0 | 1 / 2 | 3 / 3 | 3 / 3 |
+| Projected | 0.02 | 2 / 2 | 3 / 3 | 3 / 3 |
+| Projected | 0 | 1 / 2 | 3 / 3 | 3 / 3 |
+
+| System | Unfiltered direct rank, cost 0.02 → 0 | Unfiltered projected rank, cost 0.02 → 0 | Filtered rank in all four |
+|---|---:|---:|---:|
+| Uber DOMA | 9 → 12 | 9 → 12 | 3 |
+| Monzo | 21 → 21 | 21 → 21 | 7 |
+| The New York Times | 2 → 12 | 2 → 12 | 2 |
+| LinkedIn | 11 → 15 | 11 → 15 | 5 |
+| Netflix Keystone | 5 → 5 | 5 → 5 | 5 |
+| Supabase | 1 → 1 | 1 → 1 | 1 |
+| Sentry Snuba | 15 → 15 | 15 → 15 | 6 |
+| OpenTelemetry Astronomy Shop | 10 → 10 | 10 → 10 | 4 |
+| Kubernetes scheduling control loop | 9 → 10 | 9 → 10 | 4 |
+| OpenStack Identity | 5 → 5 | 9 → 9 | 5 |
+
+NYT accounts for the lost unfiltered exact hit when the size cost is removed. Its pipeline still occurs
+in the top three as part of a larger set. Changing only Keystone's driver reproduces the other nine
+rankings at each cost. Netflix Keystone and OpenStack Identity are different observations.
+
+Run `pnpm tsx eval/combo-l2-scope.ts knowledge/style-selection --keystone-ablation` to reproduce both
+metrics, candidate lists, S3 source mass, inherited contributions, penalties and tie positions. The
+experiment leaves the frozen labels and production settings intact. The empirical question for independent
+coding is which directly rated quality, if any, describes substituting an identity backend at this scope.
+
 ---
 
 ## 13. Why the source strength of the book is m = 2
