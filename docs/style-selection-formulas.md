@@ -573,8 +573,9 @@ so level 1 may be any one-tier combination. Level 2 is ranked under the observed
 | 0.75 | 0.05 | 0.13 | 0.56 | 6.6 | 0.57 |
 | 0.5 | 0.02 | 0.13 | 0.56 | 6.3 | 0.57 |
 
-Practice cases about an observed system (matched by name, e.g. Segment, Prime Video, and PC20–PC27 of PR 5) are
-dropped before scoring, so no system's own case votes for its answer; a second run drops every practice case.
+Practice cases about an observed system are dropped before scoring (matched by organization name: PC01–03, PC06–09,
+PC12, PC14, PC16, PC17, PC19, and PC20–PC27 once PR 5 merges), so no system's own case votes for its answer; a second
+run drops every practice case.
 
 What this shows, and what it does not:
 - Every setting finds the observed level-1 combination in the top 3 more often than chance: 4 to 9 of 16, in both

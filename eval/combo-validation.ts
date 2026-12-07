@@ -100,13 +100,18 @@ export function summarize(setting: Setting, rows: SystemResult[]): Summary {
   };
 }
 
+const GENERIC = new Set(['the', 'apache', 'reference', 'application', 'before', 'times', 'new', 'york', 'video', 'vqa']);
+
 /**
- * Drops the practice cases about an observed system (matched on the first word of its name, e.g.
- * "Segment", "Temporal"), so a system's own case does not vote for its own answer.
+ * Drops the practice cases about an observed system: a case whose organization contains a distinctive word
+ * of the system's name (e.g. "segment", "temporal", "prime"... see GENERIC for the words that are skipped),
+ * so a system's own case does not vote for its own answer. Over-matching only drops more cases.
  */
 export function withoutOwnCases(k: Knowledge, systems: ObservedSystem[]): Knowledge {
-  const names = systems.map((s) => s.system.split(/[\s(]/)[0]!.toLowerCase()).filter((n) => n.length > 2);
-  return { ...k, cases: k.cases.filter((c) => !names.some((n) => (c.organization ?? '').toLowerCase().includes(n))) };
+  const words = new Set(systems.flatMap((s) => s.system.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length >= 3 && !GENERIC.has(w) && !/^\d+$/.test(w))));
+  words.add('new york times');
+  const hit = (org: string) => [...words].some((w) => org.toLowerCase().split(/[^a-z0-9]+/).includes(w) || (w.includes(' ') && org.toLowerCase().includes(w)));
+  return { ...k, cases: k.cases.filter((c) => !hit(c.organization ?? '')) };
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
