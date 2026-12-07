@@ -4,7 +4,7 @@ import { usePinnedProgress } from './motion';
 import { StepVisual } from './visuals/StepVisual';
 
 // "How it works", pinned to the screen while the page scrolls through a tall section: the track of
-// the ten steps fills from left to right, the current step stands large above it, and beside it a
+// the ten steps up to the initial component diagram (stages 4.2 and 4.3; the studio goes on to 4.8) fills from left to right, the current step stands large above it, and beside it a
 // drawing on the biking2 case shows what the step does. Ink stations are code, white ones the LLM
 // checked by code, orange ones a person.
 
@@ -26,7 +26,7 @@ export function Journey() {
       <div className={`${EDGE} sticky top-0 flex h-[100svh] flex-col justify-center gap-[3.5vh] pb-[3vh] pt-[84px]`}>
         <div className="flex flex-wrap items-end justify-between gap-4">
           <h2 id="how-title" className="m-0 text-[clamp(1.75rem,1rem+2.6vw,3.25rem)] font-semibold leading-none tracking-[-0.03em]">
-            Ten steps. <span className="text-accent">You decide.</span>
+            Ten steps to the first diagram. <span className="text-accent">You decide.</span>
           </h2>
           <ul className="m-0 flex list-none flex-wrap gap-x-5 gap-y-1 p-0 font-mono text-tag uppercase tracking-[0.08em] text-ink-2">
             {(Object.keys(ACTOR_TEXT) as Actor[]).map((a) => (
@@ -54,7 +54,7 @@ export function Journey() {
           </figure>
         </div>
 
-        <ol className="relative m-0 grid list-none grid-cols-10 p-0" aria-label="The ten steps">
+        <ol className="relative m-0 grid list-none grid-cols-10 p-0" aria-label="The ten steps of stages 4.2 and 4.3, up to the initial component diagram">
           <span aria-hidden className="absolute left-[5%] right-[5%] top-[13px] h-[3px] bg-line sm:top-[15px]" />
           <span aria-hidden className="absolute left-[5%] top-[13px] h-[3px] bg-accent sm:top-[15px]" style={{ width: `${(at / LAST) * 90}%` }} />
           {STEPS.map((s, i) => {

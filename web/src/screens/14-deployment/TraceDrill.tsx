@@ -32,7 +32,7 @@ export function TraceDrill({ status, selected }: { status: DeploymentStatus; sel
             {a.dataIds.length > 0 && <span className="text-ink-2">Data: {a.dataIds.join(', ')}</span>}
             {a.manifests.map((c) => (
               <div key={c} className="grid gap-0.5 pl-2.5">
-                <span><span className="font-mono">{c}</span> {names.get(c) ?? ''} <span className="font-mono text-tag text-muted">manifested by {a.id}</span></span>
+                <span><span className="font-mono">{c}</span> {names.get(c) ?? ''} <span className="font-mono text-tag text-muted">packaged in {a.id}</span></span>
                 {(status.trace[c] ?? []).length === 0 && <span className="pl-2.5 text-wait">No requirement is mapped to this component.</span>}
                 {(status.trace[c] ?? []).map((t, i) => (
                   <span key={i} className="flex items-start gap-1.5 pl-2.5">

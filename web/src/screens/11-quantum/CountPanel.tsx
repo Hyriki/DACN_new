@@ -28,13 +28,13 @@ export function CountPanel({ round, current, names, q }: Props) {
         {!count && !current && <p className="m-0 text-muted">The LLM was not asked for a quantum count in this round.</p>}
         <ActionNote q={q} action="count" slow="10–40 s" />
         {count && <CountRaises record={count.record} names={names} />}
-        {count && count.record.proposals.length === 0 && <p className="m-0 text-muted">The LLM proposed no usable count; the options come from the solver alone.</p>}
+        {count && count.record.proposals.length === 0 && <p className="m-0 text-muted">The LLM proposed no usable count; the options come from the search alone.</p>}
         {count && count.record.proposals.length > 0 && (
           <ul className="m-0 grid list-none gap-2 p-0">
             {count.record.proposals.map((p) => (
               <li key={p.llmCount} className="grid gap-0.5 border-l-2 border-line pl-2">
                 <span>
-                  <b className="font-mono">LLM k={p.llmCount} → guard k={p.guardedCount}</b>
+                  <b className="font-mono">LLM k={p.llmCount} → checked k={p.guardedCount}</b>
                   {p.llmCount !== p.guardedCount && <span className="text-wait"> (capped)</span>}
                   <span className="text-ink-2"> · {p.guardReason}</span>
                 </span>

@@ -64,7 +64,7 @@ export function GuardReport({ guard }: { guard: ReviewInputGuard }) {
   const shown = guard.flags.filter((flag) => flag.severity !== 'info' || flag.code === 'INPUT-COMPACTED');
   return (
     <div className="grid gap-1 text-meta">
-      <span className="font-mono text-tag text-muted">Input guard · ~{guard.approxTokens} / {guard.budgetTokens} tokens · compaction: {guard.compaction}</span>
+      <span className="font-mono text-tag text-muted">Input size check · ~{guard.approxTokens} / {guard.budgetTokens} tokens · compaction: {guard.compaction}</span>
       {shown.map((flag) => (
         <span key={flag.code} role={flag.severity === 'warn' ? 'alert' : undefined} className={flag.severity === 'warn' ? 'text-wait' : 'text-ink-2'}>
           <span className="font-mono text-tag">{flag.code}</span> {flag.message}{flag.recordIds.length ? ` (${flag.recordIds.join(', ')})` : ''}

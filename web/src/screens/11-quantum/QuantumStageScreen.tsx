@@ -4,14 +4,14 @@ import { currentQuantumStep, quantumProgress } from '../../pipeline/quantum';
 import { QUANTUM_SUBSTEPS, type QuantumSubstepKey } from '../../pipeline/stages';
 import { useRun } from '../../run/context';
 import type { QuantumData } from '../../run/quantum';
-import { Button, Empty, NotReleased, PageHead, Spinner } from '../../ui';
+import { Button, Empty, PageHead, Spinner } from '../../ui';
 import { CandidatesView } from './CandidatesView';
 import { ReviewView } from './ReviewView';
 import { StationStrip } from './StationStrip';
 import { StepNav } from './StepNav';
 import { useQuantum } from './useQuantum';
 
-// Stage 4.5, a preview: quantum identification on the accepted revision (ADR 0006), one screen per step like
+// Stage 4.5: quantum identification on the accepted revision (ADR 0006), one screen per step like
 // 4.2 and 4.3 (pipeline/stages.ts QUANTUM_SUBSTEPS). Review phase (1–5): the ranked characteristics, modes, ISO
 // labels and data rules on DACN's prefill, then the round is recorded with who and why and the solver runs.
 // Decision phase (6–9): candidates, quantum count, user interfaces and stores, then the guarded selection or
@@ -38,13 +38,13 @@ export function QuantumStageScreen({ step, quantum }: { step?: QuantumSubstepKey
   const head = (
     <PageHead tag={`Stage 4.5 · Quantum${status?.revision != null ? ` · rev ${status.revision}` : ''}${progress.loaded ? ` · round ${viewRound}` : ''}`}
       title={meta.title}
-      right={<><NotReleased preview /><Button onClick={() => go('stage-4.4-decision')}>← 4.4 Review</Button>
+      right={<><Button onClick={() => go('stage-4.4-decision')}>← 4.4 Review</Button>
         {progress.selection === 'CURRENT' && <Button variant="accent" onClick={() => go('stage-4.6')}>4.6 Style →</Button>}</>}
       lead={meta.lead} />
   );
 
   if (!detail.model) {
-    return <Scroll>{head}<Empty>{detail.state === 'running' ? <><Spinner /> Waiting for the component model…</> : 'Run DACN through the component diagram (stage 4.3) first.'}</Empty></Scroll>;
+    return <Scroll>{head}<Empty>{detail.state === 'running' ? <><Spinner /> Waiting for the component model…</> : 'Run the pipeline through the component diagram (stage 4.3) first.'}</Empty></Scroll>;
   }
   if (loadError && !status) return <Scroll>{head}<p role="alert" className="m-0 text-bad">Could not load stage 4.5: {loadError}</p></Scroll>;
   if (!status) return <Scroll>{head}<Loading /></Scroll>;

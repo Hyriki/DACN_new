@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { api } from '../../api/client';
 import type { InteractionsOutput, MappingOutput, RestructureOutput } from '../../api/types';
 import { Scroll } from '../../layout/Page';
+import { coverageHeadline, coverageOf } from '../../pipeline/coverage';
 import { fmtMs, fmtNum, plural } from '../../pipeline/format';
 import { STOP_LABEL, totals } from '../../pipeline/status';
 import { useRun } from '../../run/context';
@@ -10,7 +11,7 @@ import { Cells, Empty, PageHead, Spinner } from '../../ui';
 import { Canvas } from './Canvas';
 import { OpenQuestions } from './OpenQuestions';
 import { RecordsDrawer, type RecordTab } from './RecordsDrawer';
-import { ReviewCard } from './ReviewCard';
+import { ReviewCard } from '../../layout/ReviewCard';
 
 // Steps 8-9 on one screen: the drawn diagram of the last revision, beside it the review decision
 // and the open questions, and under it a drawer with the model's records.
@@ -43,8 +44,7 @@ export function ResultScreen() {
   const names = new Map(model.components.map((c) => [c.id, c.name]));
   const svg = api.svgUrl(caseName, run, `${rev}-${detail.summary?.rows.length ?? 0}`);
   const cost = totals(detail);
-  const c = mapping?.coverage;
-  const coverage = !c ? '…' : `${c.mapped}/${c.targets} targets${c.criterionTargets ? ` · AC ${c.criterionCovered}/${c.criterionTargets}` : ''}`;
+  const coverage = !mapping ? '…' : coverageHeadline(coverageOf(mapping.coverage, mapping.mappings));
 
   return (
     <>
@@ -60,7 +60,7 @@ export function ResultScreen() {
             { label: 'REVISION', value: `${rev} · stopped: ${STOP_LABEL[model.stopped] ?? model.stopped}` },
             { label: 'COVERAGE', value: coverage },
             { label: 'COST', value: `${plural(cost.calls, 'call')} · ${fmtNum(cost.tokens)} tokens${cost.ms > 1000 ? ` · ${fmtMs(cost.ms)}` : ''}` },
-            { label: 'NEXT', tone: 'muted', value: <NextStage onOpen={() => go('stage-4.4')} /> },
+            { label: 'NEXT STAGE', tone: 'muted', value: <NextStage onOpen={() => go('stage-4.4')} /> },
           ]} />
         </div>
         <aside aria-label="Review and open questions" className="flex min-h-0 min-w-0 flex-col gap-3.5">
@@ -89,7 +89,7 @@ const Exports = ({ rev, svg, puml, model, onQuantum }: {
   </span>
 );
 
-/** What comes after the initial component diagram: the first stage that is not released. */
+/** The stage after the initial component diagram (the track marks what needs you next). */
 const NextStage = ({ onOpen }: { onOpen: () => void }) => (
   <button type="button" onClick={onOpen} className="border-0 bg-transparent p-0 font-semibold text-ink-2 underline decoration-dotted underline-offset-2">
     4.4 Refinement & Human Review

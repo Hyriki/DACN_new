@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../api/client';
-import type { DeploymentStatus, IntegrationStatus } from '../api/types';
+import type { DeploymentStatus, IntegrationStatus, StyleStatus } from '../api/types';
 import { useLatest } from '../ui/latest';
 import { useRun } from './context';
 
@@ -70,3 +70,5 @@ function useStageStatus<T>(load: (caseName: string, run: string) => Promise<T>, 
 
 export const useIntegrationStatus = (stamp: unknown, waiting: boolean) => useStageStatus<IntegrationStatus>(api.integration, stamp, waiting);
 export const useDeploymentStatus = (stamp: unknown, waiting: boolean) => useStageStatus<DeploymentStatus>(api.deployment, stamp, waiting);
+/** GET .../style, for the track's 4.6 station only (the 4.6 screen keeps its own, screens/12-style/useStyle.ts). */
+export const useStyleStatus = (stamp: unknown, waiting: boolean) => useStageStatus<StyleStatus>(api.style, stamp, waiting);

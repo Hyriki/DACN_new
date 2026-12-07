@@ -3,9 +3,9 @@ import type { AtamKind, CheckFamily, Connector } from '../../api/types';
 // Words the 4.7 screen shows for the records' enums.
 
 export const FAMILY: Record<CheckFamily, { title: string; source: string }> = {
-  reflexion: { title: 'Reflexion', source: 'Murphy, Notkin & Sullivan 1995: 4.3 relationships vs reviewed 4.5 edges, scenarios vs connectors' },
-  mismatch: { title: 'Mismatch & coupling', source: 'Garlan et al. 1995; Abd-Allah 1996 style features; Richards & Ford' },
-  quality: { title: 'Quality scenarios & obligations', source: 'ATAM vocabulary (CMU/SEI-2000-TR-004)' },
+  reflexion: { title: 'Model against quanta', source: 'The 4.3 relationships against the reviewed 4.5 edges, and the scenarios against the connectors' },
+  mismatch: { title: 'Mismatch & coupling', source: 'Where the styles of two connected quanta do not fit together, and how tightly they are coupled' },
+  quality: { title: 'Quality scenarios & obligations', source: 'Whether each connector meets the quality scenarios and obligations it carries' },
   readiness: { title: 'Readiness', source: 'What the proposal still lacks' },
 };
 

@@ -28,7 +28,7 @@ export function StoresList({ stores, keepShared, names, readOnly, onChange }: Pr
                   <code className="font-mono text-tag text-muted">{s.id}</code> <b>{s.name}</b>
                   <span className="text-ink-2"> · used by {s.members.map((id) => names.get(id) ?? id).join(', ')}</span>
                 </span>
-                <span className="font-mono text-tag">DACN policy <b>{s.dacnPolicy}</b></span>
+                <span className="font-mono text-tag">suggested in step 2: <b>{s.dacnPolicy}</b></span>
               </div>
               {s.policyReason && <span className="text-tag text-muted">{s.policyReason}</span>}
               {canKeep && (

@@ -63,6 +63,7 @@ export function InputPreview({ input, origin }: InputPreviewProps) {
             </div>
           ))}
         </div>
+        {more}
       </div>
       {more}
 

@@ -5,7 +5,7 @@ import { label, plural } from '../../pipeline/format';
 import { HEAD, ROW } from '../../records/table';
 import { useComponentsAt, useFile } from '../../run/files';
 import { cx, Empty, Sheet, useMore } from '../../ui';
-import { LoopNotRun, useLoopRevision, type LoopScreenProps } from '../loop-revision';
+import { LoopNotRun, useLoopRevision, type LoopScreenProps } from '../../layout/loop-revision';
 
 const STEP = '6-characteristics';
 const COLS = 'grid-cols-[48px_minmax(0,3fr)_132px_minmax(0,7fr)]';

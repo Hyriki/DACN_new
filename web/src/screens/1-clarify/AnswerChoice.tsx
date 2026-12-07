@@ -74,18 +74,21 @@ function Choice({ on, onPick, tag, children }: { on: boolean; onPick: () => void
   );
 }
 
-/** After the answers were sent: which answer the run works with, and whether the Solution Architect gave it. */
+/** A mark, not a radio button: the outcome is read-only. */
+const Tick = ({ className }: { className: string }) => <span aria-hidden className={cx('pt-px text-center font-mono font-semibold leading-snug', className)}>✓</span>;
+
+/** After the answers were sent: which answer the run works with, and whether the Solution Architect gave it. Read-only. */
 function Outcome({ options, assumed, value, custom }: { options: string[]; assumed: string | null; value: string; custom: boolean }) {
   return (
     <div className="grid gap-1.5">
-      <div className="text-meta font-semibold">Solution Architect's answer</div>
+      <div className="text-meta font-semibold">Solution Architect's answer <span className="font-normal text-muted">· read-only</span></div>
       <ul className="m-0 grid list-none gap-1.5 p-0">
         {options.map((option) => {
           const chosen = value === option;
           const isAssumed = assumed === option;
           return (
-            <li key={option} className={cx(ROW, chosen ? 'border-2 border-ink' : isAssumed ? 'border-2 border-dashed border-wait' : 'border border-line text-ink-2')}>
-              <span aria-hidden className={cx('mt-[3px] size-3.5 rounded-full', chosen ? 'bg-ink' : isAssumed ? 'border-2 border-wait' : 'border border-rule')} />
+            <li key={option} className={cx(ROW, chosen ? 'border-[1.5px] border-ink bg-sheet' : isAssumed ? 'border-[1.5px] border-dashed border-wait bg-sheet' : 'border border-line-2 bg-wash text-muted')}>
+              {chosen ? <Tick className="text-ink" /> : isAssumed ? <Tick className="text-wait" /> : <span aria-hidden />}
               <span className={cx((chosen || isAssumed) && 'font-semibold text-ink')}>{option}</span>
               {chosen && <span className={TAG}>Solution Architect chose</span>}
               {isAssumed && <span className={cx(TAG, 'text-wait')}>assumed · not confirmed</span>}
@@ -93,8 +96,8 @@ function Outcome({ options, assumed, value, custom }: { options: string[]; assum
           );
         })}
         {custom && (
-          <li className={cx(ROW, 'border-2 border-ink')}>
-            <span aria-hidden className="mt-[3px] size-3.5 rounded-full bg-ink" />
+          <li className={cx(ROW, 'border-[1.5px] border-ink bg-sheet')}>
+            <Tick className="text-ink" />
             <span className="font-semibold">{value}</span>
             <span className={TAG}>Solution Architect's own answer</span>
           </li>

@@ -3,6 +3,7 @@ import { Loading } from '../../layout/Page';
 import { StepPage } from '../../layout/StepPage';
 import { MappingTable } from '../../records/MappingTable';
 import { NONE } from '../../records/table';
+import { coverageDetail, coverageHeadline, coverageOf } from '../../pipeline/coverage';
 import { useFile } from '../../run/files';
 import { Empty, Sheet, StackBar, Tabs } from '../../ui';
 
@@ -17,11 +18,11 @@ export function MappingScreen() {
   const c = m.coverage;
   const names = new Map((comps?.components ?? []).map((x) => [x.id, x.name]));
   const gaps = m.mappings.filter((x) => NOT_FULL.includes(x.status));
-  const criteria = c.criterionTargets ? ` Acceptance criteria: ${c.criterionCovered}/${c.criterionTargets} covered.` : '';
+  const view = coverageOf(c, m.mappings);
 
   return (
-    <StepPage step="4-mapping" title={`${c.mapped}/${c.targets} targets mapped`}
-      lead={`Each requirement and acceptance criterion is mapped to a component responsibility. A link is not yet coverage: the LLM judges the status, code counts the numbers.${criteria}`}>
+    <StepPage step="4-mapping" title={coverageHeadline(view)}
+      lead={`Each requirement and acceptance criterion is mapped to a component responsibility. A link is not yet coverage: the LLM judges the status, code counts the numbers. ${coverageDetail(view)}.`}>
       <Sheet className="px-[18px] py-3"><CoverageBar coverage={c} /></Sheet>
       <Tabs tabs={[
         { id: 'gaps', label: 'Not fully covered', count: gaps.length,

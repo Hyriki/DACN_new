@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { BottomBar, Scroll } from '../../layout/Page';
 import { useRun } from '../../run/context';
 import { Button, cx, Empty, PageHead, Sheet } from '../../ui';
+import { ClarifyFailed } from './ClarifyFailed';
 import { QuestionCard } from './QuestionCard';
 import { QuestionList, Recorded } from './QuestionList';
 import { useAnswers, type Answers } from './useAnswers';
@@ -19,15 +20,22 @@ export function ClarifyScreen() {
   const [picked, setPicked] = useState<string | null>(null);
   const index = Math.max(0, asked.findIndex((i) => i.id === picked));
   const current = asked[index];
-  const ran = detail.summary?.rows.some((r) => r.step === '1-clarify') ?? false;
+  const row = detail.summary?.rows.find((r) => r.step === '1-clarify');
+  // A failed step 1 asked nothing: it is not "no questions".
+  const failed = row?.ok === false;
+  const ran = row?.ok === true;
 
   const head = (
     <PageHead tag="Step 1 · Clarify · report 4.2"
-      title={asked.length ? `${plural(asked.length, 'question')} for the Solution Architect` : ran ? 'No questions for the Solution Architect' : 'Clarify has not run'}
-      lead={editable
+      title={failed ? 'Clarification did not run' : asked.length ? `${plural(asked.length, 'question')} for the Solution Architect` : ran ? 'No questions for the Solution Architect' : 'Clarify has not run'}
+      lead={failed
+        ? 'Step 1 stopped before it could ask anything. The LLM normally asks where business facts are missing and proposes three answers to each question.'
+        : editable
         ? 'The LLM asks where business facts are missing and proposes three answers to each question. The pipeline waits here until you send.'
         : 'The LLM asks where business facts are missing and proposes three answers to each question. A question the Solution Architect has not answered stays an open question of the model, even when the pipeline went on with an assumed answer.'} />
   );
+
+  if (failed) return <Scroll>{head}<ClarifyFailed /></Scroll>;
 
   if (!current) {
     return (

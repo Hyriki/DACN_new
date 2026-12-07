@@ -3,7 +3,7 @@ import type { QuantumStatus, RoundView } from '../../api/types';
 import { fmtTime } from '../../pipeline/format';
 import type { QuantumSubstepKey } from '../../pipeline/stages';
 import { Empty, Sheet } from '../../ui';
-import { draftFrom } from './review-form';
+import { draftFrom, rationaleAfter } from './review-form';
 import { ReviewForm } from './ReviewForm';
 import { RoundSection } from './RoundSection';
 import type { QuantumActions } from './useQuantum';
@@ -23,7 +23,7 @@ export function ReviewView({ step, status, round, names, q, onRecorded }: Props)
   const lastActor = [...status.rounds].reverse().find((r) => r.review)?.review?.review.actor ?? '';
   if (round.review) return <RecordedReview step={step} round={round} ranking={ranking} names={names} />;
   if (round.round !== status.currentRound) return <Empty>Round {round.round} was never recorded.</Empty>;
-  if (!status.proposal) return <Empty>{status.reason ?? 'This round has no prefill.'}</Empty>;
+  if (!status.proposal) return <Empty>{status.reason ?? 'This round has no suggested starting point.'}</Empty>;
   return (
     <ReviewForm key={`${status.revision}-${round.round}`} step={step} revision={status.revision} round={round.round} proposal={status.proposal}
       ranking={ranking} names={names} actor={lastActor} q={q} onRecorded={onRecorded} />
@@ -46,8 +46,8 @@ function RecordedReview({ step, round, ranking, names }: RecordedProps) {
   return (
     <Sheet strip={[`Round ${round.round} recorded`, fmtTime(recorded.recordedAt) ?? '']}>
       <p className="m-0 px-3.5 py-2.5 text-meta">
-        <b>{recorded.review.actor}</b>: {recorded.review.rationale}
-        <span className="block text-ink-2">{changed.edges.size} modes and {changed.labels.size} labels changed from the prefill.</span>
+        <b>{recorded.review.actor}</b>: {rationaleAfter(recorded.review.actor, recorded.review.rationale)}
+        <span className="block text-ink-2">{changed.edges.size} modes and {changed.labels.size} labels changed from the suggestion.</span>
         {round.feedback && <span className="block text-ink-2">Started from the feedback: {round.feedback}</span>}
       </p>
     </Sheet>

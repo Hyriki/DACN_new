@@ -16,7 +16,10 @@ export const axisRows = (vector: AxisVector) => AXES.map((a) => ({ key: a.key, l
 
 export const SCORE_NOTE = 'Score = 3×SYNC across + 6×data split + 1×ASYNC kept shared + 2×spread + 2×mix: a design cost, lower is better.';
 
-export const ORIGIN = { SOLVER: 'Solver', LLM: 'LLM', BOTH: 'Solver + LLM' } as const;
+export const ORIGIN = { SOLVER: 'Search', LLM: 'LLM', BOTH: 'Search + LLM' } as const;
+
+/** A partition id as shown: a long content hash (X-b0ed23b4309ddf24) is cut, the full id stays in the tooltip. */
+export const shortId = (id: string) => (id.length > 10 ? `${id.slice(0, 6)}…` : id);
 
 /** Each quantum as component names, `Q1: A, B`. */
 export const groupLines = (groups: string[][], names: Map<string, string>): string[] =>

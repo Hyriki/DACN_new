@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react';
 import { Loading, Scroll } from '../../layout/Page';
+import { RecomputeButton } from '../../layout/RecomputeButton';
 import type { DeploymentStatus } from '../../api/types';
 import { useRun } from '../../run/context';
 import type { StageData } from '../../run/stage-status';
-import { Button, Empty, NotReleased, PageHead, Spinner } from '../../ui';
+import { Button, Empty, PageHead, Spinner } from '../../ui';
 import { DeploymentDecisionPanel } from './DeploymentDecisionPanel';
 import { DeploymentDiagram } from './DeploymentDiagram';
 import { DeploymentFindings } from './DeploymentFindings';
@@ -16,7 +17,7 @@ import { PlacementEditor } from './PlacementEditor';
 import { TraceDrill } from './TraceDrill';
 import { useDeployment } from './useDeployment';
 
-// Stage 4.8, a preview: the deployment model of the accepted revision (ADR 0007). (1) compute it — one LLM call
+// Stage 4.8: the deployment model of the accepted revision (ADR 0007). (1) compute it — one LLM call
 // for facts, the rest is code on the server (src/pipeline/deployment-run.ts), (2) review the facts, (3) read the
 // diagram and the tables, move artifacts, drill down to the requirements, (4) decide.
 
@@ -32,12 +33,12 @@ export function DeploymentStageScreen({ data }: { data: StageData<DeploymentStat
 
   const head = (
     <PageHead tag={`Stage 4.8 · Deployment${status?.revision != null ? ` · rev ${status.revision}` : ''}`} title="Derive the deployment model"
-      right={<><NotReleased preview /><Button onClick={() => go('stage-4.7')}>← 4.7 Integration</Button></>}
-      lead="One LLM call reads deployment facts from the requirements, each with its source; environment, nodes, placement and paths are derived by code (UML manifest → deploy) and checked against the component model and stage 4.7. You review the facts, edit the placement and decide." />
+      right={<><Button onClick={() => go('stage-4.7')}>← 4.7 Integration</Button></>}
+      lead="One LLM call reads deployment facts from the requirements, each with its source; environment, nodes, placement and paths are derived by code (each component is packaged as an artifact and deployed on a node) and checked against the component model and stage 4.7. You review the facts, edit the placement and decide." />
   );
 
   if (!detail.model) {
-    return <Scroll>{head}<Empty>{detail.state === 'running' ? <><Spinner /> Waiting for the component model…</> : 'Run DACN through the component diagram (stage 4.3) first.'}</Empty></Scroll>;
+    return <Scroll>{head}<Empty>{detail.state === 'running' ? <><Spinner /> Waiting for the component model…</> : 'Run the pipeline through the component diagram (stage 4.3) first.'}</Empty></Scroll>;
   }
   if (deployment.loadError) return <Scroll>{head}<p role="alert" className="m-0 text-bad">Could not load stage 4.8: {deployment.loadError}</p></Scroll>;
   if (!status) return <Scroll>{head}<Loading /></Scroll>;
@@ -58,9 +59,11 @@ export function DeploymentStageScreen({ data }: { data: StageData<DeploymentStat
       ) : (
         <>
           <div className="flex flex-wrap items-center gap-3">
-            <Button variant="accent" disabled={!canCompute || deployment.busy !== null} onClick={() => void deployment.compute()}>
-              {deployment.busy === 'compute' ? <><Spinner />Reading deployment facts…</> : model ? 'Compute again (new facts call)' : 'Compute the deployment model'}
-            </Button>
+            <RecomputeButton first="Compute the deployment model" again={deployment.busy === 'compute' ? 'Reading deployment facts…' : 'Compute again (new LLM call)'}
+              computed={!!model} stale={status.stale} decided={status.decisions.some((d) => d.current)}
+              busy={deployment.busy === 'compute'} disabled={!canCompute || deployment.busy !== null}
+              warning="A decision was made on this model. Computing again makes a new LLM call for the facts, replaces the model and starts its reviews and placement edits over; the decision will no longer count."
+              onCompute={() => void deployment.compute()} />
             {status.reason && <span className="text-meta text-wait">{status.reason}</span>}
             {status.integration.note && <span className="text-meta text-ink-2">{status.integration.note}</span>}
             {status.stale && <span className="text-meta text-wait">The input changed since the last computation: the model is STALE.</span>}
