@@ -337,7 +337,7 @@ src/          Pipeline and API (Node, TypeScript)
   cli/          Entry points: run-case, render, style, db, user
 web/          UI (Vite + React + Tailwind CSS v4), one folder per screen
 cases/        Inputs, gold fixtures and reference models per case
-knowledge/    Read-only data of stage 4.6: book stars, Model A, practice cases and guidelines, compatibility v3,
+knowledge/    Read-only data of stage 4.6: book stars, Model A, practice cases and guidelines, compatibility v4,
               expert parameters, and the report §5 worked example with the reference engine's numbers
 eval/         Measurement scripts
 docs/         report.pdf (the design), adr/ (architecture decisions, one page each) and
