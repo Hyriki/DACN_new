@@ -1,6 +1,6 @@
 import type { Finding } from '../../contracts/finding.js';
 import type { Basis, ComponentModel, RelationshipMode } from '../../contracts/model.js';
-import { PLANTUML_SKIN } from '../../core/plantuml.js';
+import { escapeText, PLANTUML_SKIN } from '../../core/plantuml.js';
 import { checkModel, type Displayed } from './rules.js';
 
 export type Layout = 'smetana' | 'dot';
@@ -67,25 +67,6 @@ const SHAPE_LINES: Record<Layout, string[]> = {
   dot: ['Ball-and-socket: the component with the ball provides the interface, the one with the socket requires it.', 'Dashed arrow: dependency on an external system.'],
   smetana: ['Dashed arrow: the component at the tail depends on the one at the head.'],
 };
-
-/**
- * Makes arbitrary text safe inside a quoted name or an arrow label. Letters,
- * digits, spaces, a few plain punctuation marks and the guillemets of a mode mark stay; every other character
- * (quotes, <, >, creole markers, backslash, !, $, %, braces, ...) becomes
- * `<U+XXXX>`, which PlantUML prints literally without interpreting it.
- */
-function escapeText(text: string): string {
-  let out = '';
-  const chars = [...text];
-  chars.forEach((ch, i) => {
-    const plain =
-      /[\p{L}\p{M}\p{N} .,()?'&:;+«»]/u.test(ch) ||
-      // A lone hyphen or slash is plain text; `--` and `//` are creole markers.
-      ((ch === '-' || ch === '/') && chars[i - 1] !== ch && chars[i + 1] !== ch);
-    out += plain ? ch : `<U+${ch.codePointAt(0)!.toString(16).toUpperCase().padStart(4, '0')}>`;
-  });
-  return out;
-}
 
 /** Collapses whitespace (including newlines), wraps on words, escapes, joins with PlantUML's `\n`. */
 function wrap(text: string, width: number): string {

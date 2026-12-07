@@ -44,6 +44,25 @@ export const PLANTUML_SKIN: readonly string[] = [
 ];
 
 /**
+ * Makes arbitrary text safe inside a quoted name or an arrow label. Letters,
+ * digits, spaces, a few plain punctuation marks (the middle dot included) and the guillemets of a mode mark stay; every other character
+ * (quotes, <, >, creole markers, backslash, !, $, %, braces, ...) becomes
+ * `<U+XXXX>`, which PlantUML prints literally without interpreting it.
+ */
+export function escapeText(text: string): string {
+  let out = '';
+  const chars = [...text];
+  chars.forEach((ch, i) => {
+    const plain =
+      /[\p{L}\p{M}\p{N} .,()?'&:;+«»·]/u.test(ch) ||
+      // A lone hyphen or slash is plain text; `--` and `//` are creole markers.
+      ((ch === '-' || ch === '/') && chars[i - 1] !== ch && chars[i + 1] !== ch);
+    out += plain ? ch : `<U+${ch.codePointAt(0)!.toString(16).toUpperCase().padStart(4, '0')}>`;
+  });
+  return out;
+}
+
+/**
  * A label PlantUML can print on several lines, joined with PlantUML's `\n`. A joined name (`A + B + C`,
  * the name of a quantum) puts each part on its own line; any part or plain text longer than `width`
  * characters is wrapped on words, and a single longer word keeps its own line. Without this one

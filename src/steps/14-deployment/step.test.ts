@@ -273,6 +273,17 @@ describe('the diagram', () => {
     expect(puml.indexOf('node "Mandator"')).toBeGreaterThan(puml.indexOf('\n}\n'));
   });
 
+  it('prints input text literally: a new line in the title or a creole image in a name adds no PlantUML line', () => {
+    const { model } = derive(mamaInput(), mamaFacts());
+    const evil = 'Runtime <img:/etc/hosts.png> "x"';
+    const puml = generateDeployment({ ...model, artifacts: model.artifacts.map((a) => (a.id === 'A2' ? { ...a, name: evil } : a)) }, { title: 'MaMa\r\nskinparam backgroundColor red' });
+    expect(puml).toContain('title MaMa skinparam backgroundColor red\n');
+    expect(puml).not.toContain('<img:');
+    const line = puml.split('\n').find((l) => l.includes(' as A2 '))!;
+    expect(line).toContain('<U+003C>img:/etc/hosts.png<U+003E>');
+    expect(line).toContain('<U+0022>x<U+0022>');
+  });
+
   it('wraps a long joined name instead of drawing one box as wide as the diagram', () => {
     const { model } = derive(mamaInput(), mamaFacts());
     const long = 'Campaign Instance Management + Data Deletion and Campaign Closure + Mandator Data Isolation';

@@ -1,5 +1,5 @@
 import type { Finding } from '../../contracts/finding.js';
-import { PLANTUML_SKIN, wrapLabel } from '../../core/plantuml.js';
+import { escapeText, PLANTUML_SKIN, wrapLabel } from '../../core/plantuml.js';
 import type { DeploymentArtifact, DeploymentModel, DeploymentNode } from './contract.js';
 import { finding, RULES } from './rules.js';
 
@@ -16,7 +16,9 @@ export interface GenerateOptions {
 
 const factNote = (ids: readonly string[]) => (ids.length ? `\\n{${ids.join(', ')}}` : '');
 /** A quoted label: the name wrapped on words (a joined quantum name is long), the fact IDs on their own line. */
-const label = (name: string, factIds: readonly string[] = []) => `"${wrapLabel(name.replace(/"/g, "'"))}${factNote(factIds)}"`;
+/** Text from the input or the LLM on one line, escaped so PlantUML prints it literally (no new lines, no creole). */
+const plain = (text: string) => escapeText(text.replace(/\s+/g, ' ').trim());
+const label = (name: string, factIds: readonly string[] = []) => `"${wrapLabel(plain(name))}${factNote(factIds)}"`;
 
 function artifactLine(a: DeploymentArtifact, indent: string): string {
   const text = label(a.name, a.factIds);
@@ -47,7 +49,7 @@ export function generateDeployment(model: DeploymentModel, options: GenerateOpti
   const lines = [
     '@startuml deployment',
     ...(options.smetana ? ['!pragma layout smetana'] : []),
-    ...(options.title ? [`title ${options.title.replace(/\n/g, ' ')}`] : []),
+    ...(options.title ? [`title ${plain(options.title)}`] : []),
     'skinparam shadowing false',
     ...PLANTUML_SKIN,
     'left to right direction',
@@ -59,7 +61,7 @@ export function generateDeployment(model: DeploymentModel, options: GenerateOpti
     '',
     ...model.paths.map((p) => {
       const logical = [...p.connectorIds, ...p.storeIds, ...p.relationshipIds, ...p.factIds].join('|') || 'unknown';
-      return `${p.fromNodeId} -- ${p.toNodeId} : [${p.id}] NETWORK(protocols=${p.protocol},logical=${logical})`;
+      return `${p.fromNodeId} -- ${p.toNodeId} : [${p.id}] NETWORK(protocols=${plain(p.protocol)},logical=${logical})`;
     }),
     '@enduml',
     '',
