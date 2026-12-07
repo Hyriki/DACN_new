@@ -23,6 +23,7 @@ export interface ObservedSystem {
   drivers: string[];
   level2Parent?: Style[];
   level2Drivers?: string[];
+  level2Workflow?: string;
 }
 
 function styles(value: string | undefined): Style[] {
@@ -59,9 +60,9 @@ const rankOf = (ranked: StyleCombination[], observed: Style[]) => {
   return i < 0 ? null : i + 1;
 };
 
-function scopeFor(k: Knowledge, sys: ObservedSystem, sources?: Set<SourceName>, drivers = sys.drivers): CombinationScope {
+function scopeFor(k: Knowledge, sys: ObservedSystem, sources?: Set<SourceName>, drivers = sys.drivers, workflow?: string): CombinationScope {
   const w = Object.fromEntries(drivers.map((d) => [normName(d), 1 / drivers.length]));
-  const pool = buildPool(k, w, { q: {}, org: {}, system: {} }, sources);
+  const pool = buildPool(k, w, { q: workflow ? { workflow_shape: workflow } : {}, org: {}, system: {} }, sources);
   return { id: sys.system, weights: pool.weights, pooled: pool.pooled, excluded: new Set() };
 }
 
@@ -84,6 +85,7 @@ export interface SystemResult {
     parent: string;
     label: string;
     admissible: number;
+    candidates: StyleCombination[];
     match: StyleCombination | null;
     top3: StyleCombination[];
   } | null;
@@ -101,11 +103,13 @@ export function evaluate(k: Knowledge, systems: ObservedSystem[], sources?: Set<
     let level2: SystemResult['level2'] = null;
     if (sys.level2.length > 0) {
       const parent = sys.level2Parent ?? sys.level1;
-      const childScope = sys.level2Drivers?.length ? scopeFor(k, sys, sources, sys.level2Drivers) : scope;
+      const drivers = sys.level2Drivers?.length ? sys.level2Drivers : sys.drivers;
+      const childScope = sys.level2Workflow || drivers !== sys.drivers
+        ? scopeFor(k, sys, sources, drivers, sys.level2Workflow) : scope;
       const lower = rankCombinations(k, scorer, L2_STYLES, childScope, { styles: parent, scope }, false);
       level2Rank = rankOf(lower, sys.level2);
       level2 = {
-        parent: key(parent), label: key(sys.level2), admissible: lower.length,
+        parent: key(parent), label: key(sys.level2), admissible: lower.length, candidates: lower,
         match: level2Rank === null ? null : lower[level2Rank - 1]!, top3: lower.slice(0, 3),
       };
     }

@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { loadKnowledge } from '../src/steps/12-style/knowledge.js';
 import { evaluate, loadObserved, summarize, withoutOwnCases } from './combo-validation.js';
+import { withChainEvidence } from './combo-structure.js';
 
 // The validation against documented systems: a system whose observed combination is the top-ranked
 // one scores hit@1, and one whose combination is not admissible gets no rank.
@@ -77,6 +78,27 @@ describe('combination validation against documented systems', () => {
     expect(scoped!.top3).toEqual(baseline!.top3);
     expect([baseline!.level2Rank, parent!.level2Rank]).toEqual([6, 2]);
     expect(scoped!.level2!.match!.servedBy.map((item) => item.char)).toEqual(['performance']);
+  });
+
+  it('applies chain evidence to admissible pipeline members once, leaving controls and source scores intact', () => {
+    const systems = loadObserved();
+    const snuba = systems.find((s) => s.system === 'Sentry Snuba')!;
+    const monzo = systems.find((s) => s.system === 'Monzo')!;
+    const kHeld = withoutOwnCases(k, systems);
+    const inputs = [snuba, { ...monzo, level2Drivers: ['maintainability'] }];
+    const [control, banking] = evaluate(kHeld, inputs);
+    const [context, bankingAfter] = evaluate(kHeld, [{ ...snuba, level2Workflow: 'sequential_pipeline' }, inputs[1]!]);
+    expect(context!.top3).toEqual(control!.top3);
+    expect(bankingAfter).toEqual(banking);
+    const ranked = control!.level2!.candidates;
+    expect(withChainEvidence(ranked, 'unknown', 0.1).map((r) => r.candidate)).toEqual(ranked);
+    const adjusted = withChainEvidence(ranked, 'sequential_pipeline', 0.1);
+    expect(adjusted).toHaveLength(ranked.length);
+    for (const { candidate, score } of adjusted) {
+      expect(score - candidate.final).toBeCloseTo(candidate.styles.includes('pipeline') ? 0.1 : 0, 9);
+    }
+    expect(ranked.indexOf(control!.level2!.match!)).toBe(14);
+    expect(adjusted[8]!.candidate).toBe(control!.level2!.match);
   });
 
   it('drops the practice cases about an observed system and keeps the others', () => {

@@ -5,8 +5,9 @@ import { parseCsv } from '../src/core/csv.js';
 import { L2_STYLES } from '../src/steps/12-style/contract.js';
 import { KNOWLEDGE_DIR, knownCharacteristic, loadKnowledge } from '../src/steps/12-style/knowledge.js';
 import { evaluate, loadObserved, withoutOwnCases } from './combo-validation.js';
+import { reportStructure } from './combo-structure.js';
 
-const dir = process.argv[2] ?? KNOWLEDGE_DIR;
+const dir = process.argv.slice(2).find((arg) => arg !== '--structure') ?? KNOWLEDGE_DIR;
 const systems = loadObserved(dir);
 const k = withoutOwnCases(loadKnowledge(dir), systems);
 const labelled = systems.filter((s) => s.level2.length > 0);
@@ -15,6 +16,7 @@ const records = new Map(rows.map((row) => [row.system, row]));
 if (records.size !== rows.length || rows.length !== labelled.length || !rows.length) {
   throw new Error('Expected exactly one scope record per labelled system');
 }
+
 const reviewed = labelled.map((s) => {
   const row = records.get(s.system);
   const parent = s.level1.find((style) => style === row?.parent);
@@ -44,4 +46,15 @@ for (const mode of ['baseline', 'parent only', 'drivers only', 'parent and drive
       + `, Final=${d.match?.final.toFixed(5) ?? 'n/a'}, C=${d.match?.cross ?? 'n/a'}, top3=`
       + d.top3.map((c) => `${c.styles.join('+')} (${c.final.toFixed(5)})`).join(', '));
   }
+}
+
+if (process.argv.includes('--structure')) {
+  const scoped = reviewed.map((sys) => {
+    const workflow = records.get(sys.system)?.workflow_shape;
+    if (!workflow || !['unknown', 'sequential_pipeline', 'plugin_variability', 'event_stream'].includes(workflow)) {
+      throw new Error(`Missing or unrecognized local workflow for ${sys.system}`);
+    }
+    return { ...sys, level2Workflow: workflow };
+  });
+  reportStructure(k, scoped);
 }
