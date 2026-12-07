@@ -49,7 +49,7 @@ export function RecordsDrawer({ model, mapping, interactions, counts, tab, onTab
           {tab === 'components' && <ComponentsBrowser components={model.components} picked={focus} onPick={onFocus} counts={counts} />}
           {tab === 'dependencies' && <DependencyTable relationships={model.relationships} names={names} limit={40} />}
           {tab === 'mapping' && (mapping ? <MappingTable mappings={mapping.mappings} names={names} limit={40} /> : <Loading />)}
-          {tab === 'scenarios' && (interactions ? <ScenarioTable scenarios={interactions.scenarios} limit={30} /> : <Loading />)}
+          {tab === 'scenarios' && (interactions ? <ScenarioTable scenarios={interactions.scenarios} names={names} limit={30} /> : <Loading />)}
           {tab === 'findings' && <DrawerFindings findings={findings} revision={model.revision} />}
         </section>
       )}

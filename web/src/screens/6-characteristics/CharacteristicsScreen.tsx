@@ -66,8 +66,8 @@ function NeedTable({ needs }: { needs: Characteristic[] }) {
             </span>
           </div>
         ))}
-        {more}
       </div>
+      {more}
     </div>
   );
 }
