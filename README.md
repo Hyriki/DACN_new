@@ -293,6 +293,7 @@ profiles of 2–6 quanta, stored with the engine's results in `knowledge/style-s
 
 ```bash
 pnpm eval:style      # agreement per level and run time; the same check runs in pnpm test
+pnpm tsx eval/style-m-sweep.ts   # sensitivity to the Beta source strengths m and prior alpha (worked example)
 ```
 
 | | Result |

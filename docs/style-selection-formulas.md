@@ -544,3 +544,204 @@ What this shows, and what it does not:
 - Limits: one coder for the styles and one for the drivers, both AI sessions of this project, coded from fetched
   fragments; equal weights; 16 systems chosen for having public documentation, not sampled. This is an in-project
   check, not an outside review.
+---
+
+## 13. Why the source strength of the book is m = 2
+
+This section answers "why m = 2?" for the Beta pooling of §4. Claims are tagged: **[proved]** is algebra on the
+formula of §4, **[run]** is copied from `pnpm tsx eval/style-m-sweep.ts` on this commit, **[cited]** comes from a
+source listed in §15 (with how far it was read), **[choice]** is a design choice that no source fixes.
+
+### 13.1 What m means
+
+The pooled score of one (style, characteristic) cell is
+
+```text
+score = (Σ m·x + α) / (Σ m + 2α)        α = 1 today (E2), so "+1 / +2"
+```
+
+- **It is the Beta Reputation System with weighted feedback.** In BRS a rating is a pair (r, s) of positive and
+  negative evidence and the expectation is (r + 1)/(r + s + 2); §2.7 of the paper lets a single rating be split into
+  r and s whose sum is a chosen *normalisation weight*, so that heavier ratings move the score more, and §2.5
+  discounts each rating by the reputation of whoever gave it [Jøsang & Ismail 2002, cited]. Our formula is that
+  scheme with r = m·x and s = m·(1 − x): **m is the normalisation weight of one source's rating**. BRS does not say
+  what the weight should be; it leaves it to the application.
+- **m is an equivalent sample size.** A Beta(a, b) distribution is worth a + b observations: after n more
+  observations the sum becomes a + b + n [Morita, Thall & Müller 2008, cited]. So m = 2 says "one star rating of the
+  book counts as much as 2 independent observed projects", and the prior α = β = 1 is itself worth 2 observations.
+  The value W = 2 for the prior is the usual choice in subjective logic: it is the uniform prior on a binary frame,
+  and a larger W makes the score insensitive to new evidence [Jøsang 2016 tutorial, cited].
+- **m is a discount on borrowed evidence.** The power prior raises the likelihood of historical data to a power
+  a0 ∈ [0, 1] to control how much that data counts [Ibrahim & Chen 2000; Ibrahim et al. 2015, cited]. A book rating
+  is borrowed evidence of the same kind: it summarises many systems the authors saw, but publishes no count n, so
+  a0·n cannot be computed and m has to be **elicited** as an equivalent sample size [choice].
+
+### 13.2 What m does not do
+
+- **Only ratios matter [proved].** Multiplying every m and α by the same k > 0 leaves every score unchanged, so
+  "m = 2" has no meaning on its own. What it fixes is m_book relative to the prior (α) and to the other sources.
+- **With the book alone, m_book cannot change any ranking [proved].** If every cell that a decision reads has only
+  the book, each score is 0.5 + λ·(v − 0.5) with the same λ = m_book/(m_book + 2α) for every cell (§6.3). Then
+  U_char = 0.5 + λ·(F − 0.5) with F the book fit of S2 (weights sum to 1); the inheritance max of §6.1 keeps the
+  form because max of two increasing maps with the same λ is that map of the max; the penalty λ·π·(1 − C) is
+  scaled by the same λ; and B is a mean of such terms. Every comparison is between two values of one increasing
+  affine map, so the L1 order, every L2 choice and the bundle order are the same for any m_book > 0 and any α > 0.
+  Two things break this: the structural fit term (η·SF is not scaled by λ, so a smaller m_book gives SF a larger
+  relative say), and any non-book evidence. If SF is removed from U_L1, only the second remains.
+- So **m_book matters only through its ratio to the non-book sources.** Today one book rating weighs as much as
+  one EXTRACTED Model A row (2), less than a MEASURED one (3), and as much as 4 practice cases that match the scope
+  perfectly with high confidence (4 × 0.5) or 4 high-confidence guidelines.
+
+### 13.3 Why 2 is a reasonable value
+
+1. **The book is as strong as the prior [choice].** With m_book = 2α the book-only uncertainty
+   u = 2α/(2α + m_book) is 0.5 and λ = 0.5: the book removes half of what we do not know, and no single source can
+   push a score outside [0.25, 0.75] (§4.1). With no calibration data, the midpoint is the least committal value.
+2. **A single case cannot overturn the book, a handful can [choice].** Practice cases weigh at most 0.5, so it takes
+   about four well-matched, well-documented migrations against the book's rating to move the score past neutral.
+   That matches how the sources are used: the book rates styles in general, a case is one organisation's outcome.
+3. **The ranking is stable around 2 [run].** On the §5 worked example (4 quanta, 12 L2 choices):
+
+| Setting | L1 order | Bundle order | L2 choices that change |
+|---|---|---|---|
+| default (m_book 2, α 1) | ED 0.694 > MS 0.614 > SB 0.581 > SVC 0.526 | ED 0.670 > MS 0.631 > SB 0.607 | — |
+| m_book 0.5 | same order (0.604 / 0.552 / 0.551 / 0.502) | same order | 3 (Q4 pipeline → layered under ED, MS, SB) |
+| m_book 1 | same order | same order | 1 (Q4 under SB) |
+| m_book 4 | same order | same order | 0 |
+| m_book 8 | same order | same order | 0 |
+| α 0.5 or 2 | same order | same order | 0 |
+| all non-book m × 0 | same order | same order | 0 |
+| all non-book m × 2 | same order | same order | 1 (Q4 under SB) |
+
+   ED = event_driven, MS = microservices, SB = space_based, SVC = service_based. The only choices that move are Q4
+   (Reporting/ETL), where pipeline beats layered by 0.006 under space_based at the default; they move when the
+   non-book evidence gains weight relative to the book (m_book ≤ 1 or non-book × 2). At m_book = 0.5,
+   microservices and space_based are 0.001 apart. The script fails if the default does not reproduce the
+   worked example. **Not claimed:** this is one profile, chosen by the report, not a sample of real systems; it
+   shows stability of this example, not that 2 is the best value.
+
+### 13.4 How to replace the choice with a calibration
+
+- **Elicit it as an equivalent sample size**: ask the expert panel "how many independent, well-documented projects
+  would you need to see to be as convinced as by one star rating of the book?" Morita et al. use ESS exactly as "a
+  readily interpretable index of a prior's informativeness".
+- **Fit it on labelled cases** when a test set exists (E1 "how to calibrate": Hit@3): sweep m_book and the non-book
+  scale, keep the value with the best leave-one-out Hit@3, and report the plateau, not a single point.
+- **Estimate source reliability from agreement** once several sources rate the same cells (§14.4).
+
+For the report: "m_book = 2 is an elicited equivalent sample size equal to the strength of the uniform prior
+(W = 2); scores and rankings depend only on its ratio to the other sources; on the worked example the L1 and
+bundle orders are unchanged for m_book ∈ [0.5, 8] and α ∈ [0.5, 2]."
+
+---
+
+## 14. How reliable is each source of the S2/S3 dataset
+
+Today every non-book m is scaled by a three-level label: `CONF = { high: 1, medium: 0.6, low: 0.3 }`
+(`evidence.ts`), filled in by hand per row. The literature below gives each label a defined meaning. Nothing in this
+section is implemented; §14.5 is a proposal for the architect of the project to accept or reject.
+
+### 14.1 Two separate questions: who said it, and is it true
+
+Intelligence analysis rates every report on two independent scales: **reliability of the source** (A completely
+reliable … E unreliable, F cannot be judged) and **credibility of the information** (1 confirmed by other sources …
+5 improbable, 6 cannot be judged) — the Admiralty / NATO system [Admiralty code; Capet & Delavallade 2014, cited].
+The dataset already has the same two axes: `source_confidence` (the source) and `label_confidence` (whether the
+row's label follows from what the source says). Both scales have an explicit "cannot be judged" level; the
+dataset should too, instead of leaving the cell empty (11 Model A rows have no `confidence`).
+
+### 14.2 Academic sources (book, Model A)
+
+- **Evidence-based software engineering** asks to rate studies by their design before using them
+  [Kitchenham, Dybå & Jørgensen 2004, cited]. **GRADE** starts randomised evidence at high and observational
+  evidence at low, then lowers it for study limitations, inconsistency, indirectness, imprecision and reporting bias,
+  and raises it for large effects or a dose-response [Guyatt et al. 2008, cited].
+- **Rigor and relevance** scores an SE evaluation on how well context, study design and validity are described, and
+  on how realistic its subjects, scale and setting are [Ivarsson & Gorschek 2011, cited].
+- Applied to the data: 99 of 120 Model A rows come from the book itself (FSA1_2020) and are skipped so the book
+  counts once; the other 21 come from Alrazgan et al. 2025, Table 4, which the rows themselves mark as a
+  *secondary reproduction* of Wang & Yang 2012. In Admiralty terms that is second-hand information; under GRADE
+  it is indirect. It is the main reason to keep Model A EXTRACTED at m = 2 and not higher until the original is read.
+
+### 14.3 Practitioner sources (practice cases, guidelines)
+
+- **Multivocal literature reviews** grade grey literature with a checklist of 20 yes/no questions in 8 groups:
+  authority of the producer, methodology, objectivity, date, position w.r.t. related sources, novelty, impact and
+  outlet type; the score is the share of "yes", and the outlet type has three tiers: 1st tier (books, magazines,
+  theses, government reports, white papers) = 1, 2nd tier (news, presentations, videos, Q/A sites, wikis) = 0.5,
+  3rd tier (blogs, emails, tweets) = 0 [Garousi, Felderer & Mäntylä 2019, cited].
+- **Practitioner blog posts**: 43 SE researchers valued reasoning, clarity, reported empirical data and the reported
+  data-collection method most [Williams & Rainer 2019, cited]; a follow-up checklist adds author (reputation,
+  affiliation, bias, experience), content (impartiality, context, data) and medium questions, with no scoring scheme
+  [Rainer & Williams, arXiv 2103.01845, cited].
+- Applied to the data: 13 of 19 practice cases rest on a first-party engineering blog (alone or with a talk or news
+  report). Garousi's outlet tier would score all of them 0, but for "what happened when company X changed style" the
+  company's own engineering blog is the *primary* source. So the outlet tier should not be used alone for cases;
+  the authority, methodology and objectivity questions (does the post report numbers, a method, limits; does the
+  company sell the technology it praises) separate them better. Two cases are already marked secondary
+  (PC01 via DevClass / The New Stack; one via an InfoQ report of a talk).
+
+### 14.4 Estimating reliability from the data itself
+
+When several sources rate the same cells, their reliability can be estimated instead of declared: Dawid & Skene
+estimate each rater's error rates without knowing the truth, with EM [Dawid & Skene 1979, cited]; truth-discovery
+methods alternate between "sources that agree with the consensus more often get a higher weight" and "the consensus
+weighted by source reliability" [Li et al. 2015 survey, cited]. BRS itself discounts a rating by the reputation of
+its giver (§2.5) [Jøsang & Ismail 2002, cited]. The stage's `sourceAgreement` (Kendall τ between sources, §9) is a
+first, coarse signal of this kind. The dataset is too small for EM today (21 non-book paper rows, 19 cases, 18
+guidelines); this is the route once the S2 data grows.
+
+### 14.5 Proposal (not implemented)
+
+Replace the hand-set high / medium / low by scores derived from recorded answers, keeping the formula of §4:
+
+```text
+m = m_type × r_source × c_info × sim
+r_source ∈ [0, 1]  share of "yes" on a fixed checklist: Garousi's 20 questions for cases and guidelines
+                   (outlet tier excluded for first-party case reports), Ivarsson–Gorschek rigor for papers
+c_info   ∈ {1, 0.6, 0.3, 0}  primary and corroborated / primary only / second-hand / cannot be judged
+```
+
+Validate it the way the sources do: two people answer the checklist for every row independently, report Cohen's κ
+per question, and run `eval/style-m-sweep.ts` to show which choices move. Deciding this changes E1 and is the
+architect's call.
+
+---
+
+## 15. Sources for §13 and §14
+
+How far each was read is given in brackets. Nothing here was read as a peer review of this design.
+
+- A. Jøsang and R. Ismail, "The Beta Reputation System", *Proc. 15th Bled Electronic Commerce Conference*, 2002.
+  [§2.1–2.7 read through a text extraction; the equations did not extract, the (r+1)/(r+s+2) form is also in the
+  report, §2.4.2]
+- A. Jøsang, "Subjective Logic" tutorial, UAI 2016 (slides 14 and 24: W = 2, α = r + W·a). The book is
+  A. Jøsang, *Subjective Logic*, Springer, 2016 (not read). [slides read]
+- S. Morita, P. F. Thall, P. Müller, "Determining the effective sample size of a parametric prior",
+  *Biometrics* 64(2):595–602, 2008. [introduction read]
+- J. G. Ibrahim and M.-H. Chen, "Power prior distributions for regression models", *Statistical Science*
+  15(1):46–60, 2000 [not opened: publisher page blocked; cited through Ibrahim et al. 2015]; J. G. Ibrahim, M.-H.
+  Chen, Y. Gwon, F. Chen, "The power prior: theory and applications", *Statistics in Medicine*, 2015 (PMC4626399).
+  [definition and interpretation of a0 read]
+- B. Kitchenham, T. Dybå, M. Jørgensen, "Evidence-based software engineering", *Proc. ICSE 2004*, pp. 273–281.
+  [bibliographic record only]
+- G. H. Guyatt et al., "GRADE: an emerging consensus on rating quality of evidence and strength of
+  recommendations", *BMJ* 336(7650):924–926, 2008. [article read]
+- M. Ivarsson and T. Gorschek, "A method for evaluating rigor and industrial relevance of technology evaluations",
+  *Empirical Software Engineering* 16(3):365–395, 2011. [bibliographic record only]
+- V. Garousi, M. Felderer, M. V. Mäntylä, "Guidelines for including grey literature and conducting multivocal
+  literature reviews in software engineering", *Information and Software Technology*, 2019 (arXiv 1707.02553).
+  [Table 7 and its scoring read in the arXiv version]
+- A. Williams and A. Rainer, "How do empirical software engineering researchers assess the credibility of
+  practitioner-generated blog posts?", *Proc. EASE 2019*, pp. 211–220. [abstract]
+- A. Rainer and A. Williams, "Practitioner-generated blog posts as evidence for software engineering research:
+  attitudinal survey and preliminary checklist", arXiv 2103.01845. [criteria and checklist read]
+- Admiralty code (Wikipedia, citing UK JWP 2-00 and US FM 2-22) [read]; P. Capet and T. Delavallade (eds.),
+  *Information Evaluation*, ISTE / Wiley, 2014 [table of contents only].
+- A. P. Dawid and A. M. Skene, "Maximum likelihood estimation of observer error-rates using the EM algorithm",
+  *Journal of the Royal Statistical Society, Series C* 28(1):20–28, 1979. [abstract]
+- Y. Li, J. Gao, C. Meng, Q. Li, L. Su, B. Zhao, W. Fan, J. Han, "A survey on truth discovery", arXiv 1505.02463.
+  [introduction read]
+
+Searched but not opened: dblp (blocked), PubMed landing page (blocked), Project Euclid (blocked). The Consensus
+search tool hit its rate limit after one query. No claim above rests on a source that did not open.
