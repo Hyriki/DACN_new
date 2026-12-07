@@ -26,11 +26,23 @@ export function RunBanner() {
 function Running() {
   const { detail, reload } = useRun();
   const [log, setLog] = useState(false);
+  const [stopping, setStopping] = useState(false);
+  /** What the last stop request said, when it did not stop the job. */
+  const [note, setNote] = useState<string | null>(null);
   const key = nextStep(detail);
   const meta = key ? stepMeta(key) : undefined;
   const stop = async () => {
-    await api.stopJob();
-    await reload();
+    setStopping(true);
+    setNote(null);
+    try {
+      const { stopped } = await api.stopJob();
+      if (!stopped) setNote('Nothing was stopped: the job has already ended or is not yours.');
+      await reload();
+    } catch (cause) {
+      setNote(`Could not stop the job: ${cause instanceof Error ? cause.message : String(cause)}`);
+    } finally {
+      setStopping(false);
+    }
   };
   return (
     <div className="flex-none border-b border-line bg-accent-soft px-4 py-2 sm:px-7">
@@ -43,9 +55,10 @@ function Running() {
         </span>
         <span className="ml-auto flex gap-2">
           <Button size="sm" variant="quiet" aria-pressed={log} onClick={() => setLog(!log)}>{log ? 'Hide log' : 'Show log'}</Button>
-          {detail.job && <Button size="sm" onClick={stop}>Stop</Button>}
+          {detail.job && <Button size="sm" disabled={stopping} aria-busy={stopping} onClick={stop}>{stopping ? 'Stopping…' : 'Stop'}</Button>}
         </span>
       </div>
+      {note && <p role="alert" className="m-0 mt-1.5 text-bad">{note}</p>}
       {log && (
         <pre className="mb-1 mt-2 max-h-52 overflow-auto border border-line bg-sheet p-3 font-mono text-tag text-ink-2">
           {detail.log || 'No log lines yet.'}
