@@ -777,7 +777,8 @@ are microkernel + pipeline (0.68460), layered + microkernel + pipeline (0.66460)
 modular monolith + pipeline (0.66460). In the control those same supersets already lead the singleton
 at 0.48460, 0.46460 and 0.46460. Any common additive bonus preserves those differences, so this rule
 alone can never put the Snuba singleton in the top three. The extra members improve the pooled performance
-score enough to cover the current size penalty. The cited consumer description supplies no independent evidence requiring them.
+score enough to cover the current size penalty. The member review below found a separate extension
+mechanism for microkernel. Layered and modular monolith still lack evidence at this scope.
 
 **Why Monzo moved earlier.** The switch from rank 2 to 21 happened in the *driver review*. Monzo's parent
 remained microservices and its L1 rank remained 7. With the system proxy, the four equally weighted scores
@@ -796,6 +797,76 @@ Snuba candidates and their component scores, pipeline evidence items, and the tw
 The signal is coded retrospectively from descriptions also used to assign labels, with two documented chains
 and no independent negative set. It tests how known structure changes reconstruction. Applying it to a design
 decision would require comparable evidence available before style selection and independent evaluation.
+
+### Evidence for each additional L2 style
+
+**Rule.** Start with the reviewed 2/7 control and its admissible, ranked L2 candidates. Keep singleton
+hypotheses eligible. For a candidate containing two or more styles, require a separately identifiable
+mechanism for **every member** in the same reviewed child unit. There is no privileged first style in a
+set. Evidence for the parent cannot qualify the child. A single source can document two distinct mechanisms.
+Partial evidence or an unrecorded mechanism leaves a member unconfirmed for combination purposes. This
+expresses the limits of the available documentation. It does not establish that the mechanism is absent.
+The filter reads the case's evidence ledger without using its observed label. Original grades, labels,
+driver weights, admissibility checks and scores are held fixed. The optional chain bonuses reproduce the
+two previously reported settings. [Case-by-style ledger](../knowledge/style-selection/05_validation/l2_member_evidence.csv)
+
+**What qualifies.** For pipeline, identify two successive transformations in one unit. For microkernel,
+identify a host, an extension contract and how a provider is selected or registered and invoked. For
+event-driven, identify local event dispatch to subscribers. Layered requires distinct technical strata
+and a documented dependency direction. Modular monolith requires domain module boundaries in a shared
+deployable. The other catalogue styles would require same-scope evidence of their own mechanism, such as
+independently operating services, a distributed data grid, or centrally coordinated service composition.
+Kafka usage, a generic library, a quality rating or the mere existence of classes cannot qualify an added style.
+
+**Snuba corrects the earlier interpretation.** The Python consumer's row transformation and batching support
+pipeline. Separately, a dataset-specific processor implements the `DatasetMessageProcessor` contract.
+Subclass registration makes a processor selectable in storage YAML. The consumer dispatches message conversion
+through the configured processor, then performs batching and insertion. This meets the local host/extension
+criterion. It does not establish a microkernel classification for all of Snuba. The reviewed sources supply
+neither a technical layer dependency rule nor domain-module boundaries inside this consumer. Accordingly,
+`microkernel + pipeline` survives, while both three-member supersets previously leading at +0.20 are dropped.
+The frozen exact label remains `pipeline`. Independent adjudication can now examine whether the composite
+should also be accepted in a future label set. [Consumer and processor contract](https://getsentry.github.io/snuba/architecture/consumer.html)
+· [Writable storage configuration](https://getsentry.github.io/snuba/configuration/writable_storage.html)
+
+**Metrics.** Each system contributes one vote. Exact hit@3 requires equality of the entire observed set
+with one of the first three candidates. Containment@3 requires at least one of those candidates to contain
+the observed style (all seven labels are singletons). A candidate can therefore trigger containment while
+missing exact. Values below are **exact hits / containment hits**, each out of seven systems.
+
+| Candidate policy | No bonus | +0.10 chain bonus | +0.20 chain bonus |
+|---|---:|---:|---:|
+| Reviewed control, all admissible combinations | 2 / 2 | 2 / 2 | 2 / 3 |
+| Require support for every member of a combination | **3 / 3** | **3 / 4** | **4 / 4** |
+| Singletons only (candidate-count control) | 3 / 3 | 4 / 4 | 4 / 4 |
+
+| System | Member evidence in the reviewed child | Exact rank before → after gate, no bonus | Exact rank with gate +0.10 | Contains at +0.10 |
+|---|---|---:|---:|---|
+| Uber DOMA | Service-defined provider contract and registered logic extensions | 9 → 3 | 3 | Yes |
+| Monzo | Logic over shared libraries, strict layering only partially supported | 21 → 7 | 7 | No |
+| NYT | Denormalizer updates local state and assembles dependent assets | 2 → 2 | 1 | Yes |
+| LinkedIn | Separate classifier jobs, inner chain only partially supported | 11 → 5 | 5 | No |
+| Netflix Keystone | Per-sink filter and forward, internal chain only partially supported in the surveyed version | 5 → 5 | 5 | No |
+| Supabase | Local PubSub plus a separate CDC driver dispatch contract | 1 → 1 | 1 | Yes |
+| Sentry Snuba | Local processing chain and configured dataset processor | 15 → 6 | 4 | **Yes, via the pair** |
+
+The gate reduces 21 candidates to seven singletons in six systems. Supabase documents two mechanisms,
+but event-driven and microkernel occupy different deployment tiers under the existing same-level rule.
+Snuba retains eight candidates, including its supported pair. With the gate alone, Uber accounts for
+the third exact hit. Restricting all cases to singletons produces the same 3/7. Thus the gate-only gain
+can already be explained by removing competing multi-style candidates from a singleton-labelled corpus.
+[Supabase CDC dispatch](https://github.com/supabase/realtime/blob/main/lib/realtime/postgres_cdc.ex) ·
+[Realtime PubSub](https://supabase.com/docs/guides/realtime/architecture)
+
+At +0.10 Snuba's pair ranks third (0.58460) and the exact singleton fourth (0.55833). This is the extra
+containment hit. The singletons-only control discards the supported pair and moves pipeline into third.
+At +0.20 the gate gives first place to the pair (0.68460) and second to pipeline (0.65833). The larger
+bonus is a sensitivity run. The evidence was coded retrospectively using the systems that supplied the
+targets. Generalization and the ability to recover true multi-style labels need independent coding and
+held-out cases that actually contain such labels.
+
+Run `pnpm tsx eval/combo-l2-scope.ts knowledge/style-selection --member-evidence` for every top three,
+candidate count, exact rank and both binary outcomes in all nine comparisons.
 
 ---
 
