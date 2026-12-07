@@ -58,6 +58,7 @@ files (CSVs and the Kurniawan 2026 PDF); Abd-Allah's thesis PDF is on the author
 | `pnpm eval:combo-validate knowledge/style-selection` | Exact hit@k for 16 systems, plus per-candidate L2 scores and driver differences for all seven labelled children |
 | `pnpm tsx eval/combo-case-review.ts` | Rerank after changing one C/A cell at a time and rerun the NYT query under its documented nested parent |
 | `pnpm tsx eval/combo-l2-scope.ts knowledge/style-selection` | Compare the original seven labels using baseline, reviewed parent only, child drivers only and both |
+| `pnpm tsx eval/combo-l2-scope.ts knowledge/style-selection --structure` | Compare two L2 structure experiments with the reviewed 2/7 control, and trace Snuba and Monzo scores |
 | `pnpm tsx eval/style-m-sweep.ts` | Sensitivity to m_book, α, non-book m on the worked example |
 | `pnpm eval:style` | Parity of the TS port with the Python engine (60 profiles) |
 | `pnpm vitest run src/steps/12-style eval` | Tests of this stage (161 pass; 7 PlantUML render tests in `8-render` fail in environments without the jar, unrelated) |
@@ -101,6 +102,16 @@ files (CSVs and the Kurniawan 2026 PDF); Abd-Allah's thesis PDF is on the author
   fifth-ranked pipeline ties the leaders on inherited fault tolerance. Snuba remains fifteenth despite
   explicit evidence of an ingestion pipeline. C(ED, pipeline) is 1 in both cases.
   [Comparison and source-by-source assessment](../style-selection-formulas.md#l2-parent-and-driver-review)
+- **L2 structure experiment.** On the same seven cases the evidence pool with a local workflow and the
+  direct 0.10 chain bonus both give **2/7** exact conditional hits (NYT and Supabase). Snuba stays 15th
+  with the contextual pool and rises to ninth with the bonus. At 0.20, every top-three set contains
+  pipeline but the exact singleton ranks fourth. Three admissible supersets earn the same bonus and
+  already outscore it. Monzo stays 21st throughout. Its earlier 2 → 21 shift came from replacing four
+  system drivers with the service's maintainability driver, including the loss of two inherited scores.
+  These experiments run only in evaluation. The signal uses post-deployment documentation. Before changing
+  the production scorer, independently code locally observable transformations and evidence for *additional*
+  proposed styles, then evaluate exact-set and member retrieval separately on fresh cases.
+  [Rank table, method and score traces](../style-selection-formulas.md#snuba-and-the-l2-structure-experiment)
 - **m sweep**: see §1 row 3 and formulas §13.3.
 - **Limits**: one coder per data set, all AI sessions of this project, coded from fetched web fragments; 16 systems
   picked for public documentation, not sampled. These are in-project checks, not outside reviews.
