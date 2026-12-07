@@ -287,11 +287,8 @@ export const CountOption = z.object({
   criteria: z.array(CountCriterion),
   checks: z.array(z.string()),
   tradeoff: z.string(),
-  /**
-   * The revised ranking's verdict on this partition (`guardOk` is about the count only); absent in options recorded
-   * before it was added. A getter because `Acceptability` is declared further down.
-   */
-  get acceptability() { return Acceptability.optional(); },
+  /** The revised ranking's verdict on this partition (`guardOk` is about the count only); absent in options recorded before it. */
+  acceptability: z.lazy(() => Acceptability).optional(),
 });
 export type CountOption = z.infer<typeof CountOption>;
 
@@ -311,6 +308,8 @@ export const GuardResult = z.object({
   warnings: z.array(z.string()),
   score: z.number().int().optional(),
   vector: AxisVector.optional(),
+  /** Revised Pareto verdict of the checked partition (absent when the shape is blocked, or in older guards). */
+  acceptability: z.lazy(() => Acceptability).optional(),
   baseOption: OptionLabel.nullable().optional(),
   modified: z.boolean().optional(),
   deltaVsBase: z.array(z.string()).optional(),
@@ -446,17 +445,19 @@ export function evidenceIds(ctx: Pick<QuantumContext, 'problem' | 'requirements'
 export const quantumLabels = (n: number): string[] => Array.from({ length: n }, (_, i) => `Q${i + 1}`);
 
 /**
- * Schema of one partition call (Studio `STUDIO-QUANTUM-PARTITION@3` without nested arrays): a partition is a
- * list of component → quantum label assignments; normalize.ts rebuilds the groups. Studio's maxItems 1 is
- * in the prompt only (the provider subset has no bounds).
+ * Schema of one partition call (Studio `STUDIO-QUANTUM-PARTITION@4` without nested arrays): a partition is a
+ * list of SYNC cluster → quantum label assignments (cluster ids `S<n>`, costs.ts `syncClusters` order), so a
+ * SYNC dependency cannot be cut; normalize.ts expands the clusters and rebuilds the groups. DACN deviation from
+ * Studio @3, which assigned components (a 4B model cut SYNC in 3 of 4 live proposals). Studio's maxItems 1
+ * is in the prompt only (the provider subset has no bounds).
  */
-export function buildPartitionSchema(componentIds: readonly string[], labels: readonly string[], evidence: readonly string[]) {
+export function buildPartitionSchema(clusterIds: readonly string[], labels: readonly string[], evidence: readonly string[]) {
   return z.strictObject({
     candidates: z.array(z.strictObject({
       title: z.string(),
       rationale: z.string(),
       tradeoff: z.string(),
-      assignments: z.array(z.strictObject({ componentId: enumOf(componentIds), quantum: enumOf(labels) })),
+      assignments: z.array(z.strictObject({ clusterId: enumOf(clusterIds), quantum: enumOf(labels) })),
       evidenceIds: z.array(enumOf(evidence)),
     })),
   });

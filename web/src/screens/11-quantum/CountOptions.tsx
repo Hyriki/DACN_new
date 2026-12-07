@@ -8,7 +8,7 @@ const frame = (o: CountOption) =>
   o.acceptability?.acceptable === false ? 'border-dashed border-bad' : o.guardOk ? 'border-ink' : 'border-dashed border-wait';
 
 /**
- * Options A/B/C of the quantum count: the best partition for each count, its cost and its trade-off. The count guard
+ * Options A/B/C of the quantum count: the best partition for each count (acceptable first), its cost and its trade-off. The count guard
  * looks at the number of quanta only; the verdict says whether the partition itself is acceptable. An unacceptable
  * option stays on the list for the reviewer, but the selection starts from the first acceptable one that passes the guard.
  */

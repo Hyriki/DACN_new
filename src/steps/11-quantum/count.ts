@@ -4,9 +4,12 @@ import {
   type CountSignals, DEFAULT_PREFERENCES, type OptionLabel, type Preferences, type QuantumProblem, type Ranking,
   SLIDE_RULES, type SlideRuleId,
 } from './contract.js';
-import { acceptability, axisVector, candidateId, canonicalGroups, characteristicsOf, cmp, groupKey, hardConstraints, makeCandidate, rankingOrder, shapeIssues } from './costs.js';
+import {
+  acceptability, axisVector, candidateId, canonicalGroups, characteristicsOf, cmp, compareNumbers, groupKey, hardConstraints, makeCandidate,
+  rankingOrder, shapeIssues, taxedKey,
+} from './costs.js';
 import { finding, RULES } from './rules.js';
-import { bestByCount, type SolverOptions } from './solver.js';
+import { acceptableAnchors, bestByCount, type SolverOptions } from './solver.js';
 
 // The quantum count (Studio `quantum_count.py`, step 6a): structural signals, validation of the LLM's
 // count proposals (already parsed), the guard on each count, and the three options A/B/C built by code.
@@ -222,6 +225,8 @@ export interface ThreeOptionsExtras {
    * instead of the best partition with `leaderCount` quanta, which can be another partition with the same k. Not in Studio.
    */
   leaderGroups?: readonly (readonly string[])[];
+  /** Partitions an unacceptable option may give way to (the round's feasible candidates). Not in Studio. */
+  alternatives?: readonly Candidate[];
 }
 
 /**
@@ -229,8 +234,9 @@ export interface ThreeOptionsExtras {
  * (SYNC clusters, cautious clusters, the step-6 leader), cheapest first by `ranking_key`, at least one
  * LLM count kept; when the guard collapses the counts, the LLM's own counts and the neighbours of the
  * cheapest fill up to three, marked as not passing the guard. `guardOk` is about the count only; whether the
- * partition itself is acceptable (no SYNC cut, no avoidable characteristic mix) is in `acceptability`, and an
- * unacceptable option is kept for the reviewer to see (`preferredOption` picks the default).
+ * partition itself is acceptable (no SYNC cut, no avoidable characteristic mix) is in `acceptability`. An unacceptable
+ * option gives way to an acceptable partition with the same k when one is known (`acceptableFirst`); otherwise it is
+ * kept for the reviewer to see, after the acceptable ones (`preferredOption` picks the default).
  */
 export function threeOptions(
   problem: QuantumProblem, record: CountRecord, prefs: Preferences = DEFAULT_PREFERENCES, names: Record<string, string> = {},
@@ -310,20 +316,23 @@ export function threeOptions(
       chosen = [...chosen, ...byRank(rest).slice(0, 3 - chosen.length)];
     }
   }
+  chosen = acceptableFirst(problem, chosen, prefs, ranking, options.alternatives ?? []);
   const base = chosen[0]?.candidate.vector;
   return chosen.map((entry, i) => {
     const c = entry.candidate;
+    const groups = canonicalGroups(c.groups);
+    const verdict = acceptability(problem, groups, prefs, c.score);
     const changes = delta(base!, c.vector);
     const option = OPTION_LABELS[i]!;
-    const groups = canonicalGroups(c.groups);
     const tradeoff = (option === 'A' ? 'Cheapest by the cost function among the three options.'
       : changes.length ? `Compared with A: ${changes.join(', ')}.` : 'Same cost as A; only the number of quanta differs (S40, S19).')
-      + (entry.guardOk ? '' : ' Does not pass the quantum-count guard: it cuts a SYNC/UNKNOWN call (S69, S75).');
+      + (entry.guardOk ? '' : ' Does not pass the quantum-count guard: it cuts a SYNC/UNKNOWN call (S69, S75).')
+      + (verdict.acceptable ? '' : ` Unacceptable: ${verdict.violations.filter((v) => v.unacceptable).map((v) => `${v.kind} ${v.subject}`).join('; ')}; no acceptable partition has k=${c.groups.length}.`);
     return {
       option, k: c.groups.length, id: c.id.slice(0, 80), groups, groupNames: groups.map((g) => g.map((id) => names[id] ?? id)),
       score: c.score, vector: axisVector(c.vector), status: entry.status, sources: entry.sources, guardOk: entry.guardOk,
       llmRationale: entry.llm?.rationale ?? null, criteria: entry.llm?.criteria ?? [], checks: entry.llm?.checks ?? [], tradeoff,
-      acceptability: acceptability(problem, groups, prefs, c.score),
+      acceptability: verdict,
     };
   });
 }
@@ -334,6 +343,33 @@ export function threeOptions(
  */
 export const preferredOption = <T extends Pick<CountOption, 'guardOk' | 'acceptability'>>(options: readonly T[]): T | undefined =>
   options.find((o) => o.guardOk && o.acceptability?.acceptable === true) ?? options[0];
+
+/**
+ * Revised Pareto on the count options: an unacceptable option (SYNC cut, avoidable characteristic mix) gives way to the
+ * best acceptable partition with the same k among `alternatives` and the acceptable anchors, if one exists and is not
+ * already an option; then acceptable options come first (ties keep their order).
+ */
+function acceptableFirst(problem: QuantumProblem, chosen: PoolEntry[], prefs: Preferences, ranking: Ranking, alternatives: readonly Candidate[]): PoolEntry[] {
+  const anchors = acceptableAnchors(problem).map((g) => makeCandidate(problem, candidateId(g), g, prefs));
+  const rated = [...alternatives, ...anchors].map((c) => ({ c, a: acceptability(problem, c.groups, prefs, c.score) })).filter((x) => x.a.acceptable);
+  const taken = new Set(chosen.map((e) => groupKey(e.candidate.groups)));
+  const out = chosen.map((entry) => {
+    const old = entry.candidate;
+    const verdict = acceptability(problem, old.groups, prefs, old.score);
+    if (verdict.acceptable) return { entry, ok: true };
+    const k = old.groups.length;
+    const alt = rated.filter((x) => x.c.groups.length === k && !taken.has(groupKey(x.c.groups)))
+      .sort((x, y) => compareNumbers(taxedKey(x.c.vector, k, x.a, ranking), taxedKey(y.c.vector, k, y.a, ranking)) || cmp(x.c.id, y.c.id))[0];
+    if (!alt) return { entry, ok: false };
+    taken.add(groupKey(alt.c.groups));
+    const why = verdict.violations.filter((v) => v.unacceptable).map((v) => `${v.kind} ${v.subject}`).join('; ');
+    return {
+      entry: { ...entry, candidate: alt.c, status: 'SEARCH_FEASIBLE' as const, sources: [...entry.sources, `Code: best acceptable partition with k=${k} (replaces ${old.id.slice(0, 40)}: ${why})`] },
+      ok: true,
+    };
+  });
+  return [...out.filter((x) => x.ok), ...out.filter((x) => !x.ok)].map((x) => x.entry);
+}
 
 // ---------------------------------------------------------------- characteristics first (Studio `quantum_characteristics.py`)
 

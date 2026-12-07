@@ -432,7 +432,7 @@ describe('LLM schemas', () => {
     return out;
   }
   const schemas = {
-    partition: buildPartitionSchema(['A', 'B', 'C', 'D'], quantumLabels(4), ids),
+    partition: buildPartitionSchema(['S1', 'S2', 'S3'], quantumLabels(3), ids),
     count: buildCountSchema(4, ids),
     surfaces: buildSurfacesSchema(['A', 'B', 'C', 'D'], ['S1'], ['Customer'], ids),
   };
@@ -447,10 +447,10 @@ describe('LLM schemas', () => {
     expect(nested(provider)).toBe(false);
   });
 
-  it('offers component ids, Q1..Qn and the evidence ids (components, edges, stores, requirements) as enums', () => {
+  it('offers SYNC cluster ids, Q1..Qn and the evidence ids (components, edges, stores, requirements) as enums', () => {
     const item = (toProviderSchema(schemas.partition) as any).properties.candidates.items;
-    expect(item.properties.assignments.items.properties.componentId.enum).toEqual(['A', 'B', 'C', 'D']);
-    expect(item.properties.assignments.items.properties.quantum.enum).toEqual(['Q1', 'Q2', 'Q3', 'Q4']);
+    expect(item.properties.assignments.items.properties.clusterId.enum).toEqual(['S1', 'S2', 'S3']);
+    expect(item.properties.assignments.items.properties.quantum.enum).toEqual(['Q1', 'Q2', 'Q3']);
     expect(item.properties.evidenceIds.items.enum).toEqual(['A', 'B', 'C', 'D', 'E1', 'E2', 'E3', 'S1', 'R1', 'R2']);
   });
 
@@ -487,6 +487,15 @@ describe('normalizePartitionCandidate', () => {
     expect(p.issues).toEqual(['Assignment of C names no quantum ("first").', 'Assignment 6 names no component.']);
     expect(p.droppedEvidence).toEqual(['R9']);
     expect(partitionIssues(LLM_PROBLEM, p.groups)).toEqual(['Missing components: B, C', 'Unknown components: X', 'Components in more than one quantum: A']);
+  });
+
+  it('expands each SYNC cluster to its components; an unknown cluster is an issue', () => {
+    const clusters = { S1: ['A', 'B'], S2: ['C'], S3: ['D'] };
+    const p = normalizePartitionCandidate({ assignments: [
+      { clusterId: 's1', quantum: 'Q1' }, { clusterId: 'S2', quantum: 'Q2' }, { clusterId: 'S3', quantum: 'Q2' }, { clusterId: 'S9', quantum: 'Q1' },
+    ] }, { ...known, clusters });
+    expect(p.groups).toEqual([['A', 'B'], ['C', 'D']]);
+    expect(p.issues).toEqual(['Assignment 4 names an unknown SYNC cluster "S9".']);
   });
 
   it('reads nested groups from a model that ignores the schema; anything else is an issue', () => {
@@ -554,7 +563,8 @@ describe('prompts', () => {
     const [system, user] = buildPartitionMessages(llmContext(), FOCI[0], []).map((m) => m.content);
     expect(user).toContain('  S1 = Orders (A), Billing (B): {Security}\n  S2 = Reports (C): {Performance efficiency}\n  S3 = Audit (D): no characteristic');
     expect(user).toContain('- Acceptable baseline computed by code (one quantum per characteristic set): Q1 = Orders (A), Billing (B); Q2 = Reports (C), Audit (D)');
-    expect(system).toContain('The application REJECTS two kinds of partition');
+    expect(system).toContain('assign every SYNC cluster (S1, S2, …');
+    expect(system).toContain('The application REJECTS a quantum that joins SYNC clusters with different characteristic sets');
   });
 });
 
@@ -619,6 +629,14 @@ describe('proposePartitions', () => {
     expect(llmByRule(findings, RULES.PARTITION_DROPPED)[0]!.message).toBe('LLM partition LLM-01 is not kept: Unknown components: Z');
   });
 
+  it('reads SYNC cluster assignments: clusters move whole, an acceptable one raises nothing', async () => {
+    const byCluster = { ...candidate([]), assignments: [{ clusterId: 'S1', quantum: 'Q1' }, { clusterId: 'S2', quantum: 'Q2' }, { clusterId: 'S3', quantum: 'Q2' }] };
+    const fake = fakeLlm([{ candidates: [byCluster] }, { candidates: [] }, { candidates: [] }]);
+    const { proposals, findings } = await proposePartitions(llmContext(), { artefactDir: llmDir }, fake.deps);
+    expect(proposals.map((p) => p.groups)).toEqual([[['A', 'B'], ['C', 'D']]]);
+    expect(findings.filter((f) => f.severity !== 'info')).toEqual([]);
+  });
+
   it('an answer without a candidates list loses only that call', async () => {
     const fake = fakeLlm([{ other: 1 }, { candidates: [candidate([['A', 'B', 'C', 'D']])] }]);
     const { proposals, findings } = await proposePartitions(llmContext(), { artefactDir: llmDir }, fake.deps);
@@ -645,6 +663,16 @@ describe('proposePartitions', () => {
     expect(two.calls).toHaveLength(2);
     expect(both.proposals).toHaveLength(2);
     expect(both.findings.map((f) => [f.ruleId, f.path])).toEqual([[RULES.LLM_SKIPPED, '/partitions/focus-3']]);
+
+    const oneCluster = fakeLlm([]);
+    const allSync = await proposePartitions(llmContext({ ...pair, edges: [{ id: 'E1', source: 'A', target: 'B', mode: 'SYNC', weight: 1, localTransaction: false, basis: '' }] }), { artefactDir: llmDir }, oneCluster.deps);
+    expect(oneCluster.calls).toEqual([]);
+    expect(allSync.findings[0]!.message).toMatch(/one SYNC cluster/);
+
+    const torn = fakeLlm([]);
+    const tornResult = await proposePartitions(llmContext({ ...LLM_PROBLEM, stores: [], keepApart: [{ left: 'A', right: 'B', basis: 'x' }] }), { artefactDir: llmDir }, torn.deps);
+    expect(torn.calls).toEqual([]);
+    expect(tornResult.findings[0]!.message).toMatch(/KEEP_APART A–B lies inside one SYNC cluster/);
   });
 
   it('writes input, per-call normalized/output/findings and the summary under partitions/', async () => {

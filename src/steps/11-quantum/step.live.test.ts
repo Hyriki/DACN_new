@@ -5,14 +5,18 @@ import type { Finding } from '../../contracts/finding.js';
 import {
   DEFAULT_PREFERENCES, evidenceIds, type ISO25010, type QuantumContext, type QuantumProblem, type QuantumRequirement, type SurfacesContext,
 } from './contract.js';
+import { acceptability, syncClusters } from './costs.js';
 import { threeOptions } from './count.js';
 import { verifyPartition } from './guard.js';
 import { normalizeProblem } from './normalize.js';
+import { fixture, toPrefs, toProblem } from './parity-fixtures.js';
 import { analyze, combine, partitionIssues } from './solver.js';
 import { type CallUsage, proposeCounts, proposePartitions, proposeSurfaces } from './step.js';
 
-// Stage 4.5's three LLM calls against the real provider, once each on clinic: 3 partition calls + 1 count call +
-// 1 surfaces call.
+// Stage 4.5's three LLM calls against the real provider: 1 count call + 1 surfaces call on clinic, and 3 partition
+// calls on Studio's ticket example. The partition call assigns SYNC clusters, and clinic's components form one
+// cluster, so on clinic no partition call is made (test A checks that); the ticket example has four clusters and one
+// dependency of UNKNOWN mode. It comes from the parity fixture, which carries no requirement text.
 // Run with `LIVE_LLM=1 pnpm vitest run src/steps/11-quantum`. Artefacts go to out/live/11-quantum/<timestamp>/clinic/.
 // Every call is new (useCache: false) and runs at reasoning effort `low`, whatever LLM_REASONING_EFFORT says.
 //
@@ -90,18 +94,37 @@ describe('11-quantum (live)', { timeout: 15 * 60_000 }, () => {
   const solver = analyze(problem, ctx.preferences, ctx.ranking);
   const leaderCount = solver.ranked[0]!.k;
 
-  it('A. clinic: partition proposals, one call per focus, every kept one valid and distinct', async () => {
+  it('A. clinic: one SYNC cluster, so no partition call is made and the reason is recorded', async () => {
     notes.push(`problem: ${JSON.stringify(problem)}`);
     notes.push(`solver leader: ${solver.ranked[0]!.id} ${JSON.stringify(solver.ranked[0]!.groups)} vector ${solver.ranked[0]!.vector}`);
+    expect(syncClusters(problem).length).toBe(1);
     const result = await proposePartitions(ctx, options);
+    allFindings.push(...result.findings);
+    expect(result.usage).toEqual([]);
+    expect(result.proposals).toEqual([]);
+    expect(result.findings.map((f) => [f.ruleId, f.severity])).toEqual([['STEP11-LLM-SKIPPED', 'info']]);
+  });
+
+  it('A2. ticket example: partition proposals as SYNC cluster assignments, one call per focus, none cuts SYNC', async () => {
+    const f = fixture('ticket_unknown_create_route');
+    const ticket: QuantumContext = {
+      problem: toProblem(f.input.architecture), requirements: [], preferences: toPrefs(f.preferences), ranking: 'SYNC_FIRST', previousRound: null,
+    };
+    const clusters = syncClusters(ticket.problem);
+    expect(clusters.length).toBeGreaterThan(1);
+    notes.push(`ticket SYNC clusters: ${JSON.stringify(clusters)}`);
+    const result = await proposePartitions(ticket, { ...options, artefactDir: artefactDir.replace(/clinic$/, 'ticket_unknown_create_route') });
     usages.push(...result.usage);
     allFindings.push(...result.findings);
     expect(result.usage.length).toBe(3);
     for (const p of result.proposals) {
-      expect(partitionIssues(problem, p.groups)).toEqual([]);
-      notes.push(`${p.id} ${JSON.stringify(p.groups)} | ${p.title} | ${p.rationale} | ${p.tradeoff} | evidence ${p.evidenceIds.join(',')}`);
+      expect(partitionIssues(ticket.problem, p.groups)).toEqual([]);
+      const verdict = acceptability(ticket.problem, p.groups, ticket.preferences);
+      expect(verdict.violations.filter((v) => v.kind === 'SYNC_CUT')).toEqual([]);
+      notes.push(`${p.id} ${JSON.stringify(p.groups)} | acceptable ${verdict.acceptable} ${verdict.violations.map((v) => `${v.kind} ${v.subject}`).join('; ') || '-'} | ${p.title} | ${p.rationale} | ${p.tradeoff} | evidence ${p.evidenceIds.join(',')}`);
     }
-    const combined = combine(problem, ctx.preferences, ctx.ranking, solver, result.proposals);
+    const ticketSolver = analyze(ticket.problem, ticket.preferences, ticket.ranking);
+    const combined = combine(ticket.problem, ticket.preferences, ticket.ranking, ticketSolver, result.proposals);
     notes.push(`combine: ${JSON.stringify(combined.summary)}`);
     expect(result.findings.filter((f) => f.severity === 'blocking')).toEqual([]);
   });

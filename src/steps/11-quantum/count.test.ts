@@ -29,14 +29,19 @@ const studioGuard = (g: Json) => ({
   groups: g.groups, k: g.k, status: g.status, blocking: translateAll(g.blocking), warnings: translateAll(g.warnings),
   ...(g.vector ? { score: g.score, vector: toVector(g.vector), baseOption: g.base_option, modified: g.modified, deltaVsBase: translateAll(g.delta_vs_base) } : {}),
 });
-const stable = ({ inputDigest: _i, checkedAt: _c, digest: _d, ...rest }: GuardResult) => rest;
+/** Studio guard projection: no digests or time, and no revised-Pareto verdict (field and its `Unacceptable` warnings). */
+const stable = ({ inputDigest: _i, checkedAt: _c, digest: _d, acceptability: _a, ...rest }: GuardResult) =>
+  ({ ...rest, warnings: rest.warnings.filter((w) => !w.startsWith('Unacceptable')) });
 /**
  * The parity fixtures come from Studio's QUANTUM-COUNT-CH4@2, before the characteristics-first additions (@3): compare
  * proposals without `raised` and options without the "characteristic sets" source line and without `acceptability` (the
  * revised Pareto's verdict, not in Studio). The @3 behaviour has its own tests.
  */
 const v2 = ({ raised: _r, ...rest }: CountProposal) => rest;
-const v2Option = ({ acceptability: _a, ...o }: CountOption) => ({ ...o, sources: o.sources.filter((x) => !x.includes('characteristic set')) });
+/** Studio @2 projection: no characteristic-count source and no revised-Pareto verdict (field and tradeoff sentence). */
+const v2Option = ({ acceptability: _a, ...o }: CountOption) => ({
+  ...o, sources: o.sources.filter((x) => !x.includes('characteristic set')), tradeoff: o.tradeoff.replace(/ Unacceptable: .*$/, ''),
+});
 const v2All = (ps: CountProposal[]) => ps.map(v2);
 const v2Options = (os: CountOption[]) => os.map(v2Option);
 /** Raw LLM answer (camelCase) rebuilt from the proposals Studio validated. */
@@ -201,7 +206,9 @@ describe('clinic_round_flow: count, selection and recheck (with the ADR 0006 gua
     expect(stable(guard)).toEqual(studioGuard(sel.guard_edited));
     const confirmed = confirmSelection(problem, guard, sel.edited_groups, { actor: 'Sang', rationale: sel.selection.rationale });
     if (!confirmed.ok) throw new Error(confirmed.error);
-    expect(confirmed.selection).toMatchObject({ option: 'C', modified: true, groups: sel.selection.groups, k: 2, score: 3, guardStatus: 'PASSED_WITH_WARNINGS', guardWarnings: translateAll(sel.selection.guard_warnings) });
+    expect(confirmed.selection).toMatchObject({ option: 'C', modified: true, groups: sel.selection.groups, k: 2, score: 3, guardStatus: 'PASSED_WITH_WARNINGS' });
+    // Studio's warnings, then the revised Pareto's: the edit cuts SYNC while A and B are acceptable.
+    expect(confirmed.selection.guardWarnings).toEqual([...translateAll(sel.selection.guard_warnings), 'Unacceptable partition (tax 1003); options A, B are acceptable.']);
     expect(recheck(problem, confirmed.selection, prefs, options)).toEqual(sel.recheck_same_round);
 
     // Round 2: the reviewer sets E1 to ASYNC; the selection is rechecked on the new problem.
@@ -428,9 +435,9 @@ describe('characteristics first (QUANTUM-COUNT-CH4@3)', () => {
     for (const o of options) expect(o.acceptability).toEqual(acceptability(inside, o.groups, DEFAULT_PREFERENCES, o.score));
   });
 
-  it('an option the cost ranking puts first can be unacceptable; the default prefers the first acceptable option that passes the guard', () => {
+  it('an option the cost ranking puts first can be unacceptable; acceptable options come first and the default is the first that also passes the guard', () => {
     // A and B have different sets, no dependency, and one splittable store: keeping them together (mix, J=2) is cheaper than
-    // splitting the store (J=6), so A is the avoidable mix {A, B}. Its count k=1 passes the count guard.
+    // splitting the store (J=6), so the cost ranking leads with the avoidable mix {A, B}. Its count k=1 passes the count guard.
     const mixed: QuantumProblem = {
       components: parts(['A', 'B']), edges: [], keepApart: [],
       stores: [{ id: 'S1', name: 'Shared', members: ['A', 'B'], policy: 'SPLITTABLE', weight: 1, basis: '' }],
@@ -438,16 +445,21 @@ describe('characteristics first (QUANTUM-COUNT-CH4@3)', () => {
     };
     const { record } = validateCountProposals(mixed, { proposals: [proposal(1), proposal(2)] });
     const options = threeOptions(mixed, record, DEFAULT_PREFERENCES);
-    expect(options.map((o) => [o.option, o.groups, o.guardOk, o.acceptability!.acceptable])).toEqual([
-      ['A', [['A', 'B']], true, false],
-      ['B', [['A'], ['B']], true, true],
+    // No acceptable partition has k=1, so the mix stays on the list, after the acceptable option.
+    expect(options.map((o) => [o.option, o.groups, o.guardOk, o.acceptability!.acceptable, o.score])).toEqual([
+      ['A', [['A'], ['B']], true, true, 6],
+      ['B', [['A', 'B']], true, false, 2],
     ]);
-    expect(options[0]!.acceptability!.violations.map((v) => v.kind)).toEqual(['AVOIDABLE_MIX']);
-    expect(preferredOption(options)?.option).toBe('B');
-    // Fallback (the behaviour before): option A when no option is both acceptable and guard-passing, or none carries a verdict.
-    expect(preferredOption([options[0]!])?.option).toBe('A');
+    expect(options[1]!.acceptability!.violations.map((v) => v.kind)).toEqual(['AVOIDABLE_MIX']);
+    expect(preferredOption(options)?.option).toBe('A');
+    // The default skips an acceptable option whose count does not pass the guard, and an unacceptable one.
+    const [split, mix] = options as [CountOption, CountOption];
+    expect(preferredOption([{ ...split, guardOk: false }, mix, { ...split, option: 'C' }])?.option).toBe('C');
+    expect(preferredOption([mix, split])?.option).toBe('A');
+    // Fallback (the behaviour before): the first option when none is both acceptable and guard-passing, or none carries a verdict.
+    expect(preferredOption([mix])?.option).toBe('B');
     expect(preferredOption(options.map(({ acceptability: _a, ...o }) => o))?.option).toBe('A');
-    expect(preferredOption(options.map((o) => ({ ...o, guardOk: false })))?.option).toBe('A');
+    expect(preferredOption([mix, { ...split, guardOk: false }])?.option).toBe('B');
     expect(preferredOption([])).toBeUndefined();
   });
 
@@ -483,5 +495,45 @@ describe('characteristics first (QUANTUM-COUNT-CH4@3)', () => {
   it('reads a yes/no syncBlocksSplit and a string count from the provider', () => {
     const normalized = normalizeCountAnswer({ characteristicAnalysis: { characteristicSetsNeeded: '4', syncBlocksSplit: 'yes', explanation: ' x ', evidenceIds: 'e1' }, proposals: [] }, { evidenceIds: ['E1'] });
     expect(normalized.characteristicAnalysis).toEqual({ characteristicSetsNeeded: 4, syncBlocksSplit: true, explanation: 'x', evidenceIds: ['E1'] });
+  });
+});
+
+describe('revised Pareto on options A/B/C and the guard', () => {
+  // A (Security) shares a SPLITTABLE store with B (Performance); A → B and B → C (Performance) are ASYNC.
+  const problem: QuantumProblem = {
+    components: [{ id: 'A', name: 'Auth' }, { id: 'B', name: 'Booking' }, { id: 'C', name: 'Calendar' }],
+    edges: [
+      { id: 'E1', source: 'A', target: 'B', mode: 'ASYNC', weight: 1, localTransaction: false, basis: '' },
+      { id: 'E2', source: 'B', target: 'C', mode: 'ASYNC', weight: 1, localTransaction: false, basis: '' },
+    ],
+    stores: [{ id: 'D1', name: 'Bookings', members: ['A', 'B'], policy: 'SPLITTABLE', weight: 1, basis: '' }],
+    keepApart: [],
+    labels: { A: ['Security · CH1'], B: ['Performance efficiency · CH2'], C: ['Performance efficiency · CH2'] },
+  };
+  const { record } = validateCountProposals(problem, { proposals: [
+    { quantumCount: 2, rationale: 'r', criteria: [{ ruleId: 'S69-DIFFERING', assessment: 'two sets', evidenceIds: ['A', 'B'] }] },
+    { quantumCount: 1, rationale: 'r', criteria: [{ ruleId: 'S19-KEEP-SIMPLE', assessment: 'small', evidenceIds: ['A'] }] },
+  ] });
+  const options = threeOptions(problem, record, DEFAULT_PREFERENCES, {}, 'SYNC_FIRST', null);
+
+  it('replaces an unacceptable option by the best acceptable one with the same k, and puts acceptable options first', () => {
+    const two = options.find((o) => o.k === 2)!;
+    expect(two.groups).toEqual([['A'], ['B', 'C']]);
+    expect(two.acceptability!.acceptable).toBe(true);
+    expect(two.sources.at(-1)).toMatch(/^Code: best acceptable partition with k=2 \(replaces .*AVOIDABLE_MIX \{Security\} \+ \{Performance efficiency\}\)$/);
+    const one = options.find((o) => o.k === 1)!;
+    expect(one.acceptability!.acceptable).toBe(false);
+    expect(one.tradeoff).toMatch(/ Unacceptable: AVOIDABLE_MIX .*; no acceptable partition has k=1\.$/);
+    expect(options.at(-1)).toBe(one);
+  });
+
+  it('the guard warns on an avoidable mix and names the acceptable options', () => {
+    const guard = verifyPartition(problem, [['A', 'B'], ['C']], DEFAULT_PREFERENCES, options, null);
+    expect(guard.acceptability!.acceptable).toBe(false);
+    expect(guard.warnings.filter((w) => w.startsWith('Unacceptable'))).toEqual([
+      'Unacceptable: Q1 joins SYNC clusters with different characteristic sets {Security} + {Performance efficiency}; keeping them apart cuts no SYNC (S69-DIFFERING).',
+      `Unacceptable partition (tax 1000); options ${options.filter((o) => o.acceptability!.acceptable).map((o) => o.option).join(', ')} are acceptable.`,
+    ]);
+    expect(verifyPartition(problem, [['A'], ['B', 'C']], DEFAULT_PREFERENCES, options, null).warnings.some((w) => w.startsWith('Unacceptable'))).toBe(false);
   });
 });
