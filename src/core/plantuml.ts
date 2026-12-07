@@ -20,6 +20,54 @@ export interface PlantUmlResult {
   error?: string;
 }
 
+/**
+ * One look for every generated diagram: light boxes with a dark outline and a white legend. The font
+ * stays PlantUML's default, whose widths match the SVG text. Colours that carry meaning (the basis of a
+ * relationship, an unknown mode) are set per arrow and override this.
+ */
+export const PLANTUML_SKIN: readonly string[] = [
+  'skinparam ArrowColor #333333',
+  'skinparam ArrowFontColor #333333',
+  'skinparam componentBackgroundColor #F7FAFD',
+  'skinparam componentBorderColor #2F4F6F',
+  'skinparam nodeBackgroundColor #F7FAFD',
+  'skinparam nodeBorderColor #2F4F6F',
+  'skinparam artifactBackgroundColor #FFFFFF',
+  'skinparam artifactBorderColor #2F4F6F',
+  'skinparam databaseBackgroundColor #EEF1F4',
+  'skinparam databaseBorderColor #2F4F6F',
+  'skinparam packageBorderColor #8A97A6',
+  'skinparam frameBorderColor #8A97A6',
+  'skinparam legendBackgroundColor #FFFFFF',
+  'skinparam legendBorderColor #C9CDD3',
+  'skinparam legendFontSize 11',
+];
+
+/**
+ * A label PlantUML can print on several lines, joined with PlantUML's `\n`. A joined name (`A + B + C`,
+ * the name of a quantum) puts each part on its own line; any part or plain text longer than `width`
+ * characters is wrapped on words, and a single longer word keeps its own line. Without this one
+ * joined name makes a box as wide as the whole diagram.
+ */
+export function wrapLabel(text: string, width = 30): string {
+  const words = (part: string): string[] => {
+    const lines: string[] = [];
+    let line = '';
+    for (const word of part.split(' ').filter(Boolean)) {
+      if (line !== '' && line.length + 1 + word.length > width) {
+        lines.push(line);
+        line = word;
+      } else {
+        line = line === '' ? word : `${line} ${word}`;
+      }
+    }
+    if (line !== '') lines.push(line);
+    return lines;
+  };
+  const parts = text.replace(/\s+/g, ' ').trim().split(' + ');
+  return parts.flatMap((part, i) => words(i < parts.length - 1 ? `${part} +` : part)).join('\\n');
+}
+
 /** Runs plantuml.jar on one diagram. Never throws: every failure is one `error` sentence. */
 export function runPlantUml(puml: string, options: RenderOptions = {}): Promise<PlantUmlResult> {
   const jar = options.jarPath ?? DEFAULT_JAR;

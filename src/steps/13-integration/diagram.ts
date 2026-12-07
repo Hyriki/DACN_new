@@ -1,3 +1,4 @@
+import { PLANTUML_SKIN, wrapLabel } from '../../core/plantuml.js';
 import type { Connector, IntegrationOutput } from './contract.js';
 
 // The system architecture drawing of stage 4.7 (PlantUML, pure): one package per quantum with «style» or
@@ -16,10 +17,10 @@ const quote = (text: string) => text.replaceAll('"', "'");
 export function systemPuml(output: IntegrationOutput, names: ReadonlyMap<string, string>, title: string, layout: 'smetana' | 'dot' = 'smetana'): string {
   const lines = ['@startuml'];
   if (layout === 'smetana') lines.push('!pragma layout smetana');
-  lines.push('skinparam componentStyle uml2', 'skinparam shadowing false', 'skinparam packageStyle rectangle', `title ${quote(title)} — system architecture (stage 4.7${output.provisional ? ', provisional' : ''})`);
+  lines.push('skinparam componentStyle uml2', 'skinparam shadowing false', ...PLANTUML_SKIN, 'skinparam packageStyle rectangle', `title ${quote(title)} — system architecture (stage 4.7${output.provisional ? ', provisional' : ''})`);
   for (const q of output.quanta) {
     const style = q.style === 'unknown' ? 'style unknown' : q.style;
-    lines.push(`package "${q.id} ${quote(q.name)}" <<${style}>> as ${q.id} {`);
+    lines.push(`package "${wrapLabel(`${q.id} ${quote(q.name)}`, 40)}" <<${style}>> as ${q.id} {`);
     for (const c of q.componentIds) lines.push(`  [${quote(names.get(c) ?? c)}] as ${c}`);
     lines.push('}');
   }

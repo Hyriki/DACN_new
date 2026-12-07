@@ -1,5 +1,6 @@
 import type { Finding } from '../../contracts/finding.js';
 import type { Basis, ComponentModel, RelationshipMode } from '../../contracts/model.js';
+import { PLANTUML_SKIN } from '../../core/plantuml.js';
 import { checkModel, type Displayed } from './rules.js';
 
 export type Layout = 'smetana' | 'dot';
@@ -156,7 +157,7 @@ export function generate(rawModel: unknown, options: GenerateOptions): Generated
 
   const lines = ['@startuml'];
   if (layout === 'smetana') lines.push('!pragma layout smetana');
-  lines.push('skinparam componentStyle uml2', 'skinparam shadowing false');
+  lines.push('skinparam componentStyle uml2', 'skinparam shadowing false', ...PLANTUML_SKIN);
   if (layout === 'dot') lines.push('skinparam linetype ortho', 'skinparam nodesep 70', 'skinparam ranksep 80');
   if (internal.length > 0) {
     lines.push(`package "${escapeText(options.title.split(/\s+/).filter(Boolean).join(' '))}" {`, ...internal, '}');

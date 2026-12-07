@@ -273,6 +273,14 @@ describe('the diagram', () => {
     expect(puml.indexOf('node "Mandator"')).toBeGreaterThan(puml.indexOf('\n}\n'));
   });
 
+  it('wraps a long joined name instead of drawing one box as wide as the diagram', () => {
+    const { model } = derive(mamaInput(), mamaFacts());
+    const long = 'Campaign Instance Management + Data Deletion and Campaign Closure + Mandator Data Isolation';
+    const puml = generateDeployment({ ...model, artifacts: model.artifacts.map((a) => (a.id === 'A2' ? { ...a, name: long } : a)) });
+    const line = puml.split('\n').find((l) => l.includes(' as A2 '))!;
+    expect(line).toContain('"Campaign Instance Management +\\nData Deletion and Campaign\\nClosure +\\nMandator Data Isolation"');
+  });
+
   it('checkRendered finds every element by its qualified name and counts the links', () => {
     const { model } = derive(clinicInput(), clinicFacts(), [edit({ id: 'E1', artifactId: 'A3', newNode: { name: 'n', kind: 'unknown' } })]);
     const tag = (cls: string, name: string) => `<g class="${cls}" data-qualified-name="${name}" id="x">`;
