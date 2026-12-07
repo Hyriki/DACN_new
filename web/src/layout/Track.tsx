@@ -46,9 +46,10 @@ const STATION_MIN = 92;
 
 function StationButton({ station: s, onPick }: { station: Station; onPick: (view: ViewId) => void }) {
   const nameTone = s.selected ? 'text-accent' : s.status === 'locked' ? 'text-muted' : 'text-ink';
-  // A note keeps "·" with the words after it and stops at two lines. Name and note always get the room of
-  // a one-line name and a two-line note (or the other way round), so every track is one height.
+  // A note keeps "·" with the words after it. Name and note share the room of three lines, so every track
+  // is one height: a note gets two lines, or one under a name of several words that wraps ("Component model").
   const sub = s.sub.replace(/ · /g, ' ·\u00a0');
+  const longName = s.name.includes(' ') && s.name.length > 12;
   return (
     <button type="button" onClick={() => onPick(s.view)} aria-current={s.selected ? 'step' : undefined}
       className="group relative flex w-full flex-col items-center gap-0.5 border-0 bg-transparent px-[3px] text-center">
@@ -56,7 +57,7 @@ function StationButton({ station: s, onPick }: { station: Station; onPick: (view
       {s.next && <span className="absolute left-[calc(50%+18px)] top-1.5 rounded-[2px] border border-wait bg-sheet px-1 font-mono text-[10.5px] font-semibold leading-[14px] tracking-[0.06em] text-wait">NEXT</span>}
       <span className={cx('mt-[5px] flex min-h-[50px] flex-col items-center gap-0.5', nameTone)}>
         <span className="text-balance text-meta font-semibold leading-tight">{s.name}</span>
-        <span title={s.sub || undefined} className={cx('line-clamp-2 text-balance font-mono text-[11.5px] leading-snug', SUB[s.subTone])}>{sub}</span>
+        <span title={s.sub || undefined} className={cx(longName ? 'line-clamp-1' : 'line-clamp-2', 'text-balance font-mono text-[11.5px] leading-snug', SUB[s.subTone])}>{sub}</span>
       </span>
       <span className="sr-only">, {STATUS_TEXT[s.status]}{s.next ? ', next for you' : ''}</span>
     </button>
