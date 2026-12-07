@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { api } from '../../api/client';
-import type { Finding, InteractionsOutput, MappingOutput, RestructureOutput } from '../../api/types';
+import type { InteractionsOutput, MappingOutput, RestructureOutput } from '../../api/types';
 import { Scroll } from '../../layout/Page';
 import { fmtMs, fmtNum, plural } from '../../pipeline/format';
 import { STOP_LABEL, totals } from '../../pipeline/status';
@@ -41,7 +41,6 @@ export function ResultScreen() {
   }
 
   const names = new Map(model.components.map((c) => [c.id, c.name]));
-  const findings: Finding[] = detail.findings.flatMap((g) => g.findings.map((f) => ({ ...f, message: `${g.step}: ${f.message}` })));
   const svg = api.svgUrl(caseName, run, `${rev}-${detail.summary?.rows.length ?? 0}`);
   const cost = totals(detail);
   const c = mapping?.coverage;
@@ -69,7 +68,7 @@ export function ResultScreen() {
           <OpenQuestions names={names} focus={focus} onFocus={setFocus} />
         </aside>
       </Scroll>
-      <RecordsDrawer model={model} mapping={mapping} interactions={interactions} findings={findings} counts={counts}
+      <RecordsDrawer model={model} mapping={mapping} interactions={interactions} counts={counts}
         tab={tab} onTab={setTab} focus={focus} onFocus={setFocus} />
     </>
   );
