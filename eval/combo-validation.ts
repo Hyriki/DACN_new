@@ -87,9 +87,10 @@ export function evaluate(k: Knowledge, systems: ObservedSystem[], sources?: Set<
       const lower = rankCombinations(k, scorer, L2_STYLES, scope, { styles: sys.level1, scope }, false);
       level2Rank = rankOf(lower, sys.level2);
     }
+    const rank = rankOf(ranked, sys.level1);
     return {
-      system: sys.system, observed: key(sys.level1), rank: rankOf(ranked, sys.level1), top3: top3.map((c) => key(c.styles)),
-      styleRecall: recall(top3), singleRecall: recall(singles), chance: rankOf(ranked, sys.level1) === null ? 0 : Math.min(1, 3 / ranked.length), level2Rank, hasLevel2: sys.level2.length > 0,
+      system: sys.system, observed: key(sys.level1), rank, top3: top3.map((c) => key(c.styles)),
+      styleRecall: recall(top3), singleRecall: recall(singles), chance: rank === null ? 0 : Math.min(1, 3 / ranked.length), level2Rank, hasLevel2: sys.level2.length > 0,
     };
   });
 }
