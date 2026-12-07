@@ -42,7 +42,7 @@ interface RunScreenProps {
 }
 
 export function RunScreen({ view: asked, rev }: RunScreenProps) {
-  const { detail, input, go } = useRun();
+  const { detail, input, go, run } = useRun();
   const view = resolveView(asked, detail);
   const total = input ? countRequirements(input) : null;
   // Stage 4.5 is not in the run detail; the track and the 4.5 and 4.6 screens share one GET .../quantum.
@@ -52,7 +52,7 @@ export function RunScreen({ view: asked, rev }: RunScreenProps) {
   const deployment = useDeploymentStatus(quantum.status);
   const style = useStyleStatus(quantum.status);
   // Step 4's coverage, for the line under its station (the summary row counts links only).
-  const mapping = useFile<MappingOutput>(detail.summary?.rows.some((r) => r.step === '4-mapping' && r.ok) ? '4-mapping/output.json' : null);
+  const mapping = useFile<MappingOutput>(detail.run === run && detail.summary?.rows.some((r) => r.step === '4-mapping' && r.ok) ? '4-mapping/output.json' : null);
   const coverage = useMemo(() => (mapping ? coverageOf(mapping.coverage, mapping.mappings) : null), [mapping]);
   const track = useMemo(() => buildTrack(detail, view, total, { quantum: quantum.status, style: style.status, integration: integration.status, deployment: deployment.status, coverage }),
     [detail, view, total, quantum.status, style.status, integration.status, deployment.status, coverage]);
