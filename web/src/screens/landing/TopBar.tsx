@@ -37,7 +37,7 @@ export function TopBar({ links, signedIn }: { links: LandingLinks; signedIn: boo
       solid ? 'border-b-[1.5px] border-ink bg-sheet text-ink' : 'border-b-[1.5px] border-transparent bg-transparent text-white')}>
       <div className={`${EDGE} flex h-16 items-center gap-8`}>
         <a href={signedIn ? links.studio : '#/'} className="flex min-w-0 items-center gap-2.5 no-underline">
-          <span className={cx('grid place-items-center rounded-[2px] text-ink', !solid && 'bg-white p-0.5')}><Logo /></span>
+          <span className="grid place-items-center rounded-[2px] bg-white p-0.5 text-ink"><Logo /></span>
           <span className="hidden truncate text-[16px] font-semibold tracking-[-0.01em] sm:inline">Component Model Studio</span>
         </a>
         <nav aria-label="Page" className="hidden items-center gap-6 md:flex">
@@ -50,7 +50,7 @@ export function TopBar({ links, signedIn }: { links: LandingLinks; signedIn: boo
             <a href={links.studio} className={cx(BUTTON, 'border-accent bg-accent text-white hover:brightness-110')}>Open the studio <span aria-hidden>→</span></a>
           ) : (
             <>
-              <a href={links.signIn} className={cx(BUTTON, solid ? 'border-ink text-ink hover:bg-wash' : 'border-white/60 text-white hover:border-white hover:bg-white/10')}>Sign in</a>
+              <a href={links.signIn} className={cx(BUTTON, solid ? 'border-ink text-ink hover:bg-hover' : 'border-white/60 text-white hover:border-white hover:bg-white/10')}>Sign in</a>
               <a href={links.signUp} className={cx(BUTTON, 'hidden border-accent bg-accent text-white hover:brightness-110 sm:inline-flex')}>Get started</a>
             </>
           )}

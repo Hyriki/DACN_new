@@ -29,7 +29,7 @@ export function Numbers() {
           {FIGURES.map((f, i) => (
             <Reveal key={f.label} delay={i * 140} className="flex flex-col border-t border-white/25 pt-6">
               <dt className="order-2 mt-4 text-lead font-semibold">{f.label}</dt>
-              <dd className="order-1 m-0 text-mega font-semibold tracking-[-0.06em]"><Count figure={f} start={shown} /></dd>
+              <dd className="order-1 m-0 text-mega font-semibold tabular-nums tracking-[-0.035em]"><Count figure={f} start={shown} /></dd>
               <dd className="order-3 m-0 mt-1 font-mono text-meta text-white/55">{f.before}</dd>
             </Reveal>
           ))}

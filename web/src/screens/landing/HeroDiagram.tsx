@@ -37,7 +37,7 @@ const LAYOUTS = {
 } as const;
 
 const halo = '#cdd8f8';
-const DOT = { explicit: { fill: '#ffffff', stroke: '#ffffff' }, inferred: { fill: 'none', stroke: '#c9d3e6' }, unknown: { fill: '#f97316', stroke: '#f97316' } };
+const DOT = { explicit: { fill: '#ffffff', stroke: '#ffffff' }, inferred: { fill: 'none', stroke: '#c9d3e6' }, unknown: { fill: 'var(--color-wait)', stroke: 'var(--color-wait)' } };
 
 function Component({ box, delay }: { box: Box; delay: number }) {
   const { x, y } = box;
@@ -57,7 +57,7 @@ function Component({ box, delay }: { box: Box; delay: number }) {
         const ly = y + (box.external ? 76 : 66) + j * 22;
         return (
           <g key={j}>
-            <circle cx={x + 26} cy={ly} r={5} fill={DOT[basis].fill} stroke={DOT[basis].stroke} strokeWidth={1.8} />
+            <circle cx={x + 26} cy={ly} r={5} style={{ fill: DOT[basis].fill, stroke: DOT[basis].stroke }} strokeWidth={1.8} />
             <rect x={x + 40} y={ly - 3} width={170 - j * 34} height={6} rx={1} fill="rgba(255,255,255,0.28)" />
           </g>
         );
