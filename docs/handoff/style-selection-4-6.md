@@ -60,6 +60,7 @@ files (CSVs and the Kurniawan 2026 PDF); Abd-Allah's thesis PDF is on the author
 | `pnpm tsx eval/combo-l2-scope.ts knowledge/style-selection` | Compare the original seven labels using baseline, reviewed parent only, child drivers only and both |
 | `pnpm tsx eval/combo-l2-scope.ts knowledge/style-selection --structure` | Compare two L2 structure experiments with the reviewed 2/7 control, and trace Snuba and Monzo scores |
 | `pnpm tsx eval/combo-l2-scope.ts knowledge/style-selection --member-evidence` | Require local evidence for each member of a composite, compare with singletons only, and report exact and containment hit@3 |
+| `pnpm tsx eval/combo-l2-scope.ts knowledge/style-selection --multistyle` | Run those three policies on the historical seven, three frozen composite labels, and pooled ten |
 | `pnpm tsx eval/style-m-sweep.ts` | Sensitivity to m_book, α, non-book m on the worked example |
 | `pnpm eval:style` | Parity of the TS port with the Python engine (60 profiles) |
 | `pnpm vitest run src/steps/12-style eval` | Tests of this stage (161 pass; 7 PlantUML render tests in `8-render` fail in environments without the jar, unrelated) |
@@ -124,6 +125,17 @@ files (CSVs and the Kurniawan 2026 PDF); Abd-Allah's thesis PDF is on the author
   independently labelled composite cases before interpreting exact-hit gains as validation of peer composition.
   [Rules and results](../style-selection-formulas.md#evidence-for-each-additional-l2-style) ·
   [Mechanisms and sources](../../knowledge/style-selection/05_validation/l2_member_evidence.csv)
+- **New composite targets.** Commit `349955e` freezes labels and settings before ranking. Astronomy Shop
+  and kube-scheduler have microkernel + pipeline inside one process. The OpenStack Identity user path has
+  layered + microkernel. At zero bonus, baseline, member filter and singletons only all give 0/3 exact
+  and 0/3 full-set containment on the new cases. The filter admits all three pairs and ranks them
+  4th, 4th and 5th. At +0.10, baseline gives 1/3 for both metrics, the filter gives 2/3 for both, and
+  singletons only gives 0/3 for both. The same filtered run on all ten gives 5/10 exact and 6/10
+  containment. At +0.20 the unfiltered baseline also retrieves both pipeline pairs on the new set.
+  Preserve the zero-bonus primary comparison. The existing seven-case command and exact labels remain
+  available. The next research check is independent adjudication, especially dependency direction on
+  the OpenStack path, plus examples beyond the two pair types. [Evaluation and rank tables](../style-selection-formulas.md#frozen-evaluation-on-three-new-composite-l2-labels)
+  · [Frozen protocol and scope](../../knowledge/style-selection/05_validation/multistyle_l2_protocol.md)
 - **m sweep**: see §1 row 3 and formulas §13.3.
 - **Limits**: one coder per data set, all AI sessions of this project, coded from fetched web fragments; 16 systems
   picked for public documentation, not sampled. These are in-project checks, not outside reviews.

@@ -868,6 +868,62 @@ held-out cases that actually contain such labels.
 Run `pnpm tsx eval/combo-l2-scope.ts knowledge/style-selection --member-evidence` for every top three,
 candidate count, exact rank and both binary outcomes in all nine comparisons.
 
+### Frozen evaluation on three new composite L2 labels
+
+Commit `349955e` recorded the three new systems, observed sets, scope, quality drivers, per-member evidence,
+primary comparison and sensitivity settings before the first ranking. All three were retained. The original
+seven labels were kept for a paired comparison. Across all ten queries the union holdout retained 15 of 35
+practice cases, the same 15 as the historical holdout. The input ledger supplies mechanisms to the member
+filter. The observed set is used only to measure retrieval. Both were coded by the same reviewer.
+[Frozen protocol](../knowledge/style-selection/05_validation/multistyle_l2_protocol.md) ·
+[Labels and drivers](../knowledge/style-selection/05_validation/multistyle_l2_cases.csv) ·
+[Member evidence](../knowledge/style-selection/05_validation/multistyle_l2_member_evidence.csv)
+
+| Parent and child unit | Frozen exact L2 set | Evidence at that unit |
+|---|---|---|
+| Astronomy Shop microservices → OpenTelemetry Collector, demo 2.0.2 | microkernel + pipeline | The trace configuration orders transform and batch in one Collector. Named component factories implement the host's processor contract. This is a reference deployment. [Demo architecture](https://opentelemetry.io/docs/demo/architecture/) · [Trace configuration](https://github.com/open-telemetry/opentelemetry-demo/blob/2.0.2/src/otel-collector/otelcol-config.yml) · [Batch factory](https://github.com/open-telemetry/opentelemetry-collector/blob/v0.120.0/processor/batchprocessor/factory.go) |
+| Event-driven Pod scheduling loop → Kubernetes v1.33 scheduler | microkernel + pipeline | One scheduling cycle filters nodes, then scores the feasible set. The in-process framework separately registers and invokes profile-enabled plugins. The label excludes remote extenders. [Scheduling framework](https://v1-33.docs.kubernetes.io/docs/concepts/scheduling-eviction/scheduling-framework/) · [Filter-to-score path](https://github.com/kubernetes/kubernetes/blob/v1.33.0/pkg/scheduler/schedule_one.go) · [Registry](https://github.com/kubernetes/kubernetes/blob/v1.33.0/pkg/scheduler/framework/plugins/registry.go) |
+| Service-based OpenStack → Keystone 27.0.0 Identity API worker | layered + microkernel | On the user lookup path, HTTP resources delegate to a manager which calls the backend. The backend has a separate configuration-driven extension contract. This codes technical layers on the scoped path. [OpenStack logical architecture](https://docs.openstack.org/install-guide/get-started-logical-architecture.html) · [Keystone architecture](https://docs.openstack.org/keystone/2025.1/getting-started/architecture.html) · [Identity manager](https://github.com/openstack/keystone/blob/27.0.0/keystone/identity/core.py) |
+
+Each cell below gives **exact hits / full-set containment hits**. The column heading supplies the
+denominator for each count. Containment requires all observed styles in **one** top-three candidate.
+Counts in the pooled column add case outcomes from both cohorts. A singleton-only policy necessarily
+misses both metrics for every multi-style target, even if its top three include both members separately.
+
+| Chain bonus | L2 candidate policy | New (3) | Historical (7) | Pooled (10) |
+|---|---|---:|---:|---:|
+| **0 (primary)** | All admissible | 0 / 0 | 2 / 2 | 2 / 2 |
+| **0 (primary)** | Per-member evidence | 0 / 0 | 3 / 3 | 3 / 3 |
+| **0 (primary)** | Singletons only | 0 / 0 | 3 / 3 | 3 / 3 |
+| 0.10 | All admissible | 1 / 1 | 2 / 2 | 3 / 3 |
+| 0.10 | Per-member evidence | 2 / 2 | 3 / 4 | 5 / 6 |
+| 0.10 | Singletons only | 0 / 0 | 4 / 4 | 4 / 4 |
+| 0.20 | All admissible | 2 / 2 | 2 / 3 | 4 / 5 |
+| 0.20 | Per-member evidence | 2 / 2 | 4 / 4 | 6 / 6 |
+| 0.20 | Singletons only | 0 / 0 | 4 / 4 | 4 / 4 |
+
+| New case | Unfiltered rank, primary | Filtered rank, primary | Filtered rank, +0.10 | Filtered rank, +0.20 |
+|---|---:|---:|---:|---:|
+| Astronomy Shop | 10 | 4 | 3 | 1 |
+| Kubernetes scheduling loop | 9 | 4 | 2 | 1 |
+| OpenStack Identity | 5 | 5 | 5 | 5 |
+
+Each new case starts with 21 admissible candidates. The member filter retains the documented pair and
+seven singletons. Without a chain bonus, the two pipeline pairs both miss third by 0.02000, the current
+cost of a second member. At +0.10, Kubernetes already hits without the gate; Astronomy Shop supplies the
+one extra composite hit from filtering at that setting. At +0.20 both pairs also hit unfiltered. OpenStack
+has no chain bonus. Its flexibility driver gives both singleton members 0.50000; the pair scores 0.48000
+after the size cost. Its two members appear separately in the top three, so both full-set metrics miss.
+
+The gate alone improves the pooled result only through a historical singleton hit. Its advantage on new
+composites occurs at the intermediate sensitivity setting. Two cases share the same label and workflow,
+and the third uses a different pair. Source selection favored well-documented architectures. Mechanism
+coding and labels draw on overlapping evidence and have no independent human adjudication. These results
+support a reproducible case comparison, not a population accuracy estimate or a new production default.
+
+Run `pnpm tsx eval/combo-l2-scope.ts knowledge/style-selection --multistyle` to reproduce the three
+cohorts, all nine policy/bonus comparisons and the per-case top three, ranks and scores.
+
 ---
 
 ## 13. Why the source strength of the book is m = 2
