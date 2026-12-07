@@ -55,7 +55,7 @@ export function ResultScreen() {
             right={<Exports rev={rev} svg={svg} puml={api.pumlUrl(caseName, run)} model={`/api/cases/${caseName}/runs/${run}/files/model.json`}
               onQuantum={() => go('stage-4.4')} />} />
           {detail.hasSvg
-            ? <Canvas src={svg} components={model.components} counts={counts} focus={focus} onFocus={setFocus} />
+            ? <Canvas src={svg} components={model.components} relationships={model.relationships} counts={counts} focus={focus} onFocus={setFocus} />
             : <Empty>Step 8 could not draw a diagram.</Empty>}
           <Cells items={[
             { label: 'REVISION', value: `${rev} · stopped: ${STOP_LABEL[model.stopped] ?? model.stopped}` },

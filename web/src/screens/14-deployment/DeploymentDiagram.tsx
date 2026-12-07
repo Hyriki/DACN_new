@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { cleanSvg, cx, Sheet, Spinner, usePanZoom } from '../../ui';
+import { cleanSvg, Sheet, Spinner, ZoomFrame } from '../../ui';
 
 // The deployment diagram (14-deployment/rev-<n>/deployment.svg), mounted as real SVG so a click on a node or an
 // artifact selects it for the drill-down. PlantUML names each element by its dotted alias path (ENV1.N1.A1), so
-// the last segment is the record id. Drag to pan, Ctrl/⌘ + wheel to zoom, double click to fit.
+// the last segment is the record id. It opens at a readable zoom (ui/ZoomFrame); Fit shows all of it.
 
 const SELECTED_CSS = '[data-selected] > rect, [data-selected] > path, [data-selected] > polygon { stroke: #1f4fe0; stroke-width: 3; }';
 
@@ -16,16 +16,15 @@ interface Props {
 }
 
 export function DeploymentDiagram({ src, ids, selected, onSelect }: Props) {
-  const area = useRef<HTMLDivElement>(null);
   const host = useRef<HTMLDivElement>(null);
   const [state, setState] = useState<'loading' | 'ready' | 'failed'>('loading');
+  const [size, setSize] = useState<{ w: number; h: number } | null>(null);
 
   const click = (x: number, y: number) => {
     const hit = document.elementsFromPoint(x, y).map((n) => n.closest('[data-qualified-name]')).find((g) => g && ids.has(idOf(g)));
     const id = hit ? idOf(hit) : null;
     onSelect(id === selected ? null : id);
   };
-  const view = usePanZoom(area, click);
 
   useEffect(() => {
     let live = true;
@@ -47,6 +46,7 @@ export function DeploymentDiagram({ src, ids, selected, onSelect }: Props) {
         style.textContent = SELECTED_CSS;
         svg.prepend(style);
         host.current.replaceChildren(svg);
+        setSize(sizeOf(svg));
         setState('ready');
       })
       .catch(() => live && setState('failed'));
@@ -63,22 +63,21 @@ export function DeploymentDiagram({ src, ids, selected, onSelect }: Props) {
 
   return (
     <Sheet strip={['Deployment diagram', selected ? `selected ${selected}` : 'click a node or artifact']}>
-      <div ref={area} {...view.handlers} className="relative grid h-[460px] cursor-grab touch-none place-items-center overflow-hidden bg-sheet active:cursor-grabbing">
-        {state === 'failed' ? <img src={src} alt="Deployment diagram" className="max-h-full max-w-full" /> : (
-          <div className="absolute inset-0 p-3" style={{ transform: view.transform }}><div ref={host} className="size-full" /></div>
-        )}
-        {state === 'loading' && <span className="absolute inline-flex items-center gap-2 text-ink-2"><Spinner />Loading diagram…</span>}
-        <div onPointerDown={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}
-          className="absolute bottom-2 left-2 flex cursor-default items-center border border-ink bg-sheet font-mono text-meta">
-          <button type="button" aria-label="Zoom out" onClick={view.zoomOut} className={cx(BTN, 'size-[30px]')}>−</button>
-          <span className="min-w-[46px] text-center">{Math.round(view.zoom * 100)}%</span>
-          <button type="button" aria-label="Zoom in" onClick={view.zoomIn} className={cx(BTN, 'size-[30px]')}>+</button>
-          <button type="button" onClick={view.reset} className={cx(BTN, 'h-[30px] border-l border-ink px-2.5 font-sans')}>Fit</button>
-        </div>
-      </div>
+      {state === 'failed' ? <img src={src} alt="Deployment diagram" className="max-h-[460px] max-w-full" /> : (
+        <ZoomFrame size={size} resetKey={src} label="Deployment diagram" onClick={click} className="h-[460px] bg-sheet"
+          overlay={state === 'loading' && <span className="absolute inset-0 grid place-items-center text-ink-2"><span className="inline-flex items-center gap-2"><Spinner />Loading diagram…</span></span>}>
+          <div ref={host} className="size-full" />
+        </ZoomFrame>
+      )}
     </Sheet>
   );
 }
 
-const BTN = 'border-0 bg-transparent hover:bg-wash';
+/** The drawing's own size: its viewBox, else what it covers. */
+const sizeOf = (svg: SVGSVGElement) => {
+  const box = svg.viewBox.baseVal;
+  if (box && box.width > 0 && box.height > 0) return { w: box.width, h: box.height };
+  const drawn = svg.getBBox();
+  return { w: Math.max(1, drawn.width), h: Math.max(1, drawn.height) };
+};
 const idOf = (g: Element) => (g.getAttribute('data-qualified-name') ?? '').split('.').at(-1) ?? '';
