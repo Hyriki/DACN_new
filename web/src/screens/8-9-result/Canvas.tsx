@@ -1,15 +1,20 @@
 import { useEffect, useRef, useState } from 'react';
-import type { Component } from '../../api/types';
-import { cx, Spinner, usePanZoom } from '../../ui';
-import { mountDiagram, type Box, type MountedDiagram } from './diagram-svg';
+import type { Component, Relationship } from '../../api/types';
+import { cx, Spinner, ZoomFrame } from '../../ui';
+import { mountDiagram, type MountedDiagram } from './diagram-svg';
+import { EdgePanel } from './EdgePanel';
+import { EdgeLabel, HitArea } from './HitAreas';
 
-// The drawing of the model: the run's SVG with a hit area over each component. A component an
-// open question touches carries the number of such questions; clicking one focuses it.
+// The drawing of the model: the run's SVG with a button over each component and over each
+// dependency's label. A component an open question touches carries the number of such
+// questions; clicking it focuses it. Clicking a dependency (its line or label) shows its record.
 
 interface CanvasProps {
   /** URL of the run's diagram.svg. */
   src: string;
   components: Component[];
+  /** The model's dependencies; without them the lines are not clickable. */
+  relationships?: Relationship[];
   /** Open questions per component id. */
   counts: Map<string, number>;
   /** The focused component, outlined. */
@@ -17,100 +22,81 @@ interface CanvasProps {
   onFocus: (id: string | null) => void;
 }
 
-/** Room kept free around the drawing inside the canvas, in pixels: sides, and the controls below. */
-const PAD = { x: 32, y: 76 };
-/** A small diagram is enlarged to fill the canvas, but not beyond this. */
-const MAX_FIT = 1.7;
+const NO_RELATIONSHIPS: Relationship[] = [];
 
-export function Canvas({ src, components, counts, focus, onFocus }: CanvasProps) {
-  const area = useRef<HTMLDivElement>(null);
+export function Canvas({ src, components, relationships = NO_RELATIONSHIPS, counts, focus, onFocus }: CanvasProps) {
   const host = useRef<HTMLDivElement>(null);
-  const [areaSize, setAreaSize] = useState<{ w: number; h: number } | null>(null);
   const [diagram, setDiagram] = useState<MountedDiagram | null>(null);
   const [failed, setFailed] = useState(false);
+  const [edge, setEdge] = useState<string | null>(null);
+  const names = new Map(components.map((c) => [c.id, c.name]));
 
-  // A press that is not a drag: the component under it, or nothing.
-  const click = (x: number, y: number) => {
-    const hit = document.elementsFromPoint(x, y).find((n): n is HTMLElement => n instanceof HTMLElement && n.dataset.component !== undefined);
-    const id = hit?.dataset.component ?? null;
-    onFocus(id === focus ? null : id);
-  };
-  const view = usePanZoom(area, click);
-
-  useEffect(() => {
-    const el = area.current;
-    if (!el) return;
-    const observer = new ResizeObserver(() => setAreaSize({ w: el.clientWidth, h: el.clientHeight }));
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, []);
+  // The run's records arrive anew on every poll; the SVG is fetched and measured again only when
+  // the drawing or the records it is matched against change.
+  const records = useRef({ components, relationships });
+  records.current = { components, relationships };
+  const recordsKey = `${components.map((c) => c.id).join(',')}|${relationships.map((r) => `${r.id}:${r.from}>${r.to}`).join(',')}`;
 
   useEffect(() => {
     let live = true;
     setFailed(false);
     fetch(src)
       .then((res) => (res.ok ? res.text() : Promise.reject(new Error(String(res.status)))))
-      .then((text) => live && host.current && setDiagram(mountDiagram(host.current, text, components)))
+      .then((text) => live && host.current && setDiagram(mountDiagram(host.current, text, records.current.components, records.current.relationships)))
       .catch(() => live && setFailed(true));
     return () => {
       live = false;
     };
-  }, [src, components]);
+  }, [src, recordsKey]);
 
-  const fit = areaSize && diagram ? Math.min((areaSize.w - PAD.x) / diagram.size.w, (areaSize.h - PAD.y) / diagram.size.h, MAX_FIT) : 0;
-  const drawn = diagram ? { width: diagram.size.w * fit, height: diagram.size.h * fit } : { width: 0, height: 0 };
+  useEffect(() => {
+    const root = host.current;
+    if (!root || !diagram) return;
+    for (const g of root.querySelectorAll('g.link[data-selected]')) g.removeAttribute('data-selected');
+    if (edge) root.querySelector(`g.link[data-rel="${CSS.escape(edge)}"]`)?.setAttribute('data-selected', '');
+  }, [edge, diagram]);
+
+  const pickComponent = (id: string) => onFocus(id === focus ? null : id);
+  const pickEdge = (id: string) => setEdge(id === edge ? null : id);
+  // A press that is not a drag: the component or dependency under it, or nothing.
+  const click = (x: number, y: number) => {
+    for (const n of document.elementsFromPoint(x, y)) {
+      if (n instanceof HTMLElement && n.dataset.component !== undefined) return pickComponent(n.dataset.component);
+      const rel = n.closest('[data-rel]')?.getAttribute('data-rel');
+      if (rel) return pickEdge(rel);
+    }
+    onFocus(null);
+    setEdge(null);
+  };
+  const shown = edge ? relationships.find((r) => r.id === edge) : undefined;
 
   return (
-    <div className="flex min-h-[260px] flex-1 flex-col">
-      <div ref={area} {...view.handlers} className="relative grid min-h-0 flex-1 cursor-grab touch-none place-items-center overflow-hidden active:cursor-grabbing">
-        {failed ? <img src={src} alt="Component diagram" className="max-h-full max-w-full" /> : (
-          <div className="relative flex-none" style={{ ...drawn, transform: view.transform }}>
-            <div ref={host} className="size-full" />
-            {diagram?.boxes.map((b) => <HitArea key={b.id} box={b} open={counts.get(b.id) ?? 0} focused={focus === b.id} />)}
-          </div>
-        )}
-        {!diagram && !failed && <span className="absolute inline-flex items-center gap-2 text-ink-2"><Spinner />Loading diagram…</span>}
-        <ZoomControls zoom={view.zoom} onIn={view.zoomIn} onOut={view.zoomOut} onReset={view.reset} />
-      </div>
+    <div className="flex min-h-[320px] flex-1 flex-col">
+      {failed ? <img src={src} alt="Component diagram" className="max-h-full max-w-full" /> : (
+        <ZoomFrame size={diagram?.size ?? null} resetKey={src} label="Component diagram" onClick={click} className="min-h-0 flex-1"
+          overlay={<>
+            {!diagram && <span className="absolute inset-0 grid place-items-center text-ink-2"><span className="inline-flex items-center gap-2"><Spinner />Loading diagram…</span></span>}
+            {shown && <EdgePanel relationship={shown} number={relationships.indexOf(shown) + 1} names={names} onClose={() => setEdge(null)} />}
+          </>}>
+          <div ref={host} className="size-full" />
+          {diagram?.boxes.map((b) => <HitArea key={b.id} box={b} open={counts.get(b.id) ?? 0} focused={focus === b.id} onPick={pickComponent} />)}
+          {diagram?.edges.map((e) => e.label && <EdgeLabel key={e.id} id={e.id} box={e.label} name={edgeName(relationships, names, e.id)} selected={edge === e.id} onPick={pickEdge} />)}
+        </ZoomFrame>
+      )}
       <Legend />
     </div>
   );
 }
 
-/** A component of the drawing: found by clicks through data-component, and badged with its open questions. */
-function HitArea({ box, open, focused }: { box: Box; open: number; focused: boolean }) {
-  const outline = focused ? 'outline outline-2 outline-offset-2 outline-accent' : 'hover:outline hover:outline-1 hover:outline-offset-2 hover:outline-rule';
-  return (
-    <div data-component={box.id} title={box.name} className={cx('absolute rounded-[3px]', outline)}
-      style={{ left: `${box.x}%`, top: `${box.y}%`, width: `${box.w}%`, height: `${box.h}%` }}>
-      {open > 0 && (
-        <span title={`Open questions touching ${box.name}: ${open}`}
-          className="pointer-events-none absolute right-0 top-0 grid size-[26px] -translate-y-1/2 translate-x-1/2 place-items-center rounded-full border-2 border-white bg-wait font-mono text-meta font-semibold leading-none text-white">
-          {open}
-        </span>
-      )}
-    </div>
-  );
-}
-
-function ZoomControls({ zoom, onIn, onOut, onReset }: { zoom: number; onIn: () => void; onOut: () => void; onReset: () => void }) {
-  const button = 'border-0 bg-transparent hover:bg-wash';
-  return (
-    // Presses on the controls must not start a drag or reset the view.
-    <div onPointerDown={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}
-      className="absolute bottom-2 left-0 flex cursor-default items-center border border-ink bg-sheet font-mono text-meta">
-      <button type="button" aria-label="Zoom out" onClick={onOut} className={cx(button, 'size-[30px]')}>−</button>
-      <span className="min-w-[46px] text-center">{Math.round(zoom * 100)}%</span>
-      <button type="button" aria-label="Zoom in" onClick={onIn} className={cx(button, 'size-[30px]')}>+</button>
-      <button type="button" onClick={onReset} className={cx(button, 'h-[30px] border-l border-ink px-2.5 font-sans')}>Fit</button>
-    </div>
-  );
-}
+const edgeName = (relationships: Relationship[], names: Map<string, string>, id: string) => {
+  const r = relationships.find((x) => x.id === id);
+  return r ? `Dependency ${id}: ${names.get(r.from) ?? r.from} needs ${names.get(r.to) ?? r.to} for ${r.capability}` : `Dependency ${id}`;
+};
 
 const LINES = [
   { text: 'explicit', className: 'bg-ink' },
   { text: 'inferred', className: 'bg-inferred' },
-  { text: 'unknown (?)', className: 'bg-[#d9480f]' },
+  { text: 'unknown (?)', className: 'bg-wait' },
 ];
 const Legend = () => (
   <div className="flex flex-wrap justify-center gap-x-5 gap-y-1 pt-1 text-meta text-ink-2">
@@ -118,6 +104,6 @@ const Legend = () => (
     {LINES.map((l) => (
       <span key={l.text} className="inline-flex items-center gap-1.5"><span aria-hidden className={cx('h-0.5 w-[18px]', l.className)} />{l.text}</span>
     ))}
-    <span className="hidden text-muted xl:inline">drag to pan · Ctrl/⌘ + scroll to zoom · click a component to filter questions</span>
+    <span className="hidden text-muted xl:inline">drag to pan · Ctrl/⌘ + scroll to zoom · click a component to filter questions, a line or its number to see the dependency</span>
   </div>
 );
