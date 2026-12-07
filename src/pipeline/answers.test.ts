@@ -46,6 +46,12 @@ describe('resolveAnswers', () => {
     expect(resolveAnswers(issues, [])).toEqual({ answered: [], assumedAnswers: [], assumed: new Map() });
   });
 
+  it('assumes nothing for an issue stored before ADR 0003, which has neither options nor recommended', () => {
+    const { options: _o, recommended: _r, ...old } = issue('I1');
+    const issues = [old as unknown as ClarificationRecord, issue('I2', { requirementIds: ['R2'] })];
+    expect([...resolveAnswers(issues, []).assumed]).toEqual([['I2', 'I2 second']]);
+  });
+
   it('assumes nothing for the only open question on the requirements of an answer worded differently, when its requirements lie within them', () => {
     const fromBa = [{ question: 'Ai được phép hủy lịch hẹn?', requirementIds: ['R2'], answer: 'Chỉ bệnh nhân.' }];
     const { answered, assumed } = resolveAnswers([issue('I1', { requirementIds: ['R2'] }), issue('I2', { requirementIds: ['R3'] })], fromBa);

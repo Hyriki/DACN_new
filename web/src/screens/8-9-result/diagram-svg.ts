@@ -1,9 +1,9 @@
 import type { Component } from '../../api/types';
-import { cleanSvg as clean } from '../../ui';
+import { svgElement } from '../../ui';
 
 // The run's diagram.svg, put into the page as real SVG so the components in it can be measured.
 // The SVG comes from PlantUML through our own renderer, but it is still cleaned before it is
-// mounted: scripts, foreignObject and event handlers are removed.
+// mounted (ui/svg.ts).
 
 /** Where a component of the model is drawn, in percent of the drawing. */
 export interface Box { id: string; name: string; x: number; y: number; w: number; h: number }
@@ -23,17 +23,8 @@ const MARGIN = 6;
  * Throws when `text` is not an SVG.
  */
 export function mountDiagram(host: HTMLElement, text: string, components: Component[]): MountedDiagram {
-  const parsed = new DOMParser().parseFromString(text, 'image/svg+xml').documentElement;
-  if (parsed.nodeName.toLowerCase() !== 'svg') throw new Error('not an svg');
-  clean(parsed);
-  parsed.querySelector('g.legend')?.remove();
-
-  const svg = document.importNode(parsed, true) as unknown as SVGSVGElement;
-  for (const attribute of ['width', 'height', 'style']) svg.removeAttribute(attribute);
-  svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
-  svg.setAttribute('class', 'block size-full');
-  svg.setAttribute('role', 'img');
-  svg.setAttribute('aria-label', 'Component diagram');
+  const svg = svgElement(text, 'Component diagram');
+  svg.querySelector('g.legend')?.remove();
   host.replaceChildren(svg);
 
   const content = svg.querySelector<SVGGraphicsElement>(':scope > g') ?? svg;

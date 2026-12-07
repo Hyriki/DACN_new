@@ -42,8 +42,11 @@ export function useAnswers(): Answers {
   const recorded = detail.issues.filter((i) => i.question === null);
   const stoppedInBuild = detail.phase === 'build' && (detail.state === 'failed' || detail.state === 'interrupted');
   const editable = detail.state === 'awaiting_answers' || stoppedInBuild;
-  const sent = new Map((detail.answers ?? []).map((a) => [a.question, a.answer]));
-  const valueOf = (issue: Issue) => drafts.answers[issue.id] ?? sent.get(issue.question ?? '') ?? '';
+  // Sent answers by issue id; older answers carry no id and are matched by question text.
+  const sentById = new Map((detail.answers ?? []).flatMap((a) => (a.issueId ? [[a.issueId, a.answer] as const] : [])));
+  const sentByText = new Map((detail.answers ?? []).flatMap((a) => (a.issueId ? [] : [[a.question, a.answer] as const])));
+  const sent = (issue: Issue) => sentById.get(issue.id) ?? sentByText.get(issue.question ?? '');
+  const valueOf = (issue: Issue) => drafts.answers[issue.id] ?? sent(issue) ?? '';
   /** The open questions of the built model: which unanswered questions went on with an assumption. */
   const decided = detail.model?.openQuestions;
 

@@ -96,6 +96,13 @@ describe('server API', () => {
     const input = JSON.parse(readFileSync(join(root, 'cases/clinic/input.json'), 'utf8'));
     expect(await (await call('/api/check-input', { body: { input } })).json()).toEqual({ ok: true, findings: [] });
     expect((await (await call('/api/check-input', { body: { input: { title: 'x' } } })).json()).ok).toBe(false);
+    for (const body of [{}, { inptu: input }, []]) {
+      const missing = await call('/api/check-input', { body });
+      expect(missing.status).toBe(400);
+      expect(await missing.json()).toEqual({ error: 'Send the input JSON in the `input` field.', field: 'input' });
+    }
+    const notJson = await call('/api/check-input', { body: 'x', headers: { 'Content-Type': 'application/json' } });
+    expect(notJson.status).toBe(400);
 
     const added = await call('/api/cases', { body: { name: 'clinic-2', input } });
     expect(added.status).toBe(201);
@@ -141,9 +148,25 @@ describe('server API', () => {
       body: { answers: [{ issueId: 'I1', answer: ' Chỉ bệnh nhân. ' }, { issueId: 'I2', answer: 'not asked' }, { issueId: 'I9', answer: 'x' }] },
     });
     expect(res.status).toBe(202);
-    expect((await runOf(store, 'clinic', 'r1').json('answers.json')).answers).toEqual([{ question: 'Ai được hủy lịch?', requirementIds: ['R2'], answer: 'Chỉ bệnh nhân.' }]);
+    expect(await runOf(store, 'clinic', 'r1').json('answers.json')).toMatchObject({
+      answers: [{ question: 'Ai được hủy lịch?', requirementIds: ['R2'], answer: 'Chỉ bệnh nhân.' }], issueIds: ['I1'],
+    });
     expect(jobs.started).toEqual([expect.objectContaining({ phase: 'build', runId: 'r1' })]);
     expect(existsSync(join(root, 'runs'))).toBe(false);
+  });
+
+  it('keeps apart the answers of two issues that ask the same question', async () => {
+    await clarifiedRun('r1');
+    await write('r1', '1-clarify/output.json', { issues: [ISSUES[0], { ...ISSUES[0], id: 'I3', requirementIds: ['R3'] }] });
+    await call('/api/cases/clinic/runs/r1/answers', { body: { answers: [{ issueId: 'I1', answer: 'Bệnh nhân.' }, { issueId: 'I3', answer: 'Nhân viên.' }] } });
+    const { answers } = await (await call('/api/cases/clinic/runs/r1')).json();
+    expect(answers).toEqual([
+      { issueId: 'I1', question: 'Ai được hủy lịch?', requirementIds: ['R2'], answer: 'Bệnh nhân.' },
+      { issueId: 'I3', question: 'Ai được hủy lịch?', requirementIds: ['R3'], answer: 'Nhân viên.' },
+    ]);
+    // A file written before issueIds existed is shown as it is.
+    await write('r1', 'answers.json', { note: 'old', answers: [{ question: 'Ai được hủy lịch?', requirementIds: ['R2'], answer: 'x' }] });
+    expect((await (await call('/api/cases/clinic/runs/r1')).json()).answers).toEqual([{ question: 'Ai được hủy lịch?', requirementIds: ['R2'], answer: 'x' }]);
   });
 
   it('calls the LLM fresh only when asked, and the build phase does as the clarify phase did', async () => {
@@ -195,7 +218,10 @@ describe('server API', () => {
     expect(run.reviews.map((r: { id: string; decision: string }) => `${r.id}:${r.decision}`)).toEqual(['V1:reject', 'V2:accept']);
     expect(run.decision).toBe('accept');
     expect(run.findings.some((f: { step: string }) => f.step.startsWith('9-review'))).toBe(false);
-    expect(await (await call('/api/cases/clinic/runs/r2/diagram.svg')).text()).toBe('<svg/>');
+    const svg = await call('/api/cases/clinic/runs/r2/diagram.svg');
+    expect(await svg.text()).toBe('<svg/>');
+    expect(svg.headers.get('content-security-policy')).toBe("default-src 'none'; style-src 'unsafe-inline'; img-src data:");
+    expect(svg.headers.get('x-content-type-options')).toBe('nosniff');
   });
 
   it('runs an advisory model review for the exact revision without recording Human Review', async () => {

@@ -48,7 +48,13 @@ export interface Issue {
   recommended?: number | null;
   neededBy: string;
 }
-export interface Answer { question: string; requirementIds: string[]; answer: string }
+export interface Answer {
+  question: string;
+  requirementIds: string[];
+  answer: string;
+  /** The issue answered; absent on answers sent before 2026-12-07, which are matched by question text. */
+  issueId?: string;
+}
 
 // ------------------------------------------------------------------ step 2: workflows
 
