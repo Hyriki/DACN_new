@@ -39,4 +39,3 @@ class AgreementTests(unittest.TestCase):
                 csv.writer(stream).writerow(("drivers", "Wix", "", "none", "synthetic test"))
             with self.assertRaisesRegex(ValueError, "Duplicate"):
                 score(sheet)
-

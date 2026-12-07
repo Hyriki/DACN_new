@@ -53,4 +53,5 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
       - run: pnpm test
+      - run: python3 -m unittest discover -s eval -p test_style_agreement.py
       - run: pnpm exec vite build web

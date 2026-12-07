@@ -570,4 +570,3 @@ describe('style combinations per level (ADR 0011)', () => {
     expect(mixed).toBeGreaterThan(0);
   });
 });
-
