@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../../api/client';
 import type { RunBrief, RunHistory } from '../../api/types';
 import { BottomBar, Scroll } from '../../layout/Page';
 import { Empty, LinkButton, PageHead, Segments, Sheet, Spinner } from '../../ui';
+import { useScrollFade } from '../../ui/useScrollFade';
 import { counts, FILTERS, matches, newestFirst, type Filter } from './history';
 import { RunTable } from './RunTable';
 
@@ -43,6 +44,8 @@ export function HistoryScreen({ caseName, runs, current, href, newRunHref }: His
   const n = useMemo(() => counts(list ?? []), [list]);
   const shown = (list ?? []).filter((r) => matches(r, filter));
   const options = FILTERS.map((f) => ({ id: f.id, text: `${f.text} ${n[f.id]}` }));
+  const filterBox = useRef<HTMLDivElement>(null);
+  const filterFade = useScrollFade(filterBox);
 
   return (
     <>
@@ -50,7 +53,7 @@ export function HistoryScreen({ caseName, runs, current, href, newRunHref }: His
         <PageHead tag={`Run history · case ${caseName}`} title="All runs of this case"
           lead="Newest first. Click a row to open that run; old runs are never overwritten, so every step and revision stays viewable."
           right={list && list.length > 0 ? (
-            <div className="max-w-full overflow-x-auto"><Segments label="Filter by state" value={filter} options={options} onPick={setFilter} /></div>
+            <div ref={filterBox} style={filterFade} className="no-scrollbar max-w-full overflow-x-auto"><Segments label="Filter by state" value={filter} options={options} onPick={setFilter} /></div>
           ) : null} />
         {error ? (
           <Empty><span role="alert" className="text-bad">Could not load history: {error}</span></Empty>

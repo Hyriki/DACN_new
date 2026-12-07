@@ -9,11 +9,11 @@ type Size = 'sm' | 'md' | 'lg';
 const VARIANT: Record<Variant, string> = {
   accent: 'border-accent bg-accent text-white hover:brightness-110',
   ink: 'border-ink bg-ink text-white hover:bg-ink-2',
-  outline: 'border-ink bg-sheet text-ink hover:bg-wash',
-  quiet: 'border-line bg-sheet text-ink hover:border-ink',
+  outline: 'border-ink bg-sheet text-ink hover:bg-hover',
+  quiet: 'border-line bg-sheet text-ink hover:border-ink hover:bg-hover',
 };
 const SIZE: Record<Size, string> = {
-  sm: 'h-[30px] px-2.5 text-meta',
+  sm: 'h-control px-2.5 text-meta',
   md: 'h-[38px] px-4 text-body',
   lg: 'h-[42px] px-[18px] text-body',
 };

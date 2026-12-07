@@ -13,7 +13,7 @@ export function Avatar({ user, className }: { user: User; className?: string }) 
   return <span aria-hidden className={cx(look, 'grid place-items-center bg-ink font-mono text-[11px] font-semibold text-white')}>{initials(user)}</span>;
 }
 
-const ITEM = 'flex w-full items-center rounded-[2px] border-0 bg-transparent px-3 py-2 text-left text-body text-ink no-underline hover:bg-wash';
+const ITEM = 'flex w-full items-center rounded-[2px] border-0 bg-transparent px-3 py-2 text-left text-body text-ink no-underline hover:bg-hover';
 
 export function UserMenu({ user, onSignOut }: { user: User; onSignOut: () => void }) {
   const [open, setOpen] = useState(false);
@@ -40,7 +40,7 @@ export function UserMenu({ user, onSignOut }: { user: User; onSignOut: () => voi
   return (
     <div ref={box} className="relative">
       <button ref={button} type="button" aria-haspopup="true" aria-expanded={open} onClick={() => setOpen(!open)}
-        className="inline-flex h-[34px] max-w-[220px] items-center gap-2 rounded-[2px] border border-transparent bg-transparent pl-0.5 pr-2 text-ink hover:border-ink">
+        className="inline-flex h-control max-w-[220px] items-center gap-2 rounded-[2px] border border-transparent bg-transparent pl-0.5 pr-2 text-ink hover:bg-hover aria-expanded:bg-hover">
         <Avatar user={user} />
         <span className="hidden truncate font-medium sm:inline">{name}</span>
         <span className="sr-only sm:hidden">{name}, account menu</span>
