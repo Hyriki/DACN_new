@@ -43,7 +43,7 @@ One thing to keep in mind from the start: **no step uses an LLM**. Every number 
 papers, case studies), from the stage 4.5 hand-off and from what the architect declares.
 
 Two parts of the style report v0.13 are **not** in the stage any more (decision of 2026-12-06): the S0 form that turned
-H/M/L ratings into weights, because stage 4.5 already hands over reviewed weights per quantum; and the structural fit
+H/M/L ratings into weights, because the 4.5 contract accepts per-quantum weights (the current adapter supplies equal weights); and the structural fit
 SF in the L1 score, because stage 4.5 already grouped the components on the same edges, stores and must-links.
 
 ---
@@ -1052,7 +1052,7 @@ before changing a grade. [Cell-level comparison](handoff/p1-llm-panel/rule-compa
 
 **D3.** The judges agreed on 67/76 fields and on all four fields for 11/19 candidates. The last two
 columns below distinguish the fields on which both judges differ from the frozen project coding from
-those where the judges themselves differ. The 17-case pilot roster has yet to be established.
+those where the judges themselves differ. Source recovery identified the separate pilot cohort PC-P01–PC-P17. The two forms cover zero of its 17 systems by pilot ID.
 [Three-way comparison by field](handoff/p1-llm-panel/d3-project-comparison.csv)
 
 | D3 field | Judges agree | Nominal κ | All three agree | Judges agree on another label | Judges differ |
@@ -1237,6 +1237,39 @@ per question, and run `eval/style-m-sweep.ts` to show which choices move. Decidi
 architect's call.
 
 ---
+
+### Retrospective source-strength calibration and D3 provenance
+
+Run `pnpm tsx eval/style-source-calibration.ts knowledge/style-selection`. All 16 systems share the
+same leakage control (15 of 35 practice cases retained). Each fold chooses the setting with the most
+exact L1 top-three hits among the other 15 labels. Ties use the declared iteration order, default first.
+Each column scales Model A, guideline and case evidence together. Book mass varies independently.
+All other settings use live defaults. These are full-cohort counts for interpreting the grid.
+
+| Book mass | Non-book ×0 | ×1 | ×2 |
+|---:|---:|---:|---:|
+| 0.5 | 7 | 6 | 3 |
+| 1 | 7 | 6 | 6 |
+| 2 | 6 | 6 | 6 |
+| 4 | 6 | 6 | 6 |
+| 8 | 6 | 6 | 6 |
+
+The best descriptive result is 7/16 at two settings. Fold selection picked book 0.5 with non-book
+sources disabled in 15 folds and the default in the Monzo fold. Held-out retrieval was 6/16, equal
+to the fixed default. These labels were previously inspected, and system selection reflects public
+documentation. The sweep gives a sensitivity estimate conditional on this cohort.
+
+Coverage on the live dataset is 120 Model A rows (99 reproduce the book, 21 secondary extractions,
+11 empty confidence cells), 35 practice cases (13 high, 20 medium and 2 low source confidence),
+and 18 guidelines (8 high, 10 medium). These are existing metadata grades. The separate pilot
+has seven prefilled source-quality questions per row and four source groups. Fourteen rows share
+one publication. Independent walkthroughs of those questions and corroboration of the reported
+outcomes are still required to claim reviewer agreement on source quality.
+
+The original report §4.3 and its screened ledger identify PC-P01–PC-P17. The prefill records
+12 ongoing, four positive and one unknown outcome, with zero human verifications. The two blind
+LLM forms on PC01–PC19 cannot adjudicate these cases. The official roster, four source locators
+and a reproducible blank sheet are now available. [Pilot register](../knowledge/style-selection/05_validation/d3_pilot/README.md)
 
 ## 15. Sources for §13 and §14
 
