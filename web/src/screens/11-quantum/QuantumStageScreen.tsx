@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Loading, Scroll } from '../../layout/Page';
+import { StageNav } from '../../layout/StageNav';
 import { currentQuantumStep, quantumProgress } from '../../pipeline/quantum';
 import { QUANTUM_SUBSTEPS, type QuantumSubstepKey } from '../../pipeline/stages';
 import { useRun } from '../../run/context';
@@ -38,8 +39,8 @@ export function QuantumStageScreen({ step, quantum }: { step?: QuantumSubstepKey
   const head = (
     <PageHead tag={`Stage 4.5 · Quantum${status?.revision != null ? ` · rev ${status.revision}` : ''}${progress.loaded ? ` · round ${viewRound}` : ''}`}
       title={meta.title}
-      right={<><Button onClick={() => go('stage-4.4-decision')}>← 4.4 Review</Button>
-        {progress.selection === 'CURRENT' && <Button variant="accent" onClick={() => go('stage-4.6')}>4.6 Style →</Button>}</>}
+      right={<StageNav back={{ label: '4.4 Review', view: 'stage-4.4-decision' }}
+        forward={progress.selection === 'CURRENT' ? { label: '4.6 Style', view: 'stage-4.6' } : null} />}
       lead={meta.lead} />
   );
 

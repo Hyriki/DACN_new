@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { Loading, Scroll } from '../../layout/Page';
+import { StageNav } from '../../layout/StageNav';
 import type { IntegrationStatus } from '../../api/types';
 import { useRun } from '../../run/context';
 import type { StageData } from '../../run/stage-status';
@@ -28,7 +29,7 @@ export function IntegrationStageScreen({ data, onChanged }: { data: StageData<In
 
   const head = (
     <PageHead tag={`Stage 4.7 · Integration${status?.revision != null ? ` · rev ${status.revision}` : ''}`} title="Integrate the quanta into one architecture"
-      right={<><Button onClick={() => go('stage-4.6')}>← 4.6 Style</Button></>}
+      right={<StageNav back={{ label: '4.6 Style', view: 'stage-4.6' }} forward={{ label: '4.8 Deployment', view: 'stage-4.8' }} />}
       lead="Connectors between the confirmed quanta, the obligations they carry and three families of checks (model against quanta, style mismatches, quality scenarios), each finding marked as a risk, a trade-off or a sensitivity point. No LLM: you resolve each finding and decide." />
   );
 

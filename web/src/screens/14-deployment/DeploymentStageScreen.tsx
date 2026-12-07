@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Loading, Scroll } from '../../layout/Page';
+import { StageNav } from '../../layout/StageNav';
 import { RecomputeButton } from '../../layout/RecomputeButton';
 import type { DeploymentStatus } from '../../api/types';
 import { useRun } from '../../run/context';
@@ -33,7 +34,7 @@ export function DeploymentStageScreen({ data }: { data: StageData<DeploymentStat
 
   const head = (
     <PageHead tag={`Stage 4.8 · Deployment${status?.revision != null ? ` · rev ${status.revision}` : ''}`} title="Derive the deployment model"
-      right={<><Button onClick={() => go('stage-4.7')}>← 4.7 Integration</Button></>}
+      right={<StageNav back={{ label: '4.7 Integration', view: 'stage-4.7' }} />}
       lead="One LLM call reads deployment facts from the requirements, each with its source; environment, nodes, placement and paths are derived by code (each component is packaged as an artifact and deployed on a node) and checked against the component model and stage 4.7. You review the facts, edit the placement and decide." />
   );
 
