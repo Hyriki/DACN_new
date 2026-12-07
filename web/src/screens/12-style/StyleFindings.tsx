@@ -4,7 +4,7 @@ import { FindingList, Sheet } from '../../ui';
 const UNKNOWN_CHAR = 'STEP12-UNKNOWN-CHARACTERISTIC';
 const GROUPS: { severity: Severity; title: string; open: boolean }[] = [
   { severity: 'blocking', title: 'Blocking', open: true },
-  { severity: 'warning', title: 'Warnings', open: true },
+  { severity: 'warning', title: 'Warnings', open: false },
   { severity: 'info', title: 'Info', open: false },
 ];
 

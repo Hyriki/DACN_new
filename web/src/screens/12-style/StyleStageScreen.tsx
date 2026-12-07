@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import type { QuantumStatus } from '../../api/types';
 import { Loading, Scroll } from '../../layout/Page';
+import { StageNav } from '../../layout/StageNav';
 import { useRun } from '../../run/context';
 import { Button, Empty, PageHead, Spinner } from '../../ui';
 import { DecisionPanel } from './DecisionPanel';
@@ -28,7 +29,7 @@ export function StyleStageScreen({ quantum, onChanged }: { quantum: QuantumStatu
 
   const head = (
     <PageHead tag={`Stage 4.6 · Style${status?.revision != null ? ` · rev ${status.revision}` : ''}`} title="Recommend an architectural style"
-      right={<><Button onClick={() => go('stage-4.5')}>← 4.5 Quantum</Button><Button variant="accent" onClick={() => go('stage-4.7')}>4.7 Integration →</Button></>}
+      right={<StageNav back={{ label: '4.5 Quantum', view: 'stage-4.5' }} forward={{ label: '4.7 Integration', view: 'stage-4.7' }} />}
       lead="Computed from the quanta, their characteristics and the style knowledge base; no LLM. The proposal is advisory: you answer the review cards and record the decision." />
   );
 
@@ -39,7 +40,7 @@ export function StyleStageScreen({ quantum, onChanged }: { quantum: QuantumStatu
   if (!status) return <Scroll>{head}<Loading /></Scroll>;
 
   return (
-    <Scroll>
+    <Scroll className="grid-cols-[minmax(0,1fr)]">
       {head}
       <StyleReadiness status={status} />
       {!status.accepted ? (
@@ -50,7 +51,7 @@ export function StyleStageScreen({ quantum, onChanged }: { quantum: QuantumStatu
           </span>
         </Empty>
       ) : (
-        <div className="grid gap-3.5 lg:grid-cols-[minmax(0,1fr)_380px]">
+        <div className="grid gap-3.5 xl:grid-cols-[minmax(0,1fr)_380px]">
           <div className="flex min-w-0 flex-col gap-3.5">
             {rec ? <ResultPanel rec={rec} findings={status.findings} groups={groups} names={names} />
               : <Empty>No recommendation yet. Pick where the quanta come from and compute it.</Empty>}
@@ -58,8 +59,8 @@ export function StyleStageScreen({ quantum, onChanged }: { quantum: QuantumStatu
           </div>
           <aside className="flex min-w-0 flex-col gap-3.5">
             <QuantaPanel status={status} names={names} style={style} quantum={quantum} />
-            {rec && <StyleFindings findings={status.findings} />}
             {rec && <DecisionPanel key={computed} rec={rec} decisions={status.decisions} style={style} />}
+            {rec && <StyleFindings findings={status.findings} />}
           </aside>
         </div>
       )}

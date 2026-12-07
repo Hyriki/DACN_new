@@ -41,7 +41,7 @@ export function PasswordField({ id, label, hint, error, onValue, ...input }: Omi
         <input id={id} {...input} type={shown ? 'text' : 'password'} onChange={(e) => onValue(e.target.value)} aria-invalid={error !== null}
           aria-describedby={error ? `${id}-error` : undefined} className={cx(INPUT, 'h-[42px] pr-[72px]', error && '!border-bad')} />
         <button type="button" onClick={() => setShown(!shown)} aria-controls={id}
-          className="absolute inset-y-[5px] right-[5px] rounded-[2px] border border-line bg-wash px-2 font-mono text-tag uppercase tracking-[0.06em] text-ink-2 hover:border-ink hover:text-ink">
+          className="absolute inset-y-px right-px rounded-r-[1px] border-0 border-l border-ink bg-wash px-3 font-mono text-tag uppercase tracking-[0.06em] text-ink-2 hover:bg-hover hover:text-ink focus-visible:outline-offset-[-2px]">
           {shown ? 'Hide' : 'Show'}<span className="sr-only"> password</span>
         </button>
       </div>

@@ -15,25 +15,27 @@ interface ChangeLogProps {
 export function ChangeLog({ changes, names }: ChangeLogProps) {
   const { shown, more } = useMore(changes, 10);
   return (
-    <div className="overflow-x-auto">
-      <div role="table" aria-label="Change log" className="min-w-[680px]">
-        <div role="row" className={cx(HEAD, COLS)}>
-          <span role="columnheader">ID</span>
-          <span role="columnheader">PATCH</span>
-          <span role="columnheader">TARGET</span>
-          <span role="columnheader">REASON · ISSUE</span>
-        </div>
-        {shown.map((c) => (
-          <div role="row" key={c.id} className={cx(ROW, COLS)}>
-            <span role="cell" className="font-mono text-tag font-medium">{c.id}</span>
-            <span role="cell" className="font-mono text-tag">{label(c.kind)}</span>
-            <span role="cell" className="font-semibold">{c.subjectIds.map((id) => names.get(id) ?? id).join(' · ') || '–'}</span>
-            <span role="cell" className="min-w-0 text-ink-2">
-              {c.reason}
-              <span className="ml-2 font-mono text-tag text-muted">{c.issueIds.join(' ')}</span>
-            </span>
+    <div>
+      <div className="overflow-x-auto">
+        <div role="table" aria-label="Change log" className="min-w-[680px]">
+          <div role="row" className={cx(HEAD, COLS)}>
+            <span role="columnheader">ID</span>
+            <span role="columnheader">PATCH</span>
+            <span role="columnheader">TARGET</span>
+            <span role="columnheader">REASON · ISSUE</span>
           </div>
-        ))}
+          {shown.map((c) => (
+            <div role="row" key={c.id} className={cx(ROW, COLS)}>
+              <span role="cell" className="font-mono text-tag font-medium">{c.id}</span>
+              <span role="cell" className="font-mono text-tag">{label(c.kind)}</span>
+              <span role="cell" className="font-semibold">{c.subjectIds.map((id) => names.get(id) ?? id).join(' · ') || '–'}</span>
+              <span role="cell" className="min-w-0 text-ink-2">
+                {c.reason}
+                <span className="ml-2 font-mono text-tag text-muted">{c.issueIds.join(' ')}</span>
+              </span>
+            </div>
+          ))}
+        </div>
       </div>
       {more}
     </div>

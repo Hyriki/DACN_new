@@ -33,7 +33,7 @@ export function QuantaAssign({ components, draft, onChange, idPrefix = 'q' }: Pr
         ))}
         <Button size="sm" variant="quiet" onClick={() => onChange(addQuantum(draft))}>+ Add quantum</Button>
       </div>
-      <ul className="m-0 grid max-h-[340px] list-none gap-1 overflow-auto p-0">
+      <ul className="m-0 grid list-none gap-1 p-0">
         {components.map((c) => (
           <li key={c.id} className="grid grid-cols-[minmax(0,1fr)_88px] items-center gap-2">
             <label htmlFor={`${idPrefix}-${c.id}`} className="min-w-0 truncate text-meta">

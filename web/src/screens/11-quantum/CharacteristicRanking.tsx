@@ -22,7 +22,7 @@ export function CharacteristicRanking({ ranking, names }: { ranking: RankedChara
       </p>
       <ol className="m-0 grid list-none gap-px bg-line-2 p-0">
         {ranking.map((r) => (
-          <li key={r.quality} className={cx('grid gap-1 bg-sheet px-3.5 py-2 text-meta', r.role === 'driving' && 'border-l-[3px] border-ink')}>
+          <li key={r.quality} className={cx('grid gap-1 border-l-[3px] bg-sheet px-3.5 py-2 text-meta', r.role === 'driving' ? 'border-ink' : 'border-transparent')}>
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <span>
                 <b className="font-mono">#{r.rank}</b> <b>{r.iso ?? 'No ISO 25010 match'}</b>

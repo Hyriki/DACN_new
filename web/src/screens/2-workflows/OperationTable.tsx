@@ -14,25 +14,27 @@ interface OperationTableProps {
 export function OperationTable({ operations, dataNames }: OperationTableProps) {
   const { shown, more } = useMore(operations, 14);
   return (
-    <div className="overflow-x-auto">
-      <div role="table" aria-label="Operations" className="min-w-[680px]">
-        <div role="row" className={cx(HEAD, COLS)}>
-          <span role="columnheader">ID</span>
-          <span role="columnheader">OPERATION · ACTOR</span>
-          <span role="columnheader">READS</span>
-          <span role="columnheader">WRITES</span>
-        </div>
-        {shown.map((o) => (
-          <div role="row" key={o.id} className={cx(ROW, COLS)}>
-            <span role="cell" className="font-mono text-tag font-medium">{o.id}</span>
-            <span role="cell">
-              <span className="font-semibold">{o.name}</span>
-              <span className="block text-meta text-ink-2">{o.actors.join(', ') || 'no actor'}</span>
-            </span>
-            <span role="cell"><Ids ids={o.reads} names={dataNames} /></span>
-            <span role="cell"><Ids ids={o.writes} names={dataNames} /></span>
+    <div>
+      <div className="overflow-x-auto">
+        <div role="table" aria-label="Operations" className="min-w-[680px]">
+          <div role="row" className={cx(HEAD, COLS)}>
+            <span role="columnheader">ID</span>
+            <span role="columnheader">OPERATION · ACTOR</span>
+            <span role="columnheader">READS</span>
+            <span role="columnheader">WRITES</span>
           </div>
-        ))}
+          {shown.map((o) => (
+            <div role="row" key={o.id} className={cx(ROW, COLS)}>
+              <span role="cell" className="font-mono text-tag font-medium">{o.id}</span>
+              <span role="cell">
+                <span className="font-semibold">{o.name}</span>
+                <span className="block text-meta text-ink-2">{o.actors.join(', ') || 'no actor'}</span>
+              </span>
+              <span role="cell"><Ids ids={o.reads} names={dataNames} /></span>
+              <span role="cell"><Ids ids={o.writes} names={dataNames} /></span>
+            </div>
+          ))}
+        </div>
       </div>
       {more}
     </div>

@@ -24,7 +24,7 @@ export function CharacteristicsScreen({ rev: asked }: LoopScreenProps) {
   return (
     <StepPage step={STEP} rev={rev} right={picker} title={`${architectural}/${out.characteristics.length} quality needs affect boundaries`}
       lead={`Not every NFR is an architectural characteristic: only a need that changes boundaries, dependencies or coordination counts. ${plural(out.proposals.length, 'split proposal')}; step 7 decides.`}>
-      <Sheet><NeedTable needs={out.characteristics} /></Sheet>
+      <Sheet className="min-w-0"><NeedTable needs={out.characteristics} /></Sheet>
       {out.proposals.map((p) => (
         <Sheet key={p.id} strip={[`${p.id} · proposed split from ${names.get(p.componentId) ?? p.componentId}`, 'step 7 decides']}>
           <div className="grid gap-1 px-[18px] py-3">
@@ -42,30 +42,32 @@ function NeedTable({ needs }: { needs: Characteristic[] }) {
   const sorted = needs.slice().sort((a, b) => Number(b.architectural) - Number(a.architectural));
   const { shown, more } = useMore(sorted, 10);
   return (
-    <div className="overflow-x-auto">
-      <div role="table" aria-label="Quality need" className="min-w-[680px]">
-        <div role="row" className={cx(HEAD, COLS)}>
-          <span role="columnheader">ID</span>
-          <span role="columnheader">NEED · QUALITY</span>
-          <span role="columnheader">BOUNDARY</span>
-          <span role="columnheader">TARGET · IMPACT</span>
-        </div>
-        {shown.map((c) => (
-          <div role="row" key={c.id} className={cx(ROW, COLS)}>
-            <span role="cell" className="font-mono text-tag font-medium">{c.id}</span>
-            <span role="cell">
-              <span className="font-semibold">{c.name}</span>
-              <span className="block font-mono text-tag text-muted">{label(c.quality)}{c.priority ? ` · ${c.priority}` : ''}</span>
-            </span>
-            <span role="cell" className={cx('font-mono text-tag', c.architectural ? 'font-semibold text-accent' : 'text-muted')}>
-              {c.architectural ? '◆ architectural' : 'no change'}
-            </span>
-            <span role="cell" className="min-w-0">
-              {c.goal}
-              {c.architectural && <span className="mt-0.5 block text-ink-2">{c.effect}</span>}
-            </span>
+    <div>
+      <div className="overflow-x-auto">
+        <div role="table" aria-label="Quality need" className="min-w-[680px]">
+          <div role="row" className={cx(HEAD, COLS)}>
+            <span role="columnheader">ID</span>
+            <span role="columnheader">NEED · QUALITY</span>
+            <span role="columnheader">BOUNDARY</span>
+            <span role="columnheader">TARGET · IMPACT</span>
           </div>
-        ))}
+          {shown.map((c) => (
+            <div role="row" key={c.id} className={cx(ROW, COLS)}>
+              <span role="cell" className="font-mono text-tag font-medium">{c.id}</span>
+              <span role="cell">
+                <span className="font-semibold">{c.name}</span>
+                <span className="block font-mono text-tag text-muted">{label(c.quality)}{c.priority ? ` · ${c.priority}` : ''}</span>
+              </span>
+              <span role="cell" className={cx('font-mono text-tag', c.architectural ? 'font-semibold text-accent' : 'text-muted')}>
+                {c.architectural ? '◆ architectural' : 'no change'}
+              </span>
+              <span role="cell" className="min-w-0">
+                {c.goal}
+                {c.architectural && <span className="mt-0.5 block text-ink-2">{c.effect}</span>}
+              </span>
+            </div>
+          ))}
+        </div>
       </div>
       {more}
     </div>

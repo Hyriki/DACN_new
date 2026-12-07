@@ -26,7 +26,7 @@ export function RecomputeButton({ first, again, computed, stale = false, decided
   const [asking, setAsking] = useState(false);
   if (asking) {
     return (
-      <span role="group" aria-label="Confirm computing again" className="flex flex-wrap items-center gap-2 border border-wait bg-wait-soft px-2.5 py-1.5 text-meta text-ink">
+      <span role="group" aria-label="Confirm computing again" className="flex w-full flex-wrap items-center gap-2 border border-wait bg-wait-soft px-2.5 py-1.5 text-meta text-ink">
         <span>{warning}</span>
         <Button size="sm" variant="accent" onClick={() => { setAsking(false); onCompute(); }}>Yes, compute again</Button>
         <Button size="sm" variant="quiet" onClick={() => setAsking(false)}>Cancel</Button>

@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { Loading, Scroll } from '../../layout/Page';
+import { StageNav } from '../../layout/StageNav';
 import type { IntegrationStatus } from '../../api/types';
 import { useRun } from '../../run/context';
 import type { StageData } from '../../run/stage-status';
@@ -28,7 +29,7 @@ export function IntegrationStageScreen({ data, onChanged }: { data: StageData<In
 
   const head = (
     <PageHead tag={`Stage 4.7 · Integration${status?.revision != null ? ` · rev ${status.revision}` : ''}`} title="Integrate the quanta into one architecture"
-      right={<><Button onClick={() => go('stage-4.6')}>← 4.6 Style</Button></>}
+      right={<StageNav back={{ label: '4.6 Style', view: 'stage-4.6' }} forward={{ label: '4.8 Deployment', view: 'stage-4.8' }} />}
       lead="Connectors between the confirmed quanta, the obligations they carry and three families of checks (model against quanta, style mismatches, quality scenarios), each finding marked as a risk, a trade-off or a sensitivity point. No LLM: you resolve each finding and decide." />
   );
 
@@ -39,7 +40,7 @@ export function IntegrationStageScreen({ data, onChanged }: { data: StageData<In
   if (!status) return <Scroll>{head}<Loading /></Scroll>;
 
   return (
-    <Scroll>
+    <Scroll className="grid-cols-[minmax(0,1fr)]">
       {head}
       <IntegrationReadiness status={status} />
       {status.stale && status.staleFinding && (
@@ -55,7 +56,7 @@ export function IntegrationStageScreen({ data, onChanged }: { data: StageData<In
           </span>
         </Empty>
       ) : (
-        <div className="grid gap-3.5 lg:grid-cols-[minmax(0,1fr)_400px]">
+        <div className="grid gap-3.5 xl:grid-cols-[minmax(0,1fr)_400px]">
           <div className="flex min-w-0 flex-col gap-3.5">
             {out ? (
               <>
