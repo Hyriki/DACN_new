@@ -59,6 +59,7 @@ files (CSVs and the Kurniawan 2026 PDF); Abd-Allah's thesis PDF is on the author
 | `pnpm tsx eval/combo-case-review.ts` | Rerank after changing one C/A cell at a time and rerun the NYT query under its documented nested parent |
 | `pnpm tsx eval/combo-l2-scope.ts knowledge/style-selection` | Compare the original seven labels using baseline, reviewed parent only, child drivers only and both |
 | `pnpm tsx eval/combo-l2-scope.ts knowledge/style-selection --structure` | Compare two L2 structure experiments with the reviewed 2/7 control, and trace Snuba and Monzo scores |
+| `pnpm tsx eval/combo-l2-scope.ts knowledge/style-selection --member-evidence` | Require local evidence for each member of a composite, compare with singletons only, and report exact and containment hit@3 |
 | `pnpm tsx eval/style-m-sweep.ts` | Sensitivity to m_book, α, non-book m on the worked example |
 | `pnpm eval:style` | Parity of the TS port with the Python engine (60 profiles) |
 | `pnpm vitest run src/steps/12-style eval` | Tests of this stage (161 pass; 7 PlantUML render tests in `8-render` fail in environments without the jar, unrelated) |
@@ -112,6 +113,17 @@ files (CSVs and the Kurniawan 2026 PDF); Abd-Allah's thesis PDF is on the author
   the production scorer, independently code locally observable transformations and evidence for *additional*
   proposed styles, then evaluate exact-set and member retrieval separately on fresh cases.
   [Rank table, method and score traces](../style-selection-formulas.md#snuba-and-the-l2-structure-experiment)
+- **L2 evidence for each added style.** The reviewed control gives 2/7 exact and 2/7 containment.
+  With the member gate alone both reach 3/7 (Uber, NYT, Supabase). With the previous 0.10 chain bonus,
+  exact stays 3/7 and containment reaches 4/7. Snuba supplies the difference. Its Python consumer has
+  a named, configured processor contract as well as a transformation chain. The supported
+  `microkernel + pipeline` pair is third and the original singleton fourth. At +0.20 they rank first
+  and second (both metrics 4/7). Singletons remain eligible throughout the gate. Six cases lose all
+  composites. The singletons-only control also gives 3/7 exact without a bonus. Keep the retrospective
+  comparison separate from production tuning. Ask a second coder to adjudicate Snuba's set and collect
+  independently labelled composite cases before interpreting exact-hit gains as validation of peer composition.
+  [Rules and results](../style-selection-formulas.md#evidence-for-each-additional-l2-style) ·
+  [Mechanisms and sources](../../knowledge/style-selection/05_validation/l2_member_evidence.csv)
 - **m sweep**: see §1 row 3 and formulas §13.3.
 - **Limits**: one coder per data set, all AI sessions of this project, coded from fetched web fragments; 16 systems
   picked for public documentation, not sampled. These are in-project checks, not outside reviews.
