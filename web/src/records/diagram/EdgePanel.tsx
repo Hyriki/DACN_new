@@ -15,9 +15,9 @@ interface EdgePanelProps {
 }
 
 const MODE: Record<string, string> = {
-  sync: 'sync: the consumer waits for the answer',
-  async: 'async: the consumer hands the work on and goes on',
-  unknown: 'unknown: the input does not show whether the consumer waits',
+  sync: 'the consumer waits for the answer',
+  async: 'the consumer hands the work on and goes on',
+  unknown: 'the input does not show whether the consumer waits',
 };
 
 export function EdgePanel({ relationship: r, number, names, onClose }: EdgePanelProps) {
@@ -37,7 +37,10 @@ export function EdgePanel({ relationship: r, number, names, onClose }: EdgePanel
       <p className="m-0 text-ink-2">{r.capability}</p>
       <dl className="m-0 grid grid-cols-[64px_minmax(0,1fr)] items-baseline gap-x-2 gap-y-1 text-meta">
         <dt className={TAG}>MODE</dt>
-        <dd className="m-0 font-mono">{MODE[r.mode ?? 'unknown'] ?? r.mode}</dd>
+        <dd className="m-0">
+          <span className="font-mono font-semibold">{r.mode ?? 'unknown'}</span>
+          {MODE[r.mode ?? 'unknown'] && <span className="text-ink-2">: {MODE[r.mode ?? 'unknown']}</span>}
+        </dd>
         <dt className={TAG}>BASIS</dt>
         <dd className="m-0 inline-flex items-center gap-1.5"><BasisMark basis={r.basis} />{r.basis}</dd>
         <dt className={TAG}>SOURCE</dt>

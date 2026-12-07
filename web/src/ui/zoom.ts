@@ -2,9 +2,13 @@
 // PlantUML drew it at, where its text is 13-14 px.
 
 export interface Size { w: number; h: number }
+/** A pan in pixels away from the drawing centred in the room. */
+export interface Offset { x: number; y: number }
 
 /** Below this scale PlantUML's 13 px labels drop under about 10 px and stop being readable. */
 export const READABLE = 0.8;
+/** A wide drawing opens at the width of the frame, but not below this: its labels would be specks. */
+export const MIN_START = 0.5;
 /** A small drawing is enlarged to fill the frame, but not beyond this. */
 export const MAX_FIT = 1.7;
 export const MIN_SCALE = 0.05;
@@ -19,13 +23,22 @@ export function fitScale(room: Size, drawing: Size): number {
 }
 
 /**
- * The scale a drawing opens at. The whole drawing when that is readable; otherwise as wide as
- * the frame, but never below READABLE (a large drawing then opens on its centre and is panned)
- * and never above 1 (it is not enlarged past the size it was drawn at).
+ * The scale a drawing opens at. The whole drawing when that is readable; otherwise as wide as the
+ * frame, so neither side is cut, but never above 1 (it is not enlarged past the size it was drawn
+ * at) and never below MIN_START (a very wide drawing then opens on its left part).
  */
 export function startScale(room: Size, drawing: Size): number {
   const fit = fitScale(room, drawing);
   if (fit >= READABLE) return fit;
   if (drawing.w <= 0) return fit;
-  return clampScale(Math.min(1, Math.max(READABLE, room.w / drawing.w)));
+  return clampScale(Math.min(1, Math.max(MIN_START, room.w / drawing.w)));
+}
+
+/**
+ * Where a drawing opens at `scale`: centred along a side it fits in; along a side it is longer
+ * than the room, with its start (top, left) at the start of the room. So no view cuts both ends.
+ */
+export function startOffset(room: Size, drawing: Size, scale: number): Offset {
+  const along = (space: number, shown: number) => (shown > space ? (shown - space) / 2 : 0);
+  return { x: along(room.w, drawing.w * scale), y: along(room.h, drawing.h * scale) };
 }

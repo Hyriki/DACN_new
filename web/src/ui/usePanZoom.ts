@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type RefObject } from 'react';
-import { clampScale } from './zoom';
+import { clampScale, type Offset } from './zoom';
 
 // Dragging moves the drawing, Ctrl/⌘ + wheel zooms it, a double click goes back to the start view.
 // With the area focused, arrow keys pan and + / - zoom. A press that does not turn into a drag is
@@ -16,8 +16,8 @@ interface PanZoom {
   transform: string;
   zoomIn: () => void;
   zoomOut: () => void;
-  /** Shows the drawing at `scale`, centred. */
-  view: (scale: number) => void;
+  /** Shows the drawing at `scale`, centred or moved by `offset` from the centre. */
+  view: (scale: number, offset?: Offset) => void;
   /** Handlers for the area that receives the gestures. */
   handlers: {
     onPointerDown: (e: PointerEvent) => void;
@@ -48,9 +48,9 @@ export function usePanZoom(area: RefObject<HTMLElement | null>, onClick: (x: num
     return () => el.removeEventListener('wheel', onWheel);
   }, [area]);
 
-  const view = (scale: number) => {
+  const view = (scale: number, offset: Offset = { x: 0, y: 0 }) => {
     setZoom(clampScale(scale));
-    setPan({ x: 0, y: 0 });
+    setPan(offset);
   };
   const zoomIn = () => setZoom((z) => clampScale(z * 1.25));
   const zoomOut = () => setZoom((z) => clampScale(z / 1.25));
