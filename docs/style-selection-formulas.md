@@ -1,8 +1,9 @@
 # Architecture style selection: the formulas in plain words
 
 This file explains each number that `pnpm style` prints: where it comes from, why it is computed that way, and how to
-read it. All examples come from the **worked example in §5 of the report** (4 quanta: Catalog/Search, Order/Payment,
-Notification, Reporting/ETL). To check them yourself:
+read it. The §5 example has four quanta (Catalog/Search, Order/Payment, Notification and Reporting/ETL).
+The numerical gold and §13 sweep use the frozen v3 compatibility table and PC01–PC19. The CLI uses the live v4
+table and PC01–PC35, so some values differ. Run the live example with:
 
 ```bash
 pnpm style knowledge/style-selection/worked-example/quanta.json
@@ -524,7 +525,7 @@ combinations of publicly documented systems that the compatibility validation is
 **The orness α (E24 `combo_orness`).** The member scores are combined by an OWA operator (Yager 1988) with orness
 α, the mix of max, mean and min whose orness is exactly α: `(2α − 1)·max + (2 − 2α)·mean` for α ≥ 0.5 and
 `(1 − 2α)·min + 2α·mean` below. α = 1 (the default) is the max above. α is the one number that says how much a
-combination is more than its best member, which the literature leaves open; it is to be calibrated on real systems.
+combination rewards complementary strengths. The project chooses its value.
 
 *Proved (short argument, `reasoning`):* with α ≤ 0.5, a combination never has a higher level-1 Final than its best
 member alone. OWA_α ≤ mean, so Fit(S) ≤ Σ_c w_c · mean_s score(s, c) = mean_s Fit({s}) ≤ max_s Fit({s}); Cohesion ≤ 1
@@ -539,45 +540,41 @@ the parity set, over α ∈ {1, 0.75, 0.5}, ρ ∈ {0, 0.02, 0.05}, π ∈ {0.15
 | Data | Same top plan | Same level-1 combination | Top level-1 mixes styles |
 |---|---|---|---|
 | v3 table (placeholder A), over the grid | 0.38–1.00 | 0.72–1.00 | 0.00–0.31 (baseline 0.07) |
-| v4 tables (PR 4, commit 36b27eb), over the grid | 0.12–1.00 | 0.44–1.00 | 0.00–0.87 (baseline 0.54) |
+| v4 tables, all 35 practice cases (integration run, 7 December) | 0.049–1.000 | 0.344–1.000 | 0.000–0.984 (baseline 0.656) |
 
-With the v4 tables the result is **not** stable: α and ρ decide whether combinations appear at all (α 1 with ρ 0
-gives 85–87 % mixed top plans, α 0.5 gives 0–2 %). π mostly moves the choices below level 1. The formula therefore cannot
-be fixed by argument; α and ρ have to be calibrated against the combinations of documented systems (hit rate@3), and
-the thesis must report that calibration and this table.
+A mix leads at α = 0.75 on 5 of 61 profiles with ρ = 0.02 and π = 0.25. The bound applies only
+to α ≤ 0.5. For example, give two characteristics equal weight and let two styles score (1,0) and (0,1).
+Each singleton scores 0.5. With full cohesion, α = 0.75 and ρ = 0.02, the pair scores 0.73 at level 1.
+α = 1 gives the greatest credit for specialization. Its value remains an architectural choice.
 
-**Validation against documented systems** (`pnpm eval:combo-validate <knowledge dir>`, 07/12/2026, v4 tables of PR 4
-at commit b4c9cfd). 16 systems with published architectures: styles per level coded by the compatibility work
-(`04_compatibility/observed_systems.csv`), quality drivers coded from the same sources, with a quote each, before any
-ranking was run (`05_validation/observed_drivers.csv`). Drivers get equal weights; the number of quanta is not coded,
-so level 1 may be any one-tier combination. Level 2 is ranked under the observed level 1 (7 systems).
+**Validation against documented systems** (`pnpm eval:combo-validate knowledge/style-selection`, v4).
+The 16 systems have published architectures. Their level labels and quality drivers were coded before ranking.
+Drivers get equal weight. The quantum count is unknown, so L1 admits combinations from either tier.
+The L2 evaluation uses the observed L1 as its parent. Seven systems have an L2 label.
 
 | α | ρ | hit@1 | hit@3 | mean rank | L2 hit@3 |
 |---|---|---|---|---|---|
-| 1 | 0 | 0.19 | 0.25 | 10.8 | 0.14 |
-| 1 | 0.02 | 0.19 | 0.38 | 8.5 | 0.14 |
-| 1 | 0.05 | 0.19 | 0.38 | 7.3 | 0.57 |
-| 0.75 | 0.02 | 0.13 | 0.44 | 7.3 | 0.29 |
-| 0.75 | 0.05 | 0.13 | 0.56 | 6.6 | 0.57 |
-| 0.5 | 0.02 | 0.13 | 0.56 | 6.3 | 0.57 |
+| 1 | 0 | 0.188 | 0.250 | 11.2 | 0.000 |
+| 1 | 0.02 | 0.188 | 0.375 | 8.4 | 0.143 |
+| 1 | 0.05 | 0.188 | 0.375 | 7.3 | 0.571 |
+| 0.75 | 0 | 0.250 | 0.375 | 8.1 | 0.000 |
+| 0.75 | 0.02 | 0.125 | 0.438 | 7.3 | 0.286 |
+| 0.75 | 0.05 | 0.125 | 0.563 | 6.6 | 0.571 |
+| 0.5 | 0 | 0.125 | 0.563 | 6.9 | 0.286 |
+| 0.5 | 0.02 | 0.125 | 0.563 | 6.3 | 0.571 |
+| 0.5 | 0.05 | 0.125 | 0.500 | 6.4 | 0.571 |
 
-Practice cases about an observed system are dropped before scoring (matched by organization name: PC01–03, PC06–09,
-PC12, PC14, PC16, PC17, PC19, and PC20–PC27 once PR 5 merges), so no system's own case votes for its answer; a second
-run drops every practice case.
+Cases about the observed systems are removed from the evidence pool, including PC20–PC27. Removing all practice
+cases gives the same default L1 and L2 hit counts. The baseline probability of an exact L1 hit in three uniformly
+drawn admissible combinations is 0.077. At the default setting, the union of the three proposed combinations
+recovers 0.813 of the observed styles on average, compared with 0.750 for the three best single styles.
+Exact hit@3 asks a harder question because the entire observed combination must match.
 
-What this shows, and what it does not:
-- Every setting finds the observed level-1 combination in the top 3 more often than chance: 4 to 9 of 16, in both
-  runs, against about 0.08 per system (3 / admissible combinations); a one-sided binomial p of 0.03 for 4 hits and
-  between 0.006 and 1e-6 for 5 to 9, under that chance rate.
-- **It does not pick α.** The settings differ by 1 to 4 systems out of 16, and the order changes between the two
-  evidence variants (own cases dropped; every practice case dropped). With 16
-  systems, α and ρ stay design choices; α = 1 is kept because it is the only setting under which the stage can
-  recommend a mix at all (see the bound above), not because it scored best.
-- Misses are informative: Prime Video (rank 20), Supabase (27), NiFi (25) and Airflow (15). For NiFi and Airflow the
-  drivers include scalability, so the score prefers distributed styles while the coding reads them as single-node.
-- Limits: one coder for the styles and one for the drivers, both AI sessions of this project, coded from fetched
-  fragments; equal weights; 16 systems chosen for having public documentation, not sampled. This is an in-project
-  check, not an outside review.
+The default ranks Prime Video 13th, Supabase 26th, NiFi 25th and Airflow 15th. NiFi and Airflow include
+scalability among their drivers and are coded as single-node systems. The sample is small, selected for accessible
+documentation and coded within this project. Its scores describe this corpus. Independent reviewers and new systems
+are needed to estimate generalization or tune α and ρ. Mimir and Loki share a vendor and design family.
+
 ---
 
 ## 13. Why the source strength of the book is m = 2

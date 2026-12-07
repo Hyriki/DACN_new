@@ -26,7 +26,7 @@ Extra work the author asked for along the way: 16 practice cases from service/in
 **Code** (`src/steps/12-style/`, no LLM): `knowledge.ts` (reads the CSVs), `evidence.ts` (Beta pooling), `rank.ts`
 (S1 gate, S2 book filter, L1, L2, bundles), `combine.ts` (combination plans per level; `CombinationScorer` holds the
 formula), `step.ts`, `rules.ts`, `contract.ts`. Profile from a run: `src/pipeline/style-profile.ts`
-(`pnpm style --run <case>/<run id>`). Not wired into the UI.
+(`pnpm style --run <case>/<run id>`). The UI preview reviews bundles. Combination plans are available in CLI output and `output.json`.
 
 **Data** (`knowledge/style-selection/`):
 - `01_book/`, `02_model_A/`: Richards & Ford star ratings and Model A rows.
@@ -67,8 +67,7 @@ files (CSVs and the Kurniawan 2026 PDF); Abd-Allah's thesis PDF is on the author
   not Abd-Allah Table 6 (author, 06/12).
 - **Reading of real systems**: Uber/Airbnb "layers of services" = a layering rule, not the layered style; distributed
   pipelines (Keystone, Snuba) = event-driven with a pipeline nested per stage (author, 06/12).
-- **α = 1 kept** (max over members) by argument, not by data: it is the only setting under which a mix can beat its
-  best member (proof in formulas §12); validation does not discriminate α.
+- **α = 1 kept** to give maximum credit to complementary members. A mix can already beat its best member for α > 0.5; formulas §12 gives a counterexample at α = 0.75. The observed sample does not settle α.
 - **Combinations run next to the single-style bundles** (ADR 0011 option B); the bundles, cards and decision are
   unchanged.
 - **Parity and worked example stay on the v3 table and PC01–PC19** (`ENGINE_CASE_IDS`) until the Python engine is
@@ -92,8 +91,7 @@ files (CSVs and the Kurniawan 2026 PDF); Abd-Allah's thesis PDF is on the author
 
 1. **Second human coder + Cohen's kappa** for `observed_systems.csv`, `observed_drivers.csv` and the C/A grades
    (needed for Chapter 5). Also human verification of the 17 pilot cases (D3).
-2. **Verify the PR #5 quotes on the real pages** (`practice_case_quotes.csv`): they were read through fetched
-   fragments, not full pages. Kong/Keycloak/Airflow support only extensibility (microkernel); GitLab gives goals only.
+2. **PR #5 quote audit completed** on 7 December: matched all 30 rating rows for PC20–PC35 to the primary documentation (including GitLab v16.4.7). Normalized punctuation and checked each part of composite quotations. Kong/Keycloak/Airflow support only extensibility (microkernel); GitLab gives goals only.
 3. **Compatibility grades to revisit**: D1 may be too harsh (it makes C(service_based, event_driven) risky);
    A(microservices, orchestration_soa) = 0.45 may deserve should_not; A has **no partitioning check**, so
    A(layered, modular_monolith) = 1. Read Gacek (1998), which extends Abd-Allah's features, against the table.
@@ -107,8 +105,59 @@ files (CSVs and the Kurniawan 2026 PDF); Abd-Allah's thesis PDF is on the author
    are settled (ADR 0011 consequences). Greedy choice below level 1 may need a beam.
 8. **Source reliability grades** (formulas §14) are proposed, not yet applied to every source row; calibration of m
    on labelled cases (Hit@3, leave-one-out) once a labelled set exists.
-9. **Report**: Chapter 4.6 must drop S0 and SF, describe derived system weights, the combination search, and present
-   the Fit formula as a design choice with the sensitivity and validation tables.
+9. **Report**: use the revised chapter text and current validation tables in `docs/style-selection-formulas.md` §§0–1 and 12–14 for the next manuscript revision. The shared report PDF predates this update.
+
+### Independent coding protocol
+
+Freeze the repository commit for both coders. Generate the blind sheet and give the reviewer the sheet, the source
+pages, the style vocabulary and grade definitions. Keep existing labels, rule outputs and the first coder's notes
+hidden until the reviewer returns the completed sheet. The existing coding was produced in project AI sessions.
+For a human–human agreement claim, collect two independent human sheets and compare those two codings separately.
+
+```sh
+python eval/style-agreement.py prepare review.csv
+python eval/style-agreement.py score review.csv
+python eval/style-agreement.py score reviewer-b.csv --reference reviewer-a.csv
+python -m unittest discover -s eval -p test_style_agreement.py
+```
+
+For L1 and L2 use the style identifiers in `style_features.csv`, joined with `+`. Record `none` if the
+source offers no evidence at that level. For drivers use semicolon-separated quality identifiers from the project's
+characteristic vocabulary and record the supporting passage or section in `evidence`. Distinguish a layering
+rule between services from a nested deployment style. Record which interpretation the source supports.
+
+For C, grade the right style inside one unit of the left. Use `n/a` where nesting does not apply. For A, grade
+two styles in the same scope. The ordered grades are `should_not`, `risky`, `extra_effort`, `fits_naturally`.
+Document the connector or feature behind each judgement. Identity pairs are mechanical and excluded.
+
+The sheet has 48 system-level judgements, 72 directed C cells and 36 unordered A cells. The scorer joins by
+task and item, rejects missing entries, and lists disagreements for adjudication. It reports nominal κ on each
+whole label set (order ignored), nominal κ on C applicability, and linearly weighted κ for A and for jointly
+applicable C grades. A null κ means the statistic is undefined. Report the denominator and raw agreement
+alongside κ. The 17 D3 pilot cases need their own human source verification.
+
+### Integration and report notes, 7 December
+
+The integration branch includes Hyriki main `95a623f` and team main `b1667f5`. Upstream ADR 0008 adds a
+system-level ordinal characteristic ranking. A reviewed numeric weight for each quantum still has to come from
+4.5. Stage 4.6 currently uses equal within-quantum weights for generated profiles. Explicit profile weights
+flow through to the system mean. Section 12 of the [formula reference](../style-selection-formulas.md#12-style-combinations-per-level-adr-0011)
+contains the report table for the current dataset and the OWA bound.
+
+At the default parameters the observed L1 set appears in the top three for 6/16 systems. Conditional L2 hit@3
+is 1/7. The 17 compatibility observations include two risky and zero excluded pairs. These are checks on known
+co-use. They cannot measure rejection of incompatible architectures. For D1, a reviewer should identify the
+Supabase unit that contains the event-driven subsystem. For Prime Video, distinguish a central coordinator
+from a service owning its own orchestration. For layered + modular monolith, record the partition axis
+(technical or domain) and the direction of dependencies before proposing a rule. The mismatch literature
+identifies distribution, encapsulation and layering as separate features. It supplies no numeric grade for these
+three pairs. The 1998 thesis itself is still outstanding. [de Lemos, Gacek & Romanovsky, §2.1](https://openaccess.city.ac.uk/id/eprint/251/)
+
+The Python parity fixture agrees on 60/60 profiles and 654/654 quantum choices at the legacy v3/PC01–PC19
+settings. The independent Python implementation lives outside the repository according to
+[`parity_oracle.py`](../../knowledge/style-selection/parity/parity_oracle.py). Obtain the original
+`style_selection/engine` directory and its version before replacing gold with v4/PC01–PC35 outputs.
+The live v4 checks above can be run independently of this fixture.
 
 ## 6. References (with download links)
 
