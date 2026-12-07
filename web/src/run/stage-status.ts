@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../api/client';
-import type { DeploymentStatus, IntegrationStatus } from '../api/types';
+import type { DeploymentStatus, IntegrationStatus, StyleStatus } from '../api/types';
 import { useRun } from './context';
 
 // GET .../integration (4.7) and GET .../deployment (4.8) for the run on screen. The run detail carries neither,
@@ -51,3 +51,5 @@ function useStageStatus<T>(load: (caseName: string, run: string) => Promise<T>, 
 
 export const useIntegrationStatus = (stamp: unknown) => useStageStatus<IntegrationStatus>(api.integration, stamp);
 export const useDeploymentStatus = (stamp: unknown) => useStageStatus<DeploymentStatus>(api.deployment, stamp);
+/** GET .../style, for the track's 4.6 station only (the 4.6 screen keeps its own, screens/12-style/useStyle.ts). */
+export const useStyleStatus = (stamp: unknown) => useStageStatus<StyleStatus>(api.style, stamp);

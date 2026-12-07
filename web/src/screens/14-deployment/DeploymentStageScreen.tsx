@@ -3,7 +3,7 @@ import { Loading, Scroll } from '../../layout/Page';
 import type { DeploymentStatus } from '../../api/types';
 import { useRun } from '../../run/context';
 import type { StageData } from '../../run/stage-status';
-import { Button, Empty, NotReleased, PageHead, Spinner } from '../../ui';
+import { Button, Empty, PageHead, Spinner } from '../../ui';
 import { DeploymentDecisionPanel } from './DeploymentDecisionPanel';
 import { DeploymentDiagram } from './DeploymentDiagram';
 import { DeploymentFindings } from './DeploymentFindings';
@@ -16,7 +16,7 @@ import { PlacementEditor } from './PlacementEditor';
 import { TraceDrill } from './TraceDrill';
 import { useDeployment } from './useDeployment';
 
-// Stage 4.8, a preview: the deployment model of the accepted revision (ADR 0007). (1) compute it — one LLM call
+// Stage 4.8: the deployment model of the accepted revision (ADR 0007). (1) compute it — one LLM call
 // for facts, the rest is code on the server (src/pipeline/deployment-run.ts), (2) review the facts, (3) read the
 // diagram and the tables, move artifacts, drill down to the requirements, (4) decide.
 
@@ -32,7 +32,7 @@ export function DeploymentStageScreen({ data }: { data: StageData<DeploymentStat
 
   const head = (
     <PageHead tag={`Stage 4.8 · Deployment${status?.revision != null ? ` · rev ${status.revision}` : ''}`} title="Derive the deployment model"
-      right={<><NotReleased preview /><Button onClick={() => go('stage-4.7')}>← 4.7 Integration</Button></>}
+      right={<><Button onClick={() => go('stage-4.7')}>← 4.7 Integration</Button></>}
       lead="One LLM call reads deployment facts from the requirements, each with its source; environment, nodes, placement and paths are derived by code (UML manifest → deploy) and checked against the component model and stage 4.7. You review the facts, edit the placement and decide." />
   );
 

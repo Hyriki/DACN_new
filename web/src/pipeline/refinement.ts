@@ -24,7 +24,7 @@ const GATE_SHORT: Record<string, string> = { PASSED: 'gate passed', PASSED_WITH_
 export function refinementState(key: RefinementSubstepKey, p: RefinementProgress): { state: SubstepState; sub: string } {
   if (p.revision === null) return { state: key === 'llm' ? 'idle' : 'locked', sub: 'waiting for model' };
   if (key === 'llm') {
-    if (!p.llm) return { state: p.decision ? 'idle' : 'available', sub: p.decision ? 'skipped' : 'run review' };
+    if (!p.llm) return { state: 'idle', sub: p.decision ? 'skipped' : 'optional · run check' };
     if (p.llm.status !== 'PROPOSED') return { state: 'failed', sub: 'model unavailable' };
     return { state: 'done', sub: `${GATE_SHORT[p.llm.loop?.gate ?? 'NOT_RUN'] ?? 'reviewed'} · ${p.llm.findings.length} findings` };
   }

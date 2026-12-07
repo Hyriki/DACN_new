@@ -4,7 +4,7 @@ import { Scroll } from '../../layout/Page';
 import { currentRefinementStep, refinementProgress, refinementState } from '../../pipeline/refinement';
 import { REFINEMENT_SUBSTEPS, type RefinementSubstepKey } from '../../pipeline/stages';
 import { useRun } from '../../run/context';
-import { Button, cx, Empty, NotReleased, PageHead, Sheet, Spinner } from '../../ui';
+import { Button, cx, Empty, PageHead, Sheet, Spinner } from '../../ui';
 import { Canvas } from '../8-9-result/Canvas';
 import { ReviewCard } from '../8-9-result/ReviewCard';
 import { LlmReviewPanel } from './LlmReviewPanel';
@@ -27,7 +27,7 @@ export function RefinementStageScreen({ step }: { step?: RefinementSubstepKey })
   }, [step, model, index, go]);
 
   if (!model) {
-    return <Scroll><Empty>{detail.state === 'running' ? <><Spinner /> Waiting for the component model…</> : 'Run DACN through the component diagram (stage 4.3) first.'}</Empty></Scroll>;
+    return <Scroll><Empty>{detail.state === 'running' ? <><Spinner /> Waiting for the component model…</> : 'Run the pipeline through the component diagram (stage 4.3) first.'}</Empty></Scroll>;
   }
 
   const steps = (
@@ -46,7 +46,7 @@ export function RefinementStageScreen({ step }: { step?: RefinementSubstepKey })
 
   return (
     <Scroll>
-      <PageHead tag={`Stage 4.4 · Refinement · ${index + 1}/2 · rev ${model.revision}`} title={meta.title} right={<NotReleased preview />}
+      <PageHead tag={`Stage 4.4 · Refinement · ${index + 1}/2 · rev ${model.revision}`} title={meta.title}
         lead={current === 'llm'
           ? 'The local model reads the requirements and the model; code checks every answer and sends the problems back for another round. Advisory only.'
           : 'Look at the diagram and the model’s findings, then decide. Only an accepted revision goes on to stage 4.5 (quantum identification).'} />

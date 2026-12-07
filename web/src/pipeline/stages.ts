@@ -1,14 +1,15 @@
 import type { StepKey } from './steps';
 
 // The seven stages of the whole journey, from an input to the deployment diagram (report Figure
-// 4.1, Table 4.1). Releasing a stage: set `released` and list its `steps`; the track follows.
+// 4.1, Table 4.1). A stage with `steps` spreads into them on the track; an `integrated` stage has screens of its
+// own and one folded station built from its own status (pipeline/track-later.ts).
 
 export interface StageMeta {
   sec: string;
   name: string;
   short: string;
   released: boolean;
-  /** Not released, but its screens already work: reachable, drawn with the lock and 'preview'. */
+  /** Has screens of its own (no `steps`): its station is built from its own status, not from summary rows. */
   integrated?: boolean;
   steps: StepKey[];
   /** The diagram the stage hands over, when it draws one. */
@@ -58,15 +59,15 @@ export const STAGES: StageMeta[] = [
     input: 'Structured requirements and stakeholder answers', output: 'Analysed requirements, clarification records, open issues' },
   { sec: '4.3', name: 'Initial component model', short: 'Component model', released: true, steps: ['2-workflows', '3-components', '4-mapping', '5-interactions', '6-characteristics', '7-restructure', '8-render', '9-review'], diagram: 'Initial component',
     input: 'Analysed requirements, workflows, business rules', output: 'Initial component model and diagram, linked to requirements' },
-  { sec: '4.4', name: 'Component refinement & human review', short: 'Refinement', released: false, integrated: true, steps: [], diagram: 'Refined component',
+  { sec: '4.4', name: 'Component refinement & human review', short: 'Refinement', released: true, integrated: true, steps: [], diagram: 'Refined component',
     input: 'DACN model, requirement mappings and the recorded revision loop', output: 'Reviewed component model, revision history and explicit human decision' },
-  { sec: '4.5', name: 'Quantum identification & profiling', short: 'Quantum', released: false, integrated: true, steps: [], diagram: null,
+  { sec: '4.5', name: 'Quantum identification & profiling', short: 'Quantum', released: true, integrated: true, steps: [], diagram: null,
     input: 'The accepted revision: components, dependencies with their modes, data policies and characteristics', output: 'Reviewed rounds, quantum candidates with trade-offs, and the confirmed quantum selection' },
-  { sec: '4.6', name: 'Architectural style recommendation', short: 'Style', released: false, integrated: true, steps: [], diagram: null,
+  { sec: '4.6', name: 'Architectural style recommendation', short: 'Style', released: true, integrated: true, steps: [], diagram: null,
     input: 'Quantum profiles and relevant architectural knowledge', output: 'Proposed style per quantum, with rationale and trade-offs' },
-  { sec: '4.7', name: 'System-wide architecture integration', short: 'Integration', released: false, integrated: true, steps: [], diagram: 'System architecture',
+  { sec: '4.7', name: 'System-wide architecture integration', short: 'Integration', released: true, integrated: true, steps: [], diagram: 'System architecture',
     input: 'Relations between quanta, proposed styles, system-wide requirements', output: 'Architectural proposal, verification results, unresolved issues' },
-  { sec: '4.8', name: 'Deployment model & diagram', short: 'Deployment', released: false, integrated: true, steps: [], diagram: 'Deployment diagram',
+  { sec: '4.8', name: 'Deployment model & diagram', short: 'Deployment', released: true, integrated: true, steps: [], diagram: 'Deployment diagram',
     input: 'Stage 4.7 quanta and connectors, the accepted model, deployment constraints and parked questions', output: 'Sourced deployment facts, deployment model and diagram, checks and the human decision' },
 ];
 

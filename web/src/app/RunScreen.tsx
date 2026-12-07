@@ -18,7 +18,10 @@ import { StageScreen } from '../screens/stage/StageScreen';
 import { QuantumStageScreen } from '../screens/11-quantum/QuantumStageScreen';
 import { QUANTUM_SUBSTEPS, REFINEMENT_SUBSTEPS } from '../pipeline/stages';
 import { useQuantumStatus } from '../run/quantum';
-import { useDeploymentStatus, useIntegrationStatus } from '../run/stage-status';
+import { useDeploymentStatus, useIntegrationStatus, useStyleStatus } from '../run/stage-status';
+import { useFile } from '../run/files';
+import { coverageOf } from '../pipeline/coverage';
+import type { MappingOutput } from '../api/types';
 import { RefinementStageScreen } from '../screens/stage/RefinementStageScreen';
 import { StyleStageScreen } from '../screens/12-style/StyleStageScreen';
 import { IntegrationStageScreen } from '../screens/13-integration/IntegrationStageScreen';
@@ -47,11 +50,16 @@ export function RunScreen({ view: asked, rev }: RunScreenProps) {
   // Neither are 4.7 and 4.8: the track and their screens share GET .../integration and .../deployment, fetched again when 4.5 changes.
   const integration = useIntegrationStatus(quantum.status);
   const deployment = useDeploymentStatus(quantum.status);
-  const track = useMemo(() => buildTrack(detail, view, total, { quantum: quantum.status, integration: integration.status, deployment: deployment.status }),
-    [detail, view, total, quantum.status, integration.status, deployment.status]);
+  const style = useStyleStatus(quantum.status);
+  // Step 4's coverage, for the line under its station (the summary row counts links only).
+  const mapping = useFile<MappingOutput>(detail.summary?.rows.some((r) => r.step === '4-mapping' && r.ok) ? '4-mapping/output.json' : null);
+  const coverage = useMemo(() => (mapping ? coverageOf(mapping.coverage, mapping.mappings) : null), [mapping]);
+  const track = useMemo(() => buildTrack(detail, view, total, { quantum: quantum.status, style: style.status, integration: integration.status, deployment: deployment.status, coverage }),
+    [detail, view, total, quantum.status, style.status, integration.status, deployment.status, coverage]);
   const { refresh: refreshIntegration } = integration;
   const { refresh: refreshDeployment } = deployment;
-  const afterStyle = useCallback(() => { void refreshIntegration(); void refreshDeployment(); }, [refreshIntegration, refreshDeployment]);
+  const { refresh: refreshStyle } = style;
+  const afterStyle = useCallback(() => { void refreshStyle(); void refreshIntegration(); void refreshDeployment(); }, [refreshStyle, refreshIntegration, refreshDeployment]);
   const afterIntegration = useCallback(() => void refreshDeployment(), [refreshDeployment]);
   const quantumStep = QUANTUM_SUBSTEPS.find((step) => step.view === view)?.key;
   return (
