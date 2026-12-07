@@ -23,13 +23,17 @@ const checkSession = (path: string, status: number) => {
   if (status === 401 && !path.startsWith('/api/auth/')) onUnauthorized?.();
 };
 
-async function request<T>(path: string, init?: { body?: unknown }): Promise<T> {
+/**
+ * `refusalAsData`: a 422 answer is returned as data instead of thrown, for the calls whose 422 body
+ * is a result the screen shows (step 0 findings, a blocked review or decision). Any other refusal throws.
+ */
+async function request<T>(path: string, init?: { body?: unknown; refusalAsData?: boolean }): Promise<T> {
   const res = await fetch(path, init?.body === undefined
     ? undefined
     : { method: 'POST', body: JSON.stringify(init.body), headers: { 'Content-Type': 'application/json' } });
   checkSession(path, res.status);
   const data = await res.json().catch(() => ({}));
-  if (!res.ok && res.status !== 422) throw new ApiError(data?.error ?? `HTTP ${res.status}`, res.status, data?.field);
+  if (!res.ok && !(res.status === 422 && init?.refusalAsData)) throw new ApiError(data?.error ?? `HTTP ${res.status}`, res.status, data?.field);
   return data as T;
 }
 
@@ -54,7 +58,7 @@ export const api = {
   /** Step 0 on a candidate input; nothing is written. */
   checkInput: (input: unknown) => request<{ ok: boolean; findings: Finding[] }>('/api/check-input', { body: { input } }),
   /** Writes a new case once. `error` is set when step 0 blocks it (422); other refusals throw. */
-  addCase: (name: string, input: unknown) => request<{ name?: string; error?: string; findings: Finding[] }>('/api/cases', { body: { name, input } }),
+  addCase: (name: string, input: unknown) => request<{ name?: string; error?: string; findings: Finding[] }>('/api/cases', { body: { name, input }, refusalAsData: true }),
   runs: (caseName: string) => request<{ runs: RunBrief[] }>(`/api/cases/${enc(caseName)}/runs`),
   /** Every run of the case with its cost and what it produced, for the history screen. */
   history: (caseName: string) => request<{ runs: RunHistory[] }>(`/api/cases/${enc(caseName)}/history`),
@@ -71,11 +75,15 @@ export const api = {
     return (await res.json()) as T;
   },
   answer: (caseName: string, run: string, answers: { issueId: string; answer: string }[]) => request<{ answers: number }>(`${runBase(caseName, run)}/answers`, { body: { answers } }),
+  /** A blocked decision (422) comes back with ok false and its findings, not as an error. */
   review: (caseName: string, run: string, body: { revision: number; decision: 'accept' | 'reject'; comment: string }) =>
-    request<{ ok: boolean; findings: Finding[] }>(`${runBase(caseName, run)}/reviews`, { body }),
-  /** The guarded review loop on the local model; maxIterations 1-4 (default 3). */
+    request<{ ok: boolean; findings: Finding[] }>(`${runBase(caseName, run)}/reviews`, { body, refusalAsData: true }),
+  /**
+   * The guarded review loop on the local model; maxIterations 1-4 (default 3). Throws an ApiError when the
+   * input guard blocks it (422), when the model gave no usable review (502, the attempt is stored) or is unavailable.
+   */
   llmReview: (caseName: string, run: string, body: { revision: number; maxIterations?: number }) =>
-    request<{ artifact: LlmReviewArtifact; error?: string }>(`${runBase(caseName, run)}/llm-review`, { body }),
+    request<{ artifact: LlmReviewArtifact }>(`${runBase(caseName, run)}/llm-review`, { body }),
   /** Stage 4.5 on the run's accepted revision: the current round's prefill, every round, the selection and its recheck. */
   quantum: (caseName: string, run: string) => request<QuantumStatus>(`${runBase(caseName, run)}/quantum`),
   /** Records the current round's review (steps 2-5); the server runs the solver at once. */
@@ -102,7 +110,7 @@ export const api = {
     request<StyleStatus>(`${runBase(caseName, run)}/style/answers`, { body: { answers } }),
   /** A refused decision (422) comes back with ok false and its findings, not as an error. */
   decideStyle: (caseName: string, run: string, body: StyleDecisionRequest) =>
-    request<StyleDecisionResult>(`${runBase(caseName, run)}/style/decision`, { body }),
+    request<StyleDecisionResult>(`${runBase(caseName, run)}/style/decision`, { body, refusalAsData: true }),
   /** Stage 4.7 on the run's accepted revision: readiness, the last result, resolutions and decisions. */
   integration: (caseName: string, run: string) => request<IntegrationStatus>(`${runBase(caseName, run)}/integration`),
   /** Computes the integration again from the confirmed 4.5 selection and the 4.6 decision; earlier resolutions become STALE when the input changed. */

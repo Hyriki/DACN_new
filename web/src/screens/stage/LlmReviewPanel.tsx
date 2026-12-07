@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { api } from '../../api/client';
+import { api, ApiError } from '../../api/client';
 import type { LlmReviewArtifact } from '../../api/types';
 import { useRun } from '../../run/context';
 import { Button, cx, Sheet, Spinner } from '../../ui';
@@ -34,7 +34,9 @@ export function LlmReviewPanel() {
       await api.llmReview(caseName, run, { revision: detail.model.revision, maxIterations: rounds });
       await reload();
     } catch (cause) {
+      // 422: the input guard blocked the review before any call. 502: the attempt is stored; reload to show it.
       setError(cause instanceof Error ? cause.message : String(cause));
+      if (cause instanceof ApiError && cause.status === 502) await reload().catch(() => undefined);
     } finally {
       setBusy(false);
     }
