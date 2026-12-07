@@ -13,7 +13,7 @@ interface ScrollProps {
 /** The middle of a screen; the only part that scrolls. */
 export const Scroll = ({ children, className, fill }: ScrollProps) => (
   <main className="min-h-0 flex-1 overflow-auto px-4 pb-4 pt-[18px] sm:px-7">
-    <div className={cx('mx-auto grid w-full max-w-[1480px] gap-3.5', fill && 'min-h-full', className)}>{children}</div>
+    <div className={cx('mx-auto grid w-full max-w-[1480px] grid-cols-[minmax(0,1fr)] gap-3.5', fill && 'min-h-full', className)}>{children}</div>
   </main>
 );
 
