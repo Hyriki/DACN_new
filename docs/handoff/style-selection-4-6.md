@@ -1,8 +1,26 @@
 # Handoff: style selection (stage 4.6), December 2026
 
 Who this is for: whoever continues the research on stage 4.6 (architecture style selection) of DACN_new.
-State as of 07/12/2026, after merging Hyriki/DACN_new PRs #1–#5 into `main` of the fork. The fork is not yet merged
-into the upstream repo XuanSang2005/DACN_new; the project author opens that PR.
+## Team integration
+
+This submission brings the stage 4.6 engine, data, evaluations and manuscript to
+`XuanSang2005/DACN_new:main`. The integration starts from team revision `67f2458` and includes
+approved research revision `9e09dc1`. The fork review and its CI provide the provenance for the research.
+[Fork PR #7](https://github.com/Hyriki/DACN_new/pull/7) · [Fork CI](https://github.com/Hyriki/DACN_new/actions/runs/47830949376)
+
+| For the maintainer | Entry point |
+|---|---|
+| Contract and algorithm | [Quantum weights](../adr/0009-style-weights-from-quantum-handoff.md), [compatibility](../adr/0010-style-compatibility-v4.md) and [combination search](../adr/0011-style-combinations-per-level.md). Stage 4.5 supplies the quantum membership and qualities. Generated profiles assign equal weights within a quantum pending reviewed numeric weights. |
+| Numerical claims | [Evaluation](../style-selection-formulas.md) and the [report chapter](../report/style-selection-evaluation.pdf) with its [LaTeX source](../report/style-selection-evaluation.tex). |
+| Blind review | [Panel protocol and replay](p1-llm-panel/PROTOCOL.md), [LLM disagreements](p1-llm-panel/disagreements.csv), [pilot register](../../knowledge/style-selection/05_validation/d3_pilot/README.md), [blind D3 form](d3-pilot-blind.csv) and [reviewer instructions](d3-pilot-guide.md). Give human reviewers the blind material before sharing prefills. |
+| User interface | The result panel uses the team's scrolling table and flag descriptions. L1 displays the weighted quality score and its evidence mass. [Desktop](../images/stage-4-6-desktop.png) · [Phone](../images/stage-4-6-phone.png) |
+
+On the team checkout, run `pnpm typecheck`, `pnpm test`, and `pnpm exec vite build web` for the application.
+Run `pnpm compat:build --check` and `pnpm eval:style` for table regeneration and legacy parity. Run
+`pnpm tsx eval/combo-l2-scope.ts knowledge/style-selection --multistyle` for the conditional L2 comparison.
+The local integration run passed 1,465 Vitest tests in 85 files, with 16 skipped. The four-quantum CLI
+worked example led with event-driven at 0.557. Human D3 verification, independent C/A adjudication,
+per-quantum weights and the v4 Python oracle are tracked below with their required inputs.
 
 ## Research closeout for the Hyriki PR
 
@@ -18,7 +36,7 @@ via the file manifest (ten data files plus one scorer), also verified against th
 | 2–5, source, scope and compatibility | Quotes and scoped mechanisms inspected, union holdout rerun, two-Codex comparisons replayed. Human review of LinkedIn, Snuba, Supabase, three C/A grades and child drivers is pending. Cross-provider replication needs the two specified models. The 1997 Gacek report and a later author bibliography support method context and thesis identification. Full 1998 dissertation access remains open. |
 | 6–7, parity and approval UI | v3 fixture rerun. The original engine files were absent from the supplied workspace archives. A v4 oracle run needs that versioned engine. Approval of individual combination plans remains a separate UI change once scoring is settled. |
 | 8, source reliability | Ran leave-one-system-out selection of 15 source-strength settings. Held-out exact L1 hit@3 and fixed defaults both scored 6/16. Source confidence coverage and pilot grading provenance are recorded in the evaluation. Independent row grading and numeric weights from 4.5 remain open. |
-| 9, manuscript | Final chapter with metrics, denominators, scope and reproduction paths is in [the manuscript source](../report/style-selection-evaluation.tex). PR evidence is prepared for Hyriki/main and awaits author approval. |
+| 9, manuscript | The approved [manuscript source](../report/style-selection-evaluation.tex) and its PDF are included in the team submission. |
 
 Read in this order: this file, `docs/style-selection-formulas.md` (§0 for the one-minute picture, §12 combinations,
 §13–15 Beta m and source reliability), ADRs 0009–0011, then `src/steps/12-style/`.
@@ -243,7 +261,7 @@ alongside κ. The 17 D3 pilot cases need their own human source verification.
 
 ### Integration and report notes, 7 December
 
-The integration branch includes Hyriki main `95a623f` and team main `b1667f5`. Upstream ADR 0008 adds a
+The earlier integration rehearsal used Hyriki main `95a623f` and team main `b1667f5`. Upstream ADR 0008 adds a
 system-level ordinal characteristic ranking. A reviewed numeric weight for each quantum still has to come from
 4.5. Stage 4.6 currently uses equal within-quantum weights for generated profiles. Explicit profile weights
 flow through to the system mean. Section 12 of the [formula reference](../style-selection-formulas.md#12-style-combinations-per-level-adr-0011)
