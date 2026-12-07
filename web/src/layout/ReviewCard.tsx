@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import { api } from '../../api/client';
-import type { Finding, Review } from '../../api/types';
-import { STOP_LABEL } from '../../pipeline/status';
-import { useRun } from '../../run/context';
-import { Button, cx, FindingList, INPUT, Sheet } from '../../ui';
+import { api } from '../api/client';
+import type { Finding, Review } from '../api/types';
+import { STOP_LABEL } from '../pipeline/status';
+import { useRun } from '../run/context';
+import { Button, cx, FindingList, INPUT, Sheet } from '../ui';
 
 // Step 9: accept or reject the revision that is drawn. A decision is added to the run's review
 // log; earlier ones stay. Nothing is shown before step 8 has drawn a diagram.

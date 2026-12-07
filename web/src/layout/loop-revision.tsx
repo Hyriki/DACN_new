@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { StepPage } from '../layout/StepPage';
+import { StepPage } from './StepPage';
 import { revisionsOf } from '../pipeline/status';
 import type { StepKey } from '../pipeline/steps';
 import { useRun } from '../run/context';

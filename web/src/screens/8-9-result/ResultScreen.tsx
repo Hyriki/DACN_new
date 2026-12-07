@@ -11,7 +11,7 @@ import { Cells, Empty, PageHead, Spinner } from '../../ui';
 import { Canvas } from './Canvas';
 import { OpenQuestions } from './OpenQuestions';
 import { RecordsDrawer, type RecordTab } from './RecordsDrawer';
-import { ReviewCard } from './ReviewCard';
+import { ReviewCard } from '../../layout/ReviewCard';
 
 // Steps 8-9 on one screen: the drawn diagram of the last revision, beside it the review decision
 // and the open questions, and under it a drawer with the model's records.

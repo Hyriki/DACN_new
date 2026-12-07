@@ -6,7 +6,7 @@ import { NONE, ROW } from '../../records/table';
 import { useRun } from '../../run/context';
 import { useComponentsAt, useFile } from '../../run/files';
 import { cx, Empty, Tabs } from '../../ui';
-import { LoopNotRun, useLoopRevision, type LoopScreenProps } from '../loop-revision';
+import { LoopNotRun, useLoopRevision, type LoopScreenProps } from '../../layout/loop-revision';
 import { ChangeLog } from './ChangeLog';
 import { plural } from '../../pipeline/format';
 

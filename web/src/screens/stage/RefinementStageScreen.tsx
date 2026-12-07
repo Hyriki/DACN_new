@@ -6,7 +6,7 @@ import { REFINEMENT_SUBSTEPS, type RefinementSubstepKey } from '../../pipeline/s
 import { useRun } from '../../run/context';
 import { Button, cx, Empty, PageHead, Sheet, Spinner } from '../../ui';
 import { Canvas } from '../8-9-result/Canvas';
-import { ReviewCard } from '../8-9-result/ReviewCard';
+import { ReviewCard } from '../../layout/ReviewCard';
 import { LlmReviewPanel } from './LlmReviewPanel';
 
 // Stage 4.4 one step at a time: (1) the advisory LLM review, (2) the Human Review decision.
