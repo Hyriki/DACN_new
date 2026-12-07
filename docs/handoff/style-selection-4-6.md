@@ -5,7 +5,7 @@ State as of 07/12/2026, after merging Hyriki/DACN_new PRs #1–#5 into `main` of
 into the upstream repo XuanSang2005/DACN_new; the project author opens that PR.
 
 Read in this order: this file, `docs/style-selection-formulas.md` (§0 for the one-minute picture, §12 combinations,
-§13–15 Beta m and source reliability), ADRs 0008–0010, then `src/steps/12-style/`.
+§13–15 Beta m and source reliability), ADRs 0009–0011, then `src/steps/12-style/`.
 
 ## 1. The seven requirements (author, 06/12/2026) and their status
 
@@ -16,7 +16,7 @@ Read in this order: this file, `docs/style-selection-formulas.md` (§0 for the o
 | 3 | Explain m in the Beta formula; why m = 2 | **Done (argument + sweep).** m is the BRS normalisation weight / an equivalent sample size; only ratios matter; m_book = 2 equals the uniform prior's strength. Sweep rerun after #3: the top style never moves; full orders hold for m_book ≥ 2, α ≤ 1, but not for m_book ≤ 1 or α = 2 (space_based and microservices are 0.001 apart). | formulas §13, `pnpm tsx eval/style-m-sweep.ts`, PR #2 |
 | 4 | Papers on judging reliability of the S2 dataset sources | **Done (literature + proposed grading).** Admiralty code, GRADE, Garousi et al. grey-literature quality, Rainer & Williams blog credibility, Dawid–Skene / truth discovery for later. Not yet applied to every row. | formulas §14–15, PR #2 |
 | 5 | Rebuild the compatibility table (Abd-Allah's rules) with a clear method, and validate it | **Rebuilt (v4), partly validated.** Two relations: C(U,L) across levels (directed) and A(s,t) within a level (symmetric); grades 1/0.7/0.45/0.1; built by script, a test fails if the committed table drifts. Checked against 17 pairs from 16 public systems: 0 observed pairs excluded. Second coder and expert kappa still missing. | ADR 0010, `knowledge/style-selection/04_compatibility/`, PR #4 |
-| 6 | Combinations of 2–3 styles per level, loop from distributed to atomic, lower levels compatible with upper | **Done, next to the old bundles.** `combine.ts`; `combinations` field in `output.json`; review cards/decision/UI not yet per plan. | ADR 0008, formulas §12, PR #1 |
+| 6 | Combinations of 2–3 styles per level, loop from distributed to atomic, lower levels compatible with upper | **Done, next to the old bundles.** `combine.ts`; `combinations` field in `output.json`; review cards/decision/UI not yet per plan. | ADR 0011, formulas §12, PR #1 |
 | 7 | Papers to derive the Fit score within and across levels | **Searched; no source validates the formula as a whole.** max-over-members is a design choice that the sources read argue against; min-over-pairs is partly supported (weakest link). Replaced max by OWA with orness α and validated on 16 systems (below). | formulas §12 table, PR #1 |
 
 Extra work the author asked for along the way: 16 practice cases from service/infra products (PC20–PC35, PR #5).
@@ -39,9 +39,9 @@ formula), `step.ts`, `rules.ts`, `contract.ts`. Profile from a run: `src/pipelin
 - `05_validation/observed_drivers.csv`: quality drivers of the 16 systems, with a quote each.
 - `parity/` (Python engine oracle, `style_compatibility_v3.csv`) and `worked-example/` (gold of report §5).
 - `parameters.csv` (values) and `expert_parameters.csv` (who sets each parameter, basis, how to calibrate).
-  Note: two rows share id E22 (bridging connectors and combination parameters); renumber when convenient.
+  E22 identifies bridging connectors. E24 identifies combination parameters.
 
-**Docs**: `docs/style-selection-formulas.md`; ADR 0008 (combinations), 0009 (weights from 4.5, no SF), 0010
+**Docs**: `docs/style-selection-formulas.md`; ADR 0011 (combinations), 0009 (weights from 4.5, no SF), 0010
 (compatibility v4). Project-level files the author keeps outside the repo: `style-compatibility/` in the project
 files (CSVs and the Kurniawan 2026 PDF); Abd-Allah's thesis PDF is on the author's machine (`style_selection/final/papers`).
 
@@ -69,7 +69,7 @@ files (CSVs and the Kurniawan 2026 PDF); Abd-Allah's thesis PDF is on the author
   pipelines (Keystone, Snuba) = event-driven with a pipeline nested per stage (author, 06/12).
 - **α = 1 kept** (max over members) by argument, not by data: it is the only setting under which a mix can beat its
   best member (proof in formulas §12); validation does not discriminate α.
-- **Combinations run next to the single-style bundles** (ADR 0008 option B); the bundles, cards and decision are
+- **Combinations run next to the single-style bundles** (ADR 0011 option B); the bundles, cards and decision are
   unchanged.
 - **Parity and worked example stay on the v3 table and PC01–PC19** (`ENGINE_CASE_IDS`) until the Python engine is
   rerun; they check the arithmetic, not the data.
@@ -104,7 +104,7 @@ files (CSVs and the Kurniawan 2026 PDF); Abd-Allah's thesis PDF is on the author
 6. **Python engine and parity still on v3** and PC01–PC19: rerun `parity_oracle.py` on v4 and all cases, then
    regenerate the worked-example gold.
 7. **Review UI and decision per combination plan**; then retire the single-style bundles once the formula and table
-   are settled (ADR 0008 consequences). Greedy choice below level 1 may need a beam.
+   are settled (ADR 0011 consequences). Greedy choice below level 1 may need a beam.
 8. **Source reliability grades** (formulas §14) are proposed, not yet applied to every source row; calibration of m
    on labelled cases (Hit@3, leave-one-out) once a labelled set exists.
 9. **Report**: Chapter 4.6 must drop S0 and SF, describe derived system weights, the combination search, and present

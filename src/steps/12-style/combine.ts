@@ -2,11 +2,11 @@ import { L2_STYLES, STYLES, type CombinationPlan, type LevelNode, type LevelScop
 import { cellScore, type Pool } from './evidence.js';
 import { lambda, pairKey, type Knowledge } from './knowledge.js';
 
-// Style combinations per level (ADR 0008). Each level picks a combination of 1..K_max styles that are
+// Style combinations per level (ADR 0011). Each level picks a combination of 1..K_max styles that are
 // used together (e.g. microservices + event_driven), not one style. The search starts at the system
 // (level 1), goes down to each quantum (level 2) and, while the chosen combination is distributed,
 // into the deployment units below it, until a level is atomic (single-node styles only) or the
-// deepest level E22 is reached. One combination never mixes the two tiers, and a lower combination
+// deepest level E24 is reached. One combination never mixes the two tiers, and a lower combination
 // must also fit the one above it.
 //
 // How member scores, pair affinities and cross-level values become one number is not settled yet
@@ -43,7 +43,7 @@ export function owa(xs: readonly number[], alpha: number): number {
 
 /**
  * Defaults: design choices, not validated by any study yet (formulas §12). Aggregate = OWA with orness
- * E22 `combo_orness`: 1 means each characteristic is carried by the member best at it, 0.5 the mean of
+ * E24 `combo_orness`: 1 means each characteristic is carried by the member best at it, 0.5 the mean of
  * the members; the value is to be calibrated on real systems. Cohesion and cross = min: one mismatched
  * pair is enough to cause the trouble (Abd-Allah 1996). Pair affinity reads style_pair_affinity.csv;
  * without it, min(C(a,b), C(b,a)) of the nesting table stands in.
