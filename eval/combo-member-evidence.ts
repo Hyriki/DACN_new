@@ -1,13 +1,35 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseCsv } from '../src/core/csv.js';
-import { L2_STYLES, type Style, type StyleCombination } from '../src/steps/12-style/contract.js';
-import type { Knowledge } from '../src/steps/12-style/knowledge.js';
+import { L2_STYLES, STYLES, type Style, type StyleCombination } from '../src/steps/12-style/contract.js';
+import { knownCharacteristic, type Knowledge } from '../src/steps/12-style/knowledge.js';
 import { withChainEvidence } from './combo-structure.js';
 import { evaluate, type ObservedSystem } from './combo-validation.js';
 
-function loadSupport(dir: string, systems: ObservedSystem[]) {
-  const rows = parseCsv(readFileSync(join(dir, '05_validation/l2_member_evidence.csv'), 'utf8'));
+export type ReviewedSystem = ObservedSystem & { level2Workflow: string };
+
+export function loadCompositeCases(dir: string, k: Knowledge): ReviewedSystem[] {
+  const rows = parseCsv(readFileSync(join(dir, '05_validation/multistyle_l2_cases.csv'), 'utf8'));
+  const seen = new Set<string>();
+  if (!rows.length) throw new Error('Empty composite cohort');
+  return rows.map((r) => {
+    const system = r.system ?? '';
+    const parent = STYLES.find((s) => s === r.parent);
+    const names = (r.level2 ?? '').split('+');
+    const level2 = L2_STYLES.filter((s) => names.includes(s)).sort();
+    const drivers = (r.drivers ?? '').split(';');
+    if (!system || seen.has(system) || !r.unit || !parent || level2.length !== names.length || level2.length < 2
+      || !r.scope_and_label_evidence || !r.driver_evidence || !r.sources || !r.workflow_shape
+      || new Set(drivers).size !== drivers.length || drivers.some((d) => !knownCharacteristic(k, d, L2_STYLES))) {
+      throw new Error(`Invalid composite L2 record for ${system}`);
+    }
+    seen.add(system);
+    return { system, level1: [parent], level2, drivers, level2Drivers: drivers, level2Workflow: r.workflow_shape };
+  });
+}
+
+function loadSupport(dir: string, systems: ObservedSystem[], file: string) {
+  const rows = parseCsv(readFileSync(join(dir, '05_validation', file), 'utf8'));
   const expected = new Set(systems.map((s) => s.system));
   const seen = new Set<string>();
   const support = new Map<string, Set<Style>>();
@@ -41,14 +63,23 @@ export function topThreeHits(ranked: Pick<StyleCombination, 'styles'>[], observe
   };
 }
 
-export function reportMemberEvidence(dir: string, k: Knowledge, systems: (ObservedSystem & { level2Workflow: string })[]) {
-  const support = loadSupport(dir, systems);
+export function reportMemberEvidence(dir: string, k: Knowledge, historical: ReviewedSystem[], added: ReviewedSystem[] = []) {
+  const support = loadSupport(dir, historical, 'l2_member_evidence.csv');
+  if (added.length) {
+    for (const [system, styles] of loadSupport(dir, added, 'multistyle_l2_member_evidence.csv')) {
+      if (support.has(system)) throw new Error(`Duplicate cohort membership: ${system}`);
+      support.set(system, styles);
+    }
+  }
+  const systems = [...historical, ...added];
   const control = evaluate(k, systems.map((s) => ({ ...s, level2Workflow: undefined })));
   console.log('\nMember evidence on the reviewed L2 control; exact/contains count systems once.');
   for (const bonus of [0, 0.10, 0.20]) {
     for (const mode of ['control', 'member gate', 'singletons only'] as const) {
       let exact = 0;
       let contains = 0;
+      let addedExact = 0;
+      let addedContains = 0;
       console.log(`\n${mode}, chain bonus ${bonus.toFixed(2)}`);
       for (const [i, sys] of systems.entries()) {
         const detail = control[i]!.level2!;
@@ -61,10 +92,19 @@ export function reportMemberEvidence(dir: string, k: Knowledge, systems: (Observ
         const hits = topThreeHits(ranked, sys.level2);
         exact += Number(hits.exact);
         contains += Number(hits.contains);
+        if (i >= historical.length) {
+          addedExact += Number(hits.exact);
+          addedContains += Number(hits.contains);
+        }
         const index = detail.match ? ranked.indexOf(detail.match) : -1;
         const top = scored.slice(0, 3).map((x) => `${x.candidate.styles.join('+')}=${x.score.toFixed(5)}`);
+        const observedScore = added.length && index >= 0 ? ` | observedScore=${scored[index]!.score.toFixed(5)}` : '';
         console.log(`${sys.system} | candidates=${ranked.length} | rank=${index < 0 ? 'excluded' : index + 1}`
-          + ` | exact=${Number(hits.exact)} contains=${Number(hits.contains)} | ${top.join(', ')}`);
+          + ` | exact=${Number(hits.exact)} contains=${Number(hits.contains)}${observedScore} | ${top.join(', ')}`);
+      }
+      if (added.length) {
+        console.log(`Historical exact=${exact - addedExact}/${historical.length} contains=${contains - addedContains}/${historical.length}`);
+        console.log(`New exact=${addedExact}/${added.length} contains=${addedContains}/${added.length}`);
       }
       console.log(`Total exact=${exact}/${systems.length} contains=${contains}/${systems.length}`);
     }

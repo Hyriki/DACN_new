@@ -6,11 +6,20 @@ import { L2_STYLES } from '../src/steps/12-style/contract.js';
 import { KNOWLEDGE_DIR, knownCharacteristic, loadKnowledge } from '../src/steps/12-style/knowledge.js';
 import { evaluate, loadObserved, withoutOwnCases } from './combo-validation.js';
 import { reportStructure } from './combo-structure.js';
-import { reportMemberEvidence } from './combo-member-evidence.js';
+import { loadCompositeCases, reportMemberEvidence } from './combo-member-evidence.js';
 
 const dir = process.argv.slice(2).find((arg) => !arg.startsWith('--')) ?? KNOWLEDGE_DIR;
 const systems = loadObserved(dir);
-const k = withoutOwnCases(loadKnowledge(dir), systems);
+const knowledge = loadKnowledge(dir);
+const expanded = process.argv.includes('--multistyle');
+const added = expanded ? loadCompositeCases(dir, knowledge) : [];
+const k = withoutOwnCases(knowledge, [...systems, ...added]);
+if (expanded) {
+  const historicalPool = withoutOwnCases(knowledge, systems);
+  const retained = new Set(k.cases.map((r) => r.case_id));
+  const removed = historicalPool.cases.filter((r) => !retained.has(r.case_id));
+  console.log(`Practice cases retained after union holdout: ${k.cases.length}/${knowledge.cases.length}; additional removals: ${removed.map((r) => r.case_id).join(', ') || 'none'}`);
+}
 const labelled = systems.filter((s) => s.level2.length > 0);
 const rows = parseCsv(readFileSync(join(dir, '05_validation/observed_l2_scope.csv'), 'utf8'));
 const records = new Map(rows.map((row) => [row.system, row]));
@@ -49,7 +58,7 @@ for (const mode of ['baseline', 'parent only', 'drivers only', 'parent and drive
   }
 }
 
-if (process.argv.includes('--structure') || process.argv.includes('--member-evidence')) {
+if (expanded || process.argv.includes('--structure') || process.argv.includes('--member-evidence')) {
   const scoped = reviewed.map((sys) => {
     const workflow = records.get(sys.system)?.workflow_shape;
     if (!workflow || !['unknown', 'sequential_pipeline', 'plugin_variability', 'event_stream'].includes(workflow)) {
@@ -58,5 +67,5 @@ if (process.argv.includes('--structure') || process.argv.includes('--member-evid
     return { ...sys, level2Workflow: workflow };
   });
   if (process.argv.includes('--structure')) reportStructure(k, scoped);
-  if (process.argv.includes('--member-evidence')) reportMemberEvidence(dir, k, scoped);
+  if (expanded || process.argv.includes('--member-evidence')) reportMemberEvidence(dir, k, scoped, added);
 }
