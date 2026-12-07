@@ -96,7 +96,7 @@ async function main(): Promise<number> {
   } else {
     console.log(`${rec.state} — ${rec.system.name || rec.system.id}`);
     for (const r of rec.l1) {
-      console.log(`  L1 ${r.rank}. ${r.style.padEnd(18)} U_L1 ${r.uL1.toFixed(3)}  U_char ${r.uChar.toFixed(3)}  SF ${r.sf.toFixed(3)}  N ${r.n.toFixed(2)}  ${r.flags.join(' ')}`);
+      console.log(`  L1 ${r.rank}. ${r.style.padEnd(18)} U_L1 ${r.uL1.toFixed(3)}  N ${r.n.toFixed(2)}  ${r.flags.join(' ')}`);
     }
     for (const b of rec.bundles) {
       console.log(`  ${b.id} ${b.l1.padEnd(16)} B ${b.b.toFixed(3)}  Q ${b.q?.toFixed(3) ?? '—'}  coherence ${b.coherence.toFixed(3)}  distinct L2 ${b.distinctL2}  ${b.flags.join(' ')}`);
