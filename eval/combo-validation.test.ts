@@ -50,6 +50,21 @@ describe('combination validation against documented systems', () => {
     expect(ids).toContain('PC28');
   });
 
+  it('distinguishes an absent L2 label, an excluded label and an exact-set miss', () => {
+    const linkedin = loadObserved().find((s) => s.system === 'LinkedIn')!;
+    const [absent, excluded, miss] = evaluate(withoutOwnCases(k, loadObserved()), [
+      { ...linkedin, level2: [] }, { ...linkedin, level2: ['microservices'] }, linkedin,
+    ]);
+    expect(absent!.level2).toBeNull();
+    expect(excluded!.level2).toMatchObject({ label: 'microservices', match: null });
+    expect(excluded!.level2Rank).toBeNull();
+    expect(miss!.level2Rank).toBe(4);
+    const detail = miss!.level2!;
+    expect(detail.match?.styles).toEqual(['pipeline']);
+    expect(detail.top3[2]?.styles).toEqual(['microkernel', 'pipeline']);
+    expect(detail.top3[2]!.final - detail.match!.final).toBeCloseTo(0.00238, 5);
+  });
+
   it('drops the practice cases about an observed system and keeps the others', () => {
     const kk = { ...k, cases: [{ organization: 'Twilio Segment' }, { organization: 'The Guardian' }, { organization: 'Apache Kafka users' }] };
     const out = withoutOwnCases(kk, [

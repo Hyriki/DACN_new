@@ -72,6 +72,14 @@ export interface SystemResult {
   /** Null when the system has no coded level 2 or its level 2 is not admissible under its level 1. */
   level2Rank: number | null;
   hasLevel2: boolean;
+  /** Conditional ranking under the coded L1. A null match with a label means the gates excluded it. */
+  level2: {
+    parent: string;
+    label: string;
+    admissible: number;
+    match: StyleCombination | null;
+    top3: StyleCombination[];
+  } | null;
 }
 
 export function evaluate(k: Knowledge, systems: ObservedSystem[], sources?: Set<SourceName>): SystemResult[] {
@@ -83,14 +91,19 @@ export function evaluate(k: Knowledge, systems: ObservedSystem[], sources?: Set<
     const singles = ranked.filter((c) => c.styles.length === 1).slice(0, 3);
     const recall = (combos: StyleCombination[]) => sys.level1.filter((s) => combos.some((c) => c.styles.includes(s))).length / sys.level1.length;
     let level2Rank: number | null = null;
+    let level2: SystemResult['level2'] = null;
     if (sys.level2.length > 0) {
       const lower = rankCombinations(k, scorer, L2_STYLES, scope, { styles: sys.level1, scope }, false);
       level2Rank = rankOf(lower, sys.level2);
+      level2 = {
+        parent: key(sys.level1), label: key(sys.level2), admissible: lower.length,
+        match: level2Rank === null ? null : lower[level2Rank - 1]!, top3: lower.slice(0, 3),
+      };
     }
     const rank = rankOf(ranked, sys.level1);
     return {
       system: sys.system, observed: key(sys.level1), rank, top3: top3.map((c) => key(c.styles)),
-      styleRecall: recall(top3), singleRecall: recall(singles), chance: rank === null ? 0 : Math.min(1, 3 / ranked.length), level2Rank, hasLevel2: sys.level2.length > 0,
+      styleRecall: recall(top3), singleRecall: recall(singles), chance: rank === null ? 0 : Math.min(1, 3 / ranked.length), level2Rank, hasLevel2: level2 !== null, level2,
     };
   });
 }
@@ -152,5 +165,17 @@ if (fileURLToPath(import.meta.url) === process.argv[1]) {
   console.log('\nper system at α 1, ρ 0.02 (all sources):');
   for (const r of evaluate(withSetting(k0, { alpha: 1, rho: 0.02, piRaw: k0.params.piRaw }), systems)) {
     console.log(`  ${r.system.padEnd(34)} observed ${r.observed.padEnd(32)} rank ${String(r.rank ?? '—').padStart(3)}  top3 ${r.top3.join(', ')}  L2 rank ${r.level2Rank ?? '—'}`);
+    const detail = r.level2;
+    if (!detail) continue;
+    console.log(`    L2 under ${detail.parent}: ${detail.label} rank ${r.level2Rank ?? 'excluded'} of ${detail.admissible} admissible`);
+    const show = (c: StyleCombination) => `${key(c.styles)} Final=${c.final.toFixed(5)} Fit=${c.fit.toFixed(5)} A=${c.cohesion} C=${c.cross}`;
+    if (detail.match) console.log(`    observed: ${show(detail.match)}`);
+    detail.top3.forEach((c, i) => console.log(`    #${i + 1}: ${show(c)}`));
+    const cutoff = detail.top3[2];
+    if (cutoff && detail.match) {
+      const weighted = new Map(detail.match.servedBy.map((c) => [c.char, c.w * c.score]));
+      const deltas = cutoff.servedBy.map((c) => `${c.char}=${(c.w * c.score - weighted.get(c.char)!).toFixed(5)}`);
+      console.log(`    #3 minus observed: Final=${(cutoff.final - detail.match.final).toFixed(5)}; weighted Fit differences: ${deltas.join(', ')}`);
+    }
   }
 }
