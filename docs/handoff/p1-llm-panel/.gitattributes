@@ -1,0 +1,7 @@
+# Preserve the bytes covered by sha256.txt on every platform.
+# The Python CSV writer uses CRLF records on both Linux and Windows.
+/*.csv text eol=crlf
+forms/*.csv text eol=crlf
+judge-*/*.csv text eol=crlf
+forms/HUONG-DAN.md text eol=lf whitespace=-blank-at-eol
+judge-*/method.md text eol=lf

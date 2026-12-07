@@ -1,0 +1,10 @@
+system,style,status,mechanism,source
+Uber DOMA,microkernel,supported,A service owns a provider interface and teams register logic extensions against it.,https://www.uber.com/blog/microservice-architecture/
+Monzo,layered,partial,Business logic uses shared core libraries but the service's technical strata and permitted dependency directions are unspecified.,https://www.infoq.com/news/2020/08/banking-microservices/
+The New York Times,pipeline,supported,Within the Denormalizer the application updates the local reference store then assembles dependent assets into an output bundle.,https://www.confluent.io/blog/publishing-apache-kafka-new-york-times/
+LinkedIn,pipeline,partial,One standardizer classifies an attribute and emits a result. Further filter boundaries within this job are unspecified.,https://www.linkedin.com/blog/engineering/data-streaming-processing/moving-faster-data-streams-rise-samza-linkedin
+Netflix Keystone,pipeline,partial,The surveyed routing job filters and forwards events per sink. The internal operator sequence for a concrete 2016 route is unspecified.,https://www.infoq.com/news/2016/03/netflix-keystone-data-pipeline/
+Supabase,event_driven,supported,Phoenix Channels distribute messages to subscribers via PubSub inside Realtime.,https://supabase.com/docs/guides/realtime/architecture
+Supabase,microkernel,supported,The Postgres CDC facade resolves the configured driver for a tenant and dispatches to its callback contract inside Realtime.,https://github.com/supabase/realtime/blob/main/lib/realtime/postgres_cdc.ex
+Sentry Snuba,pipeline,supported,One Python ingestion consumer converts messages to rows then batches those rows into ClickHouse inserts.,https://getsentry.github.io/snuba/architecture/consumer.html#python-consumers
+Sentry Snuba,microkernel,supported,The Python consumer invokes a DatasetMessageProcessor contract. Subclasses become selectable by name in storage YAML and the stream loader names its processor.,https://getsentry.github.io/snuba/architecture/consumer.html#message-processors
