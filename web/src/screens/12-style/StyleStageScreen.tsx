@@ -59,8 +59,8 @@ export function StyleStageScreen({ quantum, onChanged }: { quantum: QuantumStatu
           </div>
           <aside className="flex min-w-0 flex-col gap-3.5">
             <QuantaPanel status={status} names={names} style={style} quantum={quantum} />
-            {rec && <StyleFindings findings={status.findings} />}
             {rec && <DecisionPanel key={computed} rec={rec} decisions={status.decisions} style={style} />}
+            {rec && <StyleFindings findings={status.findings} />}
           </aside>
         </div>
       )}
