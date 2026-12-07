@@ -64,7 +64,7 @@ export function QuantumStageScreen({ step, quantum }: { step?: QuantumSubstepKey
   const round = status.rounds.find((r) => r.round === viewRound) ?? status.rounds.at(-1);
 
   return (
-    <Scroll>
+    <Scroll className="grid-cols-[minmax(0,1fr)]">
       {head}
       <StationStrip detail={detail} status={status} current={current} viewRound={viewRound} onStep={go} onRound={setViewRound} />
       {round?.feedback && current === 'ranking' && <p className="m-0 border-l-2 border-accent pl-2 text-meta text-ink-2">Round {round.round} started from the feedback: {round.feedback}</p>}

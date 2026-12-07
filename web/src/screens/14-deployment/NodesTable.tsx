@@ -16,7 +16,7 @@ export function NodesTable({ model, names, selected, onSelect }: Props) {
   const pick = (id: string) => onSelect(selected === id ? null : id);
   const row = (id: string) => cx('cursor-pointer border-b border-line-2 hover:bg-wash', selected === id && 'bg-accent-soft');
   return (
-    <Sheet strip={['Nodes and artifacts', `${model.nodes.length} nodes · ${model.artifacts.length} artifacts · ${model.environment.name}`]}>
+    <Sheet strip={['Nodes and artifacts', <>{model.nodes.length} nodes · {model.artifacts.length} artifacts<span className="hidden sm:inline"> · {model.environment.name}</span></>]}>
       <ScrollX>
         <table className="w-full min-w-[560px] border-collapse text-meta">
           <thead>

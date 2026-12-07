@@ -40,7 +40,7 @@ export function IntegrationStageScreen({ data, onChanged }: { data: StageData<In
   if (!status) return <Scroll>{head}<Loading /></Scroll>;
 
   return (
-    <Scroll>
+    <Scroll className="grid-cols-[minmax(0,1fr)]">
       {head}
       <IntegrationReadiness status={status} />
       {status.stale && status.staleFinding && (

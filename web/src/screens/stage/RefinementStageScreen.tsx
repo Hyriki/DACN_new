@@ -46,7 +46,7 @@ export function RefinementStageScreen({ step }: { step?: RefinementSubstepKey })
   // frame and its zoom control are on screen; the side column scrolls on its own when it is longer.
   const fill = current === 'decision';
   return (
-    <Scroll fill={fill} className={fill ? 'lg:h-full lg:grid-rows-[auto_auto_minmax(0,1fr)]' : undefined}>
+    <Scroll fill={fill} className={cx('grid-cols-[minmax(0,1fr)]', fill && 'lg:h-full lg:grid-rows-[auto_auto_minmax(0,1fr)]')}>
       <PageHead tag={`Stage 4.4 · Refinement · ${index + 1}/2 · rev ${model.revision}`} title={meta.title}
         right={<StageNav back={{ label: '4.3 Diagram', view: 'result' }}
           forward={progress.decision === 'accept' ? { label: '4.5 Quantum', view: 'stage-4.5' } : null} />}

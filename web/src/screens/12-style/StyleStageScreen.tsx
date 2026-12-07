@@ -40,7 +40,7 @@ export function StyleStageScreen({ quantum, onChanged }: { quantum: QuantumStatu
   if (!status) return <Scroll>{head}<Loading /></Scroll>;
 
   return (
-    <Scroll>
+    <Scroll className="grid-cols-[minmax(0,1fr)]">
       {head}
       <StyleReadiness status={status} />
       {!status.accepted ? (
