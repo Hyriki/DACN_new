@@ -44,7 +44,7 @@ export function QuantumStageScreen({ step, quantum }: { step?: QuantumSubstepKey
   );
 
   if (!detail.model) {
-    return <Scroll>{head}<Empty>{detail.state === 'running' ? <><Spinner /> Waiting for the component model…</> : 'Run DACN through the component diagram (stage 4.3) first.'}</Empty></Scroll>;
+    return <Scroll>{head}<Empty>{detail.state === 'running' ? <><Spinner /> Waiting for the component model…</> : 'Run the pipeline through the component diagram (stage 4.3) first.'}</Empty></Scroll>;
   }
   if (loadError && !status) return <Scroll>{head}<p role="alert" className="m-0 text-bad">Could not load stage 4.5: {loadError}</p></Scroll>;
   if (!status) return <Scroll>{head}<Loading /></Scroll>;

@@ -27,7 +27,7 @@ export function SearchSummary({ round }: { round: RoundView }) {
       {a.search.budgetExhausted && <p className="m-0 text-meta text-wait">The search budget ran out: the best partition found is not proven optimal.</p>}
       {findings.length > 0 && (
         <details>
-          <summary className="cursor-pointer text-meta text-ink-2">Solver findings ({findings.length})</summary>
+          <summary className="cursor-pointer text-meta text-ink-2">Search findings ({findings.length})</summary>
           <FindingList findings={findings} />
         </details>
       )}

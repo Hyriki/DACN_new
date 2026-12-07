@@ -9,6 +9,8 @@ import { shortModel, started, took } from './history';
 
 const COLS = 'grid-cols-[minmax(150px,1.3fr)_minmax(130px,1fr)_minmax(150px,1.2fr)_minmax(110px,0.9fr)_minmax(80px,0.6fr)_minmax(120px,0.9fr)_minmax(140px,1fr)]';
 const SUB = 'mt-0.5 block truncate font-mono text-tag text-muted';
+/** How a run went through the phases (src/cli/run-case.ts `--phase`). */
+const PHASE: Record<string, string> = { clarify: 'questions asked', build: 'answered, then built', all: 'all steps in one go' };
 
 interface RunTableProps {
   caseName: string;
@@ -35,16 +37,16 @@ export function RunTable({ caseName, runs, current, href }: RunTableProps) {
 function Line({ run: r, href, current }: { run: RunHistory; href: string; current: boolean }) {
   const duration = took(r);
   return (
-    <a role="row" href={href} aria-current={current ? 'true' : undefined}
-      className={cx(ROW, COLS, 'border-l-[3px] no-underline hover:bg-wash', current ? 'border-l-accent bg-accent-soft' : 'border-l-transparent')}>
+    // A row is not a link (axe aria-allowed-role): the start time is, and it stretches over the whole row.
+    <div role="row" className={cx(ROW, COLS, 'relative border-l-[3px] hover:bg-wash', current ? 'border-l-accent bg-accent-soft' : 'border-l-transparent')}>
       <span role="cell" className="min-w-0">
-        <span className="font-semibold">{started(r)}</span>
+        <a href={href} aria-current={current ? 'true' : undefined} className="font-semibold text-ink no-underline after:absolute after:inset-0">{started(r)}</a>
         {current && <span className="ml-2 font-mono text-tag text-accent">viewing</span>}
         <span className={SUB} title={r.run}>{r.run}</span>
       </span>
       <span role="cell" className="min-w-0">
         <span className="inline-flex items-center gap-1.5"><StateDot state={r.state} />{stateText(r.state)}</span>
-        <span className={SUB}>phase {r.phase}{duration ? ` · ${duration}` : ''}</span>
+        <span className={SUB}>{PHASE[r.phase] ?? r.phase}{duration ? ` · ${duration}` : ''}</span>
       </span>
       <span role="cell" className="min-w-0">
         {r.result ? (
@@ -67,7 +69,7 @@ function Line({ run: r, href, current }: { run: RunHistory; href: string; curren
       </span>
       <span role="cell" className="min-w-0">
         <span className="font-mono text-meta">{shortModel(r.llmModel) ?? '–'}</span>
-        {r.useCache !== null && <span className={SUB}>{r.useCache ? 'replayed cache' : 'fresh LLM calls'}</span>}
+        {r.useCache !== null && <span className={SUB}>{r.useCache ? 'reused earlier LLM answers' : 'new LLM calls'}</span>}
       </span>
       <span role="cell" className="min-w-0 font-mono text-meta">
         {r.cost.calls > 0 ? (
@@ -77,6 +79,6 @@ function Line({ run: r, href, current }: { run: RunHistory; href: string; curren
           </>
         ) : <span className={TAG}>no LLM calls</span>}
       </span>
-    </a>
+    </div>
   );
 }

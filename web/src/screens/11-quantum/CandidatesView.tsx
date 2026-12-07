@@ -33,7 +33,7 @@ export function CandidatesView({ step, status, round, names, q, onReview, onStyl
     return (
       <Empty>
         <span className="grid justify-items-center gap-2.5">
-          <span>Round {round.round} is not recorded yet; the solver runs when its review is recorded.</span>
+          <span>Round {round.round} is not recorded yet; the candidates are computed when its review is recorded.</span>
           <Button variant="accent" onClick={onReview}>Go to the review →</Button>
         </span>
       </Empty>

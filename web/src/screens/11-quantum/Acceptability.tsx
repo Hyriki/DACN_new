@@ -1,6 +1,6 @@
 import type { Acceptability, RoundView, ViolationKind } from '../../api/types';
 import { Sheet } from '../../ui';
-import { ORIGIN } from './axes';
+import { ORIGIN, shortId } from './axes';
 
 // The revised Pareto (src/steps/11-quantum/costs.ts `acceptability`): what makes a partition unacceptable,
 // what is taxed, and the partitions Studio or the LLM offered that the revised ranking rejects.
@@ -49,7 +49,7 @@ export function RejectedOptions({ round, names }: { round: RoundView; names: Map
         </p>
         {options.rejected.map((o) => (
           <div key={o.id} className="border-l-2 border-bad pl-2">
-            <div className="text-meta"><span className="font-mono">{o.id}</span> · {ORIGIN[o.origin]} · score {o.score}</div>
+            <div className="text-meta"><span className="font-mono" title={o.id}>{shortId(o.id)}</span> · {ORIGIN[o.origin]} · score {o.score}</div>
             {o.groups.map((g, i) => (
               <div key={i} className="text-meta"><span className="font-mono text-tag text-muted">Q{i + 1}</span> {g.map((id) => names.get(id) ?? id).join(', ')}</div>
             ))}

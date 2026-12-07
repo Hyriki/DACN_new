@@ -34,11 +34,11 @@ export function DeploymentStageScreen({ data }: { data: StageData<DeploymentStat
   const head = (
     <PageHead tag={`Stage 4.8 · Deployment${status?.revision != null ? ` · rev ${status.revision}` : ''}`} title="Derive the deployment model"
       right={<><Button onClick={() => go('stage-4.7')}>← 4.7 Integration</Button></>}
-      lead="One LLM call reads deployment facts from the requirements, each with its source; environment, nodes, placement and paths are derived by code (UML manifest → deploy) and checked against the component model and stage 4.7. You review the facts, edit the placement and decide." />
+      lead="One LLM call reads deployment facts from the requirements, each with its source; environment, nodes, placement and paths are derived by code (each component is packaged as an artifact and deployed on a node) and checked against the component model and stage 4.7. You review the facts, edit the placement and decide." />
   );
 
   if (!detail.model) {
-    return <Scroll>{head}<Empty>{detail.state === 'running' ? <><Spinner /> Waiting for the component model…</> : 'Run DACN through the component diagram (stage 4.3) first.'}</Empty></Scroll>;
+    return <Scroll>{head}<Empty>{detail.state === 'running' ? <><Spinner /> Waiting for the component model…</> : 'Run the pipeline through the component diagram (stage 4.3) first.'}</Empty></Scroll>;
   }
   if (deployment.loadError) return <Scroll>{head}<p role="alert" className="m-0 text-bad">Could not load stage 4.8: {deployment.loadError}</p></Scroll>;
   if (!status) return <Scroll>{head}<Loading /></Scroll>;

@@ -48,7 +48,7 @@ export function ReviewForm({ step, revision, round, proposal, ranking, names, ac
     <Sheet strip={[`Record round ${round}`, `${changed.edges.size} modes · ${changed.labels.size} labels changed`]}>
       <div className="grid gap-2.5 px-3.5 py-3">
         <ul className="m-0 grid list-disc gap-0.5 pl-4 text-meta text-ink-2">
-          <li>Modes: {changed.edges.size ? `changed ${[...changed.edges].join(', ')}` : 'as DACN proposed'} ({proposal.edges.length} dependencies)</li>
+          <li>Modes: {changed.edges.size ? `changed ${[...changed.edges].join(', ')}` : 'as suggested'} ({proposal.edges.length} dependencies)</li>
           <li>ISO labels: {applied} of {proposal.labels.length} applied{changed.labels.size ? `, changed ${[...changed.labels].join(', ')}` : ''}</li>
           <li>Data rules: {kept} store{kept === 1 ? '' : 's'} kept shared, {draft.keepApart.length} keep-apart pair{draft.keepApart.length === 1 ? '' : 's'}</li>
         </ul>
@@ -66,7 +66,7 @@ export function ReviewForm({ step, revision, round, proposal, ranking, names, ac
         {issues.length > 0 && <ul className="m-0 grid list-disc gap-0.5 pl-4 text-meta text-wait">{issues.map((i) => <li key={i}>{i}</li>)}</ul>}
         <div className="flex flex-wrap items-center gap-3">
           <Button variant="accent" disabled={issues.length > 0 || q.locked} onClick={() => void record()}>Record round {round}</Button>
-          <span className="text-meta text-muted">The solver runs at once on the recorded round; a recorded round is never changed, a change is a new round.</span>
+          <span className="text-meta text-muted">The candidate partitions are computed at once on the recorded round; a recorded round is never changed, a change is a new round.</span>
         </div>
         <ActionNote q={q} action="record" />
       </div>

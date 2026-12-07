@@ -65,7 +65,7 @@ export function HistoryScreen({ caseName, runs, current, href, newRunHref }: His
       </Scroll>
       <BottomBar>
         <LinkButton variant="accent" href={newRunHref}>+ New run</LinkButton>
-        <span className="font-mono text-meta text-muted">A "replayed cache" run gives the same result as the earlier run that called the LLM with the same input and answers.</span>
+        <span className="font-mono text-meta text-muted">A run that reused earlier LLM answers gives the same result as the earlier run with the same input and answers.</span>
       </BottomBar>
     </>
   );

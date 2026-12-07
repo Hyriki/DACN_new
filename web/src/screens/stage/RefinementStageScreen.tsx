@@ -80,7 +80,7 @@ export function RefinementStageScreen({ step }: { step?: RefinementSubstepKey })
             </Sheet>
             <ReviewCard />
             {progress.decision === 'accept' && <Button variant="accent" onClick={() => go('stage-4.5')}>Next: 4.5 Quantum →</Button>}
-            {progress.decision === 'reject' && <p className="m-0 text-meta text-bad">Rejected: revise in DACN (new run or answers), then review the new revision.</p>}
+            {progress.decision === 'reject' && <p className="m-0 text-meta text-bad">Rejected: start a new run or change the step 1 answers, then review the new revision.</p>}
           </aside>
         </div>
       )}

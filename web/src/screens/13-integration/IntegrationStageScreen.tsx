@@ -29,11 +29,11 @@ export function IntegrationStageScreen({ data, onChanged }: { data: StageData<In
   const head = (
     <PageHead tag={`Stage 4.7 · Integration${status?.revision != null ? ` · rev ${status.revision}` : ''}`} title="Integrate the quanta into one architecture"
       right={<><Button onClick={() => go('stage-4.6')}>← 4.6 Style</Button></>}
-      lead="Connectors between the confirmed quanta, the obligations they carry and three families of checks (reflexion, mismatch, quality scenarios), labelled in ATAM vocabulary. No LLM: you resolve each finding and decide." />
+      lead="Connectors between the confirmed quanta, the obligations they carry and three families of checks (model against quanta, style mismatches, quality scenarios), each finding marked as a risk, a trade-off or a sensitivity point. No LLM: you resolve each finding and decide." />
   );
 
   if (!detail.model) {
-    return <Scroll>{head}<Empty>{detail.state === 'running' ? <><Spinner /> Waiting for the component model…</> : 'Run DACN through the component diagram (stage 4.3) first.'}</Empty></Scroll>;
+    return <Scroll>{head}<Empty>{detail.state === 'running' ? <><Spinner /> Waiting for the component model…</> : 'Run the pipeline through the component diagram (stage 4.3) first.'}</Empty></Scroll>;
   }
   if (integration.loadError) return <Scroll>{head}<p role="alert" className="m-0 text-bad">Could not load stage 4.7: {integration.loadError}</p></Scroll>;
   if (!status) return <Scroll>{head}<Loading /></Scroll>;
