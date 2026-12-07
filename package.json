@@ -21,6 +21,8 @@
     "style": "tsx src/cli/style.ts",
     "eval:stability": "tsx eval/stability.ts",
     "eval:style": "tsx eval/style-parity.ts",
+    "eval:combo": "tsx eval/combo-sensitivity.ts",
+    "eval:combo-validate": "tsx eval/combo-validation.ts",
     "compat:build": "tsx eval/compat-build.ts",
     "compat:observed": "tsx eval/compat-observed.ts",
     "run-case": "tsx src/cli/run-case.ts",
