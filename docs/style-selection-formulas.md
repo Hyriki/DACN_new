@@ -575,6 +575,70 @@ scalability among their drivers and are coded as single-node systems. The sample
 documentation and coded within this project. Its scores describe this corpus. Independent reviewers and new systems
 are needed to estimate generalization or tune α and ρ. Mimir and Loki share a vendor and design family.
 
+### Conditional L2 error analysis
+
+At α = 1 and ρ = 0.02, Monzo is the only exact top-three hit among seven labelled systems. All seven
+labels pass the compatibility gate, and each ranking contains 21 admissible combinations. Nine other
+systems have no L2 label. The evaluator conditions on the full observed L1 set, even when the predicted
+L1 misses. It reuses the system's equally weighted drivers for the child because the corpus supplies
+no child-specific weights. These results measure conditional retrieval on the documented cases.
+
+The gap is the third candidate's Final minus the observed candidate's Final. A positive gap measures
+how far the label misses third place. Ranks use full precision and scores below are rounded.
+In the table, ED means event-driven, MS microservices, SVC service-based, MM modular monolith and MK microkernel.
+
+| System | Observed parent → child | L2 rank | Observed Final | Gap to third | First / second / third L2 candidates |
+|---|---|---:|---:|---:|---|
+| Uber DOMA | MS → MK | 7 | 0.57974 | +0.01789 | pipeline / MM + pipeline / layered + pipeline |
+| Monzo | MS → layered | 2 | 0.64907 | −0.00077 | MM / layered / pipeline |
+| The New York Times | ED + SVC → pipeline | 6 | 0.55583 | +0.02611 | ED + SVC / layered + MK / MK + MM |
+| LinkedIn | ED → pipeline | 4 | 0.60417 | +0.00238 | layered + MK / MK + MM / MK + pipeline |
+| Netflix Keystone | ED → pipeline | 12 | 0.55556 | +0.06403 | ED / space-based / ED + SVC |
+| Supabase | SVC → ED | 17 | 0.51458 | +0.05184 | ED + SVC / MK + MM / layered + MK |
+| Sentry Snuba | ED → pipeline | 15 | 0.45833 | +0.14042 | ED / space-based / ED + SVC |
+
+The comparisons below use the candidate at rank three as the cutoff. Fit contributions are weighted
+differences in the model's pooled quality scores. They are not measurements of the deployed systems.
+All seven observed children are single styles with A = 1.
+
+- **Uber DOMA.** The microkernel label comes from service-specific plug-in interfaces. Uber also describes
+  dependency layers *between* domains. The third candidate gains 0.02122 on simplicity, 0.01250 on
+  evolutionary design and 0.00417 on modularity. Those gains cover its 0.02000 two-style cost. Both
+  candidates have C = 1. [Uber engineering](https://www.uber.com/blog/microservice-architecture/)
+- **Monzo.** The interview describes a thin business-logic layer backed by core libraries. Layered finishes
+  0.00060 behind modular monolith and 0.00077 ahead of pipeline. The advantage over pipeline comes from
+  simplicity alone. Its L1 ranks seventh, illustrating why this conditional hit cannot count as an
+  end-to-end hit. [Monzo engineering interview](https://www.infoq.com/news/2020/08/banking-microservices/)
+- **The New York Times.** The coded child is the Denormalizer, a Kafka Streams application. The nested
+  observation names ED as its parent, while the system row also includes SVC. Using both parents takes the
+  minimum of C(ED, pipeline) = 1 and C(SVC, pipeline) = 0.70 under mismatch #11. This costs 0.03750.
+  The third candidate gains another 0.00861 in Fit and pays 0.02000 for size. Reranking all candidates
+  under ED alone puts pipeline **second**, Final 0.59333. The published baseline uses the full parent.
+  [NYT engineering account](https://www.confluent.io/blog/publishing-apache-kafka-new-york-times/) ·
+  [Nested and same-level observations](../knowledge/style-selection/04_compatibility/observed_combinations.csv)
+- **LinkedIn.** The source describes stream processing downstream of Kafka. Third-ranked MK + pipeline
+  contains the observed style. Its 0.02238 performance advantage covers the 0.02000 size cost by 0.00238.
+  The extra MK makes the predicted set an exact-match miss. [LinkedIn platform account](https://www.confluent.io/blog/event-streaming-platform-1/)
+- **Netflix Keystone.** The source describes Kafka buffering and per-sink routing. A pipeline *inside*
+  a stage is the project's interpretation of that distributed design. The third candidate gains 0.11111
+  on performance and 0.04167 on reliability at equal fault tolerance. It pays 0.06875 in cross-level
+  penalty and 0.02000 for size. The observed pipeline already has C = 1. [Keystone architecture report](https://www.infoq.com/news/2016/03/netflix-keystone-data-pipeline/)
+- **Supabase.** The child is Realtime within the service-based platform. D1 yields C = 0.45 and a
+  0.06875 penalty. The third candidate gains 0.16790 on simplicity, offset by 0.08333 on evolutionary
+  design and 0.08148 on scalability. Its net Fit advantage is 0.00309 before its 0.02000 size cost.
+  The first candidate includes ED with an extra style. Raising just the D1 cell to 0.70 moves the exact
+  label to ninth. [Realtime architecture](https://supabase.com/docs/guides/realtime/architecture)
+- **Sentry Snuba.** Snuba documents Kafka input streams and chains of consumers. Coding the inner chain
+  as a pipeline follows the same project convention as Keystone. With only performance and reliability
+  rated, the third candidate gains 0.16667 and 0.06250 respectively. These cover its 0.06875 cross-level
+  penalty and 0.02000 size cost. The resulting 0.14042 is the largest gap, even with C = 1 for pipeline.
+  [Snuba architecture](https://getsentry.github.io/snuba/architecture/overview.html)
+
+Reproduce the per-candidate Fit, A, C, Final and weighted driver differences with
+`pnpm eval:combo-validate knowledge/style-selection`. Run `pnpm tsx eval/combo-case-review.ts`
+for the separate parent-scope and compatibility experiments. The [handoff source review](handoff/style-selection-4-6.md#source-review-of-three-compatibility-cells)
+records how each compatibility grade was derived and what evidence could change it.
+
 ---
 
 ## 13. Why the source strength of the book is m = 2

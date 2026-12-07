@@ -53,7 +53,8 @@ files (CSVs and the Kurniawan 2026 PDF); Abd-Allah's thesis PDF is on the author
 | `pnpm compat:build` | Rebuild C and A from the inputs in `04_compatibility/` |
 | `pnpm compat:observed` | Grade each observed pair of real systems with C/A |
 | `pnpm eval:combo [knowledge dir]` | Sensitivity of combination plans to α, ρ, π |
-| `pnpm eval:combo-validate <knowledge dir>` | hit@k of combination plans against the 16 systems |
+| `pnpm eval:combo-validate knowledge/style-selection` | Exact hit@k for 16 systems, plus per-candidate L2 scores and driver differences for all seven labelled children |
+| `pnpm tsx eval/combo-case-review.ts` | Rerank after changing one C/A cell at a time and rerun the NYT query under its documented nested parent |
 | `pnpm tsx eval/style-m-sweep.ts` | Sensitivity to m_book, α, non-book m on the worked example |
 | `pnpm eval:style` | Parity of the TS port with the Python engine (60 profiles) |
 | `pnpm vitest run src/steps/12-style eval` | Tests of this stage (161 pass; 7 PlantUML render tests in `8-render` fail in environments without the jar, unrelated) |
@@ -83,6 +84,11 @@ files (CSVs and the Kurniawan 2026 PDF); Abd-Allah's thesis PDF is on the author
   design choices. Misses: Prime Video, Supabase, NiFi, Airflow (drivers include scalability, coded as single-node).
 - **Compatibility vs real pairs** (`pnpm compat:observed`): 17 pairs, 0 graded should_not. Two graded risky:
   A(microservices, orchestration_soa) = 0.45 (Prime Video) and C(service_based, event_driven) = 0.45 (Supabase, D1).
+- **Conditional L2 at defaults.** Monzo ranks 2nd. The six misses are LinkedIn (4), NYT (6), Uber DOMA (7),
+  Netflix Keystone (12), Sentry Snuba (15) and Supabase (17). Each observed child passes the gate. Three
+  cases have the observed style as a member of a top-three set (Monzo, LinkedIn and Supabase), and only
+  Monzo matches the entire set. The [evaluation](../style-selection-formulas.md#conditional-l2-error-analysis)
+  gives the candidate order, cutoff margin, driver contributions and source interpretation for each system.
 - **m sweep**: see §1 row 3 and formulas §13.3.
 - **Limits**: one coder per data set, all AI sessions of this project, coded from fetched web fragments; 16 systems
   picked for public documentation, not sampled. These are in-project checks, not outside reviews.
@@ -92,9 +98,11 @@ files (CSVs and the Kurniawan 2026 PDF); Abd-Allah's thesis PDF is on the author
 1. **Second human coder + Cohen's kappa** for `observed_systems.csv`, `observed_drivers.csv` and the C/A grades
    (needed for Chapter 5). Also human verification of the 17 pilot cases (D3).
 2. **PR #5 quote audit completed** on 7 December: matched all 30 rating rows for PC20–PC35 to the primary documentation (including GitLab v16.4.7). Normalized punctuation and checked each part of composite quotations. Kong/Keycloak/Airflow support only extensibility (microkernel); GitLab gives goals only.
-3. **Compatibility grades to revisit**: D1 may be too harsh (it makes C(service_based, event_driven) risky);
-   A(microservices, orchestration_soa) = 0.45 may deserve should_not; A has **no partitioning check**, so
-   A(layered, modular_monolith) = 1. Read Gacek (1998), which extends Abd-Allah's features, against the table.
+3. **Three compatibility grades reviewed on 7 December.** The [source review](#source-review-of-three-compatibility-cells)
+   records the rule, observed scope and effect of changing each cell. The remaining work is to code release
+   boundaries, control ownership and partition axes independently, and check the full Gacek (1998) thesis.
+   For L2, record each child's actual parent and its own quality drivers where the source identifies them.
+   Keep the full-parent baseline available when comparing a revised corpus.
 4. **Leakage**: PC20–PC27 describe systems in `observed_systems.csv`; always drop them when validating (the scripts
    do). Mimir and Loki are one vendor family, not independent evidence.
 5. **Deferred LLM-judge for compatibility**: Kimi K3 and Qwen grade each cell blind (no table shown), weighted kappa
@@ -144,20 +152,79 @@ system-level ordinal characteristic ranking. A reviewed numeric weight for each 
 flow through to the system mean. Section 12 of the [formula reference](../style-selection-formulas.md#12-style-combinations-per-level-adr-0011)
 contains the report table for the current dataset and the OWA bound.
 
-At the default parameters the observed L1 set appears in the top three for 6/16 systems. Conditional L2 hit@3
-is 1/7. The 17 compatibility observations include two risky and zero excluded pairs. These are checks on known
-co-use. They cannot measure rejection of incompatible architectures. For D1, a reviewer should identify the
-Supabase unit that contains the event-driven subsystem. For Prime Video, distinguish a central coordinator
-from a service owning its own orchestration. For layered + modular monolith, record the partition axis
-(technical or domain) and the direction of dependencies before proposing a rule. The mismatch literature
-identifies distribution, encapsulation and layering as separate features. It supplies no numeric grade for these
-three pairs. The 1998 thesis itself is still outstanding. [de Lemos, Gacek & Romanovsky, §2.1](https://openaccess.city.ac.uk/id/eprint/251/)
-
 The Python parity fixture agrees on 60/60 profiles and 654/654 quantum choices at the legacy v3/PC01–PC19
 settings. The independent Python implementation lives outside the repository according to
 [`parity_oracle.py`](../../knowledge/style-selection/parity/parity_oracle.py). Obtain the original
 `style_selection/engine` directory and its version before replacing gold with v4/PC01–PC35 outputs.
 The live v4 checks above can be run independently of this fixture.
+
+### Source review of three compatibility cells
+
+Abd-Allah's Table 6 describes features of four classic styles. Table 8 relates connectors to feature
+assumptions that need checking. The project encoded these checks and added D1 (distribution) and G1
+(control ownership). It chose the numeric grades and escalation rule. The 17 documented observations
+give examples of co-use. There is no labelled negative set to estimate how often exclusion is correct.
+[Abd-Allah, Tables 6 and 8](https://www.academia.edu/6568642/Composing_Heterogeneous_Software_Architectures) ·
+[Rule builder](../../eval/compat-build.ts) · [Grade decisions](../../knowledge/style-selection/04_compatibility/mismatch_decisions.csv)
+
+Gacek's 1997 research report describes extending the original vocabulary of styles. Later work distinguishes
+distribution, encapsulation and layering as separate features. These sources support checking those features
+separately. The full 1998 dissertation still needs review for additional rule coverage.
+[Gacek, 1997 report](https://citeseerx.ist.psu.edu/document?doi=ed8d5a7761403cf485d7b319111e959377e1c8b5&repid=rep1&type=pdf) ·
+[de Lemos, Gacek & Romanovsky, §2.1](https://openaccess.city.ac.uk/id/eprint/251/)
+
+**C(service_based, event_driven) = 0.45, Supabase.** The candidate unit is Realtime, a service alongside
+Auth, Storage and the API with shared Postgres. Its change stream reads the Postgres replication log and
+broadcasts to subscribers. The implementation supports a single node and a cluster running the same
+Phoenix application. D1 fires when both style features say `multiple_nodes`. It cannot distinguish
+replicas of one service from independently deployed child services. D1 is the only penalizing check
+for this cell. **Retain 0.45 as the general v4 grade.** The documented replica case warrants a scoped
+review. Before adding an exception, record which child components can be released independently and
+which simply replicate Realtime. The sources establish a topology and leave its numeric grade open.
+[Platform architecture](https://supabase.com/docs/guides/getting-started/architecture) ·
+[Realtime data flow](https://supabase.com/docs/guides/realtime/architecture) ·
+[Realtime implementation](https://github.com/supabase/realtime/blob/main/ARCHITECTURE.md)
+
+**A(microservices, orchestration_soa) = 0.45, Prime Video.** The observed system is the pre-2023
+video-quality monitoring subsystem. Its engineer describes distributed components coordinated by Step
+Functions, transition charges and limits, and the cost of passing video frames through S3. The redesign
+put these components in one process. The original account supports centralized workflow control at that
+scope. The mapping to the catalogue's orchestration SOA remains a coding decision. G1 is risky when
+only one style assumes a central coordinator. Connector check #11 in the SOA-to-microservices direction
+adds `extra_effort`; the S3 transfer itself does not establish a shared enterprise database. Only G1
+reaches the risky grade, and escalation requires two independent risky families. **Retain 0.45.**
+A change to 0.10 would exclude an observed architecture. Reviewers should record who controlled this
+workflow and whether participating services owned other workflows independently.
+[Marcin Kolny, original engineering article, archived copy pp. 1–3](https://www.wudsn.com/productions/www/site/news/2023/2023-05-08-microservices-01.pdf) ·
+[Generated peer grades](../../knowledge/style-selection/04_compatibility/style_pair_affinity.csv)
+
+**A(layered, modular_monolith) = 1.00.** The peer checker finds no connector or control conflict.
+It does not test the primary partition axis. Simon Brown distinguishes top-level packages organized by
+technical layer from packages organized by component. Spring Modulith describes functional modules
+with published APIs and internal implementations. A domain module can organize its internals in layers.
+That example establishes two different scopes. None of the 17 observations codes this pair as two
+styles at the same scope. **Retain 1.00 as the rule output with this evidence gap.** To justify a peer
+grade, annotate the top-level module graph, the direction of dependencies and the scope at which each
+constraint applies. Independent reviewers can then distinguish peer composition from layering inside modules.
+[Simon Brown, Modular Monolith](https://simonbrown.je/modular-monolith/) ·
+[Spring Modulith fundamentals](https://docs.spring.io/spring-modulith/reference/fundamentals.html) ·
+[Observed pairs](../../knowledge/style-selection/04_compatibility/observed_combinations.csv)
+
+Each row below reranks the same 16 systems after **one in-memory change** to v4. A changes in both
+directions, C in the indicated direction only. The corpus, driver weights and ranking parameters are fixed.
+
+| Change from v4 | Exact L1 hit@3 | Conditional L2 hit@3 | Effect on focal case |
+|---|---:|---:|---|
+| Baseline | 6/16 | 1/7 | Supabase L2 ranks 17, Prime Video L1 ranks 13 |
+| Supabase C from 0.45 to 0.70 | 6/16 | 1/7 | Supabase L2 ranks 9, Final 0.54583 |
+| Supabase C from 0.45 to 1.00 | 6/16 | 2/7 | Supabase L2 ranks 2, Final 0.58333 |
+| Prime Video A from 0.45 to 0.10 | 6/16 | 1/7 | The observed Prime Video L1 set is excluded |
+| Layered + modular monolith A from 1.00 to 0.70 | 6/16 | 1/7 | Other candidates move; NYT L2 ranks 5 and Supabase L2 ranks 14 |
+
+The NYT parent-scope experiment changes the parent alone and leaves all cells at v4. It moves pipeline
+from sixth to second. Both experiments use labels already inspected in this review. A higher hit count on
+these seven cases provides no independent calibration. The next evaluation needs independent coding
+of scope and a separate labelled sample for testing proposed changes.
 
 ## 6. References (with download links)
 
