@@ -1,7 +1,7 @@
 import type { RestructureOutput } from '../../api/types';
 import { Loading } from '../../layout/Page';
 import { StepPage } from '../../layout/StepPage';
-import { STOP_LABEL } from '../../pipeline/status';
+import { rowOf, STOP_LABEL } from '../../pipeline/status';
 import { NONE, ROW } from '../../records/table';
 import { useRun } from '../../run/context';
 import { useComponentsAt, useFile } from '../../run/files';
@@ -16,7 +16,9 @@ const STEP = '7-restructure';
 export function RestructureScreen({ rev: asked }: LoopScreenProps) {
   const { detail } = useRun();
   const { rev, picker } = useLoopRevision(STEP, asked);
-  const out = useFile<RestructureOutput>(rev === undefined ? null : `${STEP}/rev-${rev}/output.json`);
+  // Only a pass the summary lists wrote output: the last revision usually has none (the loop stopped there).
+  const ran = rev !== undefined && rowOf(detail, STEP, rev) !== undefined;
+  const out = useFile<RestructureOutput>(ran ? `${STEP}/rev-${rev}/output.json` : null);
   const before = useComponentsAt(rev ?? 0);
   if (rev === undefined) return <LoopNotRun step={STEP} />;
   if (out === undefined) return <StepPage step={STEP} rev={rev} right={picker} title="Restructure"><Loading /></StepPage>;
