@@ -30,8 +30,7 @@ structural fit are being removed (items 1 and 2).
    scope below. Final = Fit − π_β(1 − Cohesion) − π_β(1 − Cross) − ρ(|S| − 1), with Fit = Σ w·max over members,
    Cohesion = min pair A, Cross = min C(upper, lower) (`docs/style-selection-formulas.md` §12). This formula is a
    design choice with no validating study yet. The member aggregation is an OWA with orness α (E24; 1 = max), to be
-   calibrated on documented systems: with the v4 tables, α and ρ decide whether combinations win at all
-   (`pnpm eval:combo`, formulas §12).
+   calibrated on documented systems (formulas §12).
 3. The formula pieces sit behind `CombinationScorer`; A reads `04_compatibility/style_pair_affinity.csv` (columns
    `style_a, style_b, value, sources, status`, symmetric), agreed with the compatibility thread. Until it exists, A is
    min(C(a,b), C(b,a)) of the v3 nesting table, with `STEP12-AFFINITY-PLACEHOLDER`.
@@ -41,6 +40,6 @@ structural fit are being removed (items 1 and 2).
 - Under the v3 table, microservices × event-driven has A = 0.5, so mixed level-1 combinations rank below single
   styles on the worked example; this is a data limit, not a search limit, and changes with the new table.
 - Greedy choice below level 1 can miss a plan whose quantum combinations only pay off together; a beam is the fix if
-  the evaluation shows it.
+  a later evaluation shows it.
 - Still open: review cards and the decision per combination plan, the UI, and retiring the single-style bundles once
   the formula and table are settled.

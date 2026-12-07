@@ -2,7 +2,7 @@
 
 This file explains each number that `pnpm style` prints: where it comes from, why it is computed that way, and how to
 read it. The §5 example has four quanta (Catalog/Search, Order/Payment, Notification and Reporting/ETL).
-The numerical gold and the §13 sweep use the frozen v3 compatibility table and PC01–PC19. The CLI uses the live v4
+The numerical gold uses the frozen v3 compatibility table and PC01–PC19. The CLI uses the live v4
 table and PC01–PC35, so some values differ. Run the live example with:
 
 ```bash
@@ -517,10 +517,10 @@ A plan scores `B = μ·Final(level 1) + (1 − μ)·mean over quanta of the mean
 | grade values 1 / 0.7 / 0.45 / 0.1 | Design choice (E19); the source supports an ordinal scale only | Yakimovich, Bieman & Basili 1999 (ICSE), relayed |
 | π_β(1 − x) penalties, ρ per extra style | Design choice; no source found | — |
 
-Consequence: the thesis presents the combination score as a design choice with a sensitivity analysis, not as a
+Consequence: the thesis presents the combination score as a design choice, not as a
 validated formula. Two checks would make it defensible: (1) rerun the plans with the aggregate set to the mean and to
 OWA weights between max and mean, and report whether the top plans change; (2) compare the plans with the
-combinations of publicly documented systems that the compatibility validation is coding.
+combinations of publicly documented systems.
 
 **The orness α (E24 `combo_orness`).** The member scores are combined by an OWA operator (Yager 1988) with orness
 α, the mix of max, mean and min whose orness is exactly α: `(2α − 1)·max + (2 − 2α)·mean` for α ≥ 0.5 and
@@ -532,111 +532,3 @@ member alone. OWA_α ≤ mean, so Fit(S) ≤ Σ_c w_c · mean_s score(s, c) = me
 and the size penalty is ≥ 0 only lower Final(S), and at level 1 Cross = 1 for every candidate. So the model can only
 recommend mixing styles if it assumes the members complement each other (α > 0.5). Tested in `step.test.ts`, with
 α = 1 as the control in which some combinations do beat their best member.
-
-**Sensitivity** (`pnpm eval:combo [knowledge dir]`, 07/12/2026): the worked example plus the 60 seeded profiles of
-the parity set, over α ∈ {1, 0.75, 0.5}, ρ ∈ {0, 0.02, 0.05}, π ∈ {0.15, 0.25, 0.4}, against the baseline
-(α 1, ρ 0.02, π 0.25). The profiles have no right answer, so this measures stability only.
-
-| Data | Same top plan | Same level-1 combination | Top level-1 mixes styles |
-|---|---|---|---|
-| v3 table (placeholder A), over the grid | 0.38–1.00 | 0.72–1.00 | 0.00–0.31 (baseline 0.07) |
-| v4 tables, all 35 practice cases (integration run, 7 December) | 0.049–1.000 | 0.344–1.000 | 0.000–0.984 (baseline 0.656) |
-
-A mix leads at α = 0.75 on 5 of 61 profiles with ρ = 0.02 and π = 0.25. The bound applies only
-to α ≤ 0.5. For example, give two characteristics equal weight and let two styles score (1,0) and (0,1).
-Each singleton scores 0.5. With full cohesion, α = 0.75 and ρ = 0.02, the pair scores 0.73 at level 1.
-α = 1 gives the greatest credit for specialization. Its value remains an architectural choice.
-
-**Validation against documented systems** (`pnpm eval:combo-validate knowledge/style-selection`, v4).
-The 16 systems have published architectures. Their level labels and quality drivers were coded before ranking.
-Drivers get equal weight. The quantum count is unknown, so L1 admits combinations from either tier.
-The L2 evaluation uses the observed L1 as its parent. Seven systems have an L2 label.
-
-| α | ρ | hit@1 | hit@3 | mean rank | L2 hit@3 |
-|---|---|---|---|---|---|
-| 1 | 0 | 0.188 | 0.250 | 11.2 | 0.000 |
-| 1 | 0.02 | 0.188 | 0.375 | 8.4 | 0.143 |
-| 1 | 0.05 | 0.188 | 0.375 | 7.3 | 0.571 |
-| 0.75 | 0 | 0.250 | 0.375 | 8.1 | 0.000 |
-| 0.75 | 0.02 | 0.125 | 0.438 | 7.3 | 0.286 |
-| 0.75 | 0.05 | 0.125 | 0.563 | 6.6 | 0.571 |
-| 0.5 | 0 | 0.125 | 0.563 | 6.9 | 0.286 |
-| 0.5 | 0.02 | 0.125 | 0.563 | 6.3 | 0.571 |
-| 0.5 | 0.05 | 0.125 | 0.500 | 6.4 | 0.571 |
-
-Cases about the observed systems are removed from the evidence pool, including PC20–PC27. Removing all practice
-cases gives the same default L1 and L2 hit counts. The baseline probability of an exact L1 hit in three uniformly
-drawn admissible combinations is 0.077. At the default setting, the union of the three proposed combinations
-recovers 0.813 of the observed styles on average, compared with 0.750 for the three best single styles.
-Exact hit@3 asks a harder question because the entire observed combination must match.
-
-The default ranks Prime Video 13th, Supabase 26th, NiFi 25th and Airflow 15th. NiFi and Airflow include
-scalability among their drivers and are coded as single-node systems. The sample is small, selected for accessible
-documentation and coded within this project. Its scores describe this corpus. Independent reviewers and new systems
-are needed to estimate generalization or tune α and ρ. Mimir and Loki share a vendor and design family.
-
-**Conditional L2 on documented systems** (`pnpm tsx eval/combo-l2-scope.ts knowledge/style-selection`). Ten
-systems have a coded child unit: seven historical ones with single-style children (Uber DOMA, Monzo, NYT, LinkedIn,
-Netflix Keystone, Supabase, Sentry Snuba) and three composite children whose labels, drivers and member evidence were
-frozen before the first ranking (OpenTelemetry Astronomy Shop and Kubernetes scheduler: microkernel + pipeline;
-OpenStack Keystone Identity: layered + microkernel). The evaluator conditions on the observed parent, so a hit here
-is not an end-to-end hit. Data: `05_validation/observed_l2_scope.csv`, `l2_member_evidence.csv`,
-`multistyle_l2_cases.csv`, `multistyle_l2_member_evidence.csv`.
-
-Three candidate policies are compared. *All admissible* keeps every combination that passes A and C. *Per-member
-evidence* keeps a combination only when each member has its own documented mechanism in the same child unit (a
-pipeline needs two ordered transformations, a microkernel a host, a contract and a registered provider, layered a
-dependency direction). *Singletons only* is the candidate-count control. A *chain bonus* adds a fixed amount to
-candidates containing pipeline when the unit documents such a chain; 0 is primary, 0.10 and 0.20 are sensitivity
-runs. Cells are exact hit@3 / full-set containment@3 (one candidate must hold every observed style):
-
-| Chain bonus | All admissible | Per-member evidence | Singletons only |
-|---|---:|---:|---:|
-| **0 (primary)** | 2 / 2 of 10 | **3 / 3 of 10** | 3 / 3 of 10 |
-| 0.10 | 3 / 3 | 5 / 6 | 4 / 4 |
-| 0.20 | 4 / 5 | 6 / 6 | 4 / 4 |
-
-What the misses show:
-
-- **The size penalty decides most composite cases.** Without a bonus and after the member filter, both pipeline
-  pairs miss third place by exactly ρ = 0.02. OpenStack scores its only driver (flexibility) at the prior 0.5 for every style, so the pair ties
-  the singletons and loses on the tie order (`--keystone-ablation`).
-- **A maximal nesting grade gives no Fit.** C(event_driven, pipeline) = 1 removes a penalty but adds nothing for a
-  documented chain. Snuba's pipeline ranks 15th because its performance cell pools to 5/12 (`--structure`).
-- **The gain of the member filter is partly a candidate-count effect.** At bonus 0 it matches the singletons-only
-  control; it beats the control only once a chain bonus lets composites through (`--member-evidence`, `--multistyle`).
-- **Parent and driver coding move single cases.** Reviewing NYT's parent (event-driven only) gains it; child-specific
-  drivers gain Supabase and lose Monzo, which is why the reviewed historical baseline is 2/7 (`pnpm tsx
-  eval/combo-case-review.ts` for the parent-scope and compatibility experiments).
-
-Limits: labels, child boundaries and member evidence were coded by one reviewer from the same public sources, after
-the historical misses were seen. The numbers describe retrieval on this corpus, not accuracy on unseen systems, and
-fit no default.
-
----
-
-## 13. Why the source strength of the book is m = 2
-
-The pooled score of §4, `(Σ m·x + α) / (Σ m + 2α)`, is the Beta Reputation System with weighted feedback
-(Jøsang & Ismail 2002, §2.7): m is the weight of one source's rating, and the prior α = β = 1 is worth 2
-observations. Read as an equivalent sample size (Morita, Thall & Müller 2008), m_book = 2 says one star rating of the
-book counts as much as two independent observed projects. Three facts follow from the algebra:
-
-- **Only ratios matter.** Multiplying every m and α by the same k > 0 leaves every score unchanged.
-- **With the book alone, m_book cannot change a ranking.** Every book-only score is 0.5 + λ·(v − 0.5) with one λ,
-  so the L1 order, the L2 choices and the bundle order are the same for any m_book > 0. Since ADR 0009 removed the
-  structural fit, only non-book evidence breaks this.
-- **m_book = 2α is the least committal value without calibration data**: λ = 0.5, and one book rating weighs as much
-  as an EXTRACTED Model A row or four perfectly matched high-confidence practice cases.
-
-`pnpm tsx eval/style-m-sweep.ts` reruns the §5 worked example (PC01–PC19, v3 table) over m_book ∈ {0.5, 1, 2, 4, 8},
-α ∈ {0.5, 1, 2} and the non-book scale ×0 / ×2, and fails if the default does not reproduce the gold. The top style
-(event_driven) never moves. The full L1 and bundle orders hold for m_book ≥ 2 and α ≤ 1; below that, microservices
-and space_based (0.001 apart) swap and 4–6 L2 choices change. This is one profile, so it shows sensitivity, not that
-2 is the best value.
-
-`pnpm tsx eval/style-source-calibration.ts knowledge/style-selection` picks the book mass and non-book scale by
-leave-one-system-out over the 16 documented systems (practice cases about them withheld). Held-out exact L1 hit@3 is
-6/16, the same as the fixed default; the best in-sample setting reaches 7/16. The source-confidence labels
-(`CONF = { high: 1, medium: 0.6, low: 0.3 }` in `evidence.ts`) stay hand-set: replacing them with a checklist score
-needs two independent coders first.
