@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseCsv } from '../../core/csv.js';
@@ -60,6 +60,12 @@ export interface Params {
   alternativesShown: number;
   /** E12, E14 values tried by the bundle-order sensitivity sweep. */
   sweep: { piRaw: number[]; mu: number[] };
+  /** E22 style combinations per level (ADR 0008): most styles in one combination, penalty per extra style, deepest level. */
+  comboMaxSize: number;
+  comboSizePenalty: number;
+  comboMaxDepth: number;
+  /** E22 orness α of the OWA that turns member scores into the combination's score: 1 = max, 0.5 = mean. */
+  comboOrness: number;
 }
 
 /** λ = m_book / (m_book + 2α): a book-only cell scores 0.5 + λ·(v − 0.5). */
@@ -97,6 +103,13 @@ export interface Knowledge {
   checks: Record<string, CardCheckData[]>;
   /** Styles whose quanta share state through an implicit global network (style_features.csv): eventual consistency. */
   eventualStyles: Set<Style>;
+  /** Styles that deploy on several nodes (style_features.csv distribution = multiple_nodes); the others are atomic. */
+  distributedStyles: Set<Style>;
+  /**
+   * Intra-level affinity A(s, t) of two styles used together at one level, keyed both ways by pairKey.
+   * Null while 04_compatibility/style_pair_affinity.csv does not exist (ADR 0008: then derived from `compat`).
+   */
+  pairAffinity: Map<string, number> | null;
   notes: string[];
 }
 
@@ -108,6 +121,7 @@ export const PARAM_KEYS = [
   'delta', 'k_min', 'cov_min', 'n_min', 'toss_up', 'inherited', 'pi', 'sweep_pi',
   'l2_toss_up', 'weak_compat', 'low_fit', 'mu', 'sweep_mu', 'c_natural', 'c_conditional', 'c_min',
   'answer_fits_naturally', 'answer_extra_effort', 'answer_risky', 'answer_should_not', 'alternatives_shown',
+  'combo_max_size', 'combo_size_penalty', 'combo_max_depth', 'combo_orness',
 ] as const;
 export type ParamKey = (typeof PARAM_KEYS)[number];
 const LIST_KEYS: ReadonlySet<ParamKey> = new Set(['sweep_pi', 'sweep_mu', 'inherited']);
@@ -166,6 +180,10 @@ export function loadParams(dir: string = KNOWLEDGE_DIR): Params {
       should_not: num('answer_should_not'),
     },
     alternativesShown: num('alternatives_shown'),
+    comboMaxSize: num('combo_max_size'),
+    comboSizePenalty: num('combo_size_penalty'),
+    comboMaxDepth: num('combo_max_depth'),
+    comboOrness: num('combo_orness'),
     sweep: { piRaw: nums('sweep_pi'), mu: nums('sweep_mu') },
   };
 }
@@ -256,6 +274,22 @@ export function loadKnowledge(dir: string = KNOWLEDGE_DIR): Knowledge {
       .map((r) => r.style as Style),
   );
 
+  const distributedStyles = new Set<Style>(
+    readCsv(dir, '04_compatibility/style_features.csv')
+      .filter((r) => r.distribution === 'multiple_nodes' && isStyle(r.style ?? ''))
+      .map((r) => r.style as Style),
+  );
+
+  let pairAffinity: Map<string, number> | null = null;
+  if (existsSync(join(dir, '04_compatibility/style_pair_affinity.csv'))) {
+    pairAffinity = new Map();
+    for (const r of readCsv(dir, '04_compatibility/style_pair_affinity.csv')) {
+      const v = Number(r.value);
+      pairAffinity.set(pairKey(r.style_a ?? '', r.style_b ?? ''), v);
+      pairAffinity.set(pairKey(r.style_b ?? '', r.style_a ?? ''), v);
+    }
+  }
+
   const cases = readCsv(dir, '03_practices/practice_cases.csv');
   const guidelines = readCsv(dir, '03_practices/practice_guidelines.csv');
   const rated = new Map<Style, Set<string>>(STYLES.map((s) => [s, new Set<string>()]));
@@ -270,5 +304,5 @@ export function loadKnowledge(dir: string = KNOWLEDGE_DIR): Knowledge {
   }
   for (const g of guidelines) rate(g.style, g.affected_characteristics);
 
-  return { params, book, staticItems, compat, charMap, rated, sourceSupport, checks, eventualStyles, notes, cases, guidelines };
+  return { params, book, staticItems, compat, charMap, rated, sourceSupport, checks, eventualStyles, distributedStyles, pairAffinity, notes, cases, guidelines };
 }
