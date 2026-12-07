@@ -1,10 +1,11 @@
 import { createContext, useContext, useEffect, useMemo, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react';
 import { api } from '../api/client';
+import { cachedLoader } from './artefact-cache';
 import type { Requirement, RunDetail, SystemInput } from '../api/types';
 
 // What every screen of one run needs: the run detail, the requirements it took (step 0), a cached
 // loader for its artefacts, and what the user typed but has not sent. The cache is dropped
-// whenever the run gains a row or changes state.
+// whenever the run gains a row or changes state; a failed load leaves it at once (artefact-cache.ts).
 
 export interface Drafts {
   /** Solution Architect answers by step 1 issue id. */
@@ -48,18 +49,14 @@ export function useRun(): RunCtx {
 
 export function RunProvider({ caseName, run, detail, reload, go, children }: ProviderProps) {
   const version = `${detail.summary?.rows.length ?? 0}-${detail.state}`;
-  const cache = useMemo(() => new Map<string, Promise<unknown>>(), [caseName, run, version]);
   const [input, setInput] = useState<SystemInput | null>(null);
   const [drafts, setDrafts] = useState<Drafts>({ answers: {}, comment: '' });
 
-  const load = useMemo(() => <T,>(path: string): Promise<T | null> => {
-    let hit = cache.get(path);
-    if (!hit) {
-      hit = api.file<T>(caseName, run, path);
-      cache.set(path, hit);
-    }
-    return hit as Promise<T | null>;
-  }, [cache, caseName, run]);
+  // `version` is not read inside: a new one starts with an empty cache.
+  const load = useMemo(() => {
+    const cached = cachedLoader((path) => api.file<unknown>(caseName, run, path));
+    return <T,>(path: string) => cached(path) as Promise<T | null>;
+  }, [caseName, run, version]);
 
   useEffect(() => {
     void load<SystemInput>('0-input/output.json').then(setInput).catch(() => setInput(null));
