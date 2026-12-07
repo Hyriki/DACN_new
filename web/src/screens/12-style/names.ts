@@ -25,6 +25,13 @@ export function styleName(id: string | null | undefined): string {
 /** A score with 3 decimals; null or not a number is `–`. */
 export const fmt3 = (n: number | null | undefined) => (typeof n === 'number' && Number.isFinite(n) ? n.toFixed(3) : '–');
 
+/** The engine's flags in words; the code stays in the tooltip. */
+const FLAG_LABEL: Record<string, string> = {
+  LOW_EVIDENCE: 'low evidence',
+  TOSS_UP: 'toss-up',
+};
+export const flagLabel = (flag: string) => FLAG_LABEL[flag] ?? flag.toLowerCase().replace(/_/g, ' ');
+
 /** `data_integrity` → `data integrity`. */
 export const charName = (name: string) => name.replace(/_/g, ' ');
 

@@ -17,7 +17,7 @@ export function StyleFindings({ findings }: { findings: Finding[] }) {
     <Sheet strip={['Findings', `${count('blocking')} blocking · ${count('warning')} warning`]}>
       {unknown.length > 0 && (
         <div className="grid gap-1 border-b border-line-2 bg-wait-soft px-3.5 py-2.5 text-meta">
-          <b className="text-wait">Not rated by the style knowledge ({unknown.length})</b>
+          <b className="text-ink">Not rated by the style knowledge ({unknown.length})</b>
           <span className="text-ink-2">These characteristics keep their weight but score 0.5 for every style, so they do not tell the styles apart.</span>
           <ul className="m-0 grid list-disc gap-0.5 pl-4 text-ink-2">{unknown.map((f, i) => <li key={i}>{f.message}</li>)}</ul>
         </div>
