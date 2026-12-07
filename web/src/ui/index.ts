@@ -13,6 +13,7 @@ export { PageHead } from './PageHead';
 export { QuantaAssign } from './QuantaAssign';
 export { Req, Reqs } from './Req';
 export { Segments } from './Segments';
+export { shortName } from './shorten';
 export { Cells, Empty, Sheet, type Cell } from './Sheet';
 export { StackBar, type BarPart } from './StackBar';
 export { Tabs, type Tab } from './Tabs';
