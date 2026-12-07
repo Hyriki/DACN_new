@@ -1,6 +1,7 @@
 import type { OpenQuestion } from '../../api/types';
+import { useFade } from '../../ui';
 import { useRun } from '../../run/context';
-import { Sheet } from '../../ui';
+import { cx, Sheet } from '../../ui';
 
 // The Solution Architect questions that are still unanswered and so may change the model. A question the pipeline
 // went on with by assuming its recommended option shows that assumption. Focusing a component in
@@ -14,6 +15,8 @@ interface OpenQuestionsProps {
   onFocus: (id: string | null) => void;
 }
 
+/** Fades the last lines out while more of the list is below, so a cut line reads as "scroll for more". */
+const FADE = '[mask-image:linear-gradient(to_bottom,black_calc(100%-40px),transparent)]';
 const LINK = 'border-0 bg-transparent p-0 font-semibold underline underline-offset-2';
 
 export function OpenQuestions({ names, focus, onFocus }: OpenQuestionsProps) {
@@ -23,12 +26,13 @@ export function OpenQuestions({ names, focus, onFocus }: OpenQuestionsProps) {
   const open = detail.model?.openQuestions ?? [];
   const shown = focus ? open.filter((q) => q.componentIds.includes(focus)) : open;
   const assumedCount = open.filter((q) => q.assumedAnswer).length;
+  const fade = useFade<HTMLUListElement>(shown.length);
   const nothing = !recorded ? 'This run predates open questions in model.json, so which questions are still open is unknown. See the questions in Clarify.'
     : open.length === 0 ? 'No questions left; the diagram needs nothing more from the Solution Architect.'
     : 'No questions touch this component.';
 
   return (
-    <Sheet className="flex min-h-0 flex-col lg:flex-shrink">
+    <Sheet className="flex min-h-0 flex-col xl:flex-shrink">
       <div className="flex flex-none flex-wrap items-baseline justify-between gap-x-2.5 gap-y-1 border-b border-line px-3.5 pb-2 pt-2.5">
         <h2 className="m-0 text-lead font-semibold">
           {recorded ? <><span className={open.length ? 'text-wait' : ''}>{open.length}</span> open question{open.length === 1 ? '' : 's'} for the Solution Architect</> : 'Open questions for the Solution Architect'}
@@ -44,8 +48,8 @@ export function OpenQuestions({ names, focus, onFocus }: OpenQuestionsProps) {
       )}
       {shown.length === 0 ? <p className="m-0 px-3.5 py-3 text-ink-2">{nothing}</p> : (
         // Scrolls on its own, so it takes keyboard focus (arrow keys scroll it) and has a name.
-        <ul tabIndex={0} aria-label={focus ? `Open questions touching ${focus}` : 'Open questions'}
-          className="m-0 max-h-[340px] min-h-0 list-none overflow-auto p-0 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent lg:max-h-none">
+        <ul ref={fade.ref} onScroll={fade.update} tabIndex={0} aria-label={focus ? `Open questions touching ${focus}` : 'Open questions'}
+          className={cx('m-0 max-h-[340px] min-h-0 list-none overflow-auto p-0 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent xl:max-h-none', fade.more && FADE)}>
           {shown.map((q) => <QuestionItem key={q.id} question={q} />)}
         </ul>
       )}

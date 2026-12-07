@@ -47,8 +47,9 @@ export function ResultScreen() {
   const coverage = !mapping ? '…' : coverageHeadline(coverageOf(mapping.coverage, mapping.mappings));
 
   return (
-    <>
-      <Scroll fill className="lg:h-full lg:grid-cols-[minmax(0,1fr)_348px] lg:grid-rows-[minmax(0,1fr)] lg:gap-x-6">
+    // A box of its own around the page and the drawer, so the drawer can be capped against the height they share.
+    <div className="flex min-h-0 flex-1 flex-col">
+      <Scroll fill className="grid-cols-[minmax(0,1fr)] xl:h-full xl:grid-cols-[minmax(0,1fr)_348px] xl:grid-rows-[minmax(0,1fr)] xl:gap-x-6">
         <div className="flex min-h-0 min-w-0 flex-col gap-3">
           <PageHead tag={TAG} title={`${plural(model.components.length, 'component')}, ${plural(model.relationships.length, 'dependency', 'dependencies')}`}
             right={<Exports rev={rev} svg={svg} puml={api.pumlUrl(caseName, run)} model={`/api/cases/${caseName}/runs/${run}/files/model.json`}
@@ -56,38 +57,44 @@ export function ResultScreen() {
           {detail.hasSvg
             ? <Canvas src={svg} components={model.components} relationships={model.relationships} counts={counts} focus={focus} onFocus={setFocus} />
             : <Empty>Step 8 could not draw a diagram.</Empty>}
-          <Cells items={[
-            { label: 'REVISION', value: `${rev} · stopped: ${STOP_LABEL[model.stopped] ?? model.stopped}` },
-            { label: 'COVERAGE', value: coverage },
-            { label: 'COST', value: `${plural(cost.calls, 'call')} · ${fmtNum(cost.tokens)} tokens${cost.ms > 1000 ? ` · ${fmtMs(cost.ms)}` : ''}` },
+          <Cells cols="grid-cols-2 xl:grid-cols-4" items={[
+            { label: 'REVISION', value: <OneLine text={`${rev} · stopped: ${STOP_LABEL[model.stopped] ?? model.stopped}`} /> },
+            { label: 'COVERAGE', value: <OneLine text={coverage} /> },
+            { label: 'COST', value: <OneLine text={`${plural(cost.calls, 'call')} · ${fmtNum(cost.tokens)} tokens${cost.ms > 1000 ? ` · ${fmtMs(cost.ms)}` : ''}`} /> },
             { label: 'NEXT STAGE', tone: 'muted', value: <NextStage onOpen={() => go('stage-4.4')} /> },
           ]} />
         </div>
-        <aside aria-label="Review and open questions" className="flex min-h-0 min-w-0 flex-col gap-3.5">
+        <aside aria-label="Review and open questions" className="flex min-h-0 min-w-0 flex-col gap-3.5 lg:grid lg:grid-cols-2 lg:items-start xl:flex xl:overflow-y-auto">
           <ReviewCard />
           <OpenQuestions names={names} focus={focus} onFocus={setFocus} />
         </aside>
       </Scroll>
       <RecordsDrawer model={model} mapping={mapping} interactions={interactions} counts={counts}
         tab={tab} onTab={setTab} focus={focus} onFocus={setFocus} />
-    </>
+    </div>
   );
 }
 
-/** The drawn revision and the files of the result. */
+/** The drawn revision and the files of the result: the revision is a label, the files are links, the next stage is the action. */
+const FILE = 'text-ink underline decoration-rule underline-offset-[3px] hover:text-accent hover:decoration-accent';
 const Exports = ({ rev, svg, puml, model, onQuantum }: {
   rev: number; svg: string; puml: string; model: string; onQuantum: () => void;
 }) => (
-  <span className="flex flex-wrap items-center gap-3 font-mono text-meta">
-    <span className="border border-ink bg-ink px-2.5 py-1 font-semibold text-white">rev {rev}</span>
-    <a href={svg} target="_blank" rel="noreferrer">SVG</a>
-    <a href={puml} target="_blank" rel="noreferrer">PlantUML</a>
-    <a href={model} target="_blank" rel="noreferrer">model.json</a>
-    <button type="button" onClick={onQuantum} className="border border-ink bg-ink px-3 py-1.5 font-semibold text-white">
+  <span className="flex flex-wrap items-center gap-x-3.5 gap-y-2 font-mono text-meta">
+    <span className="rounded-[2px] border border-ink bg-sheet px-2 py-0.5 font-semibold text-ink">rev {rev}</span>
+    <span className="flex items-center gap-3">
+      <a href={svg} target="_blank" rel="noreferrer" className={FILE}>SVG</a>
+      <a href={puml} target="_blank" rel="noreferrer" className={FILE}>PlantUML</a>
+      <a href={model} target="_blank" rel="noreferrer" className={FILE}>model.json</a>
+    </span>
+    <button type="button" onClick={onQuantum} className="border border-ink bg-ink px-3 py-1.5 font-semibold text-white hover:bg-ink-2">
       4.4 Review → 4.5 Quantum
     </button>
   </span>
 );
+
+/** A cell value kept on one line, so the stat row is as tall whatever the case; the whole text is in the tooltip. */
+const OneLine = ({ text }: { text: string }) => <span className="block truncate" title={text}>{text}</span>;
 
 /** The stage after the initial component diagram (the track marks what needs you next). */
 const NextStage = ({ onOpen }: { onOpen: () => void }) => (

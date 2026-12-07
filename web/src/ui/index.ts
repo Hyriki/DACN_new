@@ -18,6 +18,7 @@ export { Cells, Empty, Sheet, type Cell } from './Sheet';
 export { StackBar, type BarPart } from './StackBar';
 export { Tabs, type Tab } from './Tabs';
 export { cleanSvg, svgElement } from './svg';
+export { useFade } from './useFade';
 export { useMore } from './useMore';
 export { ZoomFrame } from './ZoomFrame';
 export { usePolling } from './usePolling';
