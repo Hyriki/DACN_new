@@ -7,11 +7,13 @@ import { KNOWLEDGE_DIR, knownCharacteristic, loadKnowledge } from '../src/steps/
 import { evaluate, loadObserved, withoutOwnCases } from './combo-validation.js';
 import { reportStructure } from './combo-structure.js';
 import { loadCompositeCases, reportMemberEvidence } from './combo-member-evidence.js';
+import { reportKeystone } from './combo-keystone.js';
 
 const dir = process.argv.slice(2).find((arg) => !arg.startsWith('--')) ?? KNOWLEDGE_DIR;
 const systems = loadObserved(dir);
 const knowledge = loadKnowledge(dir);
-const expanded = process.argv.includes('--multistyle');
+const keystone = process.argv.includes('--keystone-ablation');
+const expanded = process.argv.includes('--multistyle') || keystone;
 const added = expanded ? loadCompositeCases(dir, knowledge) : [];
 const k = withoutOwnCases(knowledge, [...systems, ...added]);
 if (expanded) {
@@ -67,5 +69,6 @@ if (expanded || process.argv.includes('--structure') || process.argv.includes('-
     return { ...sys, level2Workflow: workflow };
   });
   if (process.argv.includes('--structure')) reportStructure(k, scoped);
-  if (expanded || process.argv.includes('--member-evidence')) reportMemberEvidence(dir, k, scoped, added);
+  if (process.argv.includes('--multistyle') || process.argv.includes('--member-evidence')) reportMemberEvidence(dir, k, scoped, added);
+  if (keystone) reportKeystone(dir, k, scoped, added);
 }
