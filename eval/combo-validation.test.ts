@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { loadKnowledge } from '../src/steps/12-style/knowledge.js';
-import { evaluate, loadObserved, summarize } from './combo-validation.js';
+import { evaluate, loadObserved, summarize, withoutOwnCases } from './combo-validation.js';
 
 // The validation against documented systems: a system whose observed combination is the top-ranked
 // one scores hit@1, and one whose combination is not admissible gets no rank.
@@ -29,4 +29,15 @@ describe('combination validation against documented systems', () => {
     const s = summarize({ alpha: 1, rho: 0.02, piRaw: 0.25 }, rows);
     expect(s).toMatchObject({ n: 2, hit1: 0.5, hit3: 0.5, level2N: 0 });
   });
+
+  it('drops the practice cases about an observed system and keeps the others', () => {
+    const kk = { ...k, cases: [{ organization: 'Twilio Segment' }, { organization: 'The Guardian' }, { organization: 'Apache Kafka users' }] };
+    const out = withoutOwnCases(kk, [
+      { system: 'Segment (2014-2017)', level1: [], level2: [], drivers: [] },
+      { system: 'The New York Times', level1: [], level2: [], drivers: [] },
+      { system: 'Apache NiFi', level1: [], level2: [], drivers: [] },
+    ]);
+    expect(out.cases.map((c) => c.organization)).toEqual(['The Guardian', 'Apache Kafka users']);
+  });
 });
+
