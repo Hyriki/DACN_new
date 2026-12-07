@@ -40,9 +40,9 @@ export function NewRunScreen({ cases, caseName, busy, onStarted, onTotal, refres
   const [startError, setStartError] = useState<string | null>(null);
 
   useEffect(() => {
-    onTotal(input ? countRequirements(input) : null);
+    onTotal(input && !invalid ? countRequirements(input) : null);
     return () => onTotal(null);
-  }, [input, onTotal]);
+  }, [input, invalid, onTotal]);
 
   const choose = (next: Source | null) => {
     setInvalid(null);
@@ -107,7 +107,7 @@ export function NewRunScreen({ cases, caseName, busy, onStarted, onTotal, refres
           <SourcePicker cases={cases} source={source} name={name} onName={setName} nameError={nameError}
             onCase={(picked) => choose({ kind: 'case', name: picked })} onGive={give} invalid={invalid}
             onDiscard={() => choose(caseName ? { kind: 'case', name: caseName } : null)} />
-          <InputCheck chosen={source !== null && invalid === null} check={check} />
+          <InputCheck chosen={source !== null && invalid === null} check={invalid ? null : check} />
         </div>
         {invalidText ? <Empty><span className="text-bad">{invalidText}</span></Empty>
           : input ? <InputPreview input={input} origin={origin} /> : <Empty>{error ?? 'The input preview appears here.'}</Empty>}
