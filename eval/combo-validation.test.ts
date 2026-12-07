@@ -1,4 +1,4 @@
-import { mkdtempSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -15,6 +15,18 @@ describe('combination validation against documented systems', () => {
     expect(loadObserved(mkdtempSync(join(tmpdir(), 'k-')))).toEqual([]);
   });
 
+  it('uses both files from the supplied knowledge directory and rejects an incomplete join', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'heldout-'));
+    mkdirSync(join(dir, '04_compatibility'));
+    mkdirSync(join(dir, '05_validation'));
+    writeFileSync(join(dir, '04_compatibility/observed_systems.csv'), 'system,level_1,level_2\nExample,pipeline,');
+    const drivers = join(dir, '05_validation/observed_drivers.csv');
+    writeFileSync(drivers, 'system,drivers\nExample,performance');
+    expect(loadObserved(dir)).toEqual([{ system: 'Example', level1: ['pipeline'], level2: [], drivers: ['performance'] }]);
+    writeFileSync(drivers, 'system,drivers\nOther,reliability');
+    expect(() => loadObserved(dir)).toThrow('Example');
+  });
+
   it('ranks the observed combination and summarises hit@1 and hit@3', () => {
     const drivers = ['scalability', 'fault_tolerance'];
     const [top] = evaluate(k, [{ system: 'probe', level1: ['microservices'], level2: [], drivers }]);
@@ -26,8 +38,16 @@ describe('combination validation against documented systems', () => {
     expect(rows[0]!.rank).toBe(1);
     // A combination that mixes tiers is never admissible, so it has no rank.
     expect(rows[1]!.rank).toBeNull();
+    expect(rows[1]!.chance).toBe(0);
     const s = summarize({ alpha: 1, rho: 0.02, piRaw: 0.25 }, rows);
     expect(s).toMatchObject({ n: 2, hit1: 0.5, hit3: 0.5, level2N: 0 });
+  });
+
+  it('holds out all eight PR 5 cases that overlap the documented systems', () => {
+    const heldOut = withoutOwnCases(k, loadObserved());
+    const ids = heldOut.cases.map((c) => c.case_id);
+    for (let i = 20; i <= 27; i++) expect(ids).not.toContain(`PC${i}`);
+    expect(ids).toContain('PC28');
   });
 
   it('drops the practice cases about an observed system and keeps the others', () => {

@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import type { CombinationPlan, LevelNode } from '../src/steps/12-style/contract.js';
 import { KNOWLEDGE_DIR, loadKnowledge, type Knowledge } from '../src/steps/12-style/knowledge.js';
 import { recommendStyles } from '../src/steps/12-style/step.js';
@@ -94,7 +95,7 @@ export function loadInputs(): { id: string; input: unknown }[] {
   return [{ id: 'worked-example', input: worked }, ...loadParityCases().map((c) => ({ id: c.id, input: c.input }))];
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (fileURLToPath(import.meta.url) === process.argv[1]) {
   const k = loadKnowledge(process.argv[2] ?? KNOWLEDGE_DIR);
   const inputs = loadInputs();
   const rows = sweep(inputs.map((x) => x.input), k);

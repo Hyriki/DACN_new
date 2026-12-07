@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { parseCsv } from '../src/core/csv.js';
 import { defaultScorer, rankCombinations, type CombinationScope } from '../src/steps/12-style/combine.js';
 import { L2_STYLES, STYLES, type Style, type StyleCombination } from '../src/steps/12-style/contract.js';
@@ -17,17 +18,30 @@ import { withSetting, type Setting } from './combo-sensitivity.js';
 
 export interface ObservedSystem { system: string; level1: Style[]; level2: Style[]; drivers: string[] }
 
-const styles = (text: string | undefined): Style[] =>
-  (text ?? '').split('+').map((s) => s.trim()).filter((s): s is Style => (STYLES as readonly string[]).includes(s)).sort();
+function styles(value: string | undefined): Style[] {
+  const names = (value ?? '').split('+').map((s) => s.trim()).filter(Boolean);
+  for (const name of names) {
+    if (!(STYLES as readonly string[]).includes(name)) throw new Error(`Unknown observed style: ${name}`);
+  }
+  return names.sort() as Style[];
+}
 
 export function loadObserved(knowledgeDir: string = KNOWLEDGE_DIR): ObservedSystem[] {
   const systemsFile = join(knowledgeDir, '04_compatibility', 'observed_systems.csv');
   if (!existsSync(systemsFile)) return [];
-  const drivers = new Map(parseCsv(readFileSync(join(KNOWLEDGE_DIR, '05_validation', 'observed_drivers.csv'), 'utf8'))
+  const drivers = new Map(parseCsv(readFileSync(join(knowledgeDir, '05_validation', 'observed_drivers.csv'), 'utf8'))
     .map((r) => [r.system ?? '', (r.drivers ?? '').split(';').map((d) => d.trim()).filter(Boolean)]));
-  return parseCsv(readFileSync(systemsFile, 'utf8')).map((r) => ({
-    system: r.system ?? '', level1: styles(r.level_1), level2: styles(r.level_2), drivers: drivers.get(r.system ?? '') ?? [],
-  }));
+  const seen = new Set<string>();
+  return parseCsv(readFileSync(systemsFile, 'utf8')).map((r) => {
+    const system = r.system?.trim() ?? '';
+    const observedDrivers = drivers.get(system);
+    const level1 = styles(r.level_1);
+    if (!system || seen.has(system) || !observedDrivers?.length || !level1.length) {
+      throw new Error(`Incomplete or duplicate observed system: ${system}`);
+    }
+    seen.add(system);
+    return { system, level1, level2: styles(r.level_2), drivers: observedDrivers };
+  });
 }
 
 const key = (s: readonly Style[]) => [...s].sort().join('+');
@@ -75,7 +89,7 @@ export function evaluate(k: Knowledge, systems: ObservedSystem[], sources?: Set<
     }
     return {
       system: sys.system, observed: key(sys.level1), rank: rankOf(ranked, sys.level1), top3: top3.map((c) => key(c.styles)),
-      styleRecall: recall(top3), singleRecall: recall(singles), chance: Math.min(1, 3 / ranked.length), level2Rank, hasLevel2: sys.level2.length > 0,
+      styleRecall: recall(top3), singleRecall: recall(singles), chance: rankOf(ranked, sys.level1) === null ? 0 : Math.min(1, 3 / ranked.length), level2Rank, hasLevel2: sys.level2.length > 0,
     };
   });
 }
@@ -114,7 +128,7 @@ export function withoutOwnCases(k: Knowledge, systems: ObservedSystem[]): Knowle
   return { ...k, cases: k.cases.filter((c) => !hit(c.organization ?? '')) };
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (fileURLToPath(import.meta.url) === process.argv[1]) {
   const dir = process.argv[2] ?? KNOWLEDGE_DIR;
   const systems = loadObserved(dir);
   const k0 = withoutOwnCases(loadKnowledge(dir), systems);
