@@ -2,7 +2,7 @@ import type { Candidate, HardConstraint, Preferences, QuantumProblem, Ranking } 
 import { cmp, compareNumbers, dominates, makeCandidate, rankingOrder, rankPrefix } from './costs.js';
 import { Engine } from './engine.js';
 
-// Exhaustive search. Two forms:
+// Exhaustive search. Two forms (and `enumerateUnits`, the plain list the revised ranking takes over SYNC clusters):
 // - `enumerateComponents` (≤ 8 components): Studio's restricted-growth order over the components in input
 //   order, every partition visited (infeasible ones too, so `P###` ids match Studio's).
 // - `enumerateBlocks` (must-link blocks, 9..11 by default): the same order over blocks, a KEEP_APART pair is
@@ -57,6 +57,19 @@ export function enumerateComponents(problem: QuantumProblem, rules: readonly Har
     feasible.push(makeCandidate(problem, `P${String(index).padStart(3, '0')}`, creationGroups(engine, k), prefs));
   });
   return { enumerated: index, feasible };
+}
+
+/**
+ * Every partition of `units` (each kept whole) that keeps the KEEP_APART pairs between units, as candidates with
+ * `X-<hash>` ids and string-sorted groups. Materialises all of them: for a handful of units only (Bell(8) = 4140).
+ */
+export function enumerateUnits(
+  problem: QuantumProblem, units: readonly (readonly string[])[], apartPairs: readonly (readonly [string, string])[], prefs: Preferences,
+): Candidate[] {
+  const engine = new Engine(problem, units, apartPairs);
+  const out: Candidate[] = [];
+  walk(engine, true, () => out.push(makeCandidate(problem, engine.idOf(engine.group), engine.groupsOf(engine.group), prefs)));
+  return out;
 }
 
 interface Kept { id: string; labels: Int32Array; k: number; v: number[]; key: number[] }

@@ -4,6 +4,7 @@ import { checkPartition, confirmPartition, quantumStatus, recordRound, runCount,
 import { answerStyleCards, computeStyle, decideStyle } from '../src/pipeline/style-run.js';
 import { computeIntegration, decideIntegration, resolveFinding } from '../src/pipeline/integration-run.js';
 import { computeDeployment, decideDeployment } from '../src/pipeline/deployment-run.js';
+import { preferredOption } from '../src/steps/11-quantum/count.js';
 import { openRunStore } from '../src/store/pg-run-store.js';
 import { runOf, type RunHandle } from '../src/store/run-store.js';
 
@@ -12,7 +13,8 @@ import { runOf, type RunHandle } from '../src/store/run-store.js';
 // pipeline evaluation (eval/pipeline-report.ts). Every decision is made by "evaluation script", never by a
 // Solution Architect: where a request has an actor field it says so, elsewhere the comment does.
 //   4.4  accept the final revision (step 9 Human Review); the advisory LLM review is not run.
-//   4.5  round 1 with the DACN prefill unchanged → LLM partitions → LLM count → guard → confirm option A, else the leader.
+//   4.5  round 1 with the DACN prefill unchanged → LLM partitions → LLM count → guard → confirm the first option that is
+//        acceptable and passes the count guard (option A when there is none), else the leader.
 //   4.6  compute from the 4.5 selection; RECOMMENDED: answer every required card fits_naturally/AGREE and approve the
 //        top bundle; INCOMPATIBLE: reject with a comment.
 //   4.7  compute; keep every warning outstanding ("evaluation run"); approve.
@@ -60,12 +62,13 @@ async function quantum(run: RunHandle, useCache: boolean): Promise<string> {
   round = status.rounds.at(-1)!;
   if (!round.count) status = await runCount(run, { useCache });
   round = status.rounds.at(-1)!;
-  const optionA = round.count?.options.find((o) => o.option === 'A');
-  const groups = optionA?.groups ?? round.options?.leader?.groups;
-  if (!groups) throw new Error('No option A and no leader to confirm.');
-  const { guard } = await checkPartition(run, { groups, baseOption: optionA ? 'A' : null });
-  const confirmed = await confirmPartition(run, { groups, actor: ACTOR, rationale: `${NOTE}; confirmed ${optionA ? 'option A' : 'the solver leader'}.` });
-  return `confirmed ${optionA ? 'option A' : 'leader'} k=${groups.length}, guard ${guard.status} (${confirmed.selection?.id})`;
+  const option = preferredOption(round.count?.options ?? []);
+  const groups = option?.groups ?? round.options?.leader?.groups;
+  if (!groups) throw new Error('No count option and no leader to confirm.');
+  const picked = option ? `option ${option.option}` : 'the solver leader';
+  const { guard } = await checkPartition(run, { groups, baseOption: option?.option ?? null });
+  const confirmed = await confirmPartition(run, { groups, actor: ACTOR, rationale: `${NOTE}; confirmed ${picked}.` });
+  return `confirmed ${picked} k=${groups.length}, guard ${guard.status} (${confirmed.selection?.id})`;
 }
 
 async function style(run: RunHandle): Promise<string> {

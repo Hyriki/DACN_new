@@ -14,10 +14,18 @@ export const sameGroups = (a: string[][], b: string[][]) => JSON.stringify(canon
 export const guardPasses = (guard: GuardResult | null | undefined, groups: string[][]): guard is GuardResult =>
   !!guard && guard.status !== 'BLOCKED' && sameGroups(guard.groups, groups);
 
-/** Where the editor starts: the groups last guarded in the round, else option A, else the solver's leader. */
+/**
+ * The option a selection starts from (as `preferredOption` in src/steps/11-quantum/count.ts): the first one that is
+ * acceptable and whose count passes the guard; when there is none, or the count was recorded before options carried
+ * a verdict, option A.
+ */
+export const preferredOption = (options: CountOption[]): CountOption | undefined =>
+  options.find((o) => o.guardOk && o.acceptability?.acceptable === true) ?? options[0];
+
+/** Where the editor starts: the groups last guarded in the round, else the preferred option, else the solver's leader. */
 export function initialSelection(guard: GuardResult | null, options: CountOption[], leader: Leader | null): { base: OptionLabel | null; groups: string[][] } {
   if (guard) return { base: guard.baseOption ?? null, groups: guard.groups };
-  const a = options[0];
-  if (a) return { base: a.option, groups: a.groups };
+  const start = preferredOption(options);
+  if (start) return { base: start.option, groups: start.groups };
   return { base: null, groups: leader?.groups ?? [] };
 }

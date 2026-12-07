@@ -4,18 +4,19 @@ import { writeArtefact } from '../../core/artefacts.js';
 import type { ReasoningEffort } from '../../llm/config.js';
 import { callStructured, type StructuredCall, type StructuredResult, type Usage } from '../../llm/structured.js';
 import {
-  buildCountSchema, buildPartitionSchema, type CountRecord, evidenceIds, type LlmPartition, type QuantumContext, quantumLabels,
+  buildCountSchema, buildPartitionSchema, buildSurfacesSchema, type CountRecord, evidenceIds, type LlmPartition, type QuantumContext,
+  quantumLabels, type SurfacesContext, type SurfacesRecord,
 } from './contract.js';
-import { canonicalGroups, groupKey, inputOrderGroups } from './costs.js';
+import { acceptability, canonicalGroups, groupKey, inputOrderGroups, syncClusters } from './costs.js';
 import { signals, validateCountProposals } from './count.js';
-import { normalizeCountAnswer, normalizePartitionCandidate, type NormalizedPartition } from './normalize.js';
-import { buildCountMessages, buildPartitionMessages, FOCI } from './prompt.js';
+import { normalizeCountAnswer, normalizePartitionCandidate, type NormalizedPartition, normalizeSurfaces } from './normalize.js';
+import { buildCountMessages, buildPartitionMessages, buildSurfacesMessages, FOCI } from './prompt.js';
 import { finding, RULES } from './rules.js';
 import { closure, partitionIssues } from './solver.js';
 
-export type { CountRecord, LlmPartition, QuantumContext, QuantumRequirement } from './contract.js';
+export type { CountRecord, LlmPartition, QuantumContext, QuantumRequirement, SurfacesContext, SurfacesRecord } from './contract.js';
 
-// The two LLM calls of stage 4.5 (ADR 0006 point 5). Everything else in the stage is code (solver.ts,
+// The three LLM calls of stage 4.5 (ADR 0006 point 5). Everything else in the stage is code (solver.ts,
 // count.ts, guard.ts). Neither function throws on a provider failure: the failed call's findings are
 // returned (LLM-* rules, blocking) with what is left, so the pipeline goes on with the solver alone.
 //
@@ -23,6 +24,7 @@ export type { CountRecord, LlmPartition, QuantumContext, QuantumRequirement } fr
 //   partitions/input.json, partitions/output.json, partitions/findings.json
 //   partitions/focus-<n>/{request,raw,normalized,output,findings}.json + attempts.jsonl (one call per focus)
 //   count/{input,request,raw,normalized,output,findings}.json + attempts.jsonl
+//   surfaces/{input,request,raw,normalized,output,findings}.json + attempts.jsonl
 
 const STEP = '11-quantum';
 /** Studio makes up to 5 calls and stops after 3 distinct valid partitions; here one call for each of the first 3 foci. */
@@ -120,11 +122,23 @@ export async function proposePartitions(
     return finish();
   }
 
+  const units = syncClusters(problem);
+  const clusterIds = units.map((_, i) => `S${i + 1}`);
+  if (units.length < 2) {
+    findings.push(skipped('/partitions', 'Every component is in one SYNC cluster; the only partition that cuts no SYNC is one quantum, so no partition call is made.'));
+    return finish();
+  }
+  const where = new Map(units.flatMap((cl, i) => cl.map((c) => [c, i] as const)));
+  const torn = problem.keepApart.find((r) => where.get(r.left) === where.get(r.right));
+  if (torn) {
+    findings.push(skipped('/partitions', `KEEP_APART ${torn.left}–${torn.right} lies inside one SYNC cluster, so every partition cuts SYNC; no partition call is made. Change a SYNC edge to ASYNC or drop the rule.`));
+    return finish();
+  }
   const componentIds = problem.components.map((c) => c.id);
-  const known = { componentIds, evidenceIds: evidenceIds(ctx) };
-  const schema = buildPartitionSchema(componentIds, quantumLabels(n), known.evidenceIds);
+  const known = { componentIds, evidenceIds: evidenceIds(ctx), clusters: Object.fromEntries(units.map((cl, i) => [clusterIds[i]!, cl])) };
+  const schema = buildPartitionSchema(clusterIds, quantumLabels(units.length), known.evidenceIds);
   const ask = caller(options, deps, usage);
-  const possible = partitionCount(n);
+  const possible = partitionCount(units.length);
   const seen = new Set<string>();
   const avoid: string[][][] = [];
   let next = 1;
@@ -132,7 +146,7 @@ export async function proposePartitions(
   for (const [i, focus] of PARTITION_FOCI.entries()) {
     const name = `focus-${i + 1}`;
     if (seen.size >= possible) {
-      findings.push(skipped(`/partitions/${name}`, `All ${possible} partitions of ${n} components are already proposed; no call for focus ${i + 1}.`));
+      findings.push(skipped(`/partitions/${name}`, `All ${possible} partitions of ${units.length} SYNC clusters are already proposed; no call for focus ${i + 1}.`));
       break;
     }
     const callDir = join(dir, name);
@@ -160,6 +174,11 @@ export async function proposePartitions(
         }
         seen.add(key);
         avoid.push(canonicalGroups(p.groups));
+        const verdict = acceptability(problem, p.groups, ctx.preferences);
+        if (!verdict.acceptable) {
+          const why = verdict.violations.filter((v) => v.unacceptable).map((v) => `${v.kind} ${v.subject}`).join('; ');
+          own.push(finding(RULES.PARTITION_UNACCEPTABLE, 'warning', path, `LLM partition ${id} is kept but unacceptable: ${why}.`, id));
+        }
         kept.push({ id, groups: inputOrderGroups(problem, p.groups), title: p.title, rationale: p.rationale, tradeoff: p.tradeoff, evidenceIds: p.evidenceIds });
       });
     }
@@ -201,5 +220,49 @@ export async function proposeCounts(
   const normalized = normalizeCountAnswer(response.data, { evidenceIds: evidence });
   writeArtefact(dir, 'normalized.json', normalized);
   const { record, findings } = validateCountProposals(problem, normalized, ctx.requirements.map((r) => r.id));
+  return finish(record, [...response.findings, ...findings]);
+}
+
+/**
+ * Surfaces: one call listing the user interfaces (web, mobile, admin, public API, CLI, device) with what each
+ * manages and which components it calls, and what each data store manages with its owner, writers and readers.
+ * Normalize drops bad records and references with findings. Code then derives, per interface, the characteristic
+ * labels of the components it calls (what splitting it off would touch), its SYNC calls, and whether it could be
+ * its own quantum without cutting a SYNC call: true only with at least one call and none SYNC or UNKNOWN, false
+ * with a SYNC call, null otherwise (no call, or a call of UNKNOWN mode: no basis for a split, as in the rest of
+ * the stage). Returns a null record when the call fails.
+ */
+export async function proposeSurfaces(
+  ctx: SurfacesContext, options: QuantumLlmOptions, deps: Partial<QuantumLlmDeps> = {},
+): Promise<{ record: SurfacesRecord | null; findings: Finding[]; usage: CallUsage[] }> {
+  const dir = join(options.artefactDir, 'surfaces');
+  const { problem } = ctx;
+  const usage: CallUsage[] = [];
+  writeArtefact(dir, 'input.json', ctx);
+  const finish = (record: SurfacesRecord | null, findings: Finding[]) => {
+    writeArtefact(dir, 'output.json', record);
+    writeArtefact(dir, 'findings.json', findings);
+    return { record, findings, usage };
+  };
+  const componentIds = problem.components.map((c) => c.id);
+  const storeIds = problem.stores.map((s) => s.id);
+  const evidence = evidenceIds(ctx);
+  const ask = caller(options, deps, usage);
+  const response = await ask('surfaces', buildSurfacesSchema(componentIds, storeIds, ctx.actors, evidence), buildSurfacesMessages(ctx), dir);
+  if (!response.ok) return finish(null, [...response.findings]);
+  // Only an id that is a requirement's and nothing else's proves a statement: one shared with a component, dependency or store does not.
+  const structural = new Set([...componentIds, ...storeIds, ...problem.edges.map((e) => e.id)]);
+  const requirementIds = ctx.requirements.map((r) => r.id).filter((id) => !structural.has(id));
+  const { record, findings } = normalizeSurfaces(
+    response.data, { componentIds, storeIds, actors: ctx.actors, evidenceIds: evidence, requirementIds },
+    new Map(problem.stores.map((s) => [s.id, s.members])), new Map(problem.stores.map((s) => [s.id, s.name])),
+  );
+  writeArtefact(dir, 'normalized.json', record);
+  for (const ui of record.interfaces) {
+    ui.characteristics = [...new Set(ui.calls.flatMap((c) => problem.labels[c.componentId] ?? []))].sort();
+    ui.syncCalls = ui.calls.filter((c) => c.mode === 'SYNC').length;
+    const known = ui.calls.length > 0 && ui.calls.every((c) => c.mode !== 'UNKNOWN');
+    ui.separable = ui.syncCalls > 0 ? false : known ? true : null;
+  }
   return finish(record, [...response.findings, ...findings]);
 }

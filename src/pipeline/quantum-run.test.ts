@@ -3,13 +3,13 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { CountRecord, LlmPartition } from '../steps/11-quantum/contract.js';
 import { signals } from '../steps/11-quantum/count.js';
-import type { QuantumContext } from '../steps/11-quantum/step.js';
+import type { QuantumContext, SurfacesContext } from '../steps/11-quantum/step.js';
 import { MemoryRunStore } from '../store/memory-run-store.js';
 import { runOf, type RunHandle } from '../store/run-store.js';
 import { buildProposal, ISO_OF_QUALITY, problemOf } from './quantum-proposal.js';
 import {
   checkPartition, confirmedQuantum, confirmPartition, MAX_ROUNDS, QuantumBadRequest, QuantumLlmFailed, QuantumRefused, quantumStatus,
-  recordRound, runCount, runPartitions, startNextRound, type QuantumDeps,
+  recordRound, runCount, runPartitions, runSurfaces, startNextRound, type QuantumDeps,
 } from './quantum-run.js';
 
 const gold = (name: string) => JSON.parse(readFileSync(new URL(`../../cases/clinic/gold/${name}.json`, import.meta.url), 'utf8'));
@@ -33,8 +33,8 @@ async function clinicRun(accepted = true): Promise<RunHandle> {
 
 /** Fakes of the two LLM calls that record what they were given and write one artefact each. */
 function fakes(partitions: LlmPartition[] = [], record: CountRecord | null = null) {
-  const seen: { partitions: QuantumContext[]; counts: (QuantumContext & { leaderCount: number })[]; dirs: string[]; useCache: (boolean | undefined)[] } =
-    { partitions: [], counts: [], dirs: [], useCache: [] };
+  const seen: { partitions: QuantumContext[]; counts: (QuantumContext & { leaderCount: number })[]; surfaces: SurfacesContext[]; dirs: string[]; useCache: (boolean | undefined)[] } =
+    { partitions: [], counts: [], surfaces: [], dirs: [], useCache: [] };
   const deps: QuantumDeps = {
     proposePartitions: async (ctx, options) => {
       seen.partitions.push(ctx);
@@ -48,6 +48,11 @@ function fakes(partitions: LlmPartition[] = [], record: CountRecord | null = nul
       seen.dirs.push(options.artefactDir);
       writeFileSync(join(options.artefactDir, 'raw.json'), JSON.stringify({ call: 'count' }));
       return { record, findings: [], usage: [] };
+    },
+    proposeSurfaces: async (ctx, options) => {
+      seen.surfaces.push(ctx);
+      writeFileSync(join(options.artefactDir, 'raw.json'), JSON.stringify({ call: 'surfaces' }));
+      return { record: { interfaces: [], stores: [], undescribedStores: ['D1'] }, findings: [], usage: [] };
     },
   };
   return { deps, seen };
@@ -155,8 +160,68 @@ describe('stage 4.5 rounds on a run', () => {
     expect(seen.partitions[0]!.problem.components).toHaveLength(3);
     expect(await run.json('11-quantum/rev-0/round-1/partitions/raw.json')).toEqual({ call: 'partitions' });
     expect(status.rounds[0]!.partitions?.summary).toMatchObject({ llmProposed: 1, llmValid: 1 });
-    expect(status.rounds[0]!.options?.top.some((o) => o.origin !== 'SOLVER')).toBe(true);
+    const options = status.rounds[0]!.options!;
+    const llm = [...options.top, ...options.rejected].find((o) => o.origin !== 'SOLVER')!;
+    expect(llm.acceptability).toBeDefined();
+    expect(options.top.every((o) => o.acceptability!.acceptable) || options.acceptance!.acceptable === 0).toBe(true);
     await expect(runPartitions(run, { deps })).rejects.toThrow(/already proposed/);
+  });
+
+  it('describes the leader the reviewer sees: ties, LLM agreement and the count option come from the revised ranking', async () => {
+    // C1 Security and C3 Reliability joined by REL3 (UNKNOWN); REL1 and REL2 ASYNC. Studio's leader is every component
+    // alone (cutting REL3 is free on its five axes); with the tax the leader keeps C1 and C3 together.
+    const labels = [
+      { characteristicId: 'CH1', iso: 'Security' as const, componentIds: ['C1'], apply: true },
+      { characteristicId: 'CH3', iso: 'Reliability' as const, componentIds: ['C3'], apply: true },
+    ];
+    const review = { ...WHO, modes: { REL1: 'ASYNC' as const, REL2: 'ASYNC' as const }, labels };
+    const proposal = (groups: string[][]): LlmPartition => ({ id: 'LLM-01', groups, title: 't', rationale: 'r', tradeoff: 'x', evidenceIds: [] });
+    const run = await clinicRun();
+    const recorded = (await recordRound(run, review, NOW)).rounds[0]!.options!;
+    expect(recorded.leader!.groups).toEqual([['C1', 'C3'], ['C2']]);
+    expect(recorded.acceptance).toEqual({ acceptable: 5, candidates: 5, scope: 'ALL' });
+    const studio = (await runPartitions(run, { deps: fakes([proposal([['C1'], ['C2'], ['C3']])]).deps }, NOW)).rounds[0]!;
+    expect(studio.options!.leader!.groups).toEqual([['C1', 'C3'], ['C2']]);
+    expect(studio.partitions!.summary).toMatchObject({ llmValid: 1, llmAgreesWithLeader: false });
+
+    const other = await clinicRun();
+    await recordRound(other, review, NOW);
+    const agreed = (await runPartitions(other, { deps: fakes([proposal([['C1', 'C3'], ['C2']])]).deps }, NOW)).rounds[0]!;
+    expect(agreed.options!.leader).toMatchObject({ groups: [['C1', 'C3'], ['C2']], origin: 'BOTH' });
+    expect(agreed.partitions!.summary.llmAgreesWithLeader).toBe(true);
+    const problem = (await other.json('11-quantum/rev-0/round-1/problem.json')).problem;
+    const counted = (await runCount(other, { deps: fakes([], { proposals: [], signals: signals(problem) }).deps }, NOW)).rounds[0]!;
+    expect(counted.count!.options.find((o) => o.sources.includes('Solver: step 6 leading partition'))?.groups).toEqual([['C1', 'C3'], ['C2']]);
+
+    // No labels: {C1, C3} {C2} and every component alone cost the same on the five axes, so Studio counts a tie of two;
+    // only the second cuts REL3, so the leader shown stands alone.
+    const plain = await clinicRun();
+    const off = labels.map((l) => ({ ...l, apply: false }));
+    const untied = (await recordRound(plain, { ...review, labels: off }, NOW)).rounds[0]!.options!;
+    expect(untied.leader!.groups).toEqual([['C1', 'C3'], ['C2']]);
+    expect(untied.tiedWithLeader).toBe(1);
+    // Every edge UNKNOWN and no labels: no partition differs from another except by the tax.
+    const even = await clinicRun();
+    const tied = (await recordRound(even, { ...WHO, modes: { REL1: 'UNKNOWN', REL2: 'UNKNOWN' }, labels: off }, NOW)).rounds[0]!.options!;
+    expect(tied.leader!.groups).toEqual([['C1', 'C2', 'C3']]);
+    expect(tied.tiedWithLeader).toBe(1);
+  });
+
+  it('describes interfaces and stores once per round, with the actors and component purposes', async () => {
+    const run = await clinicRun();
+    await recordRound(run, WHO);
+    const { deps, seen } = fakes();
+    const status = await runSurfaces(run, { deps }, NOW);
+    expect(status.rounds[0]!.surfaces).toMatchObject({ record: { undescribedStores: ['D1'] }, at: NOW.toISOString() });
+    expect(seen.surfaces[0]!.actors.length).toBeGreaterThan(0);
+    expect(Object.keys(seen.surfaces[0]!.purposes)).toEqual(['C1', 'C2', 'C3']);
+    expect(await run.json('11-quantum/rev-0/round-1/surfaces/raw.json')).toEqual({ call: 'surfaces' });
+    await expect(runSurfaces(run, { deps })).rejects.toThrow(/already described/);
+    const failing: Partial<QuantumDeps> = { proposeSurfaces: async () => ({ record: null, usage: [], findings: [{ ruleId: 'LLM-HTTP-ERROR', severity: 'blocking', path: '', message: 'HTTP 503' }] }) };
+    const other = await clinicRun();
+    await recordRound(other, WHO);
+    await expect(runSurfaces(other, { deps: failing })).rejects.toThrow(QuantumLlmFailed);
+    expect((await quantumStatus(other)).rounds[0]!.surfaces).toBeNull();
   });
 
   it('keeps nothing when the provider fails, so the call can be tried again', async () => {

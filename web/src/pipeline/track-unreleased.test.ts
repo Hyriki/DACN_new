@@ -8,7 +8,7 @@ import { resolveView } from './views';
 
 /** GET .../quantum of revision 1, accepted, with `rounds` (recorded or not) and an optional selection state. */
 const quantumStatus = (rounds: { recorded: boolean; feedback?: string }[], selection: 'CURRENT' | 'STALE' | null = null): QuantumStatus => ({
-  revision: 1, accepted: true, reason: null, maxRounds: 5, currentRound: rounds.length, proposal: null,
+  revision: 1, accepted: true, reason: null, maxRounds: 5, currentRound: rounds.length, proposal: null, characteristicRanking: [],
   rounds: rounds.map((r, i) => ({ round: i + 1, startedAt: null, feedback: r.feedback ?? null, review: r.recorded ? {} : null }) as RoundView),
   selection: selection ? { round: 1, groups: [['C1']] } as QuantumStatus['selection'] : null,
   recheck: selection === 'STALE' ? { status: 'STALE', guard: {} as never } : selection ? { status: 'CURRENT', guard: null } : null,
@@ -22,12 +22,12 @@ describe('buildTrack, unreleased stages', () => {
     });
     const t = buildTrack(reviewed, 'stage-4.5', 5);
     expect(t.stations.find((s) => s.id === 'stage-4.4')).toMatchObject({ status: 'available', sub: 'accepted · no LLM review', view: 'stage-4.4' });
-    expect(t.stations.find((s) => s.id === 'stage-4.5-review')).toMatchObject({ status: 'available', view: 'stage-4.5-review', selected: true });
+    expect(t.stations.find((s) => s.id === 'stage-4.5-ranking')).toMatchObject({ status: 'available', view: 'stage-4.5-ranking', selected: true });
     expect(t.stations.find((s) => s.id === 'stage-4.6')).toMatchObject({ status: 'available', sub: 'group quanta by hand', preview: true });
     expect(t.stations.find((s) => s.id === 'stage-4.7')).toMatchObject({ status: 'idle', sub: 'confirm quanta in 4.5 first', preview: true });
     expect(t.stations.find((s) => s.id === 'stage-4.8')).toMatchObject({ status: 'available', sub: 'after 4.7 · facts + placement', preview: true });
     expect(buildTrack(detail(built), 'stage-4.5', 5).stations.filter((s) => s.id.startsWith('stage-4.5-')).map((s) => [s.status, s.sub]))
-      .toEqual([['locked', 'accept in 4.4 first'], ['locked', 'accept in 4.4 first']]);
+      .toEqual(Array.from({ length: 9 }, () => ['locked', 'accept in 4.4 first']));
   });
 
   it('folds 4.4 into done only when the accepted revision has a usable LLM review', () => {
@@ -42,24 +42,34 @@ describe('buildTrack, unreleased stages', () => {
     expect(stage44({ reviews: [{ ...accepted[0]!, decision: 'reject' }], llmReview: review('PROPOSED') })).toMatchObject({ status: 'failed' });
   });
 
-  it('spreads 4.5 into review and candidates per round, from GET .../quantum', () => {
+  it('spreads 4.5 into its nine steps per round (review, then decide), from GET .../quantum', () => {
     const accepted = [{ id: 'REV-1', revision: 1, decision: 'accept' as const, comment: null, reviewedAt: '2026-12-01T00:00:00Z', stopped: 'no_issues', openIssueIds: [] }];
     const reviewed = detail({ ...built, reviews: accepted });
     const quantum = (status: QuantumStatus | null, view = 'stage-4.5') => buildTrack(reviewed, view as any, 5, { quantum: status }).stations.filter((s) => s.id.startsWith('stage-4.5-'));
-    expect(quantum(null).map((s) => s.name)).toEqual(['Review', 'Candidates']);
-    expect(quantum(null).map((s) => [s.status, s.sub])).toEqual([['available', 'round 1 · review'], ['idle', 'after the review']]);
+    expect(quantum(null).map((s) => s.name)).toEqual(['Characteristics', 'Modes', 'ISO labels', 'Data rules', 'Record', 'Candidates', 'Count', 'UIs & DBs', 'Select']);
+    expect(quantum(null).map((s) => [s.status, s.sub])).toEqual([
+      ['available', 'round 1 · ranked'], ['available', 'round 1 · modes'], ['available', 'round 1 · labels'], ['available', 'round 1 · data rules'],
+      ['available', 'round 1 · record'], ['idle', 'after recording'], ['idle', 'after recording'], ['idle', 'after recording'], ['idle', 'after recording'],
+    ]);
+    expect(quantum(null).find((s) => s.selected)?.id).toBe('stage-4.5-ranking');
     expect(resolveView('stage-4.5-candidates', reviewed)).toBe('stage-4.5-candidates');
 
     const recorded = quantum(quantumStatus([{ recorded: true }]));
-    expect(recorded.map((s) => [s.status, s.sub, s.selected])).toEqual([['done', 'round 1 recorded', false], ['available', 'round 1 · candidates', true]]);
-    expect(quantum(quantumStatus([{ recorded: true }], 'CURRENT')).map((s) => s.sub)).toEqual(['round 1 recorded', 'selection confirmed']);
+    expect(recorded.slice(4).map((s) => [s.status, s.sub, s.selected])).toEqual([
+      ['done', 'round 1 recorded', false], ['available', 'round 1 · candidates', true], ['available', 'optional · LLM', false],
+      ['available', 'optional · LLM', false], ['available', 'guard and confirm', false],
+    ]);
+    const confirmed = quantum(quantumStatus([{ recorded: true }], 'CURRENT'));
+    expect(confirmed.slice(4).map((s) => s.sub)).toEqual(['round 1 recorded', 'selection confirmed', 'optional · LLM', 'optional · LLM', 'selection confirmed']);
+    expect(confirmed.find((s) => s.selected)?.id).toBe('stage-4.5-select');
 
     // Feedback opens round 2: its review is open again and the candidates wait for it.
     const round2 = quantumStatus([{ recorded: true }, { recorded: false, feedback: 'REL3 is ASYNC' }]);
-    expect(quantum(round2).map((s) => [s.status, s.sub])).toEqual([['available', 'round 2 · review'], ['idle', 'after the review']]);
+    expect(quantum(round2).map((s) => [s.status, s.sub]).filter((_, i) => i === 0 || i === 5)).toEqual([['available', 'round 2 · ranked'], ['idle', 'after recording']]);
     const looped = buildTrack(reviewed, 'stage-4.5', 5, { quantum: round2 });
-    expect(looped.loop).toEqual({ from: looped.stations.findIndex((s) => s.id === 'stage-4.5-review'), to: looped.stations.findIndex((s) => s.id === 'stage-4.5-candidates'), label: '↻ feedback · round 2' });
-    expect(quantum(quantumStatus([{ recorded: true }, { recorded: true }], 'STALE')).map((s) => [s.status, s.sub])).toEqual([['done', 'round 2 recorded'], ['waiting', 'selection stale']]);
+    expect(looped.loop).toEqual({ from: looped.stations.findIndex((s) => s.id === 'stage-4.5-ranking'), to: looped.stations.findIndex((s) => s.id === 'stage-4.5-select'), label: '↻ feedback · round 2' });
+    expect(quantum(quantumStatus([{ recorded: true }, { recorded: true }], 'STALE')).map((s) => [s.status, s.sub]).filter((_, i) => i === 4 || i === 8))
+      .toEqual([['done', 'round 2 recorded'], ['waiting', 'selection stale']]);
 
     // Folded, the stage says where the round is.
     const folded = (status: QuantumStatus | null) => buildTrack(reviewed, 'result', 5, { quantum: status }).stations.find((s) => s.id === 'stage-4.5');

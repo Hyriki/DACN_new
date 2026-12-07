@@ -1,6 +1,6 @@
 import {
-  AXIS_KEYS, type AxisVector, type Candidate, type CostDriver, type HardConstraint, type Preferences, type QuantumProblem,
-  type Ranking, type ScoreBounds, type Vector,
+  type Acceptability, AXIS_KEYS, type AxisVector, type Candidate, type CostDriver, type HardConstraint, type Preferences, type QuantumProblem,
+  type Ranking, type ScoreBounds, type Vector, type Violation,
 } from './contract.js';
 
 // The five cost axes of a fixed partition, hard constraints, ranking and Pareto order
@@ -224,4 +224,129 @@ export function candidateId(groups: readonly (readonly string[])[]): string {
   const h = new Fnv64();
   h.bytes(utf8.encode(JSON.stringify(canonicalGroups(groups))));
   return `X-${h.hex()}`;
+}
+
+// ---------------------------------------------------------------- acceptability and tax (revised Pareto)
+
+/** Tax per unit of an UNACCEPTABLE violation: larger than any weighted score of a realistic problem, so it sorts last. */
+export const UNACCEPTABLE_TAX = 1000;
+
+/** Component → characteristic names: distinct labels with the `" · <id>"` suffix dropped, sorted (Studio `characteristics_of`). */
+export function characteristicsOf(problem: QuantumProblem): Map<string, string[]> {
+  return new Map(problem.components.map((c) => [c.id, [...new Set((problem.labels[c.id] ?? []).map((l) => l.split(' · ')[0]!))].sort(cmp)]));
+}
+
+/** Components joined by dependencies of the given modes, local transactions or KEEP_SHARED stores; members and groups in input order. */
+function coupled(problem: QuantumProblem, modes: readonly string[]): string[][] {
+  const parent = new Map(problem.components.map((c) => [c.id, c.id]));
+  const root = (x: string): string => {
+    while (parent.get(x) !== x) {
+      parent.set(x, parent.get(parent.get(x)!)!);
+      x = parent.get(x)!;
+    }
+    return x;
+  };
+  const join = (a: string, b: string) => { if (parent.has(a) && parent.has(b)) parent.set(root(b), root(a)); };
+  for (const e of problem.edges) if (modes.includes(e.mode) || e.localTransaction) join(e.source, e.target);
+  for (const r of hardConstraints(problem)) if (r.kind !== 'KEEP_APART') for (const c of r.components.slice(1)) join(r.components[0]!, c);
+  const groups = new Map<string, string[]>();
+  for (const c of problem.components) {
+    const r = root(c.id);
+    if (!groups.has(r)) groups.set(r, []);
+    groups.get(r)!.push(c.id);
+  }
+  return [...groups.values()];
+}
+
+/** SYNC clusters: components joined by SYNC edges, local transactions or KEEP_SHARED stores; members and groups in input order. */
+export const syncClusters = (problem: QuantumProblem): string[][] => coupled(problem, ['SYNC']);
+
+/** Cautious clusters: SYNC clusters further joined by dependencies of UNKNOWN mode (the count guard's second cap, ADR 0006 point 5). */
+export const cautiousClusters = (problem: QuantumProblem): string[][] => coupled(problem, ['SYNC', 'UNKNOWN']);
+
+/** The characteristic sets a cluster carries (a component without characteristics adds none), as sorted keys. */
+export function clusterSets(cluster: readonly string[], traits: ReadonlyMap<string, readonly string[]>): string[] {
+  return [...new Set(cluster.map((c) => (traits.get(c) ?? []).join(', ')).filter(Boolean))].sort(cmp);
+}
+
+/**
+ * Acceptability of one partition and its tax. UNACCEPTABLE: a SYNC dependency across quanta (SYNC_CUT), or one
+ * quantum holding SYNC clusters with different characteristic sets that nothing inside it joins (AVOIDABLE_MIX:
+ * putting them apart cuts no SYNC and no further UNKNOWN dependency). Each unit costs UNACCEPTABLE_TAX. Acceptable
+ * but taxed: a dependency of UNKNOWN mode across quanta (UNKNOWN_CUT, weight × sync weight, as if it were SYNC).
+ * Notes without tax (already in the score): FORCED_MIX (SYNC joins the sets), UNKNOWN_MIX (the sets are joined inside
+ * the quantum only by dependencies of UNKNOWN mode: splitting them would cut one, which the count guard refuses as
+ * a basis for a split, so the mix is not avoidable until the mode is known), ASYNC_KEPT.
+ */
+export function acceptability(problem: QuantumProblem, groups: readonly (readonly string[])[], prefs: Preferences, score?: number): Acceptability {
+  const where = groupIndex(groups);
+  const traits = characteristicsOf(problem);
+  const clusters = syncClusters(problem);
+  const clusterOf = new Map(clusters.flatMap((cl, i) => cl.map((c) => [c, i] as const)));
+  const out: Violation[] = [];
+  const add = (v: Omit<Violation, 'unacceptable'>, unacceptable: boolean) => out.push({ ...v, unacceptable });
+  const braces = (keys: Iterable<string>) => [...keys].map((k) => `{${k}}`).join(' + ');
+  for (const e of problem.edges) {
+    const a = where.get(e.source)!;
+    const b = where.get(e.target)!;
+    const units = Math.max(e.weight, 1);
+    if (a !== b && e.mode === 'SYNC') add({ kind: 'SYNC_CUT', subject: e.id, components: [e.source, e.target], quanta: [a, b], units, tax: units * UNACCEPTABLE_TAX }, true);
+    if (a !== b && e.mode === 'UNKNOWN') add({ kind: 'UNKNOWN_CUT', subject: e.id, components: [e.source, e.target], quanta: [a, b], units, tax: units * prefs.sync }, false);
+    if (a === b && e.mode === 'ASYNC' && clusterOf.get(e.source) !== clusterOf.get(e.target)) {
+      add({ kind: 'ASYNC_KEPT', subject: e.id, components: [e.source, e.target], quanta: [a], units: 1, tax: 0 }, false);
+    }
+  }
+  groups.forEach((g, i) => {
+    const quantum = i + 1;
+    const present = [...new Set(g.map((c) => clusterOf.get(c)!))].sort((x, y) => x - y);
+    // Islands: the SYNC clusters of this quantum joined by dependencies of UNKNOWN mode kept inside it.
+    const island = new Map(present.map((ci) => [ci, ci]));
+    const root = (ci: number): number => (island.get(ci) === ci ? ci : root(island.get(ci)!));
+    for (const e of problem.edges) {
+      if (e.mode !== 'UNKNOWN' || where.get(e.source) !== quantum || where.get(e.target) !== quantum) continue;
+      const [first, second] = [root(clusterOf.get(e.source)!), root(clusterOf.get(e.target)!)].sort((x, y) => x - y) as [number, number];
+      island.set(second, first);
+    }
+    const parts = new Map<number, string[][]>();
+    for (const ci of present) {
+      const inside = clusters[ci]!.filter((c) => where.get(c) === quantum);
+      const sets = clusterSets(inside, traits);
+      if (sets.length > 1) add({ kind: 'FORCED_MIX', subject: braces(sets), components: inside, quanta: [quantum], units: sets.length - 1, tax: 0 }, false);
+      parts.set(root(ci), [...(parts.get(root(ci)) ?? []), inside]);
+    }
+    const keyed = new Map<string, string[]>();
+    for (const inside of parts.values()) {
+      const members = inside.flat();
+      const key = clusterSets(members, traits).join(' | ');
+      if (!key) continue;
+      const own = new Set(inside.map((cl) => clusterSets(cl, traits).join(' | ')).filter(Boolean));
+      if (own.size > 1) add({ kind: 'UNKNOWN_MIX', subject: braces(own), components: members, quanta: [quantum], units: own.size - 1, tax: 0 }, false);
+      keyed.set(key, [...(keyed.get(key) ?? []), ...members]);
+    }
+    if (keyed.size > 1) {
+      const units = keyed.size - 1;
+      add({ kind: 'AVOIDABLE_MIX', subject: braces(keyed.keys()), components: [...keyed.values()].flat(), quanta: [quantum], units, tax: units * UNACCEPTABLE_TAX }, true);
+    }
+  });
+  const tax = out.reduce((sum, v) => sum + v.tax, 0);
+  const base = score ?? scoreOf(vectorOf(costDrivers(problem, groups)), prefs);
+  return { acceptable: !out.some((v) => v.unacceptable), tax, taxedScore: base + tax, violations: out };
+}
+
+/**
+ * Revised ranking key: acceptable first, then the ranking's prefix with the weighted score replaced by the taxed
+ * score (SYNC_FIRST: f0, f2, J+tax, k; CHARACTERISTIC_FIRST: f3, f4, J+tax, k; WEIGHTED: J+tax, k).
+ */
+export function taxedKey(v: readonly number[], k: number, a: Acceptability, ranking: Ranking): number[] {
+  const head = a.acceptable ? 0 : 1;
+  if (ranking === 'SYNC_FIRST') return [head, v[0]!, v[2]!, a.taxedScore, k];
+  if (ranking === 'CHARACTERISTIC_FIRST') return [head, v[3]!, v[4]!, a.taxedScore, k];
+  return [head, a.taxedScore, k];
+}
+
+/** Revised Pareto dominance: the five axes plus the tax (an UNKNOWN cut is a cost the five axes do not see). */
+export function dominatesTaxed(a: { vector: readonly number[]; tax: number }, b: { vector: readonly number[]; tax: number }): boolean {
+  const x = [...a.vector, a.tax];
+  const y = [...b.vector, b.tax];
+  return x.every((n, i) => n <= y[i]!) && x.some((n, i) => n < y[i]!);
 }

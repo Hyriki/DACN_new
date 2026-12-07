@@ -2,14 +2,21 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { afterAll, describe, expect, it } from 'vitest';
 import type { Finding } from '../../contracts/finding.js';
-import { DEFAULT_PREFERENCES, type ISO25010, type QuantumContext, type QuantumProblem, type QuantumRequirement } from './contract.js';
+import {
+  DEFAULT_PREFERENCES, evidenceIds, type ISO25010, type QuantumContext, type QuantumProblem, type QuantumRequirement, type SurfacesContext,
+} from './contract.js';
+import { acceptability, syncClusters } from './costs.js';
 import { threeOptions } from './count.js';
 import { verifyPartition } from './guard.js';
 import { normalizeProblem } from './normalize.js';
+import { fixture, toPrefs, toProblem } from './parity-fixtures.js';
 import { analyze, combine, partitionIssues } from './solver.js';
-import { type CallUsage, proposeCounts, proposePartitions } from './step.js';
+import { type CallUsage, proposeCounts, proposePartitions, proposeSurfaces } from './step.js';
 
-// Stage 4.5's two LLM calls against the real provider, once each on clinic: 3 partition calls + 1 count call.
+// Stage 4.5's three LLM calls against the real provider: 1 count call + 1 surfaces call on clinic, and 3 partition
+// calls on Studio's ticket example. The partition call assigns SYNC clusters, and clinic's components form one
+// cluster, so on clinic no partition call is made (test A checks that); the ticket example has four clusters and one
+// dependency of UNKNOWN mode. It comes from the parity fixture, which carries no requirement text.
 // Run with `LIVE_LLM=1 pnpm vitest run src/steps/11-quantum`. Artefacts go to out/live/11-quantum/<timestamp>/clinic/.
 // Every call is new (useCache: false) and runs at reasoning effort `low`, whatever LLM_REASONING_EFFORT says.
 //
@@ -87,18 +94,37 @@ describe('11-quantum (live)', { timeout: 15 * 60_000 }, () => {
   const solver = analyze(problem, ctx.preferences, ctx.ranking);
   const leaderCount = solver.ranked[0]!.k;
 
-  it('A. clinic: partition proposals, one call per focus, every kept one valid and distinct', async () => {
+  it('A. clinic: one SYNC cluster, so no partition call is made and the reason is recorded', async () => {
     notes.push(`problem: ${JSON.stringify(problem)}`);
     notes.push(`solver leader: ${solver.ranked[0]!.id} ${JSON.stringify(solver.ranked[0]!.groups)} vector ${solver.ranked[0]!.vector}`);
+    expect(syncClusters(problem).length).toBe(1);
     const result = await proposePartitions(ctx, options);
+    allFindings.push(...result.findings);
+    expect(result.usage).toEqual([]);
+    expect(result.proposals).toEqual([]);
+    expect(result.findings.map((f) => [f.ruleId, f.severity])).toEqual([['STEP11-LLM-SKIPPED', 'info']]);
+  });
+
+  it('A2. ticket example: partition proposals as SYNC cluster assignments, one call per focus, none cuts SYNC', async () => {
+    const f = fixture('ticket_unknown_create_route');
+    const ticket: QuantumContext = {
+      problem: toProblem(f.input.architecture), requirements: [], preferences: toPrefs(f.preferences), ranking: 'SYNC_FIRST', previousRound: null,
+    };
+    const clusters = syncClusters(ticket.problem);
+    expect(clusters.length).toBeGreaterThan(1);
+    notes.push(`ticket SYNC clusters: ${JSON.stringify(clusters)}`);
+    const result = await proposePartitions(ticket, { ...options, artefactDir: artefactDir.replace(/clinic$/, 'ticket_unknown_create_route') });
     usages.push(...result.usage);
     allFindings.push(...result.findings);
     expect(result.usage.length).toBe(3);
     for (const p of result.proposals) {
-      expect(partitionIssues(problem, p.groups)).toEqual([]);
-      notes.push(`${p.id} ${JSON.stringify(p.groups)} | ${p.title} | ${p.rationale} | ${p.tradeoff} | evidence ${p.evidenceIds.join(',')}`);
+      expect(partitionIssues(ticket.problem, p.groups)).toEqual([]);
+      const verdict = acceptability(ticket.problem, p.groups, ticket.preferences);
+      expect(verdict.violations.filter((v) => v.kind === 'SYNC_CUT')).toEqual([]);
+      notes.push(`${p.id} ${JSON.stringify(p.groups)} | acceptable ${verdict.acceptable} ${verdict.violations.map((v) => `${v.kind} ${v.subject}`).join('; ') || '-'} | ${p.title} | ${p.rationale} | ${p.tradeoff} | evidence ${p.evidenceIds.join(',')}`);
     }
-    const combined = combine(problem, ctx.preferences, ctx.ranking, solver, result.proposals);
+    const ticketSolver = analyze(ticket.problem, ticket.preferences, ticket.ranking);
+    const combined = combine(ticket.problem, ticket.preferences, ticket.ranking, ticketSolver, result.proposals);
     notes.push(`combine: ${JSON.stringify(combined.summary)}`);
     expect(result.findings.filter((f) => f.severity === 'blocking')).toEqual([]);
   });
@@ -121,5 +147,46 @@ describe('11-quantum (live)', { timeout: 15 * 60_000 }, () => {
       const guard = verifyPartition(problem, o.groups, ctx.preferences, optionsABC, o.option);
       notes.push(`option ${o.option}: k=${o.k} ${JSON.stringify(o.groups)} score ${o.score} guardOk ${o.guardOk} sources ${o.sources.join('; ')} | guard ${guard.status} ${guard.warnings.join(' | ')}`);
     }
+  });
+
+  it('C. clinic: user interfaces and store duties, every kept reference real, explicit only with a requirement', async () => {
+    const actors: string[] = readJson('clinic/input.json').actors;
+    const componentIds = problem.components.map((c) => c.id);
+    const purposes = Object.fromEntries(readJson('clinic/gold/model.json').components
+      .filter((c: any) => componentIds.includes(c.id)).map((c: any) => [c.id, c.purpose ?? '']));
+    const surfacesCtx: SurfacesContext = { ...ctx, actors, purposes };
+    const result = await proposeSurfaces(surfacesCtx, options);
+    usages.push(...result.usage);
+    allFindings.push(...result.findings);
+    expect(result.usage.length).toBe(1);
+    expect(result.findings.filter((f) => f.severity === 'blocking')).toEqual([]);
+    for (const f of result.findings) expect(f.ruleId).toMatch(/^(STEP11|LLM)-[A-Z0-9-]+$/);
+    expect(result.record).not.toBeNull();
+    const record = result.record!;
+    const storeIds = problem.stores.map((s) => s.id);
+    const requirementIds = ctx.requirements.map((r) => r.id);
+    const evidence = evidenceIds(ctx);
+    const within = (ids: readonly string[], known: readonly string[]) => expect(ids.filter((id) => !known.includes(id))).toEqual([]);
+
+    for (const ui of record.interfaces) {
+      expect(ui.id).toMatch(/^UI-\d+$/);
+      expect(ui.name).not.toBe('');
+      within(ui.actors, actors);
+      within(ui.calls.map((c) => c.componentId), componentIds);
+      within(ui.evidenceIds, evidence);
+      if (ui.basis === 'explicit') expect(ui.evidenceIds.some((e) => requirementIds.includes(e)), `${ui.id} is explicit`).toBe(true);
+      const unknown = ui.calls.filter((c) => c.mode === 'UNKNOWN').length;
+      expect(ui.syncCalls).toBe(ui.calls.filter((c) => c.mode === 'SYNC').length);
+      expect(ui.separable).toBe(ui.syncCalls > 0 ? false : ui.calls.length > 0 && unknown === 0 ? true : null);
+      notes.push(`${ui.id} ${ui.kind} "${ui.name}" ${ui.basis} | actors ${ui.actors.join(', ') || '-'} | calls ${ui.calls.map((c) => `${c.componentId}:${c.mode}`).join(', ') || '-'} | separable ${ui.separable} | touches ${ui.characteristics.join('; ') || '-'} | evidence ${ui.evidenceIds.join(',') || '-'}\n  ${ui.purpose}\n  manages: ${ui.manages.join('; ')}`);
+    }
+    for (const s of record.stores) {
+      within([s.storeId], storeIds);
+      within([...(s.ownerComponentId === null ? [] : [s.ownerComponentId]), ...s.writerIds, ...s.readerIds], componentIds);
+      within(s.evidenceIds, evidence);
+      notes.push(`${s.storeId} "${s.name}" owner ${s.ownerComponentId ?? 'not known'} | writes ${s.writerIds.join(', ') || '-'} | reads ${s.readerIds.join(', ') || '-'} | evidence ${s.evidenceIds.join(',') || '-'} | issues ${s.issues.join(' ') || '-'}\n  ${s.manages}\n  entities: ${s.entities.join('; ')}`);
+    }
+    expect([...record.stores.map((s) => s.storeId), ...record.undescribedStores].sort()).toEqual([...storeIds].sort());
+    notes.push(`surfaces: ${record.interfaces.length} interfaces (${record.interfaces.filter((i) => i.basis === 'explicit').length} explicit), ${record.stores.length} stores described, not described: ${record.undescribedStores.join(', ') || '-'}`);
   });
 });

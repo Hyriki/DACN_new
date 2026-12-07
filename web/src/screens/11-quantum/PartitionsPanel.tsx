@@ -1,6 +1,7 @@
 import type { RoundView } from '../../api/types';
 import { fmtTime } from '../../pipeline/format';
 import { Button, FindingList, Sheet } from '../../ui';
+import { Verdict } from './Acceptability';
 import { ActionNote } from './ActionNote';
 import { groupLines } from './axes';
 import type { QuantumActions } from './useQuantum';
@@ -12,7 +13,9 @@ export function PartitionsPanel({ round, current, names, q }: Props) {
   const done = round.partitions;
   const infeasible = round.analysis?.search.status === 'INFEASIBLE';
   const llm = round.options?.llm ?? [];
+  // Every kept LLM partition is a row of the candidates (acceptable) or of the rejected ones (unacceptable).
   const top = new Map((round.options?.top ?? []).map((o) => [o.id, o]));
+  const rejected = new Map((round.options?.rejected ?? []).map((o) => [o.id, o]));
   return (
     <Sheet strip={['LLM partitions', done ? `${done.summary.llmValid} of ${done.summary.llmProposed} kept · ${fmtTime(done.at) ?? ''}` : 'not asked']}>
       <div className="grid gap-2 px-3.5 py-3 text-meta">
@@ -26,7 +29,7 @@ export function PartitionsPanel({ round, current, names, q }: Props) {
         <ActionNote q={q} action="partitions" slow="10–40 s" />
         {done && (
           <p className="m-0 text-ink-2">
-            {done.summary.llmAgreesWithLeader ? 'The LLM proposed the solver’s leader. ' : ''}
+            {done.summary.llmAgreesWithLeader ? 'The LLM proposed the leader the solver found. ' : ''}
             {done.summary.agreements.length ? `The solver found these too: ${done.summary.agreements.join(', ')}. ` : ''}
             {done.summary.llmOnly.length ? `Found by the LLM only: ${done.summary.llmOnly.join(', ')}.` : ''}
             {done.summary.llmValid === 0 ? 'No proposal of the LLM was kept.' : ''}
@@ -35,15 +38,19 @@ export function PartitionsPanel({ round, current, names, q }: Props) {
         {done && llm.length > 0 && (
           <ul className="m-0 grid list-none gap-2 p-0">
             {llm.map((o) => {
-              const shown = top.get(o.id);
+              const offered = top.get(o.id);
+              const shown = offered ?? rejected.get(o.id);
               return (
                 <li key={o.id} className="grid gap-0.5 border-l-2 border-accent pl-2">
                   <span>
                     <b>{o.title ?? o.llmIds.join(', ')}</b>
                     <span className="font-mono text-tag text-muted"> {o.llmIds.join(', ')}{o.origin === 'BOTH' ? ` = solver ${o.id}` : ''}</span>
-                    {shown ? <span className="text-ink-2"> · rank {shown.rank} · score {shown.score}</span> : <span className="text-muted"> · not in the top candidates</span>}
+                    {offered && <span className="text-ink-2"> · rank {offered.rank} · score {offered.score}</span>}
+                    {!offered && shown && <span className="text-bad"> · unacceptable, not offered · score {shown.score}</span>}
+                    {!shown && <span className="text-muted"> · not listed among the candidates of this round</span>}
                   </span>
                   {shown && groupLines(shown.groups, names).map((line) => <span key={line} className="text-ink-2">{line}</span>)}
+                  {!offered && shown && <Verdict a={shown.acceptability} />}
                   {o.rationale && <span>{o.rationale}</span>}
                   {o.tradeoff && <span className="text-ink-2">Trade-off: {o.tradeoff}</span>}
                 </li>

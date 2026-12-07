@@ -8,11 +8,13 @@ import { Button, Empty, NotReleased, PageHead, Spinner } from '../../ui';
 import { CandidatesView } from './CandidatesView';
 import { ReviewView } from './ReviewView';
 import { StationStrip } from './StationStrip';
+import { StepNav } from './StepNav';
 import { useQuantum } from './useQuantum';
 
-// Stage 4.5, a preview: quantum identification on the accepted revision (ADR 0006), one step at a time.
-// (1) Review: steps 2–5 of the round on DACN's prefill, recorded with who and why; the solver runs at once.
-// (2) Candidates: step 6, the solver's candidates, the two optional LLM calls, the guarded selection, and
+// Stage 4.5, a preview: quantum identification on the accepted revision (ADR 0006), one screen per step like
+// 4.2 and 4.3 (pipeline/stages.ts QUANTUM_SUBSTEPS). Review phase (1–5): the ranked characteristics, modes, ISO
+// labels and data rules on DACN's prefill, then the round is recorded with who and why and the solver runs.
+// Decision phase (6–9): candidates, quantum count, user interfaces and stores, then the guarded selection or
 // feedback that opens the next round. Earlier rounds can be looked at, read-only.
 
 export function QuantumStageScreen({ step, quantum }: { step?: QuantumSubstepKey; quantum: QuantumData }) {
@@ -38,9 +40,7 @@ export function QuantumStageScreen({ step, quantum }: { step?: QuantumSubstepKey
       title={meta.title}
       right={<><NotReleased preview /><Button onClick={() => go('stage-4.4-decision')}>← 4.4 Review</Button>
         {progress.selection === 'CURRENT' && <Button variant="accent" onClick={() => go('stage-4.6')}>4.6 Style →</Button>}</>}
-      lead={current === 'review'
-        ? 'Confirm or change what DACN proposes: interaction modes, ISO 25010 characteristics, shared data and keep-apart pairs. Recording the round runs the solver.'
-        : 'Compare the solver’s candidates, optionally ask the LLM for partitions and quantum counts, then check a partition with the guard and confirm it.'} />
+      lead={meta.lead} />
   );
 
   if (!detail.model) {
@@ -66,11 +66,12 @@ export function QuantumStageScreen({ step, quantum }: { step?: QuantumSubstepKey
     <Scroll>
       {head}
       <StationStrip detail={detail} status={status} current={current} viewRound={viewRound} onStep={go} onRound={setViewRound} />
-      {round?.feedback && current === 'candidates' && <p className="m-0 border-l-2 border-accent pl-2 text-meta text-ink-2">Round {round.round} started from the feedback: {round.feedback}</p>}
+      {round?.feedback && current === 'ranking' && <p className="m-0 border-l-2 border-accent pl-2 text-meta text-ink-2">Round {round.round} started from the feedback: {round.feedback}</p>}
       {!round ? <Empty>{status.reason ?? 'No round yet.'}</Empty>
-        : current === 'review'
-          ? <ReviewView status={status} round={round} names={names} q={q} onRecorded={() => go('stage-4.5-candidates')} />
-          : <CandidatesView status={status} round={round} names={names} q={q} onReview={() => go('stage-4.5-review')} onStyle={() => go('stage-4.6')} />}
+        : meta.phase === 'review'
+          ? <ReviewView step={current} status={status} round={round} names={names} q={q} onRecorded={() => go('stage-4.5-candidates')} />
+          : <CandidatesView step={current} status={status} round={round} names={names} q={q} onReview={() => go(QUANTUM_SUBSTEPS[0].view)} onStyle={() => go('stage-4.6')} />}
+      <StepNav current={current} recorded={!!round?.review} onStep={go} />
     </Scroll>
   );
 }

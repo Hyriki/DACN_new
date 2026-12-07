@@ -1,15 +1,16 @@
 import type { Finding } from '../../contracts/finding.js';
 import {
   type Analysis, type BestWithCount, type Candidate, type Combined, type ConflictWitness, DEFAULT_PREFERENCES,
-  type HardConstraint, type LlmPartition, type Origin, type Preferences, type QuantumProblem, type Ranking,
+  type Acceptability, type HardConstraint, type LlmPartition, type Origin, type Preferences, type QuantumProblem, type Ranking,
   type SearchStatus, type TopOption,
 } from './contract.js';
 import {
-  axisVector, canonicalGroups, candidateId, compareNumbers, dominates, groupIndex, groupKey, hardConstraints, inputOrderGroups,
-  makeCandidate, paretoFilter, rankingOrder, ruleText, shapeIssues, violatedBy,
+  acceptability, axisVector, canonicalGroups, candidateId, cautiousClusters, characteristicsOf, clusterSets, cmp, compareNumbers, dominates,
+  dominatesTaxed, groupIndex, groupKey, hardConstraints, inputOrderGroups, isFeasible, makeCandidate, paretoFilter, rankingOrder, ruleText,
+  shapeIssues, syncClusters, taxedKey, violatedBy,
 } from './costs.js';
 import { Engine } from './engine.js';
-import { enumerateBlocks, enumerateComponents } from './enumerate.js';
+import { enumerateBlocks, enumerateComponents, enumerateUnits } from './enumerate.js';
 import {
   branchAndBound, type Budget, clock, constrainedOrder, DEFAULT_BUDGET, type Found, localSearch, objectives, seeds,
 } from './search.js';
@@ -309,7 +310,7 @@ export function combine(problem: QuantumProblem, prefs: Preferences, ranking: Ra
   };
 }
 
-/** How many ranked candidates have exactly the leader's vector (1 = the leader stands alone). */
+/** Studio's tie count: how many of ITS ranked candidates have exactly its leader's vector. The reviewer's leader is the revised one: `optimalOptions(...).tiedWithLeader`. */
 export function tiedWithLeader(analysis: Pick<Analysis, 'ranked'>): number {
   const lead = analysis.ranked[0];
   return lead ? analysis.ranked.filter((c) => c.vector.join() === lead.vector.join()).length : 0;
@@ -324,14 +325,140 @@ export function topOptions(
   const ordered = [...analysis.ranked, ...analysis.feasible.filter((c) => !frontierIds.has(c.id) && (origins[c.id]?.origin ?? 'SOLVER') !== 'SOLVER')];
   const seen = new Set(ordered.map((c) => c.id));
   ordered.push(...sortRanked(analysis.feasible.filter((c) => !seen.has(c.id)), prefs, ranking));
-  return ordered.slice(0, limit).map((c, i) => {
-    const origin = origins[c.id] ?? { origin: 'SOLVER' as const, llmIds: [] };
-    return {
-      rank: i + 1, id: c.id, origin: origin.origin, pareto: frontierIds.has(c.id), groups: c.groups.map((g) => [...g]),
-      groupNames: c.groups.map((g) => g.map((id) => names[id] ?? id)), score: c.score, vector: axisVector(c.vector),
-      rationale: origin.rationale?.slice(0, 400) || null, tradeoff: origin.tradeoff?.slice(0, 400) || null,
-    };
-  });
+  return ordered.slice(0, limit).map((c, i) => optionRow(c, i + 1, frontierIds.has(c.id), names, origins));
+}
+
+function optionRow(c: Candidate, rank: number, pareto: boolean, names: Record<string, string>, origins: Record<string, Origin>, verdict?: Acceptability): TopOption {
+  const origin = origins[c.id] ?? { origin: 'SOLVER' as const, llmIds: [] };
+  return {
+    rank, id: c.id, origin: origin.origin, pareto, groups: c.groups.map((g) => [...g]),
+    groupNames: c.groups.map((g) => g.map((id) => names[id] ?? id)), score: c.score, vector: axisVector(c.vector),
+    rationale: origin.rationale?.slice(0, 400) || null, tradeoff: origin.tradeoff?.slice(0, 400) || null,
+    ...(verdict ? { acceptability: verdict } : {}),
+  };
+}
+
+/**
+ * Partitions that are acceptable whenever any partition is: every SYNC cluster as its own quantum, every cautious
+ * cluster (UNKNOWN counted as SYNC: no tax) as its own quantum, and for each of the two the characteristic partition
+ * (clusters with the same characteristic set merged, a cluster without characteristics joined to the group it shares
+ * most dependency weight with). A merge that would break KEEP_APART is skipped; a repeated partition keeps its last
+ * place, so the last anchor is the cheapest baseline that cuts no SYNC and, when feasible, no UNKNOWN dependency.
+ */
+export function acceptableAnchors(problem: QuantumProblem): string[][][] {
+  const rules = hardConstraints(problem);
+  const apart = apartPairsOf(rules);
+  const traits = characteristicsOf(problem);
+  const canJoin = (a: readonly string[], b: readonly string[]) =>
+    !apart.some(([x, y]) => (a.includes(x) && b.includes(y)) || (a.includes(y) && b.includes(x)));
+  const bySet = (clusters: readonly string[][]): string[][] => {
+    const merged: { key: string; members: string[] }[] = [];
+    const loose: string[][] = [];
+    for (const cl of clusters) {
+      const key = clusterSets(cl, traits).join(' | ');
+      if (!key) { loose.push(cl); continue; }
+      const into = merged.find((m) => m.key === key && canJoin(m.members, cl));
+      if (into) into.members.push(...cl);
+      else merged.push({ key, members: [...cl] });
+    }
+    const groups = merged.map((m) => m.members);
+    for (const cl of loose) {
+      const inside = new Set(cl);
+      const weightTo = (g: readonly string[]) => problem.edges
+        .filter((e) => (inside.has(e.source) && g.includes(e.target)) || (inside.has(e.target) && g.includes(e.source)))
+        .reduce((sum, e) => sum + Math.max(e.weight, 1), 0);
+      const best = groups.map((g, i) => ({ i, w: canJoin(g, cl) ? weightTo(g) : 0 })).sort((a, b) => b.w - a.w)[0];
+      if (best && best.w > 0) groups[best.i]!.push(...cl);
+      else groups.push([...cl]);
+    }
+    return groups;
+  };
+  const sync = syncClusters(problem);
+  const cautious = cautiousClusters(problem);
+  const anchors = new Map<string, string[][]>();
+  for (const groups of [sync, cautious, bySet(sync), bySet(cautious)]) {
+    if (!isFeasible(rules, groups)) continue;
+    anchors.delete(groupKey(groups));
+    anchors.set(groupKey(groups), inputOrderGroups(problem, groups));
+  }
+  return [...anchors.values()];
+}
+
+export interface OptimalOptions {
+  /**
+   * Acceptable partitions, the revised frontier first, ranked by the taxed key (unacceptable ones only when none is
+   * acceptable): the first `limit` rows, then every further LLM-proposed partition with its true rank.
+   */
+  top: TopOption[];
+  /**
+   * Unacceptable partitions with their violations: every LLM-proposed one first, then up to three solver-only ones
+   * from Studio's ranked frontier. Empty when no partition is acceptable (they are all in `top` then).
+   */
+  rejected: TopOption[];
+  acceptableCount: number;
+  /** Feasible partitions the count is out of: all of them when `scope` is ALL and the search counted them, else those examined. */
+  candidateCount: number;
+  /** Candidates with the leader's five axes and tax (1 = the leader stands alone, 0 = no leader). */
+  tiedWithLeader: number;
+  /**
+   * ALL: every acceptable partition was ranked (the feasible set is complete, or every partition of the SYNC
+   * clusters was enumerated), so the leader and the revised frontier hold over all partitions. FOUND_POOL: only the
+   * partitions the search kept on its five axes plus the anchors; a better acceptable partition may exist.
+   */
+  scope: 'ALL' | 'FOUND_POOL';
+}
+
+/**
+ * Revised Pareto (characteristics and SYNC first): every candidate gets its acceptability; the frontier is taken
+ * over the acceptable ones only, on the five axes plus the tax; the ranking puts acceptable first and uses the
+ * taxed score. Above 8 components `analysis.feasible` is a pool chosen on the five axes, which do not see the tax:
+ * an acceptable partition never cuts SYNC, so when the SYNC clusters are at most 8 every partition of them is
+ * enumerated here and the acceptable set is complete; otherwise the anchors join the pool and `scope` says FOUND_POOL.
+ */
+export function optimalOptions(
+  problem: QuantumProblem, analysis: Pick<Analysis, 'feasible' | 'ranked' | 'feasibleCount'>, prefs: Preferences, ranking: Ranking,
+  names: Record<string, string> = {}, origins: Record<string, Origin> = {}, limit = 5,
+): OptimalOptions {
+  if (!analysis.feasible.length) return { top: [], rejected: [], acceptableCount: 0, candidateCount: 0, tiedWithLeader: 0, scope: 'ALL' };
+  const pool = new Map<string, Candidate>();
+  const put = (c: Candidate) => { if (!pool.has(groupKey(c.groups))) pool.set(groupKey(c.groups), c); };
+  analysis.feasible.forEach(put);
+  for (const groups of acceptableAnchors(problem)) put(makeCandidate(problem, candidateId(groups), groups, prefs));
+  const complete = analysis.feasibleCount !== null && analysis.feasible.length >= analysis.feasibleCount;
+  const clusters = complete ? [] : syncClusters(problem);
+  const enumerated = !complete && clusters.length <= EXACT_COMPONENT_LIMIT;
+  if (enumerated) {
+    const rules = hardConstraints(problem);
+    enumerateUnits(problem, clusters, apartPairsOf(rules), prefs).filter((c) => isFeasible(rules, c.groups)).forEach(put);
+  }
+  type Row = { c: Candidate; a: Acceptability };
+  const rows: Row[] = [...pool.values()].map((c) => ({ c, a: acceptability(problem, c.groups, prefs, c.score) }));
+  const order = (x: Row, y: Row) =>
+    compareNumbers(taxedKey(x.c.vector, x.c.k, x.a, ranking), taxedKey(y.c.vector, y.c.k, y.a, ranking)) || cmp(x.c.id, y.c.id);
+  const acceptable = rows.filter((r) => r.a.acceptable);
+  const offered = acceptable.length ? acceptable : rows;
+  const point = (r: Row) => `${r.c.vector.join()}|${r.a.tax}`;
+  const points = [...new Map(offered.map((r) => [point(r), { vector: r.c.vector, tax: r.a.tax }])).values()];
+  const kept = new Set(points.filter((p) => !points.some((o) => dominatesTaxed(o, p))).map((p) => `${p.vector.join()}|${p.tax}`));
+  const onFrontier = (r: Row) => kept.has(point(r));
+  const proposed = (r: Row) => (origins[r.c.id]?.origin ?? 'SOLVER') !== 'SOLVER';
+  const ordered = [...offered.filter(onFrontier).sort(order), ...offered.filter((r) => !onFrontier(r)).sort(order)];
+  const top = ordered.flatMap((r, i) => (i < limit || proposed(r) ? [optionRow(r.c, i + 1, onFrontier(r), names, origins, r.a)] : []));
+  const byId = new Map(rows.map((r) => [r.c.id, r]));
+  const refused = (r: Row | undefined): r is Row => Boolean(r && !r.a.acceptable);
+  const rejected = acceptable.length
+    ? [...rows.filter((r) => refused(r) && proposed(r)).sort(order),
+      ...analysis.ranked.map((c) => byId.get(c.id)).filter((r): r is Row => refused(r) && !proposed(r)).slice(0, 3)]
+      .map((r, i) => optionRow(r.c, i + 1, false, names, origins, r.a))
+    : [];
+  const lead = ordered[0]!;
+  const all = complete || (enumerated && acceptable.length > 0);
+  return {
+    top, rejected, acceptableCount: acceptable.length,
+    candidateCount: all ? Math.max(analysis.feasibleCount ?? 0, rows.length) : rows.length,
+    tiedWithLeader: offered.filter((r) => point(r) === point(lead)).length,
+    scope: all ? 'ALL' : 'FOUND_POOL',
+  };
 }
 
 export { canonicalGroups, candidateId };

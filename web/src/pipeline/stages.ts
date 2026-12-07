@@ -24,10 +24,31 @@ export const REFINEMENT_SUBSTEPS = [
 ] as const;
 export type RefinementSubstepKey = (typeof REFINEMENT_SUBSTEPS)[number]['key'];
 
-/** Stage 4.5 in two steps per round, shown one at a time: the round's review (steps 2–5), then the candidates and the selection (step 6). */
+/**
+ * Stage 4.5, one screen per step, like the steps of 4.2 and 4.3. A round is first reviewed (phase `review`: the ranked
+ * characteristics, the interaction modes, the ISO 25010 labels, the data rules, then recording the round, which runs the
+ * solver), then decided (phase `candidates`: the solver's candidates, the quantum count, the user interfaces and stores,
+ * then the guarded selection, or feedback that opens the next round).
+ */
 export const QUANTUM_SUBSTEPS = [
-  { key: 'review', view: 'stage-4.5-review', mark: '1', name: 'Review', title: 'Review the round: modes, characteristics, stores' },
-  { key: 'candidates', view: 'stage-4.5-candidates', mark: '2', name: 'Candidates', title: 'Compare candidates and confirm the quanta' },
+  { key: 'ranking', phase: 'review', view: 'stage-4.5-ranking', mark: '1', name: 'Characteristics', title: 'Which characteristics drive this system',
+    lead: 'The step 6 characteristics ranked from the requirements, with the evidence for each rank, and the requirements the round rests on.' },
+  { key: 'modes', phase: 'review', view: 'stage-4.5-modes', mark: '2', name: 'Modes', title: 'Confirm the interaction modes',
+    lead: 'SYNC keeps both ends in one quantum, ASYNC allows a boundary; an UNKNOWN mode is no basis for a split.' },
+  { key: 'labels', phase: 'review', view: 'stage-4.5-labels', mark: '3', name: 'ISO labels', title: 'Label components with ISO 25010 characteristics',
+    lead: 'Each architectural characteristic becomes a label on the components it applies to; differing labels favour separate quanta.' },
+  { key: 'data', phase: 'review', view: 'stage-4.5-data', mark: '4', name: 'Data rules', title: 'Shared data and keep-apart pairs',
+    lead: 'A store kept shared forces its components together; a keep-apart pair forces two components apart.' },
+  { key: 'review', phase: 'review', view: 'stage-4.5-review', mark: '5', name: 'Record', title: 'Record the round',
+    lead: 'Who records the round and why. Recording runs the solver at once; a recorded round is never changed.' },
+  { key: 'candidates', phase: 'candidates', view: 'stage-4.5-candidates', mark: '6', name: 'Candidates', title: 'Compare the candidates',
+    lead: 'The solver’s cheapest partitions, optionally with partitions the LLM proposes.' },
+  { key: 'count', phase: 'candidates', view: 'stage-4.5-count', mark: '7', name: 'Count', title: 'How many quanta',
+    lead: 'Characteristics first, then SYNC: the LLM proposes counts, the guard caps them and code builds options A/B/C.' },
+  { key: 'surfaces', phase: 'candidates', view: 'stage-4.5-surfaces', mark: '8', name: 'UIs & DBs', title: 'User interfaces and data stores',
+    lead: 'Web, mobile, admin and API interfaces with what each manages, and what each store holds and who owns it.' },
+  { key: 'select', phase: 'candidates', view: 'stage-4.5-select', mark: '9', name: 'Select', title: 'Confirm the quanta',
+    lead: 'Check a partition with the guard and confirm it, or give feedback that opens the next round.' },
 ] as const;
 export type QuantumSubstep = (typeof QUANTUM_SUBSTEPS)[number];
 export type QuantumSubstepKey = QuantumSubstep['key'];

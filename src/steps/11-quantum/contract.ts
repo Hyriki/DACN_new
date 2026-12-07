@@ -209,7 +209,36 @@ export type CountSignals = z.infer<typeof CountSignals>;
 export const CountCriterion = z.object({ ruleId: SlideRuleId, assessment: z.string(), evidenceIds: z.array(z.string()) });
 export type CountCriterion = z.infer<typeof CountCriterion>;
 
-/** One count the LLM proposed (llmCount, criteria, rationale) with the guard's result (guardedCount, guardReason, checks). */
+/** A SYNC cluster joining components with different characteristic sets; `links` lists first the links whose two ends differ. */
+export const CharacteristicConflict = z.object({
+  components: z.array(z.string()),
+  sets: z.array(z.object({ characteristics: z.array(z.string()), components: z.array(z.string()) })),
+  links: z.array(z.string()),
+  directLinks: z.number().int(),
+});
+export type CharacteristicConflict = z.infer<typeof CharacteristicConflict>;
+
+/** Characteristics first (S69-SCOPE, S69-DIFFERING): quanta the sets need, how many SYNC lets be kept apart, and the conflicts. */
+export const CharacteristicFacts = z.object({
+  quantaNeeded: z.number().int(),
+  quantaReachable: z.number().int(),
+  conflicts: z.array(CharacteristicConflict),
+});
+export type CharacteristicFacts = z.infer<typeof CharacteristicFacts>;
+
+/** The LLM's own characteristics-first reading (null fields: not given or not readable). */
+export const CharacteristicAnalysis = z.object({
+  characteristicSetsNeeded: z.number().int().nullable(),
+  syncBlocksSplit: z.boolean().nullable(),
+  explanation: z.string(),
+  evidenceIds: z.array(z.string()),
+});
+export type CharacteristicAnalysis = z.infer<typeof CharacteristicAnalysis>;
+
+/**
+ * One count the LLM proposed (llmCount, criteria, rationale) with the guard's result (guardedCount, guardReason, checks)
+ * and the characteristics-first raises (`raised`: the count misses the characteristic sets, or SYNC blocks them).
+ */
 export const CountProposal = z.object({
   llmCount: z.number().int(),
   guardedCount: z.number().int(),
@@ -217,10 +246,18 @@ export const CountProposal = z.object({
   criteria: z.array(CountCriterion),
   rationale: z.string(),
   checks: z.array(z.string()),
+  raised: z.array(z.string()).optional(),
 });
 export type CountProposal = z.infer<typeof CountProposal>;
 
-export const CountRecord = z.object({ proposals: z.array(CountProposal), signals: CountSignals });
+/** `raised`: the conflicts between characteristics and SYNC, and where the LLM's analysis disagrees with the code. */
+export const CountRecord = z.object({
+  proposals: z.array(CountProposal),
+  signals: CountSignals,
+  characteristics: CharacteristicFacts.optional(),
+  analysis: CharacteristicAnalysis.nullable().optional(),
+  raised: z.array(z.string()).optional(),
+});
 export type CountRecord = z.infer<typeof CountRecord>;
 
 export const AXIS_KEYS = ['syncCross', 'dataSplit', 'asyncShared', 'characteristicSpread', 'characteristicMix'] as const;
@@ -250,6 +287,8 @@ export const CountOption = z.object({
   criteria: z.array(CountCriterion),
   checks: z.array(z.string()),
   tradeoff: z.string(),
+  /** The revised ranking's verdict on this partition (`guardOk` is about the count only); absent in options recorded before it. */
+  acceptability: z.lazy(() => Acceptability).optional(),
 });
 export type CountOption = z.infer<typeof CountOption>;
 
@@ -269,6 +308,8 @@ export const GuardResult = z.object({
   warnings: z.array(z.string()),
   score: z.number().int().optional(),
   vector: AxisVector.optional(),
+  /** Revised Pareto verdict of the checked partition (absent when the shape is blocked, or in older guards). */
+  acceptability: z.lazy(() => Acceptability).optional(),
   baseOption: OptionLabel.nullable().optional(),
   modified: z.boolean().optional(),
   deltaVsBase: z.array(z.string()).optional(),
@@ -319,6 +360,40 @@ export const Origin = z.object({
 });
 export type Origin = z.infer<typeof Origin>;
 
+/**
+ * What makes a partition unacceptable or taxed (costs.ts `acceptability`). UNACCEPTABLE: SYNC_CUT (a SYNC dependency
+ * crosses quanta, against S69-DEFINITION) and AVOIDABLE_MIX (one quantum holds SYNC clusters whose characteristic
+ * sets differ, against S69-DIFFERING, although putting them apart cuts no SYNC and no further UNKNOWN dependency).
+ * Taxed but acceptable: UNKNOWN_CUT (a dependency of unknown mode crosses quanta, taxed as if SYNC). Notes, already in
+ * the score: FORCED_MIX (SYNC itself joins different sets: the conflict raised by the count), UNKNOWN_MIX (different
+ * sets joined inside the quantum only by dependencies of unknown mode: the split would cut one, which the count guard
+ * refuses, so the mix is not avoidable until the mode is known) and ASYNC_KEPT (an ASYNC seam between two SYNC
+ * clusters kept inside one quantum).
+ */
+export const VIOLATION_KINDS = ['SYNC_CUT', 'AVOIDABLE_MIX', 'UNKNOWN_CUT', 'FORCED_MIX', 'UNKNOWN_MIX', 'ASYNC_KEPT'] as const;
+export const Violation = z.object({
+  kind: z.enum(VIOLATION_KINDS),
+  unacceptable: z.boolean(),
+  /** Edge id or characteristic sets concerned, readable. */
+  subject: z.string(),
+  components: z.array(z.string()),
+  /** 1-based quantum numbers in the candidate's group order. */
+  quanta: z.array(z.number().int()),
+  units: z.number().int(),
+  /** Added to the weighted score; 0 for notes already counted in the score. */
+  tax: z.number().int(),
+});
+export type Violation = z.infer<typeof Violation>;
+
+export const Acceptability = z.object({
+  acceptable: z.boolean(),
+  tax: z.number().int(),
+  /** Weighted score + tax: the cost the revised ranking uses. */
+  taxedScore: z.number().int(),
+  violations: z.array(Violation),
+});
+export type Acceptability = z.infer<typeof Acceptability>;
+
 /** One row of the top-N candidate list (Studio `options`, returned to DACN as `QuantumOption`). */
 export const TopOption = z.object({
   rank: z.number().int(),
@@ -331,6 +406,8 @@ export const TopOption = z.object({
   vector: AxisVector,
   rationale: z.string().nullable(),
   tradeoff: z.string().nullable(),
+  /** Revised ranking only (`optimalOptions`); Studio's `topOptions` leaves it out. */
+  acceptability: Acceptability.optional(),
 });
 export type TopOption = z.infer<typeof TopOption>;
 
@@ -368,33 +445,141 @@ export function evidenceIds(ctx: Pick<QuantumContext, 'problem' | 'requirements'
 export const quantumLabels = (n: number): string[] => Array.from({ length: n }, (_, i) => `Q${i + 1}`);
 
 /**
- * Schema of one partition call (Studio `STUDIO-QUANTUM-PARTITION@3` without nested arrays): a partition is a
- * list of component → quantum label assignments; normalize.ts rebuilds the groups. Studio's maxItems 1 is
- * in the prompt only (the provider subset has no bounds).
+ * Schema of one partition call (Studio `STUDIO-QUANTUM-PARTITION@4` without nested arrays): a partition is a
+ * list of SYNC cluster → quantum label assignments (cluster ids `S<n>`, costs.ts `syncClusters` order), so a
+ * SYNC dependency cannot be cut; normalize.ts expands the clusters and rebuilds the groups. DACN deviation from
+ * Studio @3, which assigned components (a 4B model cut SYNC in 3 of 4 live proposals). Studio's maxItems 1
+ * is in the prompt only (the provider subset has no bounds).
  */
-export function buildPartitionSchema(componentIds: readonly string[], labels: readonly string[], evidence: readonly string[]) {
+export function buildPartitionSchema(clusterIds: readonly string[], labels: readonly string[], evidence: readonly string[]) {
   return z.strictObject({
     candidates: z.array(z.strictObject({
       title: z.string(),
       rationale: z.string(),
       tradeoff: z.string(),
-      assignments: z.array(z.strictObject({ componentId: enumOf(componentIds), quantum: enumOf(labels) })),
+      assignments: z.array(z.strictObject({ clusterId: enumOf(clusterIds), quantum: enumOf(labels) })),
       evidenceIds: z.array(enumOf(evidence)),
     })),
   });
 }
 
 /**
- * Schema of the count call (Studio `QUANTUM-COUNT-CH4@2`). The count is an enum of strings "1".."n" (an
+ * Schema of the count call (Studio `QUANTUM-COUNT-CH4@3`: the characteristic analysis first, `syncBlocksSplit` as yes/no since
+ * booleans are outside the provider subset). The count is an enum of strings "1".."n" (an
  * integer with bounds is outside the provider subset; a string enum is accepted by Kimi and Claude);
  * normalize.ts turns it back into a number.
  */
 export function buildCountSchema(componentCount: number, evidence: readonly string[]) {
   return z.strictObject({
+    characteristicAnalysis: z.strictObject({
+      characteristicSetsNeeded: enumOf(Array.from({ length: componentCount }, (_, i) => String(i + 1))),
+      syncBlocksSplit: z.enum(['yes', 'no']),
+      explanation: z.string(),
+      evidenceIds: z.array(enumOf(evidence)),
+    }),
     proposals: z.array(z.strictObject({
       quantumCount: enumOf(Array.from({ length: componentCount }, (_, i) => String(i + 1))),
       criteria: z.array(z.strictObject({ ruleId: SlideRuleId, assessment: z.string(), evidenceIds: z.array(enumOf(evidence)) })),
       rationale: z.string(),
+    })),
+  });
+}
+
+// ---------------------------------------------------------------- the surfaces call (user interfaces and data stores)
+
+/** What kind of user interface a part of the system offers. `unknown` is never offered to the LLM; normalize maps an odd value to it. */
+export const InterfaceKind = z.enum(['web', 'mobile', 'admin', 'public_api', 'cli', 'device', 'other', 'unknown']);
+export type InterfaceKind = z.infer<typeof InterfaceKind>;
+const OFFERED_KINDS = InterfaceKind.options.filter((k) => k !== 'unknown');
+
+/**
+ * explicit: a requirement states this interface and the entry cites it; inferred: the LLM judged it likely from
+ * the requirements. `unknown` is never offered to the LLM; normalize maps an odd value to it.
+ */
+export const SurfaceBasis = z.enum(['explicit', 'inferred', 'unknown']);
+export type SurfaceBasis = z.infer<typeof SurfaceBasis>;
+const OFFERED_BASES = SurfaceBasis.options.filter((b) => b !== 'unknown');
+/** What the surfaces call answers for a store owner the listed facts do not show; normalize turns it into a null owner. */
+export const UNKNOWN_OWNER = 'unknown';
+
+/**
+ * One user interface (web app, mobile app, admin console, public API, CLI, device). The LLM gives kind…evidenceIds;
+ * code gives the id (`UI-<n>`) and the three derived fields: the characteristic labels of the components it calls
+ * (what a split of this interface would touch), its SYNC calls, and whether it could be split off without cutting one
+ * (`separable`: true with at least one call and none SYNC or UNKNOWN, false with a SYNC call, null when not known).
+ */
+export const UserInterface = z.object({
+  id: z.string(),
+  kind: InterfaceKind,
+  name: z.string(),
+  basis: SurfaceBasis,
+  actors: z.array(z.string()),
+  purpose: z.string(),
+  /** What the users manage through it, one task or object per entry. */
+  manages: z.array(z.string()),
+  calls: z.array(z.object({ componentId: z.string(), mode: EdgeMode })),
+  evidenceIds: z.array(z.string()),
+  characteristics: z.array(z.string()),
+  syncCalls: z.number().int(),
+  separable: z.boolean().nullable(),
+});
+export type UserInterface = z.infer<typeof UserInterface>;
+
+/**
+ * What one data store manages. `ownerComponentId` is null when the owner is not known (the LLM answered `unknown`,
+ * or named a component that is not in the input). Code adds `issues`: the owner is not a member, writers or readers
+ * outside the store's members.
+ */
+export const StoreDuty = z.object({
+  storeId: z.string(),
+  name: z.string(),
+  manages: z.string(),
+  entities: z.array(z.string()),
+  ownerComponentId: z.string().nullable(),
+  writerIds: z.array(z.string()),
+  readerIds: z.array(z.string()),
+  evidenceIds: z.array(z.string()),
+  issues: z.array(z.string()),
+});
+export type StoreDuty = z.infer<typeof StoreDuty>;
+
+/** The surfaces answer after normalize and the checks; `undescribedStores` are stores the LLM left out. */
+export const SurfacesRecord = z.object({
+  interfaces: z.array(UserInterface),
+  stores: z.array(StoreDuty),
+  undescribedStores: z.array(z.string()),
+});
+export type SurfacesRecord = z.infer<typeof SurfacesRecord>;
+
+/** The surfaces call reads the round context plus the actors of the input and each component's purpose. */
+export interface SurfacesContext extends QuantumContext {
+  actors: string[];
+  /** Component id → its purpose (step 3); may be empty. */
+  purposes: Record<string, string>;
+}
+
+/** Schema of the surfaces call: nested lists of flat objects, enums for every id; a store owner may be `unknown`. */
+export function buildSurfacesSchema(componentIds: readonly string[], storeIds: readonly string[], actors: readonly string[], evidence: readonly string[]) {
+  const actorList = actors.length ? z.array(enumOf(actors)) : z.array(z.string());
+  return z.strictObject({
+    interfaces: z.array(z.strictObject({
+      kind: enumOf(OFFERED_KINDS),
+      name: z.string(),
+      basis: enumOf(OFFERED_BASES),
+      actors: actorList,
+      purpose: z.string(),
+      manages: z.array(z.string()),
+      calls: z.array(z.strictObject({ componentId: enumOf(componentIds), mode: z.enum(['SYNC', 'ASYNC']) })),
+      evidenceIds: z.array(enumOf(evidence)),
+    })),
+    stores: z.array(z.strictObject({
+      storeId: storeIds.length ? enumOf(storeIds) : z.string(),
+      manages: z.string(),
+      entities: z.array(z.string()),
+      ownerComponentId: enumOf([...componentIds, UNKNOWN_OWNER]),
+      writerIds: z.array(enumOf(componentIds)),
+      readerIds: z.array(enumOf(componentIds)),
+      evidenceIds: z.array(enumOf(evidence)),
     })),
   });
 }

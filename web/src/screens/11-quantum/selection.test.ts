@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { CountOption, GuardResult } from '../../api/types';
 import { draftFrom, toGroups } from '../../ui';
 import { AXES, axisRows, groupLines } from './axes';
-import { guardPasses, initialSelection, sameGroups } from './selection';
+import { guardPasses, initialSelection, preferredOption, sameGroups } from './selection';
 
 const vector = { syncCross: 1, dataSplit: 0, asyncShared: 2, characteristicSpread: 3, characteristicMix: 4 };
 const guard = (over: Partial<GuardResult> = {}): GuardResult => ({
@@ -29,6 +29,20 @@ describe('selection editor', () => {
     expect(initialSelection(guard(), [a], leader)).toEqual({ base: 'B', groups: [['C1'], ['C2', 'C3']] });
     expect(initialSelection(null, [a], leader)).toEqual({ base: 'A', groups: [['C1', 'C2', 'C3']] });
     expect(initialSelection(null, [], leader)).toEqual({ base: null, groups: [['C1', 'C2', 'C3']] });
+  });
+
+  it('starts from the first option that is acceptable and passes the count guard, not from an unacceptable A', () => {
+    const verdict = (acceptable: boolean) => ({ acceptable, tax: 0, taxedScore: 0, violations: [] });
+    const option = (o: Partial<CountOption>) => ({ guardOk: true, ...o }) as CountOption;
+    const a = option({ option: 'A', groups: [['C1', 'C2', 'C3']], acceptability: verdict(false) });
+    const b = option({ option: 'B', groups: [['C1'], ['C2', 'C3']], acceptability: verdict(true), guardOk: false });
+    const c = option({ option: 'C', groups: [['C1', 'C2'], ['C3']], acceptability: verdict(true) });
+    expect(preferredOption([a, b, c])).toBe(c);
+    expect(initialSelection(null, [a, b, c], null)).toEqual({ base: 'C', groups: [['C1', 'C2'], ['C3']] });
+    // None is both acceptable and guard-passing, or the count was recorded before options carried a verdict: option A, as before.
+    expect(preferredOption([a, b])).toBe(a);
+    expect(preferredOption([option({ option: 'A' }), option({ option: 'B' })])?.option).toBe('A');
+    expect(preferredOption([])).toBeUndefined();
   });
 
   it('turns the editor back into groups for the guard', () => {
