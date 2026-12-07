@@ -70,7 +70,7 @@ export function DeploymentStageScreen({ data }: { data: StageData<DeploymentStat
             {computeError && <span role="alert" className="text-meta text-bad">{computeError.message}</span>}
           </div>
           {!model ? <Empty>No deployment model yet.{status.integration.computed ? ' Compute it: one LLM call, then code.' : ' Stage 4.7 must be computed first.'}</Empty> : (
-            <div className="grid gap-3.5 lg:grid-cols-[minmax(0,1fr)_400px]">
+            <div className="grid gap-3.5 xl:grid-cols-[minmax(0,1fr)_400px]">
               <div className="flex min-w-0 flex-col gap-3.5">
                 {status.hasSvg ? <DeploymentDiagram src={deployment.svgUrl(model.digest)} ids={ids} selected={focus} onSelect={setSelected} />
                   : <Empty>No diagram: see the findings.</Empty>}

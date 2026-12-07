@@ -50,7 +50,7 @@ export function StyleStageScreen({ quantum, onChanged }: { quantum: QuantumStatu
           </span>
         </Empty>
       ) : (
-        <div className="grid gap-3.5 lg:grid-cols-[minmax(0,1fr)_380px]">
+        <div className="grid gap-3.5 xl:grid-cols-[minmax(0,1fr)_380px]">
           <div className="flex min-w-0 flex-col gap-3.5">
             {rec ? <ResultPanel rec={rec} findings={status.findings} groups={groups} names={names} />
               : <Empty>No recommendation yet. Pick where the quanta come from and compute it.</Empty>}

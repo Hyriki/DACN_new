@@ -1,4 +1,5 @@
 import type { RoundView } from '../../api/types';
+import { ScrollX } from '../../layout/ScrollX';
 import { cx, Sheet } from '../../ui';
 import { ACCEPTANCE_NOTE, Verdict } from './Acceptability';
 import { AXES, ORIGIN, SCORE_NOTE, shortId } from './axes';
@@ -32,7 +33,7 @@ export function TopOptions({ round, names }: { round: RoundView; names: Map<stri
         )}
         {options.top.length === 0 && <p className="m-0 text-meta text-muted">No candidate: no partition satisfies the hard rules.</p>}
         {options.top.length > 0 && (
-          <div className="overflow-x-auto">
+          <ScrollX>
             <table className="w-full border-collapse text-meta">
               <thead>
                 <tr className="border-b border-line text-left align-bottom text-tag uppercase text-muted">
@@ -60,7 +61,7 @@ export function TopOptions({ round, names }: { round: RoundView; names: Map<stri
                 ))}
               </tbody>
             </table>
-          </div>
+          </ScrollX>
         )}
         {acceptance?.acceptable === 0 && (
           <p role="status" className="m-0 border-l-2 border-bad pl-2 text-meta text-ink-2">

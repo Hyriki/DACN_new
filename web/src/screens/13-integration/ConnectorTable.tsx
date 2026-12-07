@@ -1,5 +1,6 @@
 import type { Connector } from '../../api/types';
 import { HEAD, NONE, ROW } from '../../records/table';
+import { ScrollX } from '../../layout/ScrollX';
 import { cx, Sheet } from '../../ui';
 import { KIND, SAGA_RATINGS } from './labels';
 
@@ -27,7 +28,7 @@ export function ConnectorTable({ connectors }: { connectors: Connector[] }) {
   return (
     <Sheet strip={['Connectors', `${connectors.length}`]}>
       {connectors.length === 0 ? <p className={NONE}>No connector: no relationship or store crosses two quanta.</p> : (
-        <div className="overflow-x-auto">
+        <ScrollX>
           <div role="table" aria-label="Connectors between quanta" className="min-w-[820px]">
             <div role="row" className={cx(HEAD, COLS)}>
               <span role="columnheader">ID</span>
@@ -54,7 +55,7 @@ export function ConnectorTable({ connectors }: { connectors: Connector[] }) {
               </div>
             ))}
           </div>
-        </div>
+        </ScrollX>
       )}
       {connectors.some((c) => c.saga) && <p className="m-0 px-[18px] py-2 text-tag text-muted">* Saga ratings from a secondary source (DEV Community summary of Hard Parts ch. 12); verify against the book.</p>}
     </Sheet>

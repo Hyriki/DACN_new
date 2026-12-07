@@ -55,7 +55,7 @@ export function IntegrationStageScreen({ data, onChanged }: { data: StageData<In
           </span>
         </Empty>
       ) : (
-        <div className="grid gap-3.5 lg:grid-cols-[minmax(0,1fr)_400px]">
+        <div className="grid gap-3.5 xl:grid-cols-[minmax(0,1fr)_400px]">
           <div className="flex min-w-0 flex-col gap-3.5">
             {out ? (
               <>
