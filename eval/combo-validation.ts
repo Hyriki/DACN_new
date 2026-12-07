@@ -23,6 +23,8 @@ export interface ObservedSystem {
   drivers: string[];
   level2Parent?: Style[];
   level2Drivers?: string[];
+  /** Optional child-only weights for evaluation counterfactuals. */
+  level2Weights?: Record<string, number>;
   level2Workflow?: string;
 }
 
@@ -60,8 +62,11 @@ const rankOf = (ranked: StyleCombination[], observed: Style[]) => {
   return i < 0 ? null : i + 1;
 };
 
-function scopeFor(k: Knowledge, sys: ObservedSystem, sources?: Set<SourceName>, drivers = sys.drivers, workflow?: string): CombinationScope {
-  const w = Object.fromEntries(drivers.map((d) => [normName(d), 1 / drivers.length]));
+function equalWeights(drivers: string[]): Record<string, number> {
+  return Object.fromEntries(drivers.map((d) => [normName(d), 1 / drivers.length]));
+}
+
+function scopeFor(k: Knowledge, sys: ObservedSystem, sources?: Set<SourceName>, w = equalWeights(sys.drivers), workflow?: string): CombinationScope {
   const pool = buildPool(k, w, { q: workflow ? { workflow_shape: workflow } : {}, org: {}, system: {} }, sources);
   return { id: sys.system, weights: pool.weights, pooled: pool.pooled, excluded: new Set() };
 }
@@ -91,8 +96,10 @@ export interface SystemResult {
   } | null;
 }
 
-export function evaluate(k: Knowledge, systems: ObservedSystem[], sources?: Set<SourceName>): SystemResult[] {
+export function evaluate(k: Knowledge, systems: ObservedSystem[], sources?: Set<SourceName>, l2SizePenalty = k.params.comboSizePenalty): SystemResult[] {
   const scorer = defaultScorer(k);
+  const lowerKnowledge = l2SizePenalty === k.params.comboSizePenalty ? k
+    : { ...k, params: { ...k.params, comboSizePenalty: l2SizePenalty } };
   return systems.filter((s) => s.drivers.length > 0 && s.level1.length > 0).map((sys) => {
     const scope = scopeFor(k, sys, sources);
     const ranked = rankCombinations(k, scorer, STYLES, scope, null, false);
@@ -104,9 +111,9 @@ export function evaluate(k: Knowledge, systems: ObservedSystem[], sources?: Set<
     if (sys.level2.length > 0) {
       const parent = sys.level2Parent ?? sys.level1;
       const drivers = sys.level2Drivers?.length ? sys.level2Drivers : sys.drivers;
-      const childScope = sys.level2Workflow || drivers !== sys.drivers
-        ? scopeFor(k, sys, sources, drivers, sys.level2Workflow) : scope;
-      const lower = rankCombinations(k, scorer, L2_STYLES, childScope, { styles: parent, scope }, false);
+      const childScope = sys.level2Weights || sys.level2Workflow || drivers !== sys.drivers
+        ? scopeFor(k, sys, sources, sys.level2Weights ?? equalWeights(drivers), sys.level2Workflow) : scope;
+      const lower = rankCombinations(lowerKnowledge, scorer, L2_STYLES, childScope, { styles: parent, scope }, false);
       level2Rank = rankOf(lower, sys.level2);
       level2 = {
         parent: key(parent), label: key(sys.level2), admissible: lower.length, candidates: lower,

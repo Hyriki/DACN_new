@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { loadKnowledge } from '../src/steps/12-style/knowledge.js';
-import { evaluate, loadObserved, summarize, withoutOwnCases } from './combo-validation.js';
+import { evaluate, loadObserved, summarize, withoutOwnCases, type ObservedSystem } from './combo-validation.js';
 import { withChainEvidence } from './combo-structure.js';
 
 // The validation against documented systems: a system whose observed combination is the top-ranked
@@ -78,6 +78,25 @@ describe('combination validation against documented systems', () => {
     expect(scoped!.top3).toEqual(baseline!.top3);
     expect([baseline!.level2Rank, parent!.level2Rank]).toEqual([6, 2]);
     expect(scoped!.level2!.match!.servedBy.map((item) => item.char)).toEqual(['performance']);
+  });
+
+  it('isolates child weights and the L2 size cost while preserving the reference ranking', () => {
+    const sys: ObservedSystem = { system: 'Identity', level1: ['service_based'], level2: ['layered', 'microkernel'], drivers: ['flexibility'] };
+    const [base] = evaluate(k, [sys]);
+    const [free] = evaluate(k, [sys], undefined, 0);
+    const [weighted] = evaluate(k, [{ ...sys, level2Weights: { scalability: 0.5, deployability: 0.25, evolutionary: 0.25 } }]);
+    for (const r of [free!, weighted!]) {
+      expect(r.top3).toEqual(base!.top3);
+      expect(r.rank).toBe(base!.rank);
+      expect(r.level2!.admissible).toBe(base!.level2!.admissible);
+    }
+    for (const member of base!.level2!.candidates) {
+      const other = free!.level2!.candidates.find((c) => c.styles.join() === member.styles.join())!;
+      expect(other.fit).toBe(member.fit);
+      expect(other.final - member.final).toBeCloseTo(k.params.comboSizePenalty * (member.styles.length - 1), 9);
+    }
+    expect(base!.level2!.match!.servedBy.map((d) => d.char)).toEqual(['flexibility']);
+    expect(weighted!.level2!.match!.servedBy.map((d) => d.w).sort()).toEqual([0.25, 0.25, 0.5]);
   });
 
   it('applies chain evidence to admissible pipeline members once, leaving controls and source scores intact', () => {

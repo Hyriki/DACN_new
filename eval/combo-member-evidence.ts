@@ -63,7 +63,8 @@ export function topThreeHits(ranked: Pick<StyleCombination, 'styles'>[], observe
   };
 }
 
-export function reportMemberEvidence(dir: string, k: Knowledge, historical: ReviewedSystem[], added: ReviewedSystem[] = []) {
+export function reportMemberEvidence(dir: string, k: Knowledge, historical: ReviewedSystem[], added: ReviewedSystem[] = [],
+  options: { l2SizePenalty?: number; chainBonuses?: number[] } = {}) {
   const support = loadSupport(dir, historical, 'l2_member_evidence.csv');
   if (added.length) {
     for (const [system, styles] of loadSupport(dir, added, 'multistyle_l2_member_evidence.csv')) {
@@ -72,9 +73,9 @@ export function reportMemberEvidence(dir: string, k: Knowledge, historical: Revi
     }
   }
   const systems = [...historical, ...added];
-  const control = evaluate(k, systems.map((s) => ({ ...s, level2Workflow: undefined })));
+  const control = evaluate(k, systems.map((s) => ({ ...s, level2Workflow: undefined })), undefined, options.l2SizePenalty);
   console.log('\nMember evidence on the reviewed L2 control; exact/contains count systems once.');
-  for (const bonus of [0, 0.10, 0.20]) {
+  for (const bonus of options.chainBonuses ?? [0, 0.10, 0.20]) {
     for (const mode of ['control', 'member gate', 'singletons only'] as const) {
       let exact = 0;
       let contains = 0;
@@ -109,4 +110,5 @@ export function reportMemberEvidence(dir: string, k: Knowledge, historical: Revi
       console.log(`Total exact=${exact}/${systems.length} contains=${contains}/${systems.length}`);
     }
   }
+  return control;
 }
