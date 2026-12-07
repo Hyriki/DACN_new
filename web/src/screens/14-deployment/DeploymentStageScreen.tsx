@@ -1,11 +1,11 @@
 import { useMemo, useState } from 'react';
 import { Loading, Scroll } from '../../layout/Page';
 import { StageNav } from '../../layout/StageNav';
-import { RecomputeButton } from '../../layout/RecomputeButton';
 import type { DeploymentStatus } from '../../api/types';
 import { useRun } from '../../run/context';
 import type { StageData } from '../../run/stage-status';
 import { Button, Empty, PageHead, Spinner } from '../../ui';
+import { DeploymentComputePanel } from './DeploymentComputePanel';
 import { DeploymentDecisionPanel } from './DeploymentDecisionPanel';
 import { DeploymentDiagram } from './DeploymentDiagram';
 import { DeploymentFindings } from './DeploymentFindings';
@@ -44,8 +44,6 @@ export function DeploymentStageScreen({ data }: { data: StageData<DeploymentStat
   if (deployment.loadError) return <Scroll>{head}<p role="alert" className="m-0 text-bad">Could not load stage 4.8: {deployment.loadError}</p></Scroll>;
   if (!status) return <Scroll>{head}<Loading /></Scroll>;
 
-  const computeError = deployment.error?.action === 'compute' ? deployment.error : null;
-  const canCompute = status.accepted && status.integration.computed && !deployment.running;
   return (
     <Scroll>
       {head}
@@ -58,37 +56,31 @@ export function DeploymentStageScreen({ data }: { data: StageData<DeploymentStat
           </span>
         </Empty>
       ) : (
-        <>
-          <div className="flex flex-wrap items-center gap-3">
-            <RecomputeButton first="Compute the deployment model" again={deployment.busy === 'compute' ? 'Reading deployment facts…' : 'Compute again (new LLM call)'}
-              computed={!!model} stale={status.stale} decided={status.decisions.some((d) => d.current)}
-              busy={deployment.busy === 'compute'} disabled={!canCompute || deployment.busy !== null}
-              warning="A decision was made on this model. Computing again makes a new LLM call for the facts, replaces the model and starts its reviews and placement edits over; the decision will no longer count."
-              onCompute={() => void deployment.compute()} />
-            {status.reason && <span className="text-meta text-wait">{status.reason}</span>}
-            {status.integration.note && <span className="text-meta text-ink-2">{status.integration.note}</span>}
-            {status.stale && <span className="text-meta text-wait">The input changed since the last computation: the model is STALE.</span>}
-            {computeError && <span role="alert" className="text-meta text-bad">{computeError.message}</span>}
-          </div>
-          {!model ? <Empty>No deployment model yet.{status.integration.computed ? ' Compute it: one LLM call, then code.' : ' Stage 4.7 must be computed first.'}</Empty> : (
-            <div className="grid gap-3.5 xl:grid-cols-[minmax(0,1fr)_400px]">
-              <div className="flex min-w-0 flex-col gap-3.5">
+        <div className="grid gap-3.5 xl:grid-cols-[minmax(0,1fr)_400px]">
+          <div className="flex min-w-0 flex-col gap-3.5">
+            {!model ? <Empty>No deployment model yet.{status.integration.computed ? ' Compute it: one LLM call, then code.' : ' Stage 4.7 must be computed first.'}</Empty> : (
+              <>
                 {status.hasSvg ? <DeploymentDiagram src={deployment.svgUrl(model.digest)} ids={ids} selected={focus} onSelect={setSelected} />
                   : <Empty>No diagram: see the findings.</Empty>}
                 <NodesTable model={model} names={names} selected={focus} onSelect={setSelected} />
                 <PathsTable model={model} />
                 <FactsTable status={status} deployment={deployment} />
-              </div>
-              <aside className="flex min-w-0 flex-col gap-3.5">
+              </>
+            )}
+          </div>
+          <aside className="flex min-w-0 flex-col gap-3.5">
+            <DeploymentComputePanel status={status} deployment={deployment} />
+            {model && (
+              <>
                 {focus ? <TraceDrill status={status} selected={focus} /> : <Empty>Click a node or an artifact to trace it to components and requirements.</Empty>}
                 <PlacementEditor key={model.digest} model={model} edits={status.placements.length} deployment={deployment} />
                 <DeploymentFindings findings={[...status.callFindings, ...status.findings]} />
                 <DeploymentDecisionPanel status={status} deployment={deployment} />
                 <LaterQuestions questions={status.laterQuestions} />
-              </aside>
-            </div>
-          )}
-        </>
+              </>
+            )}
+          </aside>
+        </div>
       )}
     </Scroll>
   );
