@@ -16,7 +16,14 @@ import { withSetting, type Setting } from './combo-sensitivity.js';
 // combinations; the observed level-2 combination is looked up under the observed level 1.
 // The number of quanta is not coded, so level 1 may be any one-tier combination (no S1 gate).
 
-export interface ObservedSystem { system: string; level1: Style[]; level2: Style[]; drivers: string[] }
+export interface ObservedSystem {
+  system: string;
+  level1: Style[];
+  level2: Style[];
+  drivers: string[];
+  level2Parent?: Style[];
+  level2Drivers?: string[];
+}
 
 function styles(value: string | undefined): Style[] {
   const names = (value ?? '').split('+').map((s) => s.trim()).filter(Boolean);
@@ -52,8 +59,8 @@ const rankOf = (ranked: StyleCombination[], observed: Style[]) => {
   return i < 0 ? null : i + 1;
 };
 
-function scopeFor(k: Knowledge, sys: ObservedSystem, sources?: Set<SourceName>): CombinationScope {
-  const w = Object.fromEntries(sys.drivers.map((d) => [normName(d), 1 / sys.drivers.length]));
+function scopeFor(k: Knowledge, sys: ObservedSystem, sources?: Set<SourceName>, drivers = sys.drivers): CombinationScope {
+  const w = Object.fromEntries(drivers.map((d) => [normName(d), 1 / drivers.length]));
   const pool = buildPool(k, w, { q: {}, org: {}, system: {} }, sources);
   return { id: sys.system, weights: pool.weights, pooled: pool.pooled, excluded: new Set() };
 }
@@ -93,10 +100,12 @@ export function evaluate(k: Knowledge, systems: ObservedSystem[], sources?: Set<
     let level2Rank: number | null = null;
     let level2: SystemResult['level2'] = null;
     if (sys.level2.length > 0) {
-      const lower = rankCombinations(k, scorer, L2_STYLES, scope, { styles: sys.level1, scope }, false);
+      const parent = sys.level2Parent ?? sys.level1;
+      const childScope = sys.level2Drivers?.length ? scopeFor(k, sys, sources, sys.level2Drivers) : scope;
+      const lower = rankCombinations(k, scorer, L2_STYLES, childScope, { styles: parent, scope }, false);
       level2Rank = rankOf(lower, sys.level2);
       level2 = {
-        parent: key(sys.level1), label: key(sys.level2), admissible: lower.length,
+        parent: key(parent), label: key(sys.level2), admissible: lower.length,
         match: level2Rank === null ? null : lower[level2Rank - 1]!, top3: lower.slice(0, 3),
       };
     }

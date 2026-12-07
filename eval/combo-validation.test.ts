@@ -65,6 +65,20 @@ describe('combination validation against documented systems', () => {
     expect(detail.top3[2]!.final - detail.match!.final).toBeCloseTo(0.00238, 5);
   });
 
+  it('uses the reviewed parent and child drivers only at L2', () => {
+    const systems = loadObserved();
+    const nyt = systems.find((s) => s.system === 'The New York Times')!;
+    const heldOut = withoutOwnCases(k, systems);
+    const [baseline, parent, scoped] = evaluate(heldOut, [
+      nyt, { ...nyt, level2Parent: ['event_driven'], level2Drivers: [] },
+      { ...nyt, level2Parent: ['event_driven'], level2Drivers: ['performance'] },
+    ]);
+    expect(parent!.top3).toEqual(baseline!.top3);
+    expect(scoped!.top3).toEqual(baseline!.top3);
+    expect([baseline!.level2Rank, parent!.level2Rank]).toEqual([6, 2]);
+    expect(scoped!.level2!.match!.servedBy.map((item) => item.char)).toEqual(['performance']);
+  });
+
   it('drops the practice cases about an observed system and keeps the others', () => {
     const kk = { ...k, cases: [{ organization: 'Twilio Segment' }, { organization: 'The Guardian' }, { organization: 'Apache Kafka users' }] };
     const out = withoutOwnCases(kk, [

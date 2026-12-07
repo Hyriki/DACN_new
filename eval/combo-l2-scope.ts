@@ -1,0 +1,47 @@
+// Paired comparison on the original seven labels. Only conditional L2 inputs vary.
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { parseCsv } from '../src/core/csv.js';
+import { L2_STYLES } from '../src/steps/12-style/contract.js';
+import { KNOWLEDGE_DIR, knownCharacteristic, loadKnowledge } from '../src/steps/12-style/knowledge.js';
+import { evaluate, loadObserved, withoutOwnCases } from './combo-validation.js';
+
+const dir = process.argv[2] ?? KNOWLEDGE_DIR;
+const systems = loadObserved(dir);
+const k = withoutOwnCases(loadKnowledge(dir), systems);
+const labelled = systems.filter((s) => s.level2.length > 0);
+const rows = parseCsv(readFileSync(join(dir, '05_validation/observed_l2_scope.csv'), 'utf8'));
+const records = new Map(rows.map((row) => [row.system, row]));
+if (records.size !== rows.length || rows.length !== labelled.length || !rows.length) {
+  throw new Error('Expected exactly one scope record per labelled system');
+}
+const reviewed = labelled.map((s) => {
+  const row = records.get(s.system);
+  const parent = s.level1.find((style) => style === row?.parent);
+  if (!row?.unit || !row.sources || !row.structure_evidence || !row.driver_evidence || !parent) {
+    throw new Error(`Incomplete scope record or parent outside observed L1 for ${s.system}`);
+  }
+  const drivers = (row.drivers ?? '').split(';').filter(Boolean);
+  if (new Set(drivers).size !== drivers.length || drivers.some((d) => !knownCharacteristic(k, d, L2_STYLES))) {
+    throw new Error(`Unknown or repeated L2 driver for ${s.system}`);
+  }
+  return { ...s, level2Parent: [parent], level2Drivers: drivers };
+});
+
+for (const mode of ['baseline', 'parent only', 'drivers only', 'parent and drivers'] as const) {
+  const inputs = reviewed.map((s) => ({
+    ...s,
+    level2Parent: mode === 'drivers only' || mode === 'baseline' ? s.level1 : s.level2Parent,
+    level2Drivers: mode === 'parent only' || mode === 'baseline' ? [] : s.level2Drivers,
+  }));
+  const results = evaluate(k, inputs);
+  console.log(`\n${mode}: exact conditional L2 hit@3 ${results.filter((r) => r.level2Rank !== null && r.level2Rank <= 3).length}/${results.length}`);
+  for (const [i, r] of results.entries()) {
+    const d = r.level2!;
+    const childDrivers = inputs[i]!.level2Drivers;
+    console.log(`  ${r.system}: L1 rank ${r.rank}, ${d.parent} -> ${d.label} rank ${r.level2Rank ?? 'excluded'}/${d.admissible}`
+      + `, drivers=${childDrivers.length ? childDrivers.join('+') : 'system proxy'}`
+      + `, Final=${d.match?.final.toFixed(5) ?? 'n/a'}, C=${d.match?.cross ?? 'n/a'}, top3=`
+      + d.top3.map((c) => `${c.styles.join('+')} (${c.final.toFixed(5)})`).join(', '));
+  }
+}
