@@ -100,15 +100,24 @@ export function summarize(setting: Setting, rows: SystemResult[]): Summary {
   };
 }
 
+/**
+ * Drops the practice cases about an observed system (matched on the first word of its name, e.g.
+ * "Segment", "Temporal"), so a system's own case does not vote for its own answer.
+ */
+export function withoutOwnCases(k: Knowledge, systems: ObservedSystem[]): Knowledge {
+  const names = systems.map((s) => s.system.split(/[\s(]/)[0]!.toLowerCase()).filter((n) => n.length > 2);
+  return { ...k, cases: k.cases.filter((c) => !names.some((n) => (c.organization ?? '').toLowerCase().includes(n))) };
+}
+
 if (import.meta.url === `file://${process.argv[1]}`) {
   const dir = process.argv[2] ?? KNOWLEDGE_DIR;
-  const k0 = loadKnowledge(dir);
   const systems = loadObserved(dir);
+  const k0 = withoutOwnCases(loadKnowledge(dir), systems);
   if (systems.length === 0) {
     console.log(`no 04_compatibility/observed_systems.csv in ${dir}`);
     process.exit(1);
   }
-  for (const [label, sources] of [['all sources', undefined], ['without practice cases (leakage control)', new Set<SourceName>(['book', 'model_A', 'guideline'])]] as const) {
+  for (const [label, sources] of [['all sources (cases about the observed systems dropped)', undefined], ['without any practice case', new Set<SourceName>(['book', 'model_A', 'guideline'])]] as const) {
     console.log(`\n${label}`);
     console.log('α     ρ     hit@1  hit@3  mean rank  style recall@3  single-style recall@3  chance@3  L2 hit@3');
     for (const alpha of [1, 0.75, 0.5]) {
