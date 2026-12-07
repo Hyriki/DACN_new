@@ -4,6 +4,22 @@ Who this is for: whoever continues the research on stage 4.6 (architecture style
 State as of 07/12/2026, after merging Hyriki/DACN_new PRs #1–#5 into `main` of the fork. The fork is not yet merged
 into the upstream repo XuanSang2005/DACN_new; the project author opens that PR.
 
+## Research closeout for the Hyriki PR
+
+The local submission branch is `feat/style-selection-research-hyriki`, based on Hyriki main
+`95a623f`. The earlier integration branch also includes team main `b1667f5`. This submission carries
+the 4.6 changes only. Composite labels frozen at `349955e` correspond to `e12d110` in this history.
+The forms retain their original input ID `64e56c5`. The eleven frozen files are checked
+via the file manifest (ten data files plus one scorer), also verified against the equivalent `64cbe9f`.
+
+| Handoff item | Session result and outstanding evidence |
+|---|---|
+| 1, human coding and D3 | Recovered the actual 17 IDs and screening log. The earlier judges covered PC01–PC19. Give two humans the blind pilot form and record source decisions for PC-P01–PC-P17. Report their agreement separately. [Pilot and review procedure](../../knowledge/style-selection/05_validation/d3_pilot/README.md) |
+| 2–5, source, scope and compatibility | Quotes and scoped mechanisms inspected, union holdout rerun, two-Codex comparisons replayed. Human review of LinkedIn, Snuba, Supabase, three C/A grades and child drivers is pending. Cross-provider replication needs the two specified models. The 1997 Gacek report and a later author bibliography support method context and thesis identification. Full 1998 dissertation access remains open. |
+| 6–7, parity and approval UI | v3 fixture rerun. The original engine files were absent from the supplied workspace archives. A v4 oracle run needs that versioned engine. Approval of individual combination plans remains a separate UI change once scoring is settled. |
+| 8, source reliability | Ran leave-one-system-out selection of 15 source-strength settings. Held-out exact L1 hit@3 and fixed defaults both scored 6/16. Source confidence coverage and pilot grading provenance are recorded in the evaluation. Independent row grading and numeric weights from 4.5 remain open. |
+| 9, manuscript | Final chapter with metrics, denominators, scope and reproduction paths is in [the manuscript source](../report/style-selection-evaluation.tex). PR evidence is prepared for Hyriki/main and awaits author approval. |
+
 Read in this order: this file, `docs/style-selection-formulas.md` (§0 for the one-minute picture, §12 combinations,
 §13–15 Beta m and source reliability), ADRs 0009–0011, then `src/steps/12-style/`.
 
@@ -152,8 +168,8 @@ files (CSVs and the Kurniawan 2026 PDF); Abd-Allah's thesis PDF is on the author
 | Reviewed, awaiting independent evidence | Item 3 retains C(service-based, event-driven) = 0.45, A(microservices, orchestration SOA) = 0.45 and A(layered, modular monolith) = 1.00 with the documented limitations. The OpenStack case below tests a **different** peer pair, A(layered, microkernel) = 1.00. |
 | Completed this session | On ten fixed cases, isolate the OpenStack driver and L2 size cost, verify S3 mass, ties, cohort metrics, leakage holdout and the frozen-reference output. All eight direct flexibility cells have zero mass. The pair shares the top score when size cost is zero but remains fifth after the fewer-members tie-break. The projection moves the unfiltered pair to ninth and the member filter ranks it fifth. Removing the size cost loses an unfiltered NYT exact hit. [Four-way comparison](../style-selection-formulas.md#openstack-keystone-flexibility-and-the-l2-size-cost) |
 | P1 forms and LLM round completed | The extended forms cover all ten L2 scopes and four D3 fields on PC01–PC19. Replay reproduced the five supplied outputs. A/B matched on 152/196 P1 and 67/76 D3 fields. The evaluation also compares each D3 field with the frozen project record. [Evaluation](../style-selection-formulas.md#blind-p1-panel-and-d3-candidate-review) |
-| Human adjudication open | Collect blind human sheets before showing the LLM returns. Prioritize LinkedIn, Snuba and Supabase unit boundaries, child drivers on the three composite cases, and release units, control ownership and partition axes for the disputed C/A grades. Obtain the official 17 D3 IDs and verify source, year, scope and outcome before signing any case. |
-| Other research and design backlog | Carry the results into the manuscript, verify the full Gacek (1998) dissertation, obtain the original Python engine for v4 parity and reviewed numeric weights from 4.5. Cross-model replication, per-plan approval UI and source reliability calibration remain open. Retain the leakage holdout on reruns. |
+| Human adjudication open | Collect blind human sheets before showing the LLM returns. Prioritize LinkedIn, Snuba and Supabase unit boundaries, child drivers on the three composite cases, and release units, control ownership and partition axes for the disputed C/A grades. Use PC-P01–PC-P17 and verify source, year, scope and outcome before signing any case. |
+| Other research and design backlog | The manuscript and retrospective source-strength calibration are complete. Remaining dependencies are the full Gacek dissertation, original Python engine, reviewed 4.5 weights, cross-model replication, per-plan approval UI and independent source grades. Retain the leakage holdout on reruns. |
 
 ### Original handoff items
 
@@ -193,9 +209,9 @@ python docs/handoff/p1-llm-panel/replay.py
 
 For adjudication, read the [44 P1 and nine D3 differences](p1-llm-panel/disagreements.csv) and the
 [three-way D3 table](p1-llm-panel/d3-project-comparison.csv). Review the 21 shared departures there
-as well. Request the source of the official pilot roster from the dataset owner. Once its 17 IDs are
-confirmed within PC01–PC19, score two human returns with
-`python eval/style-panel.py d3-score human-a.csv human-b.csv --roster confirmed-17.txt`.
+as well when auditing the historical nineteen. For D3 use the [separate blind sheet](d3-pilot-blind.csv)
+and [reviewer guide](d3-pilot-guide.md). Both human returns must cover PC-P01–PC-P17.
+Score them with `python eval/style-panel.py pilot-score human-a.csv human-b.csv`.
 Record each source locator, decision, adjudicator and date in the coordinator’s decision sheet.
 
 Freeze the repository commit for both coders. Generate the blind sheet and give the reviewer the sheet, the source
@@ -252,6 +268,7 @@ Gacek's 1997 research report describes extending the original vocabulary of styl
 distribution, encapsulation and layering as separate features. These sources support checking those features
 separately. The full 1998 dissertation still needs review for additional rule coverage.
 [Gacek, 1997 report](https://citeseerx.ist.psu.edu/document?doi=ed8d5a7761403cf485d7b319111e959377e1c8b5&repid=rep1&type=pdf) ·
+[Gacek dissertation bibliographic reference, entry 26](https://www.cs.kent.ac.uk/people/staff/rdl/ADSFuture/gacek.pdf#page=14) ·
 [de Lemos, Gacek & Romanovsky, §2.1](https://openaccess.city.ac.uk/id/eprint/251/)
 
 **C(service_based, event_driven) = 0.45, Supabase.** The candidate unit is Realtime, a service alongside
