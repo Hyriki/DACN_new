@@ -5,7 +5,7 @@ import { currentRefinementStep, refinementProgress, refinementState } from '../.
 import { REFINEMENT_SUBSTEPS, type RefinementSubstepKey } from '../../pipeline/stages';
 import { useRun } from '../../run/context';
 import { Button, cx, Empty, PageHead, Sheet, Spinner } from '../../ui';
-import { Canvas } from '../8-9-result/Canvas';
+import { Canvas } from '../../records/diagram/Canvas';
 import { ReviewCard } from '../../layout/ReviewCard';
 import { LlmReviewPanel } from './LlmReviewPanel';
 
@@ -68,7 +68,7 @@ export function RefinementStageScreen({ step }: { step?: RefinementSubstepKey })
         <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_380px]">
           <div className="flex h-[min(640px,68vh)] min-w-0 flex-col">
             {detail.hasSvg
-              ? <Canvas src={api.svgUrl(caseName, run, `${model.revision}-${detail.summary?.rows.length ?? 0}`)} components={model.components} counts={new Map()} focus={null} onFocus={() => undefined} />
+              ? <Canvas src={api.svgUrl(caseName, run, `${model.revision}-${detail.summary?.rows.length ?? 0}`)} components={model.components} relationships={model.relationships} counts={new Map()} focus={null} onFocus={() => undefined} />
               : <Empty>The current model has no rendered diagram.</Empty>}
           </div>
           <aside className="flex min-w-0 flex-col gap-3">

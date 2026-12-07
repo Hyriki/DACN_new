@@ -3,6 +3,7 @@ import { BottomBar, Loading } from '../../layout/Page';
 import { ComponentsBrowser } from '../../records/ComponentsBrowser';
 import { DependencyTable } from '../../records/DependencyTable';
 import { MappingTable } from '../../records/MappingTable';
+import { coverageOf, coverageShort } from '../../pipeline/coverage';
 import { ScenarioTable } from '../../records/ScenarioTable';
 import { runFindings } from '../../records/findings';
 import { useRun } from '../../run/context';
@@ -36,7 +37,7 @@ export function RecordsDrawer({ model, mapping, interactions, counts, tab, onTab
   const tabs: { id: RecordTab; label: string; count: string | number }[] = [
     { id: 'components', label: 'Components', count: model.components.length },
     { id: 'dependencies', label: 'Dependencies', count: model.relationships.length },
-    { id: 'mapping', label: 'Mapping', count: mapping ? `${mapping.coverage.mapped}/${mapping.coverage.targets}` : '…' },
+    { id: 'mapping', label: 'Mapping', count: mapping ? coverageShort(coverageOf(mapping.coverage, mapping.mappings)) : '…' },
     { id: 'scenarios', label: 'Scenarios', count: interactions ? interactions.scenarios.length : '…' },
     // Those of the drawn revision; the drawer lists earlier ones behind a revision switch.
     { id: 'findings', label: 'Findings', count: current },

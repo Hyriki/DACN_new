@@ -118,9 +118,9 @@ export function NewRunScreen({ cases, caseName, busy, onStarted, onTotal, refres
           {starting ? 'Starting…' : 'Run analysis & clarification'} <span aria-hidden>→</span>
         </Button>
         <label className="flex items-center gap-1.5 text-ink-2">
-          <input type="checkbox" checked={fresh} onChange={(e) => setFresh(e.target.checked)} className="accent-accent" />Call the LLM fresh (no cache)
+          <input type="checkbox" checked={fresh} onChange={(e) => setFresh(e.target.checked)} className="accent-accent" />Ask the model again (ignore saved answers)
         </label>
-        <span className="font-mono text-meta text-muted">steps 0–1 · {fresh ? 'real LLM calls' : 'replays cached responses when present'}, then waits for the Solution Architect</span>
+        <span className="font-mono text-meta text-muted">steps 0–1 · {fresh ? 'new model calls' : 'reuses saved model answers for the same input'}, then waits for the Solution Architect</span>
         {(alert || busy) && <span role="alert" className={cx('ml-auto', alert ? 'text-bad' : 'text-wait')}>{alert ?? busy}</span>}
       </BottomBar>
     </>

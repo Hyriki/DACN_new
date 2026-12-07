@@ -8,7 +8,7 @@ import { STOP_LABEL, totals } from '../../pipeline/status';
 import { useRun } from '../../run/context';
 import { useFile } from '../../run/files';
 import { Cells, Empty, PageHead, Spinner } from '../../ui';
-import { Canvas } from './Canvas';
+import { Canvas } from '../../records/diagram/Canvas';
 import { OpenQuestions } from './OpenQuestions';
 import { RecordsDrawer, type RecordTab } from './RecordsDrawer';
 import { ReviewCard } from '../../layout/ReviewCard';
