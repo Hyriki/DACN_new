@@ -93,7 +93,7 @@ agree on a label different from the frozen project record. These include seven d
 The [evaluation](../../style-selection-formulas.md#blind-p1-panel-and-d3-candidate-review) gives
 the counts by field alongside the nine A/B disagreements.
 
-PC01–PC19 are the 19 candidates present in the initial import. The original 17 pilot IDs have no explicit roster in the received materials. Both LLM reviews are recorded on all 19. Scope, transition year, outcome and source sufficiency require a separate human decision.
+PC01–PC19 are the 19 candidates present in the initial import. The panel packet lacked the original roster. The recovered [pilot ledger](../../../knowledge/style-selection/05_validation/d3_pilot/README.md) identifies a separate population, PC-P01–PC-P17. Both LLM reviews are recorded on all 19. Scope, transition year, outcome and source sufficiency require a separate human decision.
 
 | Field | IDs with differing labels |
 | --- | --- |

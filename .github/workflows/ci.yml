@@ -53,5 +53,6 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
       - run: pnpm test
-      - run: python3 -m unittest discover -s eval -p test_style_agreement.py
+      - run: python3 -m unittest discover -s eval -p 'test_style*.py'
+      - run: python3 docs/handoff/p1-llm-panel/replay.py && git diff --exit-code -- docs/handoff/p1-llm-panel
       - run: pnpm exec vite build web

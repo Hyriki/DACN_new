@@ -1,9 +1,9 @@
 """Prepare the December human panel or compare two returned forms on the frozen input revision."""
 import argparse
 import csv
+import hashlib
 import json
 import runpy
-import subprocess
 from pathlib import Path
 
 LEGACY = runpy.run_path(str(Path(__file__).with_name("style-agreement.py")))
@@ -33,9 +33,10 @@ read = LEGACY["read"]
 
 def check_revision():
     repo = ROOT.parents[1]
+    manifest = json.loads((repo / "docs/handoff/p1-llm-panel/frozen-inputs.json").read_text(encoding="utf-8"))
     for path in [ROOT / name for name in INPUTS] + [repo / "eval/style-agreement.py"]:
-        content = subprocess.check_output(["git", "show", f"{BASE}:{path.relative_to(repo).as_posix()}"], cwd=repo)
-        if content.replace(b"\r\n", b"\n") != path.read_bytes().replace(b"\r\n", b"\n"):
+        digest = hashlib.sha256(path.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
+        if manifest[path.relative_to(repo).as_posix()] != digest:
             raise ValueError(f"Panel input has changed since {BASE}: {path.name}")
 
 
@@ -81,6 +82,20 @@ def d3_panel():
     return rows
 
 
+def pilot_panel():
+    path = ROOT / "05_validation/d3_pilot/pilot_coded_cases.csv"
+    revision = "sha256:" + hashlib.sha256(path.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
+    cases = read(path)
+    if [r["case_id"] for r in cases] != [f"PC-P{i:02}" for i in range(1, 18)]:
+        raise ValueError("Unexpected D3 pilot roster")
+    rows = []
+    for case in cases:
+        focus = case["source_case_ref"] or case["organization"]
+        for task in ("style_from", "style_to", "label_confidence", "outcome"):
+            rows.append((revision, "pilot17", task, case["case_id"], focus, case["source_url"]))
+    return rows
+
+
 def prepare(path, rows):
     with path.open("x", newline="", encoding="utf-8-sig") as out:
         writer = csv.writer(out)
@@ -88,7 +103,7 @@ def prepare(path, rows):
         writer.writerows(row + ("", "") for row in rows)
 
 
-def parse_label(raw, task, styles):
+def parse_label(raw, task, styles, cohort=None):
     if task in ("style_from", "style_to", "label_confidence", "outcome"):
         vocabulary = {
             "style_from": styles | {"monolith_unspecified", "unspecified", "n/a"},
@@ -96,6 +111,8 @@ def parse_label(raw, task, styles):
             "label_confidence": {"low", "medium", "high"},
             "outcome": {"positive", "negative", "mixed", "claimed", "not_extracted"},
         }
+        if cohort == "pilot17":
+            vocabulary["outcome"].update(("ongoing", "unknown"))
         if raw not in vocabulary[task]:
             raise ValueError(f"Unknown {task}: {raw}")
         return raw
@@ -123,7 +140,7 @@ def load_form(path, expected):
             raise ValueError(f"Changed commit, prompt or sources: {key}")
         if not (row["label"].strip() and row["evidence"].strip()):
             raise ValueError(f"Missing label or evidence: {key}")
-        labels[key] = (parse_label(row["label"].strip(), row["task"], styles), row["evidence"].strip())
+        labels[key] = (parse_label(row["label"].strip(), row["task"], styles, row["cohort"]), row["evidence"].strip())
     if missing := expected.keys() - labels.keys():
         raise ValueError(f"Missing {len(missing)} items; first: {min(missing)}")
     return labels
@@ -155,23 +172,24 @@ def compare(first, second, rows, roster=None):
         metric = LEGACY["agreement"](pairs, weighted)
         metrics[group] = dict(**metric, raw_agreement=metric["exact"]/len(pairs) if pairs else None,
                               method="linear_weighted" if weighted else "nominal")
-    return dict(commit=BASE, paired_items=sum(1 for key in expected if roster is None or key[2] in roster), agreement=metrics, disagreements=differences)
+    return dict(commit=rows[0][0], paired_items=sum(1 for key in expected if roster is None or key[2] in roster), agreement=metrics, disagreements=differences)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="action", required=True)
-    for name in ("prepare", "d3-prepare"):
+    for name in ("prepare", "d3-prepare", "pilot-prepare"):
         sub.add_parser(name).add_argument("output", type=Path)
-    for name in ("score", "d3-score"):
+    for name in ("score", "d3-score", "pilot-score"):
         score = sub.add_parser(name)
         score.add_argument("first", type=Path)
         score.add_argument("second", type=Path)
         if name == "d3-score":
-            score.add_argument("--roster", type=Path, help="Confirmed 17 IDs, one per line")
+            score.add_argument("--roster", type=Path, help="Historical 17-ID subset only. Use pilot-score for D3.")
     args = parser.parse_args()
     check_revision()
-    rows = d3_panel() if args.action.startswith("d3-") else panel()
+    generator = {"d3": d3_panel, "pilot": pilot_panel}.get(args.action.split("-")[0], panel)
+    rows = generator()
     if args.action.endswith("prepare"):
         prepare(args.output, rows)
     else:
@@ -185,6 +203,9 @@ def main():
         if args.action == "d3-score":
             result["case_ids_scored"] = sorted(roster if roster else {row[3] for row in rows})
             result["population"] = "provided_roster" if roster else "all_19_candidates"
+        if args.action == "pilot-score":
+            result["population"] = "D3_pilot17"
+            result["case_ids_scored"] = sorted({row[3] for row in rows})
         print(json.dumps(result, ensure_ascii=True, indent=2))
 
 

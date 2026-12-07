@@ -18,6 +18,25 @@ def write_form(path, rows, labels, change=None):
 
 
 class PanelTests(unittest.TestCase):
+    def test_original_pilot_is_distinct_from_historical_cases(self):
+        rows = m["pilot_panel"]()
+        self.assertEqual(len(rows), 68)
+        self.assertFalse({r[3] for r in rows} & {r[3] for r in m["d3_panel"]()})
+        with tempfile.TemporaryDirectory() as tmp:
+            a, b = Path(tmp)/"a", Path(tmp)/"b"
+            blank = Path(tmp)/"blank.csv"
+            m["prepare"](blank, rows)
+            committed = m["ROOT"].parents[1]/"docs/handoff/d3-pilot-blind.csv"
+            self.assertEqual(m["read"](blank), m["read"](committed))
+            labels = {"style_from":"unspecified", "style_to":"microservices",
+                      "label_confidence":"medium", "outcome":"ongoing"}
+            write_form(a, rows, labels)
+            write_form(b, rows, labels)
+            report = m["compare"](a, b, rows)
+            self.assertEqual(report["agreement"]["pilot17/outcome"]["exact"], 17)
+            with self.assertRaises(ValueError):
+                m["compare"](a, b, m["d3_panel"]())
+
     def test_blind_counts_and_sources(self):
         rows = m["panel"]()
         self.assertEqual(Counter(r[1] for r in rows), {"original": 156, "historical7": 28, "composite3": 12})
