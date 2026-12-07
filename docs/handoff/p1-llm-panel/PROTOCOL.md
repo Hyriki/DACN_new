@@ -23,7 +23,7 @@ python docs/handoff/p1-llm-panel/replay.py
 
 The replay validates both inputs against the frozen revision and canonical panel metadata. It emits P1 and D3 agreement JSON, a CSV of all judge disagreements with both rationales, all 108 C/A grades alongside v4, and separate judge–rule agreement JSON. Each C comparison reports applicability over 72 nonidentity directed cells, then graded agreement only for the jointly applicable subset. A covers the 36 nonidentity unordered pairs. A and applicable C use linear-weighted Cohen's κ. Other groups use nominal κ. A null value denotes an undefined statistic. Pooled raw match counts count a C cell once and do not combine κ across heterogeneous tasks.
 
-Use the raw submissions to resolve disputed evidence. Keep labels from this exercise identifiable as LLM judgements. D3 covers four judgements per case on PC01–PC19. The official 17-case pilot roster and human verification remain open.
+Use the raw submissions to resolve disputed evidence. Keep labels from this exercise identifiable as LLM judgements. D3 covers four judgements per case on PC01–PC19. The subsequent [source recovery](../../../knowledge/style-selection/05_validation/d3_pilot/README.md) establishes PC-P01–PC-P17 as a distinct cohort. Human verification remains open.
 
 The integrated replay checks the nine input and submission digests and also emits
 [the D3 project comparison](d3-project-comparison.csv). It joins the two returns by case ID and field
