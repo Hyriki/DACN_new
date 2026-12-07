@@ -709,6 +709,94 @@ The command prints every exact rank, the child driver set or proxy, Final, C and
 This was a retrospective source review after inspecting the misses. A second coder should independently
 verify the child boundaries and drivers, especially for the two partial labels, before revising the corpus.
 
+### Snuba and the L2 structure experiment
+
+**Question.** Does evidence of a processing sequence inside one child unit help recover its observed
+style after correcting the parent and quality drivers? The paired control is the reviewed **2/7** above.
+Each run uses the same seven labels, parent scopes, driver weights, held-out practice cases, C/A gates and
+21 admissible candidates per system. L1 is scored before the intervention. Scores describe retrieval of
+documented architectures, with no throughput or availability measurements taken from the deployments.
+
+**What the Snuba label describes.** Kafka topics connect independently running consumers. Inside the
+documented Python ingestion consumer, a message processor turns a Kafka message into rows, the batcher
+combines the rows into a ClickHouse insert, and the consumer submits it. Converting and batching are two
+identifiable transformations of the same flow. Their presence supports a local pipeline even if workers
+parallelize part of the work. The consumer's at-least-once batch guarantee supports reliability as a driver.
+Deduplication also depends on the storage engine. The query API and synchronous test inserts have different
+requirements and are outside this label. [Consumer implementation](https://getsentry.github.io/snuba/architecture/consumer.html) ·
+[Ingestion and delivery guarantees](https://getsentry.github.io/snuba/architecture/overview.html)
+
+**Reconstructing rank 15.** At weights 0.5 for performance and 0.5 for reliability, the two pipeline cells
+are 0.41667 and 0.50000. Performance gets a two-star book rating (normalized to 0.25) and a neutral Model A
+rating (0.50), each of mass 2. With Beta(1,1), the pooled score is (1 + 2×0.25 + 2×0.50)/(2 + 2 + 2) = 5/12.
+Reliability has only the neutral three-star book rating. The survey's at-least-once guarantee identifies
+*which quality matters* for Snuba. It is not an additional rating for pipeline in the reference pool.
+Neither quality inherits an L1 score. With one member, A = C = 1, all penalties are zero and Final = 11/24.
+[Evidence pooling](../src/steps/12-style/evidence.ts) · [Ratings conversion](../src/steps/12-style/knowledge.ts)
+
+| Snuba control candidate | Performance | Reliability | Fit | Compatibility and size deductions | Final |
+|---|---:|---:|---:|---:|---:|
+| #1 event-driven | 0.75000 | 0.50000 | 0.62500 | 0 | 0.62500 |
+| #2 space-based | 0.75000 | 0.62500 | 0.68750 | 0.06875 | 0.61875 |
+| #3 event-driven + service-based | 0.75000 | 0.62500 | 0.68750 | 0.06875 + 0.02000 | 0.59875 |
+| #15 pipeline | 0.41667 | 0.50000 | 0.45833 | 0 | 0.45833 |
+
+Fourteen candidates outscore pipeline. At the cutoff, the two-style candidate takes performance from
+event-driven and reliability from service-based because α = 1 takes the best member per driver.
+Its weighted advantages are 0.16667 and 0.06250. After deductions it still leads pipeline by 0.14042.
+These numbers locate the loss in the quality scores and explain why the maximum nesting grade cannot fix it.
+
+**Two experiments.** First supply the child's coded `workflow_shape` to the existing evidence pool.
+This can change practice-case similarity and activate a guideline. Code a sequential chain only when the source
+identifies two ordered transformations within the unit. An input topic, a single classifier, or forwarding to a
+sink is insufficient. NYT updates a local asset representation before assembling dependent assets, and Snuba
+converts then batches. Uber has a provider extension and Supabase a published event stream. The sources leave
+the corresponding inner workflow unknown for Monzo, LinkedIn and the surveyed Keystone version.
+[Scope records with source links](../knowledge/style-selection/05_validation/observed_l2_scope.csv)
+
+The second experiment starts afresh from the reviewed control. Add a fixed bonus once to each admissible
+candidate containing pipeline when the local chain is documented. Equally adjusted scores retain control order.
+The reference bonus was set at 0.10 before running this experiment. It is an exploratory score increment in
+Final units. The sweep shows how much the conclusion depends on its magnitude. The following are **exact-set ranks**.
+
+| System | Control | Workflow in evidence pool | Bonus 0.05 | Bonus 0.10 | Bonus 0.15 | Bonus 0.20 |
+|---|---:|---:|---:|---:|---:|---:|
+| Uber DOMA | 9 | 9 | 9 | 9 | 9 | 9 |
+| Monzo | 21 | 21 | 21 | 21 | 21 | 21 |
+| The New York Times | 2 | 2 | 1 | 1 | 1 | 1 |
+| LinkedIn | 11 | 11 | 11 | 11 | 11 | 11 |
+| Netflix Keystone | 5 | 5 | 5 | 5 | 5 | 5 |
+| Supabase | 1 | 1 | 1 | 1 | 1 | 1 |
+| Sentry Snuba | 15 | 15 | 10 | 9 | 6 | 4 |
+| **Exact conditional hit@3** | **2/7** | **2/7** | **2/7** | **2/7** | **2/7** | **2/7** |
+
+In Snuba the workflow changes some competitors' evidence mass. The pipeline performance and reliability
+cells still contain exactly the book and Model A inputs listed above. The direct 0.10 bonus lifts pipeline
+to 0.55833 and ninth. At 0.20 its 0.65833 places fourth. **All three leaders now contain pipeline.** They
+are microkernel + pipeline (0.68460), layered + microkernel + pipeline (0.66460), and microkernel +
+modular monolith + pipeline (0.66460). In the control those same supersets already lead the singleton
+at 0.48460, 0.46460 and 0.46460. Any common additive bonus preserves those differences, so this rule
+alone can never put the Snuba singleton in the top three. The extra members improve the pooled performance
+score enough to cover the current size penalty. The cited consumer description supplies no independent evidence requiring them.
+
+**Why Monzo moved earlier.** The switch from rank 2 to 21 happened in the *driver review*. Monzo's parent
+remained microservices and its L1 rank remained 7. With the system proxy, the four equally weighted scores
+for layered were deployability 0.58824 and scalability 0.75496 (both inherited from microservices),
+flexibility 0.50000 and simplicity 0.75309. Their mean was 0.64907, only 0.00077 ahead of third. At the
+reviewed service scope the interview supports maintenance through shared libraries. The project's maintainability
+alias gives evolutionary design and modularity 0.5 weight each. Layered scores 0.40000 on both, for Final
+0.40000 and rank 21. That coding choice changes the question being scored. Monzo still documents a business
+logic layer over core libraries. Within the new structural runs it stays at 21, and a regression check also
+compares the complete Monzo result before and after changing Snuba's workflow alone.
+[Monzo engineering interview](https://www.infoq.com/news/2020/08/banking-microservices/) ·
+[Driver mapping](../src/steps/12-style/knowledge.ts)
+
+Run `pnpm tsx eval/combo-l2-scope.ts knowledge/style-selection --structure` to print all ranks, all 21
+Snuba candidates and their component scores, pipeline evidence items, and the two Monzo driver profiles.
+The signal is coded retrospectively from descriptions also used to assign labels, with two documented chains
+and no independent negative set. It tests how known structure changes reconstruction. Applying it to a design
+decision would require comparable evidence available before style selection and independent evaluation.
+
 ---
 
 ## 13. Why the source strength of the book is m = 2
