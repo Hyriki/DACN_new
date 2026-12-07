@@ -1,9 +1,8 @@
 import { quantumProgress, substepState } from '../../pipeline/quantum';
 import { QUANTUM_SUBSTEPS, type QuantumSubstepKey } from '../../pipeline/stages';
 import type { QuantumStatus, RunDetail } from '../../api/types';
-import { cx, Segments } from '../../ui';
-
-const MARK = { done: '✓', available: '→', waiting: '…', failed: '✕', idle: '', locked: '🔒' } as const;
+import { SubstepGroup, SubstepTab } from '../../layout/Substeps';
+import { Segments } from '../../ui';
 
 interface Props {
   detail: RunDetail;
@@ -24,24 +23,15 @@ export function StationStrip({ detail, status, current, viewRound, onStep, onRou
   const progress = quantumProgress(detail, status);
   return (
     <div className="grid gap-2">
-      <nav aria-label="Stage 4.5 steps" className="grid gap-1.5 lg:grid-cols-[5fr_4fr]">
+      <nav aria-label="Stage 4.5 steps" className="grid gap-x-1.5 gap-y-2.5 xl:grid-cols-[5fr_4fr]">
         {PHASES.map(({ phase, label }) => (
-          <div key={phase} className="grid gap-1">
-            <span className="font-mono text-tag text-muted">{label.toUpperCase()}</span>
-            <div className={cx('grid gap-1.5', phase === 'review' ? 'grid-cols-2 sm:grid-cols-5' : 'grid-cols-2 sm:grid-cols-4')}>
-              {QUANTUM_SUBSTEPS.filter((item) => item.phase === phase).map((item) => {
-                const { state, sub } = substepState(item.key, progress);
-                return (
-                  <button key={item.key} type="button" disabled={state === 'locked'} aria-current={item.key === current ? 'step' : undefined} onClick={() => onStep(item.view)}
-                    className={cx('min-w-0 border px-2.5 py-1.5 text-left', item.key === current ? 'border-accent bg-accent-soft text-accent'
-                      : state === 'done' ? 'border-ink bg-sheet text-ink' : state === 'waiting' ? 'border-wait bg-sheet text-wait' : 'border-line bg-sheet text-ink-2')}>
-                    <span className="font-mono text-tag">{item.mark} / {QUANTUM_SUBSTEPS.length} {MARK[state]}</span> <b className="block truncate">{item.name}</b>
-                    <span className="block truncate text-tag text-muted">{sub}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
+          <SubstepGroup key={phase} label={label} cols={phase === 'review' ? 'grid-cols-2 sm:grid-cols-5' : 'grid-cols-2 sm:grid-cols-4'}>
+            {QUANTUM_SUBSTEPS.filter((item) => item.phase === phase).map((item) => {
+              const { state, sub } = substepState(item.key, progress);
+              return <SubstepTab key={item.key} mark={`${item.mark} / ${QUANTUM_SUBSTEPS.length}`} name={item.name} sub={sub} state={state}
+                current={item.key === current} onOpen={() => onStep(item.view)} />;
+            })}
+          </SubstepGroup>
         ))}
       </nav>
       {status.rounds.length > 1 && (

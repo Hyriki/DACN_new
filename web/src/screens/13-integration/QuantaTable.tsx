@@ -1,5 +1,6 @@
 import type { IntegratedQuantum } from '../../api/types';
 import { HEAD, NONE, ROW } from '../../records/table';
+import { ScrollX } from '../../layout/ScrollX';
 import { cx, Sheet } from '../../ui';
 import { styleText } from './labels';
 
@@ -10,7 +11,7 @@ export function QuantaTable({ quanta, names }: { quanta: IntegratedQuantum[]; na
   return (
     <Sheet strip={['Quanta', `${quanta.length}`]}>
       {quanta.length === 0 ? <p className={NONE}>No quantum.</p> : (
-        <div className="overflow-x-auto">
+        <ScrollX>
           <div role="table" aria-label="Integrated quanta" className="min-w-[700px]">
             <div role="row" className={cx(HEAD, COLS)}>
               <span role="columnheader">ID</span>
@@ -33,7 +34,7 @@ export function QuantaTable({ quanta, names }: { quanta: IntegratedQuantum[]; na
               </div>
             ))}
           </div>
-        </div>
+        </ScrollX>
       )}
     </Sheet>
   );

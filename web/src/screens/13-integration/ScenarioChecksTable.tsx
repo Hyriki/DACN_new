@@ -1,5 +1,6 @@
 import type { ScenarioCheck } from '../../api/types';
 import { HEAD, NONE, ROW } from '../../records/table';
+import { ScrollX } from '../../layout/ScrollX';
 import { cx, Sheet } from '../../ui';
 
 const COLS = 'grid-cols-[56px_minmax(120px,1fr)_minmax(120px,1fr)_80px_130px]';
@@ -11,7 +12,7 @@ export function ScenarioChecksTable({ checks }: { checks: ScenarioCheck[] }) {
   return (
     <Sheet strip={['Scenario checks', `${crossing.length} of ${checks.length} cross quanta`]}>
       {crossing.length === 0 ? <p className={NONE}>Every scenario stays inside one quantum.</p> : (
-        <div className="overflow-x-auto">
+        <ScrollX>
           <div role="table" aria-label="Scenario checks" className="min-w-[560px]">
             <div role="row" className={cx(HEAD, COLS)}>
               <span role="columnheader">SCENARIO</span><span role="columnheader">QUANTA PATH</span><span role="columnheader">CONNECTORS</span>
@@ -27,7 +28,7 @@ export function ScenarioChecksTable({ checks }: { checks: ScenarioCheck[] }) {
               </div>
             ))}
           </div>
-        </div>
+        </ScrollX>
       )}
     </Sheet>
   );

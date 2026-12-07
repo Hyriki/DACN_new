@@ -52,12 +52,12 @@ export function SelectionEditor({ draftKey, round, components, actor, q }: Props
         </div>
         <ActionNote q={q} action="guard" />
         {guard && <GuardCheck guard={guard} />}
-        <div className="grid gap-2 sm:grid-cols-[180px_minmax(0,1fr)]">
-          <label htmlFor={`${field}-actor`} className="grid gap-1">
+        <div className="grid items-start gap-2 sm:grid-cols-[180px_minmax(0,1fr)]">
+          <label htmlFor={`${field}-actor`} className="grid content-start gap-1">
             <span className={TAG}>ACTOR</span>
             <input id={`${field}-actor`} aria-label="Actor who confirms the selection" className={INPUT} value={draft.actor} maxLength={100} onChange={(e) => setDraft((d) => ({ ...d, actor: e.target.value }))} />
           </label>
-          <label htmlFor={`${field}-rationale`} className="grid gap-1">
+          <label htmlFor={`${field}-rationale`} className="grid content-start gap-1">
             <span className={TAG}>RATIONALE</span>
             <textarea id={`${field}-rationale`} aria-label="Rationale for the selection" className={cx(INPUT, 'min-h-[56px]')} value={draft.rationale} maxLength={1000} onChange={(e) => setDraft((d) => ({ ...d, rationale: e.target.value }))} placeholder="Why these quanta" />
           </label>

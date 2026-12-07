@@ -1,4 +1,5 @@
 import type { RoundView } from '../../api/types';
+import { OneLine } from '../../layout/OneLine';
 import { Cells, FindingList } from '../../ui';
 
 const BACKEND = { EXHAUSTIVE: 'every partition', EXHAUSTIVE_BLOCKS: 'every partition of the must-link blocks', BOUNDED_SEARCH: 'bounded search' } as const;
@@ -12,10 +13,10 @@ export function SearchSummary({ round }: { round: RoundView }) {
     <div className="grid gap-2">
       <Cells items={[
         { label: 'SEARCH', value: a.search.status, tone: a.search.status === 'INFEASIBLE' ? 'wait' : undefined },
-        { label: 'HOW', value: BACKEND[a.search.backend] ?? a.search.backend, tone: 'muted' },
+        { label: 'HOW', value: <OneLine text={BACKEND[a.search.backend] ?? a.search.backend} />, tone: 'muted' },
         { label: 'ENUMERATED', value: a.enumerated ?? '–' },
         { label: 'FEASIBLE', value: a.feasibleCount ?? '–' },
-        { label: 'FRONTIER', value: `${a.frontierSize} non-dominated` },
+        { label: 'FRONTIER', value: <OneLine text={`${a.frontierSize} non-dominated`} /> },
       ]} />
       {a.search.status === 'INFEASIBLE' && (
         <div role="alert" className="grid gap-1 border-l-2 border-bad pl-2.5 text-meta">

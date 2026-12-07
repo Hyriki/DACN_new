@@ -47,11 +47,14 @@ export function RoundSection({ step, proposal, ranking, draft, changed, names, r
   if (step === 'data') {
     return (
       <>
-        <div className="grid items-start gap-3.5 xl:grid-cols-2">
+        <div className="grid items-start gap-3.5 xl:grid-cols-[minmax(0,1fr)_420px]">
           <StoresList stores={proposal.stores} keepShared={draft.keepShared} names={names} readOnly={readOnly}
             onChange={(id, keep) => setDraft((d) => ({ ...d, keepShared: { ...d.keepShared, [id]: keep } }))} />
-          <KeepApartEditor pairs={draft.keepApart} components={proposal.components} readOnly={readOnly}
-            onChange={(keepApart) => setDraft((d) => ({ ...d, keepApart }))} />
+          {/* Short beside a long store list: it stays in view while the list scrolls. */}
+          <div className="min-w-0 xl:sticky xl:top-0">
+            <KeepApartEditor pairs={draft.keepApart} components={proposal.components} readOnly={readOnly}
+              onChange={(keepApart) => setDraft((d) => ({ ...d, keepApart }))} />
+          </div>
         </div>
         <OutsideNotes externalSystems={proposal.externalSystems} notes={proposal.notes} />
       </>
