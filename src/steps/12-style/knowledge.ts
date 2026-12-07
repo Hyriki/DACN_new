@@ -296,7 +296,7 @@ export function loadKnowledge(dir: string = KNOWLEDGE_DIR, opts: { caseIds?: Rea
     }
   }
 
-    const cases = readCsv(dir, '03_practices/practice_cases.csv').filter((c) => !opts.caseIds || opts.caseIds.has(c.case_id ?? ''));
+  const cases = readCsv(dir, '03_practices/practice_cases.csv').filter((c) => !opts.caseIds || opts.caseIds.has(c.case_id ?? ''));
   const guidelines = readCsv(dir, '03_practices/practice_guidelines.csv');
   const rated = new Map<Style, Set<string>>(STYLES.map((s) => [s, new Set<string>()]));
   const rate = (style: string | undefined, text: string | undefined) => {
