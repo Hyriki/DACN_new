@@ -52,7 +52,7 @@ export function ClarifyScreen() {
 
   return (
     <>
-      <Scroll className="lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-start lg:gap-x-6">
+      <Scroll className="grid-cols-[minmax(0,1fr)] lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-start lg:gap-x-6">
         <div className="grid min-w-0 gap-3">
           {head}
           <QuestionList asked={asked} recorded={recorded} currentId={current.id} isAnswered={answers.isAnswered} assumedFor={answers.assumedFor} onPick={setPicked} />
@@ -75,12 +75,12 @@ function AnswerBar({ answers }: { answers: Answers }) {
     : assumed > 0 ? `${plural(assumed, 'question')} took the recommended option as an assumed answer. To answer more, start a new run.` : 'This run is past the answering step; to answer more, start a new run.';
   return (
     <BottomBar>
-      <div role="img" aria-label={`Solution Architect answered ${count} of ${asked.length} questions; ${assumed} assumed`} className="flex flex-wrap gap-[3px]">
+      <div role="img" aria-label={`Solution Architect answered ${count} of ${asked.length} questions; ${assumed} assumed`} className="flex flex-none flex-wrap gap-[3px]">
         {asked.map((i) => (
           <span key={i.id} className={cx('h-2.5 w-[22px] border-[1.5px]', isAnswered(i) ? 'border-accent bg-accent' : assumedFor(i) ? 'border-dashed border-accent bg-accent-soft' : 'border-rule bg-sheet')} />
         ))}
       </div>
-      <span>
+      <span className="min-w-0 flex-[1_1_240px]">
         <b className="font-semibold">Solution Architect answered {count}/{asked.length}.</b>{' '}
         <span className="text-ink-2">{rest}</span>
       </span>

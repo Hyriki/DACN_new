@@ -8,7 +8,8 @@ export function Tabs({ tabs }: { tabs: Tab[] }) {
   const [active, setActive] = useState(tabs[0]?.id);
   const current = tabs.find((t) => t.id === active) ?? tabs[0];
   return (
-    <div>
+    // min-w-0: a wide table in a panel scrolls inside it instead of widening the page.
+    <div className="min-w-0">
       <div role="tablist" className="flex flex-wrap border-b-[1.5px] border-ink">
         {tabs.map((t) => {
           const on = t.id === current?.id;
