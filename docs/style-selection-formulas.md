@@ -557,3 +557,32 @@ With the v4 tables the result is **not** stable: α and ρ decide whether combin
 gives 85–87 % mixed top plans, α 0.5 gives 0–2 %). π mostly moves the choices below level 1. The formula therefore cannot
 be fixed by argument; α and ρ have to be calibrated against the combinations of documented systems (hit rate@3), and
 the thesis must report that calibration and this table.
+
+**Validation against documented systems** (`pnpm eval:combo-validate <knowledge dir>`, 07/12/2026, v4 tables of PR 4
+at commit b4c9cfd). 16 systems with published architectures: styles per level coded by the compatibility work
+(`04_compatibility/observed_systems.csv`), quality drivers coded from the same sources, with a quote each, before any
+ranking was run (`05_validation/observed_drivers.csv`). Drivers get equal weights; the number of quanta is not coded,
+so level 1 may be any one-tier combination. Level 2 is ranked under the observed level 1 (7 systems).
+
+| α | ρ | hit@1 | hit@3 | mean rank | L2 hit@3 |
+|---|---|---|---|---|---|
+| 1 | 0 | 0.25 | 0.31 | 11.2 | 0.14 |
+| 1 | 0.02 | 0.19 | 0.38 | 8.9 | 0.14 |
+| 1 | 0.05 | 0.19 | 0.38 | 7.8 | 0.57 |
+| 0.75 | 0.02 | 0.13 | 0.44 | 7.7 | 0.29 |
+| 0.75 | 0.05 | 0.13 | 0.56 | 6.7 | 0.57 |
+| 0.5 | 0.02 | 0.13 | 0.50 | 6.4 | 0.57 |
+
+What this shows, and what it does not:
+- Every setting finds the observed level-1 combination in the top 3 far more often than chance: 5 to 9 of 16
+  against a chance of about 0.08 per system (3 / admissible combinations), a one-sided binomial p between 0.006 and
+  1e-6 under that chance rate.
+- **It does not pick α.** The settings differ by 1 to 4 systems out of 16, and the order changes between the two
+  evidence variants (all sources; without the practice cases, which already contain Segment and Prime Video). With 16
+  systems, α and ρ stay design choices; α = 1 is kept because it is the only setting under which the stage can
+  recommend a mix at all (see the bound above), not because it scored best.
+- Misses are informative: Prime Video (rank 20), Supabase (27), NiFi (25) and Airflow (15). For NiFi and Airflow the
+  drivers include scalability, so the score prefers distributed styles while the coding reads them as single-node.
+- Limits: one coder for the styles and one for the drivers, both AI sessions of this project, coded from fetched
+  fragments; equal weights; 16 systems chosen for having public documentation, not sampled. This is an in-project
+  check, not an outside review.

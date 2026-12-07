@@ -1,0 +1,127 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { parseCsv } from '../src/core/csv.js';
+import { defaultScorer, rankCombinations, type CombinationScope } from '../src/steps/12-style/combine.js';
+import { L2_STYLES, STYLES, type Style, type StyleCombination } from '../src/steps/12-style/contract.js';
+import { buildPool, type SourceName } from '../src/steps/12-style/evidence.js';
+import { KNOWLEDGE_DIR, loadKnowledge, normName, type Knowledge } from '../src/steps/12-style/knowledge.js';
+import { withSetting, type Setting } from './combo-sensitivity.js';
+
+// pnpm eval:combo-validate [knowledge dir]
+// Checks the combination score (ADR 0008) against publicly documented systems: their styles per level
+// (04_compatibility/observed_systems.csv, coded by the compatibility work) and their quality drivers
+// (05_validation/observed_drivers.csv, coded from the same sources). For each system the drivers
+// become equal weights, and the observed level-1 combination is looked up in the ranked level-1
+// combinations; the observed level-2 combination is looked up under the observed level 1.
+// The number of quanta is not coded, so level 1 may be any one-tier combination (no S1 gate).
+
+export interface ObservedSystem { system: string; level1: Style[]; level2: Style[]; drivers: string[] }
+
+const styles = (text: string | undefined): Style[] =>
+  (text ?? '').split('+').map((s) => s.trim()).filter((s): s is Style => (STYLES as readonly string[]).includes(s)).sort();
+
+export function loadObserved(knowledgeDir: string = KNOWLEDGE_DIR): ObservedSystem[] {
+  const systemsFile = join(knowledgeDir, '04_compatibility', 'observed_systems.csv');
+  if (!existsSync(systemsFile)) return [];
+  const drivers = new Map(parseCsv(readFileSync(join(KNOWLEDGE_DIR, '05_validation', 'observed_drivers.csv'), 'utf8'))
+    .map((r) => [r.system ?? '', (r.drivers ?? '').split(';').map((d) => d.trim()).filter(Boolean)]));
+  return parseCsv(readFileSync(systemsFile, 'utf8')).map((r) => ({
+    system: r.system ?? '', level1: styles(r.level_1), level2: styles(r.level_2), drivers: drivers.get(r.system ?? '') ?? [],
+  }));
+}
+
+const key = (s: readonly Style[]) => [...s].sort().join('+');
+
+/** 1-based rank of `observed` in `ranked`, or null when it is not admissible. */
+const rankOf = (ranked: StyleCombination[], observed: Style[]) => {
+  const i = ranked.findIndex((c) => key(c.styles) === key(observed));
+  return i < 0 ? null : i + 1;
+};
+
+function scopeFor(k: Knowledge, sys: ObservedSystem, sources?: Set<SourceName>): CombinationScope {
+  const w = Object.fromEntries(sys.drivers.map((d) => [normName(d), 1 / sys.drivers.length]));
+  const pool = buildPool(k, w, { q: {}, org: {}, system: {} }, sources);
+  return { id: sys.system, weights: pool.weights, pooled: pool.pooled, excluded: new Set() };
+}
+
+export interface SystemResult {
+  system: string;
+  observed: string;
+  rank: number | null;
+  top3: string[];
+  /** Share of the observed styles found in the union of the top-3 combinations. */
+  styleRecall: number;
+  /** Same, for the top-3 single styles (the single-style baseline). */
+  singleRecall: number;
+  /** Chance that 3 admissible combinations drawn at random include the observed one. */
+  chance: number;
+  /** Null when the system has no coded level 2 or its level 2 is not admissible under its level 1. */
+  level2Rank: number | null;
+  hasLevel2: boolean;
+}
+
+export function evaluate(k: Knowledge, systems: ObservedSystem[], sources?: Set<SourceName>): SystemResult[] {
+  const scorer = defaultScorer(k);
+  return systems.filter((s) => s.drivers.length > 0 && s.level1.length > 0).map((sys) => {
+    const scope = scopeFor(k, sys, sources);
+    const ranked = rankCombinations(k, scorer, STYLES, scope, null, false);
+    const top3 = ranked.slice(0, 3);
+    const singles = ranked.filter((c) => c.styles.length === 1).slice(0, 3);
+    const recall = (combos: StyleCombination[]) => sys.level1.filter((s) => combos.some((c) => c.styles.includes(s))).length / sys.level1.length;
+    let level2Rank: number | null = null;
+    if (sys.level2.length > 0) {
+      const lower = rankCombinations(k, scorer, L2_STYLES, scope, { styles: sys.level1, scope }, false);
+      level2Rank = rankOf(lower, sys.level2);
+    }
+    return {
+      system: sys.system, observed: key(sys.level1), rank: rankOf(ranked, sys.level1), top3: top3.map((c) => key(c.styles)),
+      styleRecall: recall(top3), singleRecall: recall(singles), chance: Math.min(1, 3 / ranked.length), level2Rank, hasLevel2: sys.level2.length > 0,
+    };
+  });
+}
+
+export interface Summary extends Setting { n: number; hit1: number; hit3: number; meanRank: number | null; styleRecall: number; singleRecall: number; chance: number; level2N: number; level2Hit3: number }
+
+export function summarize(setting: Setting, rows: SystemResult[]): Summary {
+  const n = rows.length;
+  const mean = (xs: number[]) => (xs.length ? Math.round((xs.reduce((a, b) => a + b, 0) / xs.length) * 1000) / 1000 : 0);
+  const ranks = rows.flatMap((r) => (r.rank === null ? [] : [r.rank]));
+  const l2 = rows.filter((r) => r.hasLevel2);
+  return {
+    ...setting, n,
+    hit1: mean(rows.map((r) => (r.rank === 1 ? 1 : 0))),
+    hit3: mean(rows.map((r) => (r.rank !== null && r.rank <= 3 ? 1 : 0))),
+    meanRank: ranks.length ? mean(ranks) : null,
+    styleRecall: mean(rows.map((r) => r.styleRecall)),
+    singleRecall: mean(rows.map((r) => r.singleRecall)),
+    chance: mean(rows.map((r) => r.chance)),
+    level2N: l2.length,
+    level2Hit3: mean(l2.map((r) => (r.level2Rank !== null && r.level2Rank <= 3 ? 1 : 0))),
+  };
+}
+
+if (import.meta.url === `file://${process.argv[1]}`) {
+  const dir = process.argv[2] ?? KNOWLEDGE_DIR;
+  const k0 = loadKnowledge(dir);
+  const systems = loadObserved(dir);
+  if (systems.length === 0) {
+    console.log(`no 04_compatibility/observed_systems.csv in ${dir}`);
+    process.exit(1);
+  }
+  for (const [label, sources] of [['all sources', undefined], ['without practice cases (leakage control)', new Set<SourceName>(['book', 'model_A', 'guideline'])]] as const) {
+    console.log(`\n${label}`);
+    console.log('α     ρ     hit@1  hit@3  mean rank  style recall@3  single-style recall@3  chance@3  L2 hit@3');
+    for (const alpha of [1, 0.75, 0.5]) {
+      for (const rho of [0, 0.02, 0.05]) {
+        const setting = { alpha, rho, piRaw: k0.params.piRaw };
+        const rows = evaluate(withSetting(k0, setting), systems, sources);
+        const s = summarize(setting, rows);
+        console.log(`${alpha.toFixed(2)}  ${rho.toFixed(2)}  ${s.hit1.toFixed(3)}  ${s.hit3.toFixed(3)}  ${(s.meanRank ?? NaN).toFixed(1).padStart(9)}  ${s.styleRecall.toFixed(3).padStart(14)}  ${s.singleRecall.toFixed(3).padStart(21)}  ${s.chance.toFixed(3).padStart(8)}  ${s.level2Hit3.toFixed(3)} (${s.level2N})`);
+      }
+    }
+  }
+  console.log('\nper system at α 1, ρ 0.02 (all sources):');
+  for (const r of evaluate(withSetting(k0, { alpha: 1, rho: 0.02, piRaw: k0.params.piRaw }), systems)) {
+    console.log(`  ${r.system.padEnd(34)} observed ${r.observed.padEnd(32)} rank ${String(r.rank ?? '—').padStart(3)}  top3 ${r.top3.join(', ')}  L2 rank ${r.level2Rank ?? '—'}`);
+  }
+}
