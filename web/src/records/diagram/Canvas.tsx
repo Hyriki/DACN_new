@@ -73,7 +73,7 @@ export function Canvas({ src, components, relationships = NO_RELATIONSHIPS, coun
   return (
     <div className="flex min-h-[320px] flex-1 flex-col">
       {failed ? <img src={src} alt="Component diagram" className="max-h-full max-w-full" /> : (
-        <ZoomFrame size={diagram?.size ?? null} resetKey={src} label="Component diagram" onClick={click} className="min-h-0 flex-1"
+        <ZoomFrame size={diagram?.size ?? null} resetKey={src} label="Component diagram" onClick={click} className="min-h-0 flex-1 border border-line bg-sheet/70"
           overlay={<>
             {!diagram && <span className="absolute inset-0 grid place-items-center text-ink-2"><span className="inline-flex items-center gap-2"><Spinner />Loading diagram…</span></span>}
             {shown && <EdgePanel relationship={shown} number={relationships.indexOf(shown) + 1} names={names} onClose={() => setEdge(null)} />}

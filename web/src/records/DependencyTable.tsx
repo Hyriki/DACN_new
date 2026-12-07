@@ -40,14 +40,14 @@ export function DependencyTable({ relationships, names, limit = 12 }: Dependency
       )}
       <div className="border-b border-line px-[18px] py-1.5"><BasisLegend /></div>
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[720px] table-fixed border-collapse">
+        <table className="w-full min-w-[760px] table-fixed border-collapse">
           <caption className="sr-only">Dependencies between components</caption>
           <colgroup>
             <col className="w-[72px]" />
             <col className="w-[30%]" />
             <col />
             <col className="w-[76px]" />
-            <col className="w-[176px]" />
+            <col className="w-[228px]" />
           </colgroup>
           <thead>
             <tr className="border-b border-ink">

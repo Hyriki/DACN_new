@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { cx } from './cx';
 import { usePanZoom } from './usePanZoom';
-import { fitScale, startScale, type Size } from './zoom';
+import { fitScale, startOffset, startScale, type Size } from './zoom';
 
 // A frame a large drawing is panned and zoomed in. The drawing is laid out at its own size and
-// scaled; it opens at a readable scale (zoom.ts). Children are placed in drawing units; the
-// scale is also on the CSS variable --zoom, so a child can keep a constant screen size with
-// `scale(calc(1 / var(--zoom)))`.
+// scaled; it opens whole when that is readable, else as wide as the frame (zoom.ts), always above
+// the zoom controls, which keep a band of their own at the bottom. Children are placed in drawing
+// units; the scale is also on the CSS variable --zoom, so a child can keep a constant screen size
+// with `scale(calc(1 / var(--zoom)))`.
 
 interface ZoomFrameProps {
   /** Size of the drawing in CSS pixels at scale 1; null while it loads. */
@@ -24,18 +25,23 @@ interface ZoomFrameProps {
   children: ReactNode;
 }
 
-/** Room kept free around the drawing inside the frame, in pixels: sides, and the controls below. */
-const PAD = { x: 32, y: 56 };
+/** Room kept free around the drawing inside the frame, in pixels: each side, the top, and the controls at the bottom. */
+const PAD = { side: 16, top: 12, bottom: 50 };
+/** From the centre of the frame to the centre of the room the drawing is placed in. */
+const LIFT = (PAD.top - PAD.bottom) / 2;
 
 export function ZoomFrame({ size, resetKey, label, onClick, className, overlay, children }: ZoomFrameProps) {
   const area = useRef<HTMLDivElement>(null);
   const [room, setRoom] = useState<Size | null>(null);
-  const roomFor = (s: Size) => ({ w: s.w - PAD.x, h: s.h - PAD.y });
+  const roomFor = (s: Size) => ({ w: s.w - 2 * PAD.side, h: s.h - PAD.top - PAD.bottom });
   const fit = () => {
-    if (room && size) view.view(fitScale(roomFor(room), size));
+    if (room && size) view.view(fitScale(roomFor(room), size), { x: 0, y: LIFT });
   };
   const home = () => {
-    if (room && size) view.view(startScale(roomFor(room), size));
+    if (!room || !size) return;
+    const scale = startScale(roomFor(room), size);
+    const offset = startOffset(roomFor(room), size, scale);
+    view.view(scale, { x: offset.x, y: offset.y + LIFT });
   };
   const view = usePanZoom(area, onClick ?? (() => undefined), home, fit);
 

@@ -46,8 +46,10 @@ function QuestionRow({ issue, on, mark, onPick }: { issue: Issue; on: boolean; m
       </span>
       <span className={cx('font-mono text-meta font-semibold', on && 'text-accent')}>{issue.id}</span>
       <span className={cx('truncate', on && 'font-semibold')}>{issue.question}</span>
-      <span className="font-mono text-tag text-muted">
-        {sources.slice(0, 2).join(' ') || '–'}{sources.length > 2 ? ` +${sources.length - 2}` : ''}
+      {/* One source and a count below xl, so the question keeps the width; two at xl. */}
+      <span className="font-mono text-tag text-muted" title={sources.join(' ') || undefined}>
+        <span className="xl:hidden">{sources[0] ?? '–'}{sources.length > 1 ? ` +${sources.length - 1}` : ''}</span>
+        <span className="hidden xl:inline">{sources.slice(0, 2).join(' ') || '–'}{sources.length > 2 ? ` +${sources.length - 2}` : ''}</span>
       </span>
     </button>
   );

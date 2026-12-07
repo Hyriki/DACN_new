@@ -26,18 +26,20 @@ export function Sheet({ strip, className, children }: SheetProps) {
 }
 
 export interface Cell { label: string; value: ReactNode; tone?: 'wait' | 'muted' }
+/** As many cells of at least 150 px as fit; a caller whose count is known can pass even rows instead (`cols`). */
+const AUTO_COLS = 'grid-cols-[repeat(auto-fit,minmax(min(150px,100%),1fr))]';
 const CELL_TONE = { wait: 'text-wait', muted: 'text-ink-2' };
 
 /**
  * The title block of a drawing: labelled cells on a heavy frame. Each cell draws its own right and bottom rule
  * (the frame clips the outer ones), so a row the cells do not fill stays blank instead of ink.
  */
-export function Cells({ items, className }: { items: Cell[]; className?: string }) {
+export function Cells({ items, cols = AUTO_COLS, className }: { items: Cell[]; cols?: string; className?: string }) {
   return (
-    <div className={cx('overflow-hidden border-[1.5px] border-ink bg-sheet', className)}>
-      <dl className="-mb-px -mr-px mt-0 ml-0 grid grid-cols-[repeat(auto-fit,minmax(min(150px,100%),1fr))]">
+    <div className={cx('flex-none overflow-hidden border-[1.5px] border-ink bg-sheet', className)}>
+      <dl className={cx('-mb-px -mr-px mt-0 ml-0 grid', cols)}>
         {items.map((c) => (
-          <div key={c.label} className="border-b border-r border-ink bg-sheet px-3 pb-[7px] pt-1.5">
+          <div key={c.label} className="min-w-0 border-b border-r border-ink bg-sheet px-3 pb-[7px] pt-1.5">
             <dt className={TAG}>{c.label}</dt>
             <dd className={cx('m-0 font-semibold', c.tone ? CELL_TONE[c.tone] : 'text-ink')}>{c.value}</dd>
           </div>

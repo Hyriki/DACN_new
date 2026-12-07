@@ -6,7 +6,8 @@ import { filterMappings } from './filter';
 import { HEAD, NONE, ROW } from './table';
 import { FILTER_FROM, TableFilter } from './TableFilter';
 
-const COLS = 'grid-cols-[96px_112px_minmax(0,4fr)_minmax(0,5fr)]';
+// MISSING is a dash on most rows; the component chips get the width.
+const COLS = 'grid-cols-[96px_112px_minmax(0,6fr)_minmax(0,3fr)]';
 
 interface MappingTableProps {
   mappings: Mapping[];

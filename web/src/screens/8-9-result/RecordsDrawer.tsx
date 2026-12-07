@@ -46,7 +46,8 @@ export function RecordsDrawer({ model, mapping, interactions, counts, tab, onTab
   return (
     <>
       {tab && (
-        <section aria-label="Model records" tabIndex={0} className="max-h-[52vh] flex-none overflow-auto border-t-[1.5px] border-ink bg-sheet">
+        // Capped so the page above keeps room for its head and a readable piece of the diagram.
+        <section aria-label="Model records" tabIndex={0} className="max-h-[min(52vh,calc(100%-340px))] min-h-[140px] flex-none overflow-auto border-t-[1.5px] border-ink bg-sheet">
           {tab === 'components' && <ComponentsBrowser components={model.components} picked={focus} onPick={onFocus} counts={counts} />}
           {tab === 'dependencies' && <DependencyTable relationships={model.relationships} names={names} limit={40} />}
           {tab === 'mapping' && (mapping ? <MappingTable mappings={mapping.mappings} names={names} limit={40} /> : <Loading />)}
