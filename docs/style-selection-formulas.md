@@ -1003,6 +1003,73 @@ metrics, candidate lists, S3 source mass, inherited contributions, penalties and
 experiment leaves the frozen labels and production settings intact. The empirical question for independent
 coding is which directly rated quality, if any, describes substituting an identity backend at this scope.
 
+### Blind P1 panel and D3 candidate review
+
+Two Codex judges returned separate forms for inputs frozen at `64e56c5`. Each coded 196 P1 items and
+four fields on each of 19 D3 candidates. They had separate conversation contexts but shared a model
+configuration, source list and workspace. This measures reproducibility under that setup. Neither
+human agreement nor an independently sampled architecture benchmark follows from it. Replay checks
+the frozen project inputs and nine submission/form digests. The unit of exact agreement is the entire
+label set for one question, with set order normalized. The 196 P1 items include repeated systems and
+108 compatibility cells. Pooling their κ values would obscure differences in the tasks.
+[Protocol and replay](handoff/p1-llm-panel/PROTOCOL.md) · [All task-level results](handoff/p1-llm-panel/REPORT.md)
+
+| Comparison | Exact agreement | Cohen’s κ |
+|---|---:|---:|
+| Original 16 systems, L1 / L2 / system drivers | 13/16 · 10/16 · 2/16 | .789 · .549 · .104 |
+| Historical seven, parent / unit boundary | 6/7 · 4/7 | .767 · .192 |
+| Historical seven, child style set / child driver set | 6/7 · 2/7 | .829 · .255 |
+| Three frozen composites, parent / boundary / child styles / child drivers | 3/3 · 3/3 · 3/3 · 0/3 | 1 · undefined · 1 · −.125 |
+| Eligible C grades / C applicability / A grades | 59/63 · 70/72 · 34/36 | .868 · .860 · .912 |
+
+Across P1 the judges matched on 152/196 questions. The C grade denominator includes only cells both
+judges considered applicable. C applicability uses all 72 directed cells. C and A *grades* use linear
+weights for κ. Other rows use nominal κ. Both judges assigned the same boundary to all three composite
+cases, so chance-corrected boundary agreement is undefined there.
+
+**Implications for L2.** Both judges recovered all three frozen composite child-style sets. The
+zero-chain-bonus retrieval experiment above scored 0/3 on them. This supports examining how the scorer
+orders eligible combinations. The judges also gave different child-driver sets on all three. For
+OpenStack both included flexibility and security, and B additionally included maintainability. That
+overlap gives the human reviewer specific qualities to check on the user lookup path. The forms supply
+no numeric weights for the projected Keystone experiment.
+
+Of the historical seven, both judges matched the frozen child set on four. Both added microkernel to
+Snuba’s pipeline and to Supabase’s event-driven child, yet they disagreed about the unit boundary in
+both cases. For LinkedIn, A returned event-driven within one unit, B returned no evidenced child style
+and a cross-unit boundary, and the frozen target is pipeline. Reconcile the service version, process
+boundary and interface on those three cases before revising a target. The existing ten-system hit@3
+continues to use its original labels. [Scoped labels and judge evidence](handoff/p1-llm-panel/REPORT.md#scoped-child-style-sets)
+
+**Compatibility.** The judges agreed with each other and differed from v4 on 26/36 A cells and 45/72 C
+cells (including applicability). Each matched v4 on only 8/36 A cells. Both graded the generic
+C(service-based, event-driven) as naturally fitting and A(microservices, orchestration SOA) as requiring
+extra effort. The project grades both risky. For A(layered, modular monolith) all three agreed on a
+natural fit. The first two differences concern whether the child splits the deployment and who owns
+workflow control. The generic form did not ask judges to reconstruct Supabase’s release units or Prime
+Video’s historical VQA deployment. The observations support reviewing those assumptions with a human
+before changing a grade. [Cell-level comparison](handoff/p1-llm-panel/rule-comparison.csv)
+
+**D3.** The judges agreed on 67/76 fields and on all four fields for 11/19 candidates. The last two
+columns below distinguish the fields on which both judges differ from the frozen project coding from
+those where the judges themselves differ. The 17-case pilot roster has yet to be established.
+[Three-way comparison by field](handoff/p1-llm-panel/d3-project-comparison.csv)
+
+| D3 field | Judges agree | Nominal κ | All three agree | Judges agree on another label | Judges differ |
+|---|---:|---:|---:|---:|---:|
+| Source style | 17/19 | .862 | 12 | 5 | 2 |
+| Destination style | 19/19 | 1.000 | 12 | 7 | 0 |
+| Label confidence | 16/19 | .694 | 9 | 7 | 3 |
+| Outcome | 15/19 | .582 | 13 | 2 | 4 |
+
+An adjudicator who reads only the nine D3 disagreements would miss **21 fields** where both judges
+departed from the project coding. For example, on PC19 both read the destination as event-driven
+while the project records pipeline. Check the platform and per-sink routing scopes against the source
+dated to the transition. On PC15 both returned an unspecified destination with low confidence and
+reported insufficient access to the thesis. Source recovery takes priority over choosing a style there.
+The coordinator’s decision sheet was blank. Human source verification and a result for the official
+pilot remain open. [Judge A’s method](handoff/p1-llm-panel/judge-a/method.md) · [Judge B’s method](handoff/p1-llm-panel/judge-b/method.md)
+
 ---
 
 ## 13. Why the source strength of the book is m = 2

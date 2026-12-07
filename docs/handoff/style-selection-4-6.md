@@ -80,7 +80,7 @@ files (CSVs and the Kurniawan 2026 PDF); Abd-Allah's thesis PDF is on the author
   unchanged.
 - **Parity and worked example stay on the v3 table and PC01–PC19** (`ENGINE_CASE_IDS`) until the Python engine is
   rerun; they check the arithmetic, not the data.
-- **LLM as an extra compatibility grader**: proposed, author said postpone (07/12). See §5.
+- **LLM compatibility review.** Two same-configuration Codex judges have scored the 108 C/A cells. The proposed cross-model replication remains open. [Results](p1-llm-panel/REPORT.md#each-judge-against-the-v4-rules)
 
 ## 4. Validation results so far
 
@@ -138,8 +138,9 @@ files (CSVs and the Kurniawan 2026 PDF); Abd-Allah's thesis PDF is on the author
   the OpenStack path, plus examples beyond the two pair types. [Evaluation and rank tables](../style-selection-formulas.md#frozen-evaluation-on-three-new-composite-l2-labels)
   · [Frozen protocol and scope](../../knowledge/style-selection/05_validation/multistyle_l2_protocol.md)
 - **m sweep**: see §1 row 3 and formulas §13.3.
-- **Limits**: one coder per data set, all AI sessions of this project, coded from fetched web fragments; 16 systems
-  picked for public documentation, not sampled. These are in-project checks, not outside reviews.
+- **Limits of the frozen benchmark.** The original labels came from project AI sessions, with one coder per
+  dataset and 16 systems selected for publicly available documentation. The subsequent P1 round provides
+  two additional LLM readings of curated sources. Independent human review remains open.
 
 ## 5. Open items (suggested order)
 
@@ -150,9 +151,9 @@ files (CSVs and the Kurniawan 2026 PDF); Abd-Allah's thesis PDF is on the author
 | Completed in the branch | Sources, parent scope and child drivers for all seven historical L2 labels; per-member evidence, including the Snuba processor contract; three additional composite targets frozen at `349955e`; PC20–PC35 quote audit (item 2). |
 | Reviewed, awaiting independent evidence | Item 3 retains C(service-based, event-driven) = 0.45, A(microservices, orchestration SOA) = 0.45 and A(layered, modular monolith) = 1.00 with the documented limitations. The OpenStack case below tests a **different** peer pair, A(layered, microkernel) = 1.00. |
 | Completed this session | On ten fixed cases, isolate the OpenStack driver and L2 size cost, verify S3 mass, ties, cohort metrics, leakage holdout and the frozen-reference output. All eight direct flexibility cells have zero mass. The pair shares the top score when size cost is zero but remains fifth after the fewer-members tie-break. The projection moves the unfiltered pair to ninth and the member filter ranks it fifth. Removing the size cost loses an unfiltered NYT exact hit. [Four-way comparison](../style-selection-formulas.md#openstack-keystone-flexibility-and-the-l2-size-cost) |
-| Next research work that can be prepared locally | Extend the blind-review materials to include the three composite cases and child-specific driver/scope judgements. The current agreement generator reads the original 16-system files. Record independent scope evidence for Snuba and OpenStack, check the full Gacek (1998) dissertation if obtained, and carry the current tables into the manuscript (items 1, 3, 9). |
-| Requires a separate reviewer or external input | Obtain the independent codings before computing agreement and adjudicating the three C/A grades. The 17 D3 pilot cases also need human source verification. Obtain the versioned original Python engine for v4 parity (item 6) and reviewed numeric weights from 4.5 for production profiles. |
-| Separate design backlog | Per-plan review/approval UI (item 7), source-reliability grading and calibration (item 8), and the deferred LLM judge (item 5). Keep the holdout controls for every rerun (item 4). This experiment supplies no basis for adopting new default weights or size costs. |
+| P1 forms and LLM round completed | The extended forms cover all ten L2 scopes and four D3 fields on PC01–PC19. Replay reproduced the five supplied outputs. A/B matched on 152/196 P1 and 67/76 D3 fields. The evaluation also compares each D3 field with the frozen project record. [Evaluation](../style-selection-formulas.md#blind-p1-panel-and-d3-candidate-review) |
+| Human adjudication open | Collect blind human sheets before showing the LLM returns. Prioritize LinkedIn, Snuba and Supabase unit boundaries, child drivers on the three composite cases, and release units, control ownership and partition axes for the disputed C/A grades. Obtain the official 17 D3 IDs and verify source, year, scope and outcome before signing any case. |
+| Other research and design backlog | Carry the results into the manuscript, verify the full Gacek (1998) dissertation, obtain the original Python engine for v4 parity and reviewed numeric weights from 4.5. Cross-model replication, per-plan approval UI and source reliability calibration remain open. Retain the leakage holdout on reruns. |
 
 ### Original handoff items
 
@@ -167,8 +168,8 @@ files (CSVs and the Kurniawan 2026 PDF); Abd-Allah's thesis PDF is on the author
    has a scorable requirement of its own. Record service version and driver evidence before viewing ranks.
 4. **Leakage**: PC20–PC27 describe systems in `observed_systems.csv`; always drop them when validating (the scripts
    do). Mimir and Loki are one vendor family, not independent evidence.
-5. **Deferred LLM-judge for compatibility**: Kimi K3 and Qwen grade each cell blind (no table shown), weighted kappa
-   against the rule table, disagreements go to a review list; the LLM never edits the table, it only assists.
+5. **LLM review completed with two Codex judges.** The panel provides weighted κ against the v4 grades for
+   each judge and an adjudication queue. The originally proposed Kimi K3 / Qwen replication remains open.
 6. **Python engine and parity still on v3** and PC01–PC19: rerun `parity_oracle.py` on v4 and all cases, then
    regenerate the worked-example gold.
 7. **Review UI and decision per combination plan**; then retire the single-style bundles once the formula and table
@@ -178,6 +179,24 @@ files (CSVs and the Kurniawan 2026 PDF); Abd-Allah's thesis PDF is on the author
 9. **Report**: use the revised chapter text and current validation tables in `docs/style-selection-formulas.md` §§0–1 and 12–14 for the next manuscript revision. The shared report PDF predates this update.
 
 ### Independent coding protocol
+
+The [extended blind forms](p1-llm-panel/forms/) add parent, boundary, child styles and child drivers for
+seven historical cases and three composite cases to the 156 original questions. Each returned P1 form
+has 196 labels. Use `eval/style-panel.py` to score these forms and the separate 76-field D3 form.
+The legacy commands below serve the original 156-question form. The LLM records, judge methods, exact
+counts and κ by task are in the [panel report](p1-llm-panel/REPORT.md).
+
+```sh
+python -m unittest discover -s eval -p "test_style*.py" -v
+python docs/handoff/p1-llm-panel/replay.py
+```
+
+For adjudication, read the [44 P1 and nine D3 differences](p1-llm-panel/disagreements.csv) and the
+[three-way D3 table](p1-llm-panel/d3-project-comparison.csv). Review the 21 shared departures there
+as well. Request the source of the official pilot roster from the dataset owner. Once its 17 IDs are
+confirmed within PC01–PC19, score two human returns with
+`python eval/style-panel.py d3-score human-a.csv human-b.csv --roster confirmed-17.txt`.
+Record each source locator, decision, adjudicator and date in the coordinator’s decision sheet.
 
 Freeze the repository commit for both coders. Generate the blind sheet and give the reviewer the sheet, the source
 pages, the style vocabulary and grade definitions. Keep existing labels, rule outputs and the first coder's notes
