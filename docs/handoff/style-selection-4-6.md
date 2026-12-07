@@ -1,0 +1,185 @@
+# Handoff: style selection (stage 4.6), December 2026
+
+Who this is for: whoever continues the research on stage 4.6 (architecture style selection) of DACN_new.
+State as of 07/12/2026, after merging Hyriki/DACN_new PRs #1–#5 into `main` of the fork. The fork is not yet merged
+into the upstream repo XuanSang2005/DACN_new; the project author opens that PR.
+
+Read in this order: this file, `docs/style-selection-formulas.md` (§0 for the one-minute picture, §12 combinations,
+§13–15 Beta m and source reliability), ADRs 0008–0010, then `src/steps/12-style/`.
+
+## 1. The seven requirements (author, 06/12/2026) and their status
+
+| # | Requirement | Status | Where |
+|---|---|---|---|
+| 1 | Characteristic weights per quantum come from the 4.5 hand-off; no S0 | **Done.** `weight` is required per characteristic; system weights are the mean over quanta; a must-have of any quantum is a must-have of the system. Stage 4.5 has no step 7 yet, so `style-profile.ts` sends **equal weights 1/\|S_q\|** as a placeholder (author's choice). | ADR 0009, formulas §1, PR #3 |
+| 2 | Drop structural fit (already used by 4.5) | **Done.** U_L1 = U_char; E7–E9 and `structural_fit_directions.csv` removed. Edges/stores still raise structure flags. | ADR 0009, PR #3 |
+| 3 | Explain m in the Beta formula; why m = 2 | **Done (argument + sweep).** m is the BRS normalisation weight / an equivalent sample size; only ratios matter; m_book = 2 equals the uniform prior's strength. Sweep rerun after #3: the top style never moves; full orders hold for m_book ≥ 2, α ≤ 1, but not for m_book ≤ 1 or α = 2 (space_based and microservices are 0.001 apart). | formulas §13, `pnpm tsx eval/style-m-sweep.ts`, PR #2 |
+| 4 | Papers on judging reliability of the S2 dataset sources | **Done (literature + proposed grading).** Admiralty code, GRADE, Garousi et al. grey-literature quality, Rainer & Williams blog credibility, Dawid–Skene / truth discovery for later. Not yet applied to every row. | formulas §14–15, PR #2 |
+| 5 | Rebuild the compatibility table (Abd-Allah's rules) with a clear method, and validate it | **Rebuilt (v4), partly validated.** Two relations: C(U,L) across levels (directed) and A(s,t) within a level (symmetric); grades 1/0.7/0.45/0.1; built by script, a test fails if the committed table drifts. Checked against 17 pairs from 16 public systems: 0 observed pairs excluded. Second coder and expert kappa still missing. | ADR 0010, `knowledge/style-selection/04_compatibility/`, PR #4 |
+| 6 | Combinations of 2–3 styles per level, loop from distributed to atomic, lower levels compatible with upper | **Done, next to the old bundles.** `combine.ts`; `combinations` field in `output.json`; review cards/decision/UI not yet per plan. | ADR 0008, formulas §12, PR #1 |
+| 7 | Papers to derive the Fit score within and across levels | **Searched; no source validates the formula as a whole.** max-over-members is a design choice that the sources read argue against; min-over-pairs is partly supported (weakest link). Replaced max by OWA with orness α and validated on 16 systems (below). | formulas §12 table, PR #1 |
+
+Extra work the author asked for along the way: 16 practice cases from service/infra products (PC20–PC35, PR #5).
+
+## 2. Where things live
+
+**Code** (`src/steps/12-style/`, no LLM): `knowledge.ts` (reads the CSVs), `evidence.ts` (Beta pooling), `rank.ts`
+(S1 gate, S2 book filter, L1, L2, bundles), `combine.ts` (combination plans per level; `CombinationScorer` holds the
+formula), `step.ts`, `rules.ts`, `contract.ts`. Profile from a run: `src/pipeline/style-profile.ts`
+(`pnpm style --run <case>/<run id>`). Not wired into the UI.
+
+**Data** (`knowledge/style-selection/`):
+- `01_book/`, `02_model_A/`: Richards & Ford star ratings and Model A rows.
+- `03_practices/practice_cases.csv` (PC01–PC35), `practice_case_quotes.csv` (a quote per rating for PC20–PC35, with a
+  `validation_overlap` column), `practice_guidelines.csv`.
+- `04_compatibility/`: **inputs** `style_features.csv`, `table8.csv`, `bridging_connectors.csv`,
+  `mismatch_decisions.csv`, `co_use_evidence.csv`; **built outputs** `style_compatibility.csv` (C) and
+  `style_pair_affinity.csv` (A), never hand-edited; `compatibility_v3_vs_v4.csv` (diff); `observed_combinations.csv`
+  and `observed_systems.csv` (16 coded public systems, with source URLs).
+- `05_validation/observed_drivers.csv`: quality drivers of the 16 systems, with a quote each.
+- `parity/` (Python engine oracle, `style_compatibility_v3.csv`) and `worked-example/` (gold of report §5).
+- `parameters.csv` (values) and `expert_parameters.csv` (who sets each parameter, basis, how to calibrate).
+  Note: two rows share id E22 (bridging connectors and combination parameters); renumber when convenient.
+
+**Docs**: `docs/style-selection-formulas.md`; ADR 0008 (combinations), 0009 (weights from 4.5, no SF), 0010
+(compatibility v4). Project-level files the author keeps outside the repo: `style-compatibility/` in the project
+files (CSVs and the Kurniawan 2026 PDF); Abd-Allah's thesis PDF is on the author's machine (`style_selection/final/papers`).
+
+**Commands** (all offline, no database):
+
+| Command | What it does |
+|---|---|
+| `pnpm style <profile.json>` / `--run <case>/<id>` | Run stage 4.6 |
+| `pnpm compat:build` | Rebuild C and A from the inputs in `04_compatibility/` |
+| `pnpm compat:observed` | Grade each observed pair of real systems with C/A |
+| `pnpm eval:combo [knowledge dir]` | Sensitivity of combination plans to α, ρ, π |
+| `pnpm eval:combo-validate <knowledge dir>` | hit@k of combination plans against the 16 systems |
+| `pnpm tsx eval/style-m-sweep.ts` | Sensitivity to m_book, α, non-book m on the worked example |
+| `pnpm eval:style` | Parity of the TS port with the Python engine (60 profiles) |
+| `pnpm vitest run src/steps/12-style eval` | Tests of this stage (161 pass; 7 PlantUML render tests in `8-render` fail in environments without the jar, unrelated) |
+
+## 3. Decisions taken (and by whom)
+
+- **Weights**: from the 4.5 hand-off; equal-weight placeholder until 4.5 step 7 exists (author, 06/12). System
+  weights = mean of quanta, each quantum counting the same (proposed by the S0 thread; author asked to review it, not
+  yet confirmed explicitly).
+- **Distribution of event_driven and pipeline**: Richards & Ford (event-driven distributed, pipeline single node),
+  not Abd-Allah Table 6 (author, 06/12).
+- **Reading of real systems**: Uber/Airbnb "layers of services" = a layering rule, not the layered style; distributed
+  pipelines (Keystone, Snuba) = event-driven with a pipeline nested per stage (author, 06/12).
+- **α = 1 kept** (max over members) by argument, not by data: it is the only setting under which a mix can beat its
+  best member (proof in formulas §12); validation does not discriminate α.
+- **Combinations run next to the single-style bundles** (ADR 0008 option B); the bundles, cards and decision are
+  unchanged.
+- **Parity and worked example stay on the v3 table and PC01–PC19** (`ENGINE_CASE_IDS`) until the Python engine is
+  rerun; they check the arithmetic, not the data.
+- **LLM as an extra compatibility grader**: proposed, author said postpone (07/12). See §5.
+
+## 4. Validation results so far
+
+- **Combination plans vs 16 documented systems** (`pnpm eval:combo-validate knowledge/style-selection`, rerun on
+  merged `main` 07/12): level-1 hit@3 **0.25–0.56** across α ∈ {1, 0.75, 0.5}, ρ ∈ {0, 0.02, 0.05}, against
+  ~0.08 by chance; default (α 1, ρ 0.02) 0.375. Same range with every practice case dropped. Practice cases about the
+  observed systems (incl. PC20–PC27) are dropped before scoring. Settings differ by 1–4 systems, so α and ρ stay
+  design choices. Misses: Prime Video, Supabase, NiFi, Airflow (drivers include scalability, coded as single-node).
+- **Compatibility vs real pairs** (`pnpm compat:observed`): 17 pairs, 0 graded should_not. Two graded risky:
+  A(microservices, orchestration_soa) = 0.45 (Prime Video) and C(service_based, event_driven) = 0.45 (Supabase, D1).
+- **m sweep**: see §1 row 3 and formulas §13.3.
+- **Limits**: one coder per data set, all AI sessions of this project, coded from fetched web fragments; 16 systems
+  picked for public documentation, not sampled. These are in-project checks, not outside reviews.
+
+## 5. Open items (suggested order)
+
+1. **Second human coder + Cohen's kappa** for `observed_systems.csv`, `observed_drivers.csv` and the C/A grades
+   (needed for Chapter 5). Also human verification of the 17 pilot cases (D3).
+2. **Verify the PR #5 quotes on the real pages** (`practice_case_quotes.csv`): they were read through fetched
+   fragments, not full pages. Kong/Keycloak/Airflow support only extensibility (microkernel); GitLab gives goals only.
+3. **Compatibility grades to revisit**: D1 may be too harsh (it makes C(service_based, event_driven) risky);
+   A(microservices, orchestration_soa) = 0.45 may deserve should_not; A has **no partitioning check**, so
+   A(layered, modular_monolith) = 1. Read Gacek (1998), which extends Abd-Allah's features, against the table.
+4. **Leakage**: PC20–PC27 describe systems in `observed_systems.csv`; always drop them when validating (the scripts
+   do). Mimir and Loki are one vendor family, not independent evidence.
+5. **Deferred LLM-judge for compatibility**: Kimi K3 and Qwen grade each cell blind (no table shown), weighted kappa
+   against the rule table, disagreements go to a review list; the LLM never edits the table, it only assists.
+6. **Python engine and parity still on v3** and PC01–PC19: rerun `parity_oracle.py` on v4 and all cases, then
+   regenerate the worked-example gold.
+7. **Review UI and decision per combination plan**; then retire the single-style bundles once the formula and table
+   are settled (ADR 0008 consequences). Greedy choice below level 1 may need a beam.
+8. **Source reliability grades** (formulas §14) are proposed, not yet applied to every source row; calibration of m
+   on labelled cases (Hit@3, leave-one-out) once a labelled set exists.
+9. **Report**: Chapter 4.6 must drop S0 and SF, describe derived system weights, the combination search, and present
+   the Fit formula as a design choice with the sensitivity and validation tables.
+
+## 6. References (with download links)
+
+Links go to an open PDF where one was found, otherwise to the DOI/publisher page (may need university access).
+How far each source was read is recorded in formulas §12 and §15.
+
+Compatibility and composition
+- A. Abd-Allah, *Composing Heterogeneous Software Architectures*, PhD thesis, USC, 1996.
+  [academia.edu](https://www.academia.edu/6568642/Composing_Heterogeneous_Software_Architectures) (author's PDF is in `style_selection/final/papers`)
+- C. Gacek, *Detecting Architectural Mismatches During Systems Composition*, PhD thesis, USC, 1998 (not read).
+  [Newcastle eprints](https://eprints.ncl.ac.uk/159337)
+- D. Garlan, R. Allen, J. Ockerbloom, "Architectural Mismatch, or Why it's hard to build systems out of existing
+  parts", ICSE 1995. [PDF (CMU KiltHub)](https://kilthub.cmu.edu/articles/journal_contribution/Architectural_Mismatch_or_Why_it_s_hard_to_build_systems_out_of_existing_parts/6603626/1)
+- D. Garlan, M. Shaw, "An Introduction to Software Architecture", CMU-CS-94-166, 1994.
+  [academia.edu](https://www.academia.edu/8845091/An_Introduction_to_Software_Architecture)
+- D. Yakimovich, J. Bieman, V. Basili, "Software architecture classification for estimating the cost of COTS
+  integration", ICSE 1999. [PDF (UMD)](https://www.cs.umd.edu/users/basili/publications/proceedings/P83.pdf)
+- M. Richards, N. Ford, *Fundamentals of Software Architecture*, O'Reilly, 1st ed. 2020, 2nd ed. 2025 (book).
+  [O'Reilly](https://www.oreilly.com/library/view/fundamentals-of-software/9781098175504/)
+- R. Kurniawan et al., hybrid monolith–microservices on Odoo, JIM-ID, 2026 (one lab case; assessed as not a rule
+  source). Copy in project files: `style-compatibility/papers/Kurniawan-2026-hybrid-monolith-microservices-Odoo.pdf`.
+
+Combination formula (item 7)
+- S. Farshidi, S. Jansen, J. M. van der Werf, "Capturing software architecture knowledge for pattern-driven
+  design", JSS, 2020. [arXiv PDF](https://arxiv.org/pdf/2005.08393)
+- N. Harrison, P. Avgeriou, "Leveraging architecture patterns to satisfy quality attributes", ECSA 2007.
+  [Springer](https://link.springer.com/doi/10.1007/978-3-540-75132-8_21)
+- N. Harrison, P. Avgeriou, "Analysis of architecture pattern usage in legacy system architecture documentation",
+  WICSA 2008. [PDF (CORE)](https://core.ac.uk/download/519194966.pdf) · [record](https://research.rug.nl/en/publications/60639e30-b542-41bc-b86b-0dba0175125d)
+- I. Crnkovic, M. Larsson et al., "Classification of quality attributes for predictability in component-based
+  systems", DSN WADS 2004. [PDF](https://www.cs.kent.ac.uk/events/conf/2004/wads/DSN-WADS2004/Papers/crnkovic.pdf)
+- G. Canfora, M. Di Penta, R. Esposito, M. L. Villani, "An approach for QoS-aware service composition based on
+  genetic algorithms", GECCO 2005. [DOI](https://doi.org/10.1145/1068009.1068189)
+- T. Schiex, "Possibilistic constraint satisfaction problems, or how to handle soft constraints?".
+  [arXiv PDF](https://arxiv.org/pdf/1303.5427)
+- D. Dubois, H. Fargier, H. Prade, "Possibility theory in constraint satisfaction problems", Applied Intelligence
+  6, 1996 (not opened). [Springer](https://link.springer.com/doi/10.1007/BF00132735)
+- R. R. Yager, "On ordered weighted averaging aggregation operators in multicriteria decision making", IEEE SMC
+  18(1), 1988. [DOI](https://doi.org/10.1109/21.87068)
+
+Beta m and source reliability (items 3–4)
+- A. Jøsang, R. Ismail, "The Beta Reputation System", Bled eConference 2002.
+  [PDF](https://mn.uio.no/ifi/english/people/aca/josang/publications/ji2002-bled.pdf)
+- A. Jøsang, *Subjective Logic*, Springer, 2016. [DOI](https://doi.org/10.1007/978-3-319-42337-1)
+- S. Morita, P. F. Thall, P. Müller, "Determining the effective sample size of a parametric prior", Biometrics
+  64(2), 2008. [PDF](https://odin.mdacc.tmc.edu/%7Epfthall/main/Biometrics_ESS_2008.pdf)
+- J. G. Ibrahim, M.-H. Chen, "Power prior distributions for regression models", Statistical Science 15(1), 2000.
+  [DOI](https://doi.org/10.1214/ss/1009212673)
+- J. G. Ibrahim, M.-H. Chen, Y. Gwon, F. Chen, "The power prior: theory and applications", Statistics in Medicine,
+  2015. [PMC](https://pmc.ncbi.nlm.nih.gov/articles/PMC4626399/)
+- B. Kitchenham, T. Dybå, M. Jørgensen, "Evidence-based software engineering", ICSE 2004.
+  [DOI](https://doi.org/10.1109/ICSE.2004.1317449)
+- G. H. Guyatt et al., "GRADE: an emerging consensus on rating quality of evidence and strength of
+  recommendations", BMJ 336, 2008. [PMC](https://pmc.ncbi.nlm.nih.gov/articles/PMC2335261/)
+- M. Ivarsson, T. Gorschek, "A method for evaluating rigor and industrial relevance of technology evaluations",
+  EMSE 16(3), 2011. [DOI](https://doi.org/10.1007/s10664-010-9146-4)
+- V. Garousi, M. Felderer, M. V. Mäntylä, "Guidelines for including grey literature and conducting multivocal
+  literature reviews in software engineering", IST, 2019. [arXiv PDF](https://arxiv.org/pdf/1707.02553)
+- A. Williams, A. Rainer, "How do empirical software engineering researchers assess the credibility of
+  practitioner-generated blog posts?", EASE 2019. [DOI](https://doi.org/10.1145/3319008.3319013)
+- A. Rainer, A. Williams, "Practitioner-generated blog posts as evidence for software engineering research".
+  [arXiv PDF](https://arxiv.org/pdf/2103.01845)
+- Admiralty code (source reliability / information credibility). [Wikipedia](https://en.wikipedia.org/wiki/Admiralty_code)
+- A. P. Dawid, A. M. Skene, "Maximum likelihood estimation of observer error-rates using the EM algorithm",
+  JRSS C 28(1), 1979. [DOI](https://doi.org/10.2307/2346806)
+- Y. Li et al., "A survey on truth discovery", SIGKDD Explorations, 2016. [arXiv PDF](https://arxiv.org/pdf/1505.02463)
+
+Removed parts (for the report's history)
+- F. H. Barron, B. E. Barrett, "Decision quality using ranked attribute weights", Management Science 42(11), 1996
+  (ROC weights of the removed S0). [DOI](https://doi.org/10.1287/mnsc.42.11.1510)
+
+Agreement statistics for open item 1
+- J. Cohen, "A coefficient of agreement for nominal scales", 1960. [DOI](https://doi.org/10.1177/001316446002000104)
+- J. Cohen, "Weighted kappa", Psychological Bulletin 70(4), 1968. [DOI](https://doi.org/10.1037/h0026256)
